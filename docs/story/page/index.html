@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Destiny Fighter story bible</title>
+<meta name="claude:search" content="A story bible for a realistic MMA video game: a West Texas roughneck fights from cash brawls to the world's top promotion, learning from masters in six countries. The page lays out the hero, cast, chapter road map, two paths and four endings, game systems and research notes. It is styled like a regional fight poster, with condensed wood-type lettering, a red field and a dusk skyline of flare stacks and a pump jack.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5f0,#131313);--ink:light-dark(#151515,#f1eee8);--mute:light-dark(#57534d,#aaa59c);
+--rule:light-dark(#dcd7cd,#2e2d2b);--red:light-dark(#cf2418,#d8382b);--redink:light-dark(#b71f14,#ff6a5c);
+--yel:#ffcf1f;--card:light-dark(#efece5,#1c1c1b);--paper:#f7f5f0;--night:#151515}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,5.2vw,54px);font-weight:900}
+h2{font-size:clamp(32px,4.4vw,48px);font-weight:900;margin-bottom:.4em}
+h3{font-size:24px;font-weight:800}
+p{margin:0 0 .9em}
+a{color:var(--redink);text-underline-offset:3px}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:clamp(17px,1.6vw,19px);max-width:62ch}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+
+/* hero */
+.hero{background:var(--red);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero .kick{font-weight:600;font-size:15px;margin-bottom:14px;opacity:.92}
+.hero h1{margin-bottom:18px}
+.hero .lede{color:#fff}
+.hero ul{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px;max-width:60ch}
+.hero li{padding-left:22px;position:relative}
+.hero li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:10px;background:var(--yel)}
+.hero b{font-weight:700}
+.poster{width:100%;height:auto;display:block;max-height:78vh}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.poster{max-height:none;max-width:520px;margin:0 auto}.hero .wrap>div:first-child{order:2}}
+
+/* nav */
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card);outline:none}
+.scroll{overflow-x:auto}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+
+/* answer */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:8px}
+.three h3{margin-bottom:8px}
+.three ul{margin:0;padding-left:1.1em}
+.three li{margin-bottom:6px}
+.big{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;font-weight:900;font-size:clamp(44px,6vw,72px);line-height:1;color:var(--redink)}
+@media(max-width:820px){.three{grid-template-columns:minmax(0,1fr)}}
+
+/* road */
+.road{list-style:none;margin:24px 0 0;padding:0;border-top:2px solid var(--ink)}
+.road li{display:grid;grid-template-columns:150px minmax(0,1fr) 220px;gap:18px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.road .when{font-weight:600;font-size:14px;color:var(--mute)}
+.road h3{font-size:22px}
+.road .where{font-weight:600;margin:2px 0 6px}
+.road p{margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.tag{font-size:13px;font-weight:700;padding:4px 9px;border-radius:4px;background:var(--card);color:var(--ink)}
+.tag.must{background:var(--yel);color:#151515}
+.tag.fork{background:var(--red);color:#fff}
+.tag.path{background:var(--ink);color:var(--bg)}
+.words{font-size:13px;color:var(--mute);margin-top:6px}
+@media(max-width:820px){.road li{grid-template-columns:minmax(0,1fr);gap:6px}}
+
+/* boone */
+.boone{background:var(--night);color:#f1eee8}
+.boone .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,4vw,56px)}
+.boone h2{color:#fff}
+.boone dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px 16px;margin:0 0 18px}
+.boone dt{font-weight:700;color:var(--yel)}
+.boone dd{margin:0}
+.boone blockquote{margin:0 0 16px;padding:0 0 0 16px;border-left:4px solid var(--red);font-size:19px;font-style:italic}
+.boone .muted{color:#b9b4aa}
+@media(max-width:820px){.boone .wrap{grid-template-columns:minmax(0,1fr)}.boone dl{grid-template-columns:minmax(0,1fr)}.boone dt{margin-top:6px}}
+
+/* cast + masters */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,48px)}
+.people{list-style:none;margin:0;padding:0}
+.people li{padding:14px 0;border-bottom:1px solid var(--rule)}
+.people .n{font-weight:700;font-size:18px}
+.people .r{color:var(--mute);font-weight:600;font-size:14px}
+.people p{margin:4px 0 0}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.masters{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 clamp(20px,3vw,40px)}
+.masters li{padding:18px 0;border-top:2px solid var(--ink)}
+.masters .hub{font-weight:700;color:var(--redink);font-size:14px}
+.masters h3{margin:4px 0 6px}
+.masters q{display:block;font-style:italic;margin-top:8px}
+
+/* endings */
+.forks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.5vw,32px);margin:18px 0 32px}
+.forks div{padding-top:12px;border-top:4px solid var(--red)}
+.forks h3{margin-bottom:6px}
+@media(max-width:820px){.forks{grid-template-columns:minmax(0,1fr)}}
+.matrix{display:grid;grid-template-columns:7.5em minmax(0,1fr) minmax(0,1fr);gap:4px}
+.matrix .hd{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;font-weight:900;font-size:22px;padding:8px 12px}
+.matrix .side{font-weight:700;padding:14px 10px 14px 0;align-self:center}
+.cell{padding:16px;min-height:120px}
+.cell h3{margin-bottom:6px}
+.c1{background:var(--yel);color:#151515}
+.c2{background:var(--red);color:#fff}
+.c3{background:var(--card)}
+.c4{background:var(--night);color:#f1eee8}
+@media(max-width:600px){.matrix{grid-template-columns:minmax(0,1fr)}.matrix .hd.blank,.matrix .side{display:none}.matrix .hd{display:none}.cell .pl{display:block}}
+.pl{display:none;font-weight:700;font-size:13px;margin-bottom:4px;opacity:.85}
+
+/* systems */
+.sys{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 clamp(20px,3vw,40px)}
+.sys li{padding:14px 0;border-bottom:1px solid var(--rule)}
+.sys b{display:block;font-size:17px}
+
+/* research */
+.facts{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:0}
+.facts li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:18px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.facts .k{font-weight:700;font-size:18px}
+@media(max-width:700px){.facts li{grid-template-columns:minmax(0,1fr);gap:4px}}
+
+/* files */
+.files{columns:2 300px;column-gap:40px;margin:12px 0 0;padding-left:1.1em}
+.files li{margin-bottom:6px;break-inside:avoid}
+footer{border-top:1px solid var(--rule)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="band hero" id="top">
+<div class="wrap">
+<div>
+<p class="kick">Destiny Fighter (working title) · story bible, version 1 · December 2026</p>
+<h1>From cash fights in a Texas gravel lot to the main event at Ironspire</h1>
+<p class="lede">A realistic, fully voiced MMA story game for PC. Boone "Hardpan" Escalante, a 24-year-old oilfield roughneck who started late, fights for money behind a highway bar, finds a coach in a tin church, and learns his trade from masters in six countries until he walks out in the world's biggest promotion.</p>
+<ul>
+<li><b>Is it done already? No.</b> No released game has a long, voiced, realistic MMA story with towns you can walk around. EA's UFC 6 has a short prologue, on PS5 and Xbox only.</li>
+<li><b>What's written:</b> six research reports, a story bible, and the full script, edited and cross-checked: a prologue, twelve chapters (Chapter 9 has a version for each path) and an epilogue.</li>
+<li><b>What you decide next:</b> four calls listed at the bottom of this page, starting with the title.</li>
+</ul>
+</div>
+<svg class="poster" viewBox="0 0 640 820" role="img" aria-label="A fight poster reading HARDPAN, Boone Escalante, over a dusk scene of a pump jack, a billboard reading Home of Colt Rainwater, two flare stacks and a man walking a caliche road">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b81d14"/><stop offset="1" stop-color="#ff9a1f"/></linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9dcc4"/><stop offset="1" stop-color="#f7f5f0"/></linearGradient>
+<clipPath id="pan"><rect x="80" y="305" width="480" height="300"/></clipPath>
+</defs>
+<g transform="rotate(-2 320 410)">
+<rect x="54" y="46" width="560" height="760" fill="#000" opacity=".28"/>
+<rect x="40" y="30" width="560" height="760" fill="#f7f5f0"/>
+<rect x="56" y="46" width="528" height="728" fill="none" stroke="#151515" stroke-width="3"/>
+<text x="320" y="98" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="800" font-size="24" fill="#151515" textLength="440" lengthAdjust="spacingAndGlyphs">SALTCEDAR, TEXAS · SORREL COUNTY COLISEUM</text>
+<text x="320" y="236" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',Impact,sans-serif" font-weight="900" font-size="156" fill="#151515" textLength="480" lengthAdjust="spacingAndGlyphs">HARDPAN</text>
+<text x="320" y="286" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="900" font-size="42" fill="#cf2418" textLength="380" lengthAdjust="spacingAndGlyphs">BOONE ESCALANTE</text>
+<g clip-path="url(#pan)">
+<rect x="80" y="305" width="480" height="196" fill="url(#sky)"/>
+<path d="M80 500V478h58l14 10h80l14-17h86l14 14h214v15z" fill="#e8743a"/>
+<path d="M80 500v-8c60-6 120-4 190 0s160 2 290-6v14z" fill="#8f2416"/>
+<rect x="80" y="500" width="480" height="105" fill="#151515"/>
+<path d="M314 500h12l112 105H202z" fill="url(#road)"/>
+<path d="M318.5 512h3l1 10h-5zM317 534h6l1.5 16h-9zM315 566h10l2 24h-14z" fill="#ffcf1f"/>
+<g fill="#151515">
+<rect x="128" y="492" width="118" height="9"/>
+<path d="M170 493l19-74 19 74h-7l-12-52-12 52z"/>
+<path d="M124 430l122-18 1 8-122 18z"/>
+<path d="M126 410c-14 9-15 32-2 44l9-4c-9-9-8-26 2-34z"/>
+<rect x="120" y="452" width="3" height="41"/>
+<path d="M240 414l6 2-9 56-6-1z"/>
+<circle cx="234" cy="476" r="15"/>
+<rect x="222" y="478" width="26" height="15"/>
+<circle cx="189" cy="420" r="5"/>
+<rect x="368" y="452" width="5" height="48"/><rect x="446" y="452" width="5" height="48"/>
+<rect x="483" y="380" width="6" height="120"/><rect x="530" y="414" width="5" height="86"/>
+<rect x="278" y="472" width="3" height="28"/><rect x="270" y="476" width="19" height="2.5"/>
+<rect x="296" y="484" width="2" height="16"/><rect x="291" y="487" width="12" height="2"/>
+</g>
+<rect x="348" y="408" width="124" height="46" fill="#f7f5f0" stroke="#151515" stroke-width="3"/>
+<rect x="351" y="411" width="118" height="3" fill="#ffcf1f"/>
+<text x="410" y="428" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="800" font-size="13" fill="#151515">HOME OF</text>
+<text x="410" y="447" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="900" font-size="18" fill="#151515" textLength="104" lengthAdjust="spacingAndGlyphs">COLT RAINWATER</text>
+<rect x="346" y="460" width="128" height="3" fill="#151515"/>
+<path d="M486 381c-9-12-6-27 6-40-1 13 11 20 5 33-2 5-7 8-11 7z" fill="#ffcf1f"/>
+<path d="M487 378c-4-7-2-15 4-22 0 8 6 12 2 19-1 2-4 4-6 3z" fill="#fff6c9"/>
+<path d="M532 415c-7-9-5-20 4-30-1 10 8 15 4 25-1 4-5 6-8 5z" fill="#ffcf1f"/>
+<g fill="#151515">
+<circle cx="300" cy="556" r="6.5"/>
+<path d="M293 564h14l3 29h-7l-3-16-3 16h-7z"/>
+</g>
+<rect x="308" y="574" width="13" height="8" rx="2" fill="#cf2418"/>
+</g>
+<rect x="80" y="305" width="480" height="300" fill="none" stroke="#151515" stroke-width="3"/>
+<rect x="80" y="622" width="480" height="5" fill="#cf2418"/>
+<text x="320" y="664" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="800" font-size="27" fill="#151515" textLength="470" lengthAdjust="spacingAndGlyphs">JALISCO · MANAUS · ISAAN · DAGESTAN</text>
+<text x="320" y="700" text-anchor="middle" font-family="'Big Shoulders Display','Arial Narrow',sans-serif" font-weight="800" font-size="27" fill="#151515" textLength="470" lengthAdjust="spacingAndGlyphs">DAKAR · NEW MEXICO · OKINAWA · NEON BASIN</text>
+<text x="320" y="750" text-anchor="middle" font-family="Barlow,Arial,sans-serif" font-weight="600" font-size="17" fill="#57534d">Story bible · working title: Destiny Fighter</text>
+</g>
+</svg>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#answer">The short answer</a><a href="#road">The road</a><a href="#boone">Boone</a><a href="#cast">Cast</a><a href="#masters">Masters</a><a href="#endings">Paths and endings</a><a href="#systems">Systems</a><a href="#research">Research</a><a href="#files">Files</a><a href="#decide">Your calls</a>
+</nav>
+
+<main>
+<section class="band" id="answer">
+<div class="wrap">
+<h2>Every path ends at Ironspire. What changes is who is standing beside him.</h2>
+<p class="lede">The story is a grounded sports epic with a Southern crime-drama edge. Its question is who owns a fighter. The oil boss who bought his father's legs, the bookie holding his best friend's debt, the agent with a thirty-one-page contract and the coach who gave him everything on a handshake all have a claim on him. He wins by choosing his corner and owning his name.</p>
+<div class="three">
+<div><p class="big" id="totalWords">15 files</p><h3>What's written</h3><ul><li>Story bible: cast, world, timeline, money, flags and rules</li><li>Script: prologue, 12 chapters, 2 path versions of Chapter 9, epilogue</li><li>Six research reports behind every town and rule</li></ul></div>
+<div><p class="big">8</p><h3>Must-win fights</h3><ul><li>Lose one and you get MISSION FAILED, then a retry</li><li>About ten more fights can be lost, and losing costs money, health or trust</li><li>The tryout counts whether you win or lose: the coach invests either way</li></ul></div>
+<div><p class="big">4</p><h3>Endings</h3><ul><li>One big path choice: stay with the coach or sign with the agency</li><li>Two choices made inside the cage with no prompt: the Dive and the Eye</li><li>Every ending lands the "he's made it now" moment</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="road" style="padding-top:0">
+<div class="wrap">
+<h2>The road: Saltcedar to Neon Basin in two and a half years</h2>
+<p class="lede muted">Boone is 24 when the story opens in October and 27 at the finale. Yellow tags mark the must-win fights; red tags mark the forks.</p>
+<ol class="road" id="roadList"></ol>
+</div>
+</section>
+
+<section class="band boone" id="boone">
+<div class="wrap">
+<div>
+<h2>Boone "Hardpan" Escalante</h2>
+<dl>
+<dt>Age</dt><dd>24 at the start, 27 at the finale</dd>
+<dt>Build</dt><dd>Welterweight (170 lb), walks around near 188. 6'0", 75-inch reach, orthodox</dd>
+<dt>Home</dt><dd>Saltcedar, Sorrel County, West Texas. Fictional, drawn from oil towns of the Delaware Basin</dd>
+<dt>Work</dt><dd>Floorhand on a drilling rig, fourteen-day hitches</dd>
+<dt>Why late</dt><dd>A pipe stand broke his father's spine the week Boone graduated. He took the rig job instead of a wrestling scholarship.</dd>
+<dt>Gift</dt><dd>A wrestler's hips, a grip from working tongs, an iron chin, and "the Read": six years of listening for a chain about to snap, turned into an eye for tells. It is a skill, not a power.</dd>
+<dt>Flaw</dt><dd>He pays debts that aren't his, can't say no to the people he loves, and loses his composure when anyone mocks his family.</dd>
+<dt>Arc</dt><dd>He goes from selling his body by the hour to owning his name.</dd>
+</dl>
+</div>
+<div>
+<blockquote>"It ain't magic. It's six years of listening for the thing that's about to break."</blockquote>
+<blockquote>"I'll fight anybody you put in front of me. I just won't lie down."</blockquote>
+<p class="muted">Casting: a bilingual Mexican American actor in his late twenties, fit for performance capture. Low, unhurried West Texas voice. Spanish with his father, English with nearly everyone else.</p>
+<p class="muted">His style grows chapter by chapter: wrestler-brawler, then Deacon's jab and defense, the body attack, survival on the ground, kicks and clinch, chain wrestling and leg locks, then distance and the counter. In the finale the player builds his own mix from every teacher.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="cast">
+<div class="wrap">
+<h2>The people who have a claim on him</h2>
+<div class="cols">
+<div><h3>Family and corner</h3><ul class="people" id="castA"></ul></div>
+<div><h3>The other side</h3><ul class="people" id="castB"></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="masters" style="padding-top:0">
+<div class="wrap">
+<h2>Seven teachers, seven towns you can walk around</h2>
+<p class="lede muted">Each master teaches one family of techniques in short, story-driven lessons, never a grind. Boone masters a move by landing it in real fights. The towns are invented, set in real regions, and drawn from real places.</p>
+<ul class="masters" id="masterList"></ul>
+</div>
+</section>
+
+<section class="band" id="endings" style="background:var(--card)">
+<div class="wrap">
+<h2>Three forks, four endings</h2>
+<div class="forks">
+<div><h3>The Handshake or the Pen</h3><p>End of Chapter 5. After the regional title, an agent offers $250,000, the best camps on Earth and a fast track, if Boone signs page thirty-one, drops his coach and cuts his best friend. Or he takes Deacon's hand.</p></div>
+<div><h3>The Dive</h3><p>Chapter 7, the homecoming fight. The oil boss wants Boone on his back in round two to clear his friend's $60,000 debt. A big shot drops him. The game shows no prompt and only watches whether you stay down. A hidden third option, Burn the Barn, opens if you paid down the debt and finished Mari's evidence file.</p></div>
+<div><h3>The Eye</h3><p>Chapter 11. At the face-off, Boone sees that his rival can't see on his left side: a torn retina hidden by forged medicals. Expose it and face an unbeaten contender instead, or stay silent and decide in the cage whether to hit the blind side.</p></div>
+</div>
+<div class="matrix" role="table" aria-label="Endings by path and conduct">
+<div class="hd blank" role="columnheader"></div><div class="hd" role="columnheader">Handshake path</div><div class="hd" role="columnheader">Pen path</div>
+<div class="side" role="rowheader">Clean</div>
+<div class="cell c1" role="cell"><span class="pl">Handshake · Clean</span><h3>Nobody's Fighter</h3><p>Deacon in the corner, Josie on cuts, Lonnie beside them if he came home. Mari negotiates a fair contract on the hood of Deacon's truck.</p></div>
+<div class="cell c3" role="cell"><span class="pl">Pen · Clean</span><h3>Bought Back</h3><p>Boone spends his whole main-event purse on the agency's buyout clause. He walks out broke and free, and Deacon is waiting in the parking lot.</p></div>
+<div class="side" role="rowheader">Compromised</div>
+<div class="cell c2" role="cell"><span class="pl">Handshake · Compromised</span><h3>What It Cost</h3><p>He made it with his people, but somebody else paid. Deacon is in the corner, and he knows.</p></div>
+<div class="cell c4" role="cell"><span class="pl">Pen · Compromised</span><h3>Company Man</h3><p>Rich, ranked and owned. The agent raises a glass: "Welcome to the family, brother."</p></div>
+</div>
+<p class="small muted" style="margin-top:14px">An ending is compromised if Boone took the dive and never confessed it, hit the blind side, or accepted the doping "recovery protocol". Hidden Loyalty and Roots scores decide who sits in the corner and which teachers are watching.</p>
+</div>
+</section>
+
+<section class="band" id="systems">
+<div class="wrap">
+<h2>Systems the story is built around</h2>
+<p class="lede muted">These are not superpowers. Each is something a real fighter feels, turned into play.</p>
+<ul class="sys" id="sysList"></ul>
+</div>
+</section>
+
+<section class="band" id="research" style="padding-top:0">
+<div class="wrap">
+<h2>What the research settled</h2>
+<ul class="facts">
+<li><span class="k">Real place names are fine</span><span>You don't need anyone's permission to set a story in a real country, state, region or city. Invent the businesses, gyms, arenas, logos and private people, and the small villages a real person could be identified with. That is why the gyms and towns here are made up but the regions are real. This is research, not legal advice: have an IP attorney clear the final name list. <a href="https://www.law.cornell.edu/uscode/text/17/120">17 U.S.C. §120</a></span></li>
+<li><span class="k">"Destiny Fighter" is a risky title</span><span>Bungie's DESTINY trademark covers video game software, and an N64 game called <a href="https://en.wikipedia.org/wiki/Fighters_Destiny">Fighters Destiny</a> came out in 1998. There is also an <a href="https://andrewsaunders.itch.io/destiny-fighter-beta-demo">itch.io demo with the same name</a>. Keep it as the working title and rename before anything public. Candidates: <b>HARDPAN</b>, <b>IRON PRAIRIE</b>, <b>UNDERCARD</b>.</span></li>
+<li><span class="k">A promotion with its own look</span><span>The top league is <b>Ironspire</b>: one word, numbered events, the belt called "the Spire". The real league's eight-sided cage is a <a href="https://tsdr.uspto.gov/statusview/rn2098577">registered trademark</a>, so Ironspire fights in a twelve-sided cage called "the Twelve", with a slate fence, copper pads and a bone-white canvas.</span></li>
+<li><span class="k">The gap in the market is real</span><span>EA's UFC 6 (June 2026) opens with a story prologue of an hour or two, on consoles only (<a href="https://bloodyelbow.com/2026/06/11/ea-sports-ufc-6-review-fighter-first-focus-puts-the-spotlight-on-the-stars/">review</a>). Earlier attempts such as <a href="https://www.gamespot.com/reviews/fight-night-champion-review/1900-6301478/">Fight Night Champion</a> were short. A long, voiced, realistic MMA story on PC has not been done.</span></li>
+<li><span class="k">The career ladder is accurate</span><span>Texas bans elimination tournaments and licenses every promoter (<a href="https://statutes.capitol.texas.gov/Docs/OC/htm/OC.2052.htm">Occupations Code ch. 2052</a>), so the underground scene and the 2019 raid on a caged bar-fight night in San Angelo (<a href="https://sanangelolive.com/news/crime/2019-10-31/barroom-brawl-promoter-says-san-angelos-caged-fight-nights-are-wholesome-sporting-events">report</a>) shape Chapter 1. A first top-league contract pays about $10,000 to show and $10,000 to win (<a href="https://bleacherreport.com/articles/25367812-ufc-announces-new-bonus-payout-structure-ahead-debut-card-paramount">bonus structure</a>).</span></li>
+<li><span class="k">The training hubs are real hubs</span><span>Dagestan is the world's wrestling heartland (<a href="https://www.malaymail.com/news/life/2018/10/04/fighters-flock-to-russias-dagestan-where-wrestling-is-a-way-of-life/1679205">report</a>). Manaus is called the "Dagestan of jiu-jitsu" (<a href="https://www.flograppling.com/articles/6578219-is-manaus-the-dagestan-of-jiu-jitsu-in-brazil">FloGrappling</a>). Thai stadium betting and camp life follow the big Bangkok stadiums (<a href="https://en.wikipedia.org/wiki/Rajadamnern_Stadium">Rajadamnern</a>, <a href="https://en.wikipedia.org/wiki/Lumpinee_Boxing_Stadium">Lumpinee</a>).</span></li>
+<li><span class="k">Production scale</span><span>This is a AA project: about 20 to 40 people over three to four years, starting with a final-quality vertical slice. Unreal Engine 5.6 now includes MetaHuman Creator (<a href="https://www.unrealengine.com/en-US/news/unreal-engine-5-6-is-now-available">Epic</a>). For the editor, Epic recommends Windows 11, 32 GB of RAM, a DX12 graphics card with 8 GB or more of video memory, and 12 to 16 CPU cores (<a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine">specs</a>). Voice work follows the new consent rules from the <a href="https://en.wikipedia.org/wiki/2024%E2%80%932025_SAG-AFTRA_video_game_strike">2024–25 actors' strike</a>.</span></li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="files" style="background:var(--card)">
+<div class="wrap">
+<h2>The files</h2>
+<p class="muted">All files are on the branch <code>claude/jolly-davinci-98tgmf</code> of the game's repository.</p>
+<ul class="files" id="fileList"></ul>
+</div>
+</section>
+
+<section class="band" id="decide">
+<div class="wrap">
+<h2>Your calls</h2>
+<p class="lede">These are choices the story bible made for you. Each one can be changed without rewriting the whole story.</p>
+<ol class="lede">
+<li><b>The hero.</b> Boone Escalante: Mexican American, an oilfield floorhand, 24 when the story opens. The other two pitches offered a wind-turbine technician and a former baseball pitcher.</li>
+<li><b>The finale.</b> A five-round main event against the rival, with the champion stepping into the cage for a face-off afterward. The title fight itself is saved for a later career mode.</li>
+<li><b>The path-only towns.</b> Dakar, Senegal, on the Handshake path and a sports-science lab in New Mexico on the Pen path. The Netherlands, Ireland, Georgia or Japan's judo halls could replace either one.</li>
+<li><b>The title.</b> Keep "Destiny Fighter" for now, or adopt HARDPAN or IRON PRAIRIE before anything goes public.</li>
+</ol>
+</div>
+</section>
+</main>
+
+<footer class="band small muted">
+<div class="wrap">Destiny Fighter is a working title. All towns, gyms, promotions, companies and people in the story are fictional. Story bible version 1, December 2026.</div>
+</footer>
+
+<script>
+{
+const REPO='https://github.com/bIipn/Destiny-Fighter/blob/claude/jolly-davinci-98tgmf/';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const road=[
+{k:'00',f:'00-prologue-payday.md',t:'Prologue · Payday',p:'Saltcedar, Texas',d:'October, Year 1 · age 24',s:'The last hour of a rig hitch, $212 docked from his pay and a tax-sale notice taped to the door. Then $500 behind the Flare against a man called Truck.',g:[['must','Must-win tutorial']],w:4831},
+{k:'01',f:'01-real-talent.md',t:'1 · Real Talent',p:'Saltcedar and Midland',d:'Oct–Nov, Year 1',s:'Cash fights in a man camp, a hotel ballroom and a brine-yard back room, a police raid to outrun, then the Sale Barn. Lonnie says it straight: real talent, and he knows a guy.',g:[['must','Must-win: Sale Barn'],['','Raid escape']],w:6325},
+{k:'02',f:'02-the-tin-church.md',t:'2 · The Tin Church',p:'Saltcedar and Odessa',d:'Dec, Year 1 – Feb, Year 2',s:'Deacon Kittrell\'s gym in a dead church. A tryout against "the Doorman": win or lose, Deacon invests. Then three amateur bouts.',g:[['','Tryout: win or lose']],w:6252},
+{k:'03',f:'03-show-money.md',t:'3 · Show Money',p:'Saltcedar and Odessa',d:'Mar–May, Year 2 · age 25',s:'License physicals, a first weigh-in, the pro debut, and a short check that Deacon collects in full.',g:[['must','Must-win: pro debut']],w:6274},
+{k:'04',f:'04-la-alcancia.md',t:'4 · La Alcancía',p:'Tierra Quemada, Jalisco, Mexico',d:'Jun–Jul, Year 2',s:'Great-aunt Cuca teaches the body attack between brick kilns. A boxing debut on feast night, under the fireworks.',g:[['','Learns: the liver hook']],w:6284},
+{k:'05',f:'05-two-offers.md',t:'5 · Two Offers',p:'Saltcedar',d:'Aug–Sep, Year 2',s:'The regional title. Then a black SUV pulls up: $250,000 and page thirty-one, or Deacon\'s hand.',g:[['must','Must-win: title'],['fork','Path choice']],w:6295},
+{k:'06',f:'06-two-rivers.md',t:'6 · Two Rivers',p:'Vila Jaraqui, near Manaus, Brazil',d:'Dec, Year 2 – Feb, Year 3',s:'A floating gym on the Rio Negro. Mestra Socorro chokes him out on day one, and in a storm roll he finally learns to tap.',g:[['','Learns: ground survival']],w:6308},
+{k:'07',f:'07-the-gamblers.md',t:'7 · The Gamblers',p:'Isaan and Bangkok, Thailand, then Saltcedar',d:'Mar–May, Year 3 · age 26',s:'Kru Yen\'s camp and a stadium full of hand-signal gamblers. Then the homecoming main event, and the order to lie down in round two.',g:[['fork','The Dive']],w:7240},
+{k:'08',f:'08-water-up-the-mountain.md',t:'8 · Water Up the Mountain',p:'Zalbari, Dagestan, Russia',d:'Jul–Aug, Year 3',s:'A silver engraver\'s wrestling hall, water carried up the terraces, the Wall of First Lines, and a fight under the village\'s name.',g:[['must','Must-win: Breakwater']],w:6289},
+{k:'09h',f:'09h-one-bowl.md',t:'9H · One Bowl',p:'Kër Gaal, Dakar, Senegal',d:'Oct–Nov, Year 3',s:'Camp partner to an unbeaten contender in a wrestling stable where everyone eats from one bowl. Deacon finally tells the truth about Loretta.',g:[['path','Handshake path only']],w:6096},
+{k:'09p',f:'09p-the-lab.md',t:'9P · The Lab',p:'Mesa Rota Lab, New Mexico',d:'Oct–Nov, Year 3',s:'Measured technique, sparring with Colt, a doctor offering a "recovery protocol", and a scientist who notices Colt\'s left side is slow.',g:[['path','Pen path only']],w:6236},
+{k:'10',f:'10-threshold.md',t:'10 · Threshold',p:'Neon Basin, Nevada',d:'January, Year 4',s:'Win on the contract night, or in a debut picked to humble him. "Welcome to Ironspire." Then the call: Saltcedar against Saltcedar.',g:[['must','Must-win: Ironspire entry']],w:6244},
+{k:'11',f:'11-empty-hand.md',t:'11 · Empty Hand',p:'Kubagusuku, Okinawa, Japan',d:'Feb–Mar, Year 4 · age 27',s:'Distance, stillness and the counter on a coral seawall. At the face-off, Boone sees Colt\'s blind side.',g:[['fork','The Eye']],w:6297},
+{k:'12',f:'12-ironspire.md',t:'12 · Ironspire',p:'Neon Basin, Nevada',d:'April, Year 4',s:'Fight week, his father\'s first flight, the walk, five rounds. "Fighting out of Saltcedar, Texas." Later, in the empty arena: "Well?" "…I made it."',g:[['must','Must-win: main event']],w:8297},
+{k:'13',f:'13-epilogue-home.md',t:'Epilogue · Home',p:'Saltcedar',d:'June, Year 4',s:'The billboard gets repainted. A kid copies Boone\'s stance and gets it wrong. "Let me show you why."',g:[['','Four endings']],w:3876}
+];
+const castA=[
+['Lonnie "Cricket" Pruitt','Best friend · water-truck driver','Books Boone\'s first fights and says the words that start everything. Owes the oil boss $38,000, and once bet against Boone.'],
+['Amos "Deacon" Kittrell','The coach · 61','A former heavyweight who runs a gym in a tin church. Preaches loyalty. The night his last prodigy needed him, he was at his dying wife\'s bedside, and he never said why.'],
+['Ruben Escalante','Father · 52','A paraplegic former derrickhand who signed away his legs for $40,000. "Make them pay you for your head."'],
+['Marisol "Mari" Escalante','Sister · 17','Films the fights, then runs the business. She is the one who reads page thirty-one.'],
+['Josie Calderón','Paramedic, later his cutwoman','Warns him about brain damage, then learns to close his cuts. "I don\'t date fighters. I triage them."']
+];
+const castB=[
+['Hollis Strother','Oil boss · 64','Owns the well-service company, the Sale Barn fights and the county\'s betting book. "I don\'t own men, son. I own paper."'],
+['Julian Rook','Agent, Covenant Athlete Management','Really does get fighters paid. Also holds a silent stake in Strother\'s offshore book.'],
+['Colt Rainwater','The rival · 29 to 32','Saltcedar\'s famous son, Deacon\'s old prodigy, ranked in Ironspire. He hides a torn retina behind forged medicals.'],
+['Margo Pell','Ironspire\'s matchmaker','The most powerful person no fan knows. "I don\'t like you. I like what you do to a building."']
+];
+const masters=[
+['Tierra Quemada, Jalisco, Mexico','Doña Cuca Escalante','The body attack: liver hook off the jab, the body jab, cutting off the cage. She is Ruben\'s aunt and hasn\'t spoken to him in thirty years.','The body is an alcancía. First you fill it. Then you break it.'],
+['Vila Jaraqui, Rio Negro, Brazil','Mestra Socorro Pinheiro','Survival on the ground: frames, escapes, the kimura trap, the back take and choke, and learning to tap.','Strength runs out. Leverage doesn\'t.'],
+['Ban Na Phrao Daeng, Isaan, Thailand','Kru Yen','Teep, shin checks, the round kick, clinch, knees and elbows, and the wai kru as respect.','A man who must answer every kick belongs to whoever kicks him.'],
+['Zalbari, Dagestan, Russia','Rabadan Gasanovich','Chain wrestling: the two-on-one handcuff, single-to-double, mat returns, and a combat-sambo kneebar.','Your name goes on last.'],
+['Kër Gaal, Dakar, Senegal · Handshake path','Grand Ibou','Senegalese wrestling: slap to clinch, the body-lock lift and dump, leg-hook trips.','A stable is a family that eats from one bowl.'],
+['Mesa Rota Lab, New Mexico · Pen path','Dr. Evelyn Strand','Measured technique: every punch on a force plate, Colt\'s level change decoded from data.','Mastery isn\'t mysterious. It\'s ten thousand correct repetitions.'],
+['Kubagusuku, Okinawa, Japan','Sensei Kōsei Yonaha','Distance, stillness, the front kick, and the counter off a slip.','Karate means empty hand. Empty hands owe nobody.']
+];
+const sys=[
+['Heat and Reset','Insults about his family, cheap shots and being pinned build Heat: more power, worse technique. Each master teaches a breathing Reset.'],
+['The Read','Six years of rig work turned into an eye for tells. It shows only tells an opponent really has, and grows with tape study.'],
+['Raw, Taught, Owned','A move he copied works when he is fresh. A move a master taught holds up when he is tired. A move he has landed in a real fight is his.'],
+['Lessons, not grind','One technique per lesson, one to three minutes, taught by a person, often through real work like hauling brick or carrying water.'],
+['Between Bells','The 60-second corner between rounds: pick one instruction while the cutwoman works.'],
+['Mentor Echoes','Once a lesson is learned, that teacher\'s voice can surface in later fights. In the finale they build into a chorus.'],
+['The Ledger and the Split','His father\'s old overtime notebook is the pause menu. After each purse, split it between home, camp and debts.'],
+['The Mercy Window','When an opponent is out on his feet and the referee is slow, there is no prompt. Keep punching, or step off.'],
+['Mission failed','Lose a must-win fight and the teacher whose lesson you ignored names the mistake. After two losses you get a tape hint; after three, an optional assist.']
+];
+const files=[
+['Story bible','docs/story/00-story-bible.md'],['Script format guide','docs/story/SCRIPT-FORMAT.md'],
+...road.map(r=>[r.t+' (script)','docs/story/script/'+r.f]),
+['Research 1: training hubs in the Americas','docs/research/01-training-hubs-americas.md'],
+['Research 2: Europe and Eurasia','docs/research/02-training-hubs-europe-eurasia.md'],
+['Research 3: Asia, Pacific, Middle East and Africa','docs/research/03-training-hubs-asia-pacific-mideast-africa.md'],
+['Research 4: the MMA career path and fight business','docs/research/04-mma-career-path-and-fight-business.md'],
+['Research 5: IP and legal guardrails','docs/research/05-ip-and-legal-guardrails.md'],
+['Research 6: comparable games and production','docs/research/06-comparable-games-and-production.md'],
+['Alternate pitch A: Roots and Blood','docs/story/alt-pitches/pitch-A-roots-and-blood.md'],
+['Alternate pitch B: Loyalty and the Price','docs/story/alt-pitches/pitch-B-loyalty-and-price.md'],
+['Alternate pitch C: The Student\'s Road','docs/story/alt-pitches/pitch-C-students-road.md']
+];
+const $=id=>document.getElementById(id);
+$('roadList').innerHTML=road.map(r=>'<li><div class="when">'+esc(r.d)+'</div><div><h3>'+esc(r.t)+'</h3><div class="where">'+esc(r.p)+'</div><p>'+esc(r.s)+'</p>'+(r.w?'<div class="words">'+r.w.toLocaleString('en-US')+' words · <a href="'+REPO+'docs/story/script/'+r.f+'">read the script</a></div>':'')+'</div><div class="tags">'+r.g.map(([c,l])=>'<span class="tag '+c+'">'+esc(l)+'</span>').join('')+'</div></li>').join('');
+const person=([n,r,p])=>'<li><div class="n">'+esc(n)+'</div><div class="r">'+esc(r)+'</div><p>'+esc(p)+'</p></li>';
+$('castA').innerHTML=castA.map(person).join('');
+$('castB').innerHTML=castB.map(person).join('');
+$('masterList').innerHTML=masters.map(([h,n,t,q])=>'<li><div class="hub">'+esc(h)+'</div><h3>'+esc(n)+'</h3><p>'+esc(t)+'</p><q>'+esc(q)+'</q></li>').join('');
+$('sysList').innerHTML=sys.map(([b,t])=>'<li><b>'+esc(b)+'</b>'+esc(t)+'</li>').join('');
+$('fileList').innerHTML=files.map(([l,p])=>'<li><a href="'+REPO+p+'">'+esc(l)+'</a></li>').join('');
+const total=road.reduce((a,r)=>a+r.w,0);
+if(total)$('totalWords').textContent=Math.round(total/1000)+'k words';
+}
+</script>
+</body>
+</html>

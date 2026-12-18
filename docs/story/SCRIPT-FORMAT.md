@@ -20,13 +20,13 @@ Every chapter file opens with a summary table:
 | Attribute focus | e.g. Cardio, Takedown defense |
 | Path | `ALL`, `PATH:HANDSHAKE` or `PATH:PEN` (see section 6) |
 
-Then a 3–6 sentence **chapter summary**, then the scenes in order.
+Then a 3–6 sentence **chapter summary**, then the scenes in order. The last scene is followed by an end line (`**END OF CHAPTER 3**`, or `**END OF PROLOGUE**` / `**END OF EPILOGUE**`), a `---` rule and `## Production notes`.
 
 ---
 
 ## 2. Cinematic scenes
 
-Number scenes `chapter.scene` and give each a heading:
+Number scenes `chapter.scene` and give each a heading (Chapter 9's two versions use `9H.scene` and `9P.scene`, so their IDs never collide):
 
 ```
 ### 3.2 · INT. DUSTY GYM — NIGHT · cinematic
@@ -42,7 +42,7 @@ You're late. Late's a habit. Habits lose fights.
 ```
 
 - Keep cinematics tight: most run 1–3 minutes (roughly 150–450 words). A few big scenes per act can run longer.
-- Use `**V.O.**` for voice-over and `**O.S.**` for off-screen speech.
+- Voice-over and off-screen speech go in an italic parenthetical after the bold name: `**MARI** *(V.O.)*`, `**RUBEN** *(O.S.)*`.
 - Mark the player taking control with `→ GAMEPLAY` and the return to a cutscene with `→ CINEMATIC`.
 
 ---
@@ -59,6 +59,8 @@ You're late. Late's a habit. Habits lose fights.
 - **Ambient lines:** a few lines characters say during play
 - **Reward:** technique / attribute points / money / unlocks
 ```
+
+**Ambient lines** go one to a bullet under the field, with the speaker in bold caps, as in a scene: `  - **LONNIE** *(at the slots)*: "I'm not playing. I'm looking."`. Put a path or condition in the parenthetical (`*(Pen)*`, `*(if home)*`). A quick exchange stays on one bullet, joined with ` / `. A mission with no ambient lines says `none.` and names the sound instead.
 
 **Training lessons are never a grind.** One lesson teaches one precise technique in 1–3 minutes of play: the master shows it (cinematic), the player drills it (short, forgiving interactive drill), then the technique is *mastered by landing it in real fights or sparring*. Attribute growth comes from camp choices, sparring and fights, not from repeating mini-games.
 
@@ -107,9 +109,13 @@ Mark content that only happens on one path with a tag at the start of the block:
 - `PATH:HANDSHAKE` / `PATH:PEN` — the two main paths after the choice at the end of Chapter 5 (stay with Deacon, or sign with Covenant)
 - `IF:<flag>` — a smaller condition, e.g. `IF:TRYOUT_WON`, `IF:TRYOUT_LOST`, `IF:DIVE_TAKEN`. Use only flags from the bible's flag list (§8.5).
 
-When a scene has variants, write each variant under the same scene number with its tag.
+**How far a tag reaches.** A tag covers everything after it (the rest of its paragraph and every line below) until the next tag or the next heading (`##`, `###` or `####`). A `→ GAMEPLAY` or `→ CINEMATIC` hand-off does not end it. When a tagged beat ends and the scene goes on for everyone, close it with `ALL`, on its own line or in bold at the start of the next paragraph. An inline variant in parentheses, *(`IF:X`: ...)*, covers only what is inside the parentheses.
 
-Records change when the player loses a lose-able fight, so dialogue and commentary use the tokens `{PRO_RECORD}` and `{AM_RECORD}` instead of hard-coded records. Only chapter headers show the canonical numbers.
+When a scene has variants, write each variant under the same scene number with its tag. A variant that swaps out only the text just above it says so after its tag: `IF:PORT_LOST` · replaces the line above (or *the version above*, *the call above*).
+
+A line that changes only with the result of a fight earlier in the same chapter needs no flag: mark it in italics, *After a win:* / *After a loss:* (or *After a KO/TKO:* and so on). Use a flag only when a later chapter reads the result.
+
+Records change when the player loses a lose-able fight, so dialogue and commentary use the tokens `{PRO_RECORD}` and `{AM_RECORD}` instead of hard-coded records. Only chapter headers show the canonical numbers. Boxing, Muay Thai and traditional-wrestling records have no token: they appear only in chapter headers, and announcers introduce those bouts without a record (a debut is simply a debut).
 
 ---
 
@@ -132,7 +138,7 @@ Again. Your legs are asleep.
 
 - **No real promotions, brands, logos, gyms, fighters, coaches, commentators or venues.** Use only names from the story bible's name list. If you need a new name, invent one and flag it with `(NEW NAME — check)`.
 - Never use trademarked fight terms of real promotions (see `docs/research/05-ip-and-legal-guardrails.md` and the bible's banned list, §11.3). Say "the cage"; Ironspire's twelve-sided cage is "the Twelve". Never describe an eight-sided cage.
-- Real countries, states and regions may be named. Towns, gyms, venues and businesses use the bible's invented names.
+- Real countries, states, regions and cities may be named (place names need no permission). The hero's hub towns, and every gym, venue, promotion and business, use the bible's invented names. Las Vegas is always Neon Basin, and no real casino, arena, hotel or bar is ever named.
 - Portray every culture with respect and specificity. No stereotypes, no mockery of faith or customs.
 
 ---
