@@ -39,18 +39,45 @@ int record(const Args& a) {
   bool pics = !a.stills.empty(); if (!gfx::init(quality(a.quality)) || !ui::init()) return 1; bool sound = aud::init(plat::assetRoot()); if (!sound) printf("no sound tables: recording without sound\n");
   Game g; g.seed = a.seed; g.botCorner = true; if (!g.create(a.crowd)) return 1; if (!jump(g, a.from)) return 1; Bot bot(a.bot.c_str(), a.seed); bot.skipScenes = a.skip; Target pic; pic.create(W, H, {GL_RGBA8}); std::vector<u8> px(size_t(W) * size_t(H) * 4); std::vector<float> snd(1600); Wav wav; std::string wp = a.capture + ".wav"; FILE* ff = nullptr;
   if (!pics) { if (!wav.open(wp.c_str())) return 1; char cmd[1024]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p '%s.tmp.mp4'", W, H, a.fps, a.capture.c_str()); ff = popen(cmd, "w"); if (!ff) return 1; }
-  float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0; Mode last = g.mode; int lastState = -1;
+  float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0, mostDraws = 0, mostTris = 0; Mode last = g.mode; int lastState = -1;
   for (int fr = 0; fr <= total && !g.quit; fr++) {
     PadState p = bot.play(g, 1 / 60.0f); g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
     if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } for (int e = 0; e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f apart %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power, length(flat(g.fight.f[1].pos - g.fight.f[0].pos))); } }
     bool draw = pics ? false : fr % every == 0; int shot = -1; if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
-    double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++;
+    double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++; mostDraws = std::max(mostDraws, gfx::timing().draws); mostTris = std::max(mostTris, gfx::timing().tris);
     if (shot >= 0) { for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%06.2f.png", a.stills.c_str(), fr / 60.0f); savePng(n, W, H, px.data(), true); } else if (ff) fwrite(px.data(), 1, px.size(), ff); if (drawn % 150 == 0) { printf("%5.1f s of %5.1f, %.0f ms a picture\n", fr / 60.0f, end, drawS / drawn * 1000); fflush(stdout); }
   }
   glCheck("record"); if (ff) { pclose(ff); wav.close(); char cmd[2048]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -i '%s.tmp.mp4' -i '%s' -c:v copy -c:a aac -b:a 160k -shortest -movflags +faststart '%s' && rm -f '%s.tmp.mp4' '%s'", a.capture.c_str(), wp.c_str(), a.capture.c_str(), a.capture.c_str(), wp.c_str()); if (system(cmd) != 0) { printf("putting sound and picture together failed\n"); return 1; } }
-  printf("done: %d pictures, %.0f ms each, %.0f s in all\n", drawn, drawn ? drawS / drawn * 1000 : 0, plat::seconds() - t0); aud::shutdown(); return 0;
+  printf("done: %d pictures, %.0f ms each, %.0f s in all; busiest picture: %d draws, %.2f million triangles\n", drawn, drawn ? drawS / drawn * 1000 : 0, plat::seconds() - t0, mostDraws, mostTris * 1e-6); aud::shutdown(); return 0;
 }
 #endif
+
+// The game as people play it.
+struct Live {
+  Args a; Game g; PadState pad; int q = 1; double last = 0; float slow = 0, warm = 4;
+  bool start() {
+    double t0 = plat::seconds(); PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return false;
+    q = a.quality; if (!gfx::init(quality(q)) || !ui::init()) { plat::fatal("The graphics did not start. See headlights.log."); return false; }
+    bool sound = aud::init(plat::assetRoot()); if (!sound) logf("no sound tables, playing silent");
+    g.seed = a.seed == 3 ? int(plat::seconds() * 1000) % 9973 + 1 : a.seed;
+#if defined(DF_PS5) || defined(__EMSCRIPTEN__)
+    g.canQuit = false;
+#endif
+    if (!g.create(a.crowd)) { plat::fatal("Some of the game's files are missing. See headlights.log."); return false; }
+    if (!jump(g, a.from)) return false;
+    if (sound) plat::startAudio(aud::mix, nullptr);
+    last = plat::seconds(); logf("loading finished in %.1f s", last - t0); return true;
+  }
+  bool frame() {                                               // false when it is time to go home
+    if (g.quit || !plat::pump(pad)) return false;
+    double now = plat::seconds(); float dt = clampf(float(now - last), 1 / 240.0f, 1 / 20.0f); last = now; g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
+    // Too slow for this machine? Take one step down and stay there.
+    if (warm > 0) { warm -= dt; return true; }
+    slow += (dt - slow) * 0.02f; if (slow > 1 / 52.0f && q > -1) { q--; logf("%.1f ms a frame: quality down to %d", slow * 1000, q); gfx::setQuality(quality(q)); warm = 3; slow = 0; }
+    return true;
+  }
+  void stop() { logf("bye"); plat::stopAudio(); aud::shutdown(); plat::shutdown(); }
+};
 }
 
 int gameMain(int argc, char** argv) {
@@ -58,20 +85,14 @@ int gameMain(int argc, char** argv) {
 #if defined(__linux__) && !defined(DF_PS5) && !defined(__EMSCRIPTEN__)
   if (!a.capture.empty() || !a.stills.empty()) return record(a);
 #endif
-  double t0 = plat::seconds(); PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return 1;
-  int q = a.quality; if (!gfx::init(quality(q)) || !ui::init()) { plat::fatal("The graphics did not start. See headlights.log."); return 1; }
-  bool sound = aud::init(plat::assetRoot()); if (!sound) logf("no sound tables, playing silent"); Game g; g.seed = a.seed == 3 ? int(plat::seconds() * 1000) % 9973 + 1 : a.seed; 
-#if defined(DF_PS5) || defined(__EMSCRIPTEN__)
-  g.canQuit = false;
+  static Live live; live.a = a; if (!live.start()) return 1;
+#if defined(__EMSCRIPTEN__)
+  emscripten_set_main_loop([] { if (!live.frame()) { emscripten_cancel_main_loop(); live.stop(); } }, 0, false);      // the browser calls us once per picture
+#else
+  while (live.frame()) {}
+  live.stop();
 #endif
-  if (!g.create(a.crowd)) { plat::fatal("Some of the game's files are missing. See headlights.log."); return 1; } if (!jump(g, a.from)) return 1; if (sound) plat::startAudio(aud::mix, nullptr);
-  PadState pad; double last = plat::seconds(); float slow = 0, warm = 4; logf("loading finished in %.1f s", plat::seconds() - t0);
-  while (!g.quit && plat::pump(pad)) {
-    double now = plat::seconds(); float dt = float(now - last); last = now; dt = clampf(dt, 1 / 240.0f, 1 / 20.0f); g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
-    // Too slow for this machine? Take one step down and stay there.
-    if (warm > 0) warm -= dt; else { slow += (dt - slow) * 0.02f; if (slow > 1 / 52.0f && q > -1) { q--; logf("%.1f ms a frame: quality down to %d", slow * 1000, q); gfx::setQuality(quality(q)); warm = 3; slow = 0; } }
-  }
-  logf("bye"); plat::stopAudio(); aud::shutdown(); plat::shutdown(); return 0;
+  return 0;
 }
 
 #if !defined(DF_PS5)

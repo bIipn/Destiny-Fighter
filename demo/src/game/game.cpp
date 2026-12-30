@@ -102,9 +102,9 @@ void Game::event(const Event& e) {
 void Game::coach(float dt) {
   if (fight.phase != PH_FIGHT || fight.read > 0.4f) return;
   if (fight.promptAge > 45) { if (fight.prompt == PR_CIRCLE) voice_.group("coach_circle", 6, 4); if (fight.prompt == PR_JAB) voice_.group("coach_jab", 6, 4); if (fight.prompt == PR_GUARD) voice_.group("coach_guard", 8, 5); if (fight.prompt == PR_SHOOT) voice_.group("coach_shoot", 5, 5); if (fight.prompt == PR_LET_GO) voice_.group("coach_letgo", 2, 7); }
-  idleT_ -= dt; if (idleT_ <= 0) { idleT_ = rng_.range(4.5f, 9.0f); float r = rng_.f(); shout(); (void)r; }
-  // the lot is full of people who are not looking at a camera
-  noiseT_ -= dt; if (noiseT_ <= 0) { noiseT_ = rng_.range(1.1f, 3.4f); const char* any[] = {"whistle", "clap", "can_open", "bottle", "laugh_one", "shout_rig", "shout_frac", "shout_rig"}; int k = rng_.i(8); aud::play(any[k], crowd_.voiceAt(k == 5 || k == 7 ? 1 : k == 6 ? -1 : 0), k < 5 ? 0.6f : 0.35f + 0.5f * energy_, rng_.range(0.94f, 1.06f)); }
+  idleT_ -= dt; if (idleT_ <= 0) { idleT_ = rng_.range(4.5f, 9.0f); shout(); }
+  // whistles, claps and laughs come with the crowd bed; beer cans are ours
+  noiseT_ -= dt; if (noiseT_ <= 0) { noiseT_ = rng_.range(5, 13); aud::play("can_open", crowd_.voiceAt(0), 0.6f, rng_.range(0.94f, 1.06f)); }
 }
 
 // Somebody in the crowd has something to say about what is happening right now.

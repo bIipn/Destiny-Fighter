@@ -12,6 +12,7 @@ float smithV(float nl, float nv, float a) { float k = a * 0.5; return 0.25 / ((n
 vec3 sky(vec3 d) {
   float up = d.y; vec3 c = mix(vec3(0.0070, 0.0078, 0.0115), vec3(0.0016, 0.0020, 0.0042), smoothstep(-0.02, 0.5, up)); c += vec3(0.020, 0.012, 0.006) * exp(-max(up, 0.0) * 14.0);                    // towns and rigs over the horizon
   float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0); c += uFlareCol * (0.030 * pow(fl, 90.0) + 0.010 * pow(fl, 14.0)) * exp(-max(up, 0.0) * 5.0);
+  float az = atan(d.x, d.z), veil = fbm(vec2(az * 2.6 + uTime * 0.004, up * 7.0 - uTime * 0.002)); c += (uBounce * 0.075 + uFlareCol * 0.0060 * (0.35 + 0.65 * fl)) * exp(-max(up, 0.0) * 3.4) * (0.25 + 1.5 * veil * veil);   // dust over the lot, lit from below by the ring and from the side by the flare
   if (up > 0.02 && uStars > 0.0) { vec2 g = vec2(atan(d.x, d.z), asin(up)) * 95.0; g.x *= cos(asin(up)); vec2 id = floor(g); float h = hash12(id); if (h > 0.90) { vec2 f = fract(g) - 0.5 - (vec2(hash12(id + 7.0), hash12(id + 13.0)) - 0.5) * 0.7; float m = pow((h - 0.90) * 10.0, 5.0); c += vec3(0.9, 0.95, 1.1) * exp(-dot(f, f) * 260.0) * (0.03 + 0.55 * m) * smoothstep(0.02, 0.25, up) * uStars * (0.85 + 0.15 * sin(uTime * (2.0 + h * 5.0) + h * 90.0)); } }
   return c;
 }
