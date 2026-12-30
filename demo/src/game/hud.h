@@ -21,7 +21,7 @@ class Hud {
   void title(float t, float alpha);
   void place(const char* a, const char* b, float t);              // where and when, over the first shot
   void skipHint(float alpha);
-  void pause(const Menu& m, bool subs, bool rumble, float alpha);
+  void pause(const Menu& m, const char* speed, float alpha);
   void corner(const Menu& m, float alpha, float left);
   void failed(const Menu& m, const char* why, const char* tip, float t);
   void ending(const fight::Fight& f, int losses, const Menu& m, float t);

@@ -10,6 +10,7 @@ struct DiagnosticsHost {                           // what only the platform kno
   bool (*line)(int i, char* out, size_t room) = nullptr;       // facts for the list at the top; false when there are no more
   bool (*step)(int i, char* out, size_t room) = nullptr;       // the start-up checklist, for the lower half
   bool (*copyLog)(char* where, size_t room) = nullptr;         // copies the log somewhere the person can take it from
+  const char* lastLog = "";                        // the end of the log of the start before this one
   void (*tick)() = nullptr;                        // called every picture
   bool mayPlay = true;                             // is there a game to go on to?
   const char* const* choices = nullptr; int* choice = nullptr;  // picture quality for the game: names with a null at the end, and which one is chosen

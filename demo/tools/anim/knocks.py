@@ -70,7 +70,8 @@ def truck_ko_front():
 # ---------------------------------------------------------------- still standing
 def shaken(who, e, blows, hips, soft=0.5, neck=0.25, arms=0.4, back=0.45, stance=None, goal=None, gloves=False):
     """He keeps his feet: his hips follow a guide, and everything above them is weight and whatever muscle he has left.
-    hips: keys for x, y, z, nod, turn, tilt. soft, neck, arms: how much strength the back, the neck and the arms keep.
+    hips: keys for x, y, z, nod, turn, tilt. soft, neck, arms: how much strength the back, the neck and the arms keep (arms can
+    also be keys over time).
     back: the part of the clip by which it has all returned. goal: what he is trying to do meanwhile."""
     stance = stance or HOME[who]
     guide = stance(e)
@@ -78,17 +79,22 @@ def shaken(who, e, blows, hips, soft=0.5, neck=0.25, arms=0.4, back=0.45, stance
         "Pelvis", **{k: v for k, v in hips.items() if k not in "xyz"}
     )
     dip = lambda k, back=back: [(0, 1), (0.02, k), (e * back * 0.6, k), (e * back, 1), (e, 1.15)]
-    muscle = {"trunk": dip(soft), "neck": dip(neck), "arms": dip(arms, min(back * 1.2, 0.9)), "wrists": dip(0.5)}
+    muscle = {"trunk": dip(soft), "neck": dip(neck), "arms": arms, "wrists": dip(0.5)}
+    if not isinstance(arms, list):
+        muscle["arms"] = dip(arms, min(back * 1.2, 0.9))
     return Body(stance(), WEIGHT[who], legs=False, gloves=gloves).run(e, muscle, blows, goal, guide)
 
 
-def punch(side, push, chest):
+def punch(side, push, chest, big=False):
     """A blow to the jaw and what goes on into his chest.
-    side: +1 from his left (it sends his head to his right), -1 from his right, 0 straight on."""
-    back = 0.65 if side else 1.0
+    side: +1 from his left (it sends his head to his right), -1 from his right, 0 straight on.
+    big: on the point of the chin, with a man's weight behind it. It cracks the head round and drives him further back."""
+    across, back = (0.60, 0.85) if big else (0.75, 0.65 if side else 1.0)
+    aside, through = (0.45, 1.1) if big else (0.6, 1.0)
+    at = (0.04, 0.08, 0.015 * side) if big else JAW[side]
     return [
-        ("head", 0.0, 0.025, (-side * push * 0.75, push * 0.1, -push * back), JAW[side]),
-        ("chest", 0.005, 0.05, (-side * chest * 0.6, 0, -chest), (0.11, 0.05, side * 0.10)),
+        ("head", 0.0, 0.025, (-side * push * across, push * 0.1, -push * back), at),
+        ("chest", 0.005, 0.05, (-side * chest * aside, 0, -chest * through), (0.11, 0.05, side * 0.10)),
     ]
 
 
@@ -111,12 +117,12 @@ def light(who, side):
 
 def heavy(who, side):
     """The head goes, the back follows it, and then he's hurt: chin down, shoulders up, finding his hands."""
-    e, give = 1.05, 0.18 if who == "boone" else 0.15
+    e, give = 1.05, 0.23 if who == "boone" else 0.16
     way = lambda v: [(0, 0), (0.03, v * 0.02), (0.24, v), (0.56, v * 0.85), (e, 0)]
-    push, chest, soft = (27, 26, 0.36) if who == "boone" else (38, 28, 0.50)
+    push, chest, soft = (30, 46, 0.26) if who == "boone" else (38, 36, 0.44)
     hips = {
-        "x": way(-side * give * 0.55),
-        "z": way(-give),
+        "x": way(-side * give * 0.42),
+        "z": way(-give * 1.12),
         "y": way(-give * 0.45),
         "turn": way(-side * 12),
         "tilt": way(side * 5),
@@ -126,21 +132,29 @@ def heavy(who, side):
     hurt.torso(nod=15 * w, turn=-side * 7 * w, tilt=side * 4 * w).bend("Head", nod=10 * w)
     for s, x in (("L", 1), ("R", -1)):
         hurt.bend(f"{s} Clavicle", tilt=-9 * x * w)
-    return shaken(who, e, punch(side, push, chest), hips, soft=soft, neck=0.14, arms=0.10, back=0.60, goal=hurt)
+    return shaken(who, e, punch(side, push, chest, big=True), hips, soft=soft, neck=0.14, arms=0.06, back=0.60, goal=hurt)
 
 
 def stagger(who):
-    """His legs stop taking orders. The arms go looking for something to hold."""
-    e, k = 1.40, HEFT[who]
-    soft = 0.32 if who == "boone" else 0.45
+    """His legs stop taking orders and his guard falls. For a moment he is out on his feet, his arms feeling for something to
+    hold."""
+    e = 1.40
+    push, chest, soft = (30, 44, 0.26) if who == "boone" else (42, 54, 0.36)
+    wide, low, ahead, nod = (0.40, 0.30, 0.32, 16) if who == "boone" else (0.56, 0.40, 0.30, 18)  # where his hands go
     hips = {
         "x": [(0, 0), (0.18, -0.05), (0.45, 0.08), (0.78, -0.05), (e, 0)],
-        "z": [(0, 0), (0.05, -0.02), (0.36, -0.24), (0.72, -0.26), (1.10, -0.09), (e, 0)],
-        "y": [(0, 0), (0.12, -0.02), (0.30, -0.13), (0.50, -0.05), (0.68, -0.11), (0.95, -0.04), (e, 0)],
+        "z": [(0, 0), (0.05, -0.02), (0.36, -0.25), (0.72, -0.27), (1.10, -0.09), (e, 0)],
+        "y": [(0, 0), (0.12, -0.02), (0.30, -0.165), (0.50, -0.08), (0.68, -0.14), (0.95, -0.05), (e, 0)],
         "tilt": [(0, 0), (0.22, 8), (0.50, -9), (0.80, 5), (e, 0)],
         "turn": [(0, 0), (0.25, -14), (0.60, 10), (e, 0)],
     }
-    return shaken(who, e, punch(1, 28 * k, 28 * k), hips, soft=soft, neck=0.12, arms=0.05, back=0.62)
+    lost = HOME[who](e)
+    w = lost.c([(0, 0), (0.25, 0.3), (0.50, 1), (0.90, 0.9), (1.25, 0)])
+    lost.torso(nod=nod * w).bend("Head", nod=8 * w)
+    for s, x in (("L", 1), ("R", -1)):
+        lost.reach(s, lost.pos("Spine2") + (wide * x, -low, ahead), w=w, elbow=(x, -0.6, -0.4))
+    arms = [(0, 1), (0.02, 0.04), (0.22, 0.05), (0.42, 0.25), (0.85, 0.32), (1.10, 1), (e, 1.15)]
+    return shaken(who, e, punch(1, push, chest, big=True), hips, soft=soft, neck=0.12, arms=arms, back=0.70, goal=lost)
 
 
 def to_body(who):

@@ -88,9 +88,9 @@ def gravel(size, side, classes, seed, fines, name, cavity=(0.50, 0.93)):
     sky = shade(surface, unit)
     hollow = 0.40 + 0.60 * step(*cavity, sky)
     color = color * (0.66 + 0.34 * hollow)[..., None]
-    save_color(name, color, 86)
-    save_normal(name, normals(surface, unit, 1.0, 2.2), 90)
-    save_orm(name, hollow, clamp(0.96 - 0.16 * above * (1 - powder)), clamp(surface / 24 + 0.35), 84)
+    save_color(name, color, 83)
+    save_normal(name, normals(surface, unit, 1.0, 2.2), 84)
+    save_orm(name, hollow, clamp(0.96 - 0.16 * above * (1 - powder)), clamp(surface / 24 + 0.35), 80)
 
 
 def caliche():
@@ -180,7 +180,7 @@ def tracks():
     both = (h, 2 * w)
     floor = blur(np.concatenate([tyre, boots], 1), 1.3)
     floor += (noise(both, (40, 40), 73, 3) - 0.5) * 1.5 + grain(both, 0.8, 74) * 0.10 + specks(both, 0.02, 0.9, 75) * 0.6
-    color = pressed("tracks", floor, unit, [(40, 6, 12, 0.70, 0.95), (2200, 1.8, 5, 0.3, 0.85)], 72, 90, 0.6)
+    color = pressed("tracks", floor, unit, [(40, 6, 12, 0.70, 0.95), (2200, 1.8, 5, 0.3, 0.85)], 72, 84, 0.6)
     save_color("tracks", color, alpha=np.concatenate([tyre_there, sheet(1)], 1), colours=256)
 
 
@@ -222,10 +222,9 @@ def worn():
         r = np.hypot(xx - cx, yy - n / 2) / (n / 2) * (1 + 0.10 * np.sin(2 * b + half * 1.7) + 0.07 * np.sin(3 * b + 1 + half))
         there = np.where((xx >= half * n) & (xx < (half + 1) * n), 0.66 - r, there)
     there += 0.62 * (noise(size, (5, 10), 108, 4, 0.7) - 0.5) + 0.40 * (noise(size, (24, 48), 109, 3, 0.7) - 0.5) + 0.25 * (noise(size, (90, 180), 110, 2) - 0.5)
-    color = pressed("worn", floor, unit, [(90, 9, 24, 0.70, 0.95), (2800, 4, 9, 0.50, 0.93), (8000, 1.8, 4, 0.30, 0.85)], 102, 88, 0.4)
+    color = pressed("worn", floor, unit, [(90, 9, 24, 0.70, 0.95), (2800, 4, 9, 0.50, 0.93), (8000, 1.8, 4, 0.30, 0.85)], 102, 82, 0.4)
     color = color * (1.10 + 0.07 * fresh + 0.10 * (noise(size, (4, 8), 111, 3) - 0.5))[..., None]
-    smaller = lambda q: q.reshape(n // 2, 2, n, 2, -1).mean((1, 3))
-    save_color("worn", smaller(color), alpha=smaller(clamp(0.4 + 6 * there))[..., 0], colours=256)
+    save_color("worn", halved(color), alpha=halved(clamp(0.4 + 6 * there)), colours=256)
 
 
 def dirt():

@@ -44,6 +44,11 @@ struct Flat {
     return x;
   }
   float textf(float x, float y, vec4 c, const char* fmt, ...) __attribute__((format(printf, 5, 6))) { char s[300]; va_list a; va_start(a, fmt); vsnprintf(s, sizeof s, fmt, a); va_end(a); return text(x, y, s, c); }
+  void log(float x, float y, float bottom, const char* s) {                 // the last lines that fit, long ones cut
+    const char* end = s + strlen(s); while (end > s && end[-1] == '\n') end--;
+    const char* p = end; for (int room = int((bottom - y) / 26); p > s && room; p--) if (p[-1] == '\n' && !--room) break;
+    for (char row[145]; p < end; y += 26) { const char* e = p; while (e < end && *e != '\n') e++; snprintf(row, sizeof row, "%.*s", int(e - p), p); text(x, y, row, strstr(row, "FAILED") || strstr(row, "FATAL") || strstr(row, "CRASH") ? kRed : kGrey); p = e + 1; }
+  }
   void draw() {
     if (v.empty()) return;
     glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); shader.use(); shader.tex("uAtlas", 0, atlas);
@@ -131,7 +136,7 @@ void drawPad(Flat& f, const PadState& p, float x, float y) {
 void runDiagnostics(const DiagnosticsHost& host) {
   Flat flat; Person person; Tones tones; bool text = flat.start(), body = person.start(); if (!text) logf("test page: the text shader failed"); if (!body) logf("test page: no person to draw");
   plat::startAudio(Tones::mix, &tones); plat::lightbar(0.9f, 0.55f, 0.2f);
-  const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION)); const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER)); PadState pad; u32 before = ~0u; char said[160] = "";
+  const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION)); const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER)); PadState pad; u32 before = ~0u; char said[160] = ""; const bool haveLast = host.lastLog && *host.lastLog; bool reading = false;
   constexpr int KEEP = 180; float gap[KEEP] = {}, work[KEEP] = {}; int n = 0; double t0 = plat::seconds(), last = t0; float shown[4] = {}; int chime = 0;
   for (int frame = 0; !host.frames || frame < host.frames; frame++) {
     if (!plat::pump(pad)) break;
@@ -141,21 +146,25 @@ void runDiagnostics(const DiagnosticsHost& host) {
     if (pressed & BTN_CIRCLE) tones.ask[1] = 48000;
     if ((pressed & BTN_TRIANGLE) && host.copyLog) { char where[100] = ""; bool ok = host.copyLog(where, sizeof where); snprintf(said, sizeof said, ok ? "The log is now at %s" : "The log was not copied: %s", where); }
     if (host.choices && host.choice) { if ((pressed & BTN_RIGHT) && host.choices[*host.choice + 1]) ++*host.choice; if ((pressed & BTN_LEFT) && *host.choice > 0) --*host.choice; }
+    if ((pressed & BTN_OPTIONS) && haveLast) reading = !reading;
     if ((pressed & BTN_CROSS) && frame > 10) break;
     if (pad.l2 > 0.05f || pad.r2 > 0.05f) plat::rumble(pad.l2, pad.r2, 120);
 
     int w = 0, h = 0; plat::drawableSize(w, h); glBindFramebuffer(GL_FRAMEBUFFER, host.target); glViewport(0, 0, w, h); glDisable(GL_SCISSOR_TEST); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE);
-    glClearColor(0.012f, 0.012f, 0.016f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); person.draw(time, w, h);
+    glClearColor(0.012f, 0.012f, 0.016f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); if (!reading) person.draw(time, w, h);
 
     float x = 96, y = 60; flat.text(x, y, "HEADLIGHTS  test page", kWhite, true); y += 40; flat.text(x, y, host.why, kAmber); y += 40; char line[200];
-    for (int i = 0; host.line && host.line(i, line, sizeof line); i++, y += 27) flat.text(x, y, line, strstr(line, "!!") ? kAmber : kGrey);
-    y += 10; flat.textf(x, y, kGrey, "OpenGL        %.70s", version ? version : "?"); y += 27; flat.textf(x, y, kGrey, "graphics      %.70s", renderer ? renderer : "?"); y += 27; flat.textf(x, y, person.bad ? kRed : kGrey, "person        %s", person.note.c_str()); y += 27;
-    flat.textf(x, y, shown[0] > 17.5f || shown[0] <= 0 ? kAmber : kGrey, "picture       %.1f a second, %.2f ms each, slowest %.1f ms; our own work %.2f ms", shown[0] > 0 ? double(1000 / shown[0]) : 0.0, double(shown[0]), double(shown[1]), double(shown[2])); y += 34;
-    for (int i = 0; i < KEEP; i++) { float g = minf(gap[(n + i) % KEEP] * 1.6f, 64); flat.box(x + float(i) * 4, y + 64 - g, 3, g, gap[(n + i) % KEEP] > 18 ? kAmber : kDim); } flat.box(x, y + 64 - 16.67f * 1.6f, KEEP * 4, 1, kGreen); flat.text(x + KEEP * 4 + 12, y + 26, "16.7 ms", kGreen); y += 84;
-    drawPad(flat, pad, x, y); y += 130;
-    for (int i = 0; host.step && host.step(i, line, sizeof line); i++, y += 26) flat.text(x, y, line, strstr(line, "FAIL") ? kRed : strstr(line, "!!") ? kAmber : kDim);
+    if (reading) { flat.text(x, y, "The end of the log of the last start:", kWhite); flat.log(x, y + 40, PH - 160, host.lastLog); }
+    else {
+      for (int i = 0; host.line && host.line(i, line, sizeof line); i++, y += 27) flat.text(x, y, line, strstr(line, "!!") ? kAmber : kGrey);
+      y += 10; flat.textf(x, y, kGrey, "OpenGL        %.70s", version ? version : "?"); y += 27; flat.textf(x, y, kGrey, "graphics      %.70s", renderer ? renderer : "?"); y += 27; flat.textf(x, y, person.bad ? kRed : kGrey, "person        %s", person.note.c_str()); y += 27;
+      flat.textf(x, y, shown[0] > 17.5f || shown[0] <= 0 ? kAmber : kGrey, "picture       %.1f a second, %.2f ms each, slowest %.1f ms; our own work %.2f ms", shown[0] > 0 ? double(1000 / shown[0]) : 0.0, double(shown[0]), double(shown[1]), double(shown[2])); y += 34;
+      for (int i = 0; i < KEEP; i++) { float g = minf(gap[(n + i) % KEEP] * 1.6f, 64); flat.box(x + float(i) * 4, y + 64 - g, 3, g, gap[(n + i) % KEEP] > 18 ? kAmber : kDim); } flat.box(x, y + 64 - 16.67f * 1.6f, KEEP * 4, 1, kGreen); flat.text(x + KEEP * 4 + 12, y + 26, "16.7 ms", kGreen); y += 84;
+      drawPad(flat, pad, x, y); y += 130;
+      for (int i = 0; host.step && host.step(i, line, sizeof line); i++, y += 26) flat.text(x, y, line, strstr(line, "FAIL") ? kRed : strstr(line, "!!") ? kAmber : kDim);
+    }
     y = PH - 118; if (said[0]) flat.text(x, y - 34, said, kGreen);
-    flat.box(x - 10, y - 6, PW - 2 * x + 20, 2, kDim); flat.text(x, y + 4, "SQUARE left speaker    CIRCLE right speaker    L2 / R2 rumble    TRIANGLE copy the log to a USB stick", kGrey);
+    flat.box(x - 10, y - 6, PW - 2 * x + 20, 2, kDim); flat.textf(x, y + 4, kGrey, "SQUARE left speaker    CIRCLE right speaker    L2 / R2 rumble    TRIANGLE copy the log to a USB stick%s", !haveLast ? "" : reading ? "    OPTIONS back" : "    OPTIONS the last start");
     if (!host.mayPlay) flat.text(x, y + 34, "This page is all there is in this build. Close it with the PS button.", kAmber);
     else { float end = flat.text(x, y + 34, "CROSS play the game", kAmber); if (host.choices && host.choice) flat.textf(end + 48, y + 34, kAmber, "LEFT / RIGHT picture quality: %s", host.choices[*host.choice]); }
     flat.draw(); glCheck("test page");

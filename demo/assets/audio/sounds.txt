@@ -57,12 +57,12 @@ clap             sfx/clap_1.ogg sfx/clap_2.ogg sfx/clap_3.ogg sfx/clap_4.ogg  ga
 whistle          sfx/whistle_1.ogg sfx/whistle_2.ogg sfx/whistle_3.ogg sfx/whistle_4.ogg sfx/whistle_5.ogg  gain=0.38 near=5 far=80 bus=crowd vary=0.04
 tailgate         sfx/tailgate_1.ogg sfx/tailgate_2.ogg sfx/tailgate_3.ogg sfx/tailgate_4.ogg  gain=0.48 near=5 far=60 bus=crowd vary=0.06
 bottle           sfx/bottle_1.ogg sfx/bottle_2.ogg sfx/bottle_3.ogg  gain=0.45 near=4 far=25 bus=crowd vary=0.08
-truck_horn       sfx/truck_horn_1.ogg sfx/truck_horn_2.ogg sfx/truck_horn_3.ogg sfx/truck_horn_4.ogg  gain=0.55 near=8 far=160 bus=crowd vary=0.02
+truck_horn       sfx/truck_horn_1.ogg sfx/truck_horn_2.ogg sfx/truck_horn_3.ogg sfx/truck_horn_4.ogg  gain=0.72 near=8 far=160 bus=crowd vary=0.02
 money            sfx/money_1.ogg sfx/money_2.ogg  gain=0.71 near=2 far=14 vary=0.05
 
 # ---- The place
-night            sfx/night.ogg  gain=0.80 loop vary=0
-flare            sfx/flare.ogg  gain=0.80 near=30 far=400 loop vary=0
+night            sfx/night.ogg  gain=0.90 loop vary=0
+flare            sfx/flare.ogg  gain=0.38 near=30 far=400 loop vary=0
 neon             sfx/neon.ogg  gain=0.20 near=2.5 far=16 loop vary=0
 engine_idle      sfx/engine_idle.ogg  gain=0.45 near=4 far=70 loop vary=0.02
 engine_leave     sfx/engine_leave.ogg  gain=0.70 near=6 far=160 vary=0.02

@@ -1,6 +1,6 @@
 // The night sky: glow over the horizon, dust above the lot, stars.
-in vec2 vUv; in vec3 vRay; layout(location=0) out vec4 o; uniform float uStars, uTime; uniform sampler2D uNoise;
-#include "lite_common.glsl"
+in vec3 vRay; layout(location=0) out vec4 o; uniform float uStars, uTime; uniform sampler2D uNoise;
+#include "lite_surface.glsl"
 void main() {
   vec3 d = normalize(vRay); float up = d.y, low = max(up, 0.0), az = atan(d.x, d.z); vec3 c = mix(vec3(0.0070, 0.0078, 0.0115), vec3(0.0016, 0.0020, 0.0042), smoothstep(-0.02, 0.5, up)) + vec3(0.020, 0.012, 0.006) * exp(-low * 14.0);
   float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0); c += uFlareCol * (0.030 * pow(fl, 90.0) + 0.010 * pow(fl, 14.0)) * exp(-low * 5.0);

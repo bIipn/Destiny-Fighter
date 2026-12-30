@@ -6,7 +6,8 @@
 //   FAKE_OUT      where pictures and the sound recording go
 //   FAKE_SHOTS    "1,2.5"             save the TV picture at these seconds
 //   FAKE_BUTTONS  "0-3:L1+R1,8-8.2:CROSS"   what is held, and when
-//   FAKE_BREAK    any of: egl window context crash hang swap sound port pad video notify memory    what goes wrong
+//   FAKE_BREAK    any of: egl window context crash latecrash plaincrash hang swap pictures black sound port pad video notify memory    what goes wrong
+//   FAKE_RAM      gigabytes of memory for pictures (12)
 //   FAKE_PAD_AT, FAKE_DATA_AT         the controller, or the /data folder, turns up this many seconds late
 //   FAKE_ASLEEP   "5-9"               the console goes to sleep in between: the whole program stands still, the clock does not
 //   FAKE_SECONDS  the person closes the app from the PS menu after this long
@@ -15,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <atomic>
 #include <cstdio>
 #include <csignal>
 #include <cstdlib>
@@ -30,6 +32,7 @@
 #include "gfx/gpu.h"
 #include "platform/platform.h"
 #include "ps5_console.h"
+#include "ps5_log.h"
 
 extern "C" int __real_clock_gettime(clockid_t which, timespec* t);
 
@@ -87,10 +90,14 @@ int __wrap_clock_gettime(clockid_t which, timespec* t) {
   static const double zero = realSeconds(); std::lock_guard<std::mutex> hold(gClock); double still = gFrozenAt, v = zero + ((still < 0 ? realSeconds() : still) - gLost - zero) * speed(); t->tv_sec = time_t(v); t->tv_nsec = long((v - double(t->tv_sec)) * 1e9); return 0;
 }
 int sceKernelUsleep(uint32_t us) { houseKeeping(); rest(us * 1e-6); return 0; }
-int64_t sceKernelGetDirectMemorySize(void) { return int64_t(12) << 30; }
-int32_t sceKernelAllocateDirectMemory(int64_t, int64_t, size_t size, size_t, int, int64_t* physical) { static int64_t next = 0x10000000; *physical = next; next += int64_t(size); return broken("memory") ? int32_t(0x8002000C) : 0; }
+int64_t sceKernelGetDirectMemorySize(void) { return int64_t(atof(env("FAKE_RAM", "12")) * (1 << 30)); }
+static std::atomic<int64_t> gTaken{0};
+int32_t sceKernelAllocateDirectMemory(int64_t, int64_t, size_t size, size_t, int, int64_t* physical) {
+  static std::atomic<int64_t> next{0x10000000}; if (broken("memory") || gTaken + int64_t(size) > sceKernelGetDirectMemorySize()) return int32_t(0x80020023);
+  gTaken += int64_t(size); *physical = next.fetch_add(int64_t(size)); return 0;
+}
 int32_t sceKernelMapDirectMemory(void** address, size_t size, int, int, int64_t, size_t align) { u8* p = static_cast<u8*>(mmap(nullptr, size + align, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)); *address = reinterpret_cast<void*>((uintptr_t(p) + align - 1) & ~uintptr_t(align - 1)); return 0; }
-int32_t sceKernelReleaseDirectMemory(int64_t, size_t) { return 0; }
+int32_t sceKernelReleaseDirectMemory(int64_t, size_t size) { gTaken -= int64_t(size); return 0; }
 int sceKernelSendNotificationRequest(uint32_t, SceNotification* n, size_t size, int) { static_assert(sizeof(SceNotification) == 3120); if (!broken("notify")) SAY("[fake %.1f] MESSAGE ON THE TV (%zu): %s\n", now(), size, n->message); return 0; }
 int sceSystemServiceHideSplashScreen(void) { return 0; }
 int sceSystemServiceLoadExec(const char* path, const char**) { SAY("[fake %.1f] the app asked to be closed (%s)\n", now(), path); _exit(0); }
@@ -129,7 +136,7 @@ int32_t sceAudioOutClose(int32_t) { return 0; }
 
 // ---------------------------------------------------------------- the picture without OpenGL
 static u8* gBuffers[2]; static bool gVideoOpen = false;
-int sceVideoOutOpen(int32_t, int32_t, int32_t, const void*) { if (gVideoOpen) { SAY("[fake] the TV output is still in use\n"); return int(0x80290009); } if (broken("video")) return int(0x80290001); gVideoOpen = true; return 3; }
+int sceVideoOutOpen(int32_t, int32_t, int32_t, const void*) { if (broken("plaincrash")) *reinterpret_cast<volatile int*>(uintptr_t(0x20)) = 1; if (gVideoOpen) { SAY("[fake] the TV output is still in use\n"); return int(0x80290009); } if (broken("video")) return int(0x80290001); gVideoOpen = true; return 3; }
 int sceVideoOutClose(int32_t) { gVideoOpen = false; return 0; }
 int sceVideoOutSetFlipRate(int32_t, int32_t) { return 0; }
 int sceVideoOutWaitVblank(int32_t) { rest(1 / 60.0); houseKeeping(); return 0; }
@@ -155,13 +162,16 @@ EGLSurface __wrap_eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWin
 EGLContext __wrap_eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext s, const EGLint* a) { if (broken("crash")) *reinterpret_cast<volatile int*>(uintptr_t(0x18)) = 1; if (broken("hang")) for (;;) sceKernelUsleep(100000); return broken("context") ? EGL_NO_CONTEXT : __real_eglCreateContext(d, c, s, a); }
 EGLBoolean __wrap_eglSwapBuffers(EGLDisplay d, EGLSurface s) {
   glFinish(); houseKeeping(); static int n = 0; n++; if (broken("swap") && n > 8) return EGL_FALSE;            // glFinish: or pictures pile up faster than they are drawn
+  if (broken("latecrash") && ps5::startupIsFinished()) *reinterpret_cast<volatile int*>(uintptr_t(0x28)) = 1;
+  if (broken("pictures") && n == 8) printf("[ps5-gallium] resource-allocate-failed rc=80020023 target=2 format=84 bytes=39190528 alignment=65536 limit=0000000080000000\n");      // the words of the real driver
   if (n == 2 || shotDue()) { std::vector<u8> px(size_t(gWide) * size_t(gHigh) * 4); GLint read = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, gWide, gHigh, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(read)); picture("tv", gWide, gHigh, px.data(), true); }
   static double due = 0; double t = now(); due = due + 1 / 60.0 > t ? due + 1 / 60.0 : t; rest(due - t); return __real_eglSwapBuffers(d, s);
 }
 static EGLBoolean setMode(EGLDisplay, EGLint w, EGLint h) { SAY("[fake %.1f] picture size %dx%d\n", now(), w, h); return EGL_TRUE; }
 static EGLBoolean setRate(EGLDisplay, EGLint r) { SAY("[fake %.1f] %d pictures a second\n", now(), r); return EGL_TRUE; }
 static EGLBoolean getMode(EGLDisplay, EGLint* w, EGLint* h, EGLint* r) { *w = gWide; *h = gHigh; *r = 60; return EGL_TRUE; }
+static void readsBlack(GLint, GLint, GLsizei w, GLsizei h, GLenum, GLenum, void* px) { memset(px, 0, size_t(w) * size_t(h) * 4); }
 __eglMustCastToProperFunctionPointerType __wrap_eglGetProcAddress(const char* name) {
-  using P = __eglMustCastToProperFunctionPointerType; if (!strcmp(name, "eglSetDisplayModePS5")) return P(setMode); if (!strcmp(name, "eglSetDisplayRefreshPS5")) return P(setRate); if (!strcmp(name, "eglGetDisplayModePS5")) return P(getMode); return __real_eglGetProcAddress(name);
+  using P = __eglMustCastToProperFunctionPointerType; if (!strcmp(name, "eglSetDisplayModePS5")) return P(setMode); if (!strcmp(name, "eglSetDisplayRefreshPS5")) return P(setRate); if (!strcmp(name, "eglGetDisplayModePS5")) return P(getMode); if (!strcmp(name, "glReadPixels") && broken("black")) return P(readsBlack); return __real_eglGetProcAddress(name);
 }
 }

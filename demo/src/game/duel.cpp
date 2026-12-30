@@ -25,7 +25,7 @@ float warp(const Clip* c, const char* mark, float frame, float markFrame, float 
 }
 
 bool Duel::create() { bool ok = a[0].create("boone") & int(a[1].create("truck")); for (int i = 0; i < 2; i++) { a[i].wounds = i; a[i].stepTime = i ? 0.30f : 0.23f; skin_[i].create(a[i]); } return ok; }
-void Duel::reset(const Fight& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); } sway_ = Spring3(); tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }
+void Duel::reset(const Fight& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); } sway_ = Spring3(); haul_ = {}; ride_ = tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }
 
 void Duel::event(const Event& e, const Fight& f) {
   int w = e.who, o = 1 - w;
@@ -35,9 +35,9 @@ void Duel::event(const Event& e, const Fight& f) {
   if (e.type == E_HIT || e.type == E_BLOCK || e.type == E_ELBOW) struck(w, e, f);
   if (e.type == E_PEEL && w == BOONE) {              // one pull at his hands: Boone wrenches, and both of them lurch
     pull_ = -pull_; const float k = 0.75f + 0.5f * e.power; const quat y = yawQuat(f.anchorYaw);
-    sway_.v += vec3{1.5f * pull_, 3.2f * pull_, -1.0f} * k; s_[BOONE].lean.v += rotate(y, {-4.5f, 5.0f * pull_, 3.2f * pull_}) * k; s_[TRUCK].lean.v += rotate(y, {2.0f, -2.6f * pull_, -2.6f * pull_}) * k; s_[BOONE].sink = maxf(s_[BOONE].sink - 0.035f * k, -0.02f);
+    haul_ += vec3{1.5f * pull_, 3.2f * pull_, -1.0f} * k; s_[BOONE].tug += rotate(y, {-4.5f, 5.0f * pull_, 3.2f * pull_}) * k; s_[TRUCK].tug += rotate(y, {2.0f, -2.6f * pull_, -2.6f * pull_}) * k; s_[BOONE].drop -= 0.035f * k;
   }
-  if (e.type == E_SQUEEZE) { const quat y = yawQuat(f.anchorYaw); sway_.v += {-0.9f * pull_, -1.6f * pull_, 1.0f}; s_[TRUCK].lean.v += rotate(y, {-4.0f, 0, 2.2f * pull_}); s_[BOONE].lean.v += rotate(y, {3.4f, 0, 0}); s_[BOONE].sink += 0.05f; }       // and Truck cranks down on it
+  if (e.type == E_SQUEEZE) { const quat y = yawQuat(f.anchorYaw); haul_ += {-0.9f * pull_, -1.6f * pull_, 1.0f}; s_[TRUCK].tug += rotate(y, {-4.0f, 0, 2.2f * pull_}); s_[BOONE].tug += rotate(y, {3.4f, 0, 0}); s_[BOONE].drop += 0.05f; }       // and Truck cranks down on it
   if (e.type == E_STUFFED || e.type == E_CLINCH) sway_.v += {0.3f * pull_, 0.5f * pull_, 0.5f};
   if (e.type == E_LAND) { a[TRUCK].flinch(yawDir(f.anchorYaw) * -1.0f, 0.25f); s_[TRUCK].hurt = 0.9f; }
 }
@@ -60,27 +60,32 @@ void Duel::struck(int w, const Event& e, const Fight& f) {
 // Two men who have hold of each other are never still. They lean on one another, drop their hips, shuffle round for a grip, give a little and take it back.
 void Duel::tussle(const Fight& f, float dt) {
   const State s = f.f[BOONE].state; const float want = s == P_CHOKE ? 1.0f : s == P_CLINCH ? 0.9f : s == P_STUFF ? 0.45f : s == P_CLINCH_IN ? 0.5f : s == P_CHOKE_OUT || s == P_CLINCH_OUT ? 0.12f : s == P_MOUNT || s == P_REST ? 0.10f : 0;
-  tussle_ += (want - tussle_) * damp(want > tussle_ ? 7.0f : 6.0f, dt); const float k = tussle_; if (want > 0.4f) swayT_ += dt; const float t = swayT_;
+  tussle_ += (want - tussle_) * damp(want > tussle_ ? 7.0f : 6.0f, dt); const float k = tussle_; ride_ += ((s == P_MOUNT || s == P_REST ? 0.42f : 0) - ride_) * damp(4, dt); if (want > 0.4f || ride_ > 0.05f) swayT_ += dt; const float t = swayT_;      // ride_: on top of him there is no pulling, but a big man breathing hard under you moves you all the time
   auto n = [&](float r, int i) { return noise1(t * r, i) + 0.45f * noise1(t * r * 2.3f, i + 40); };
+  const float u = damp(20, dt);                      // a pull is muscle, not a hammer: it comes on over a few hundredths of a second
+  sway_.v += haul_ * u; haul_ = haul_ * (1 - u); for (Side& S : s_) { S.lean.v += S.tug * u; S.tug = S.tug * (1 - u); const float d = S.drop * u; S.sink = maxf(S.sink + d, -0.02f); S.drop -= d; }
   sway_.step(vec3{0.17f * n(0.75f, 1), 0.46f * n(0.55f, 2), 0.10f * n(0.9f, 3)} * k, 2.1f, 0.60f, dt);
   const quat y = yawQuat(f.anchorYaw); const float heave = n(0.8f, 4);
   for (int w = 0; w < 2; w++) {
     const float me = w ? -0.8f : 1.0f; Side& S = s_[w];
-    S.lean.step(rotate(y, vec3{0.20f * n(1.1f, 5 + w * 9), 0.26f * n(0.9f, 6) * me, 0.17f * n(1.0f, 7) * me}) * k, 2.4f, 0.50f, dt); S.sink += ((onFeet(s) ? k * (0.050f + 0.050f * heave * me) : 0) - S.sink) * damp(9, dt);
+    S.lean.step(rotate(y, vec3{0.20f * n(1.1f, 5 + w * 9), 0.26f * n(0.9f, 6) * me, 0.17f * n(1.0f, 7) * me}) * maxf(k, ride_) + rotate(y, vec3{0.075f * sinf(t * (w ? 3.5f : 2.9f)), 0, 0}) * ride_, 2.4f, 0.50f, dt); S.sink += ((onFeet(s) ? k * (0.050f + 0.050f * heave * me) : 0) - S.sink) * damp(9, dt);
   }
 }
 
 // Heads, hands and forearms lie against the other man's body, never in it.
 void Duel::keepOff(float dt) {
   const bool near = length(flat(a[0].bone(B_PELVIS) - a[1].bone(B_PELVIS))) < 1.75f; if (near) for (int i = 0; i < 2; i++) skin_[i].update(a[i]);
+  const State st = State(s_[BOONE].state < 0 ? 0 : s_[BOONE].state);
   for (int w = 0; w < 2; w++) {                      // the head first: the back bends to bring it out
     Actor& A = a[w]; const vec3 h = A.headCenter(); vec3 out, push; if (near) { const float over = minf(0.100f * A.scale - skin_[1 - w].outside(h, &out, true), 0.16f); if (over > 0) push = out * over; }
-    vec3& now = s_[w].head; now += (push - now) * damp(length2(push) > length2(now) ? 30.0f : 10.0f, dt); if (length2(now) < 4e-6f) continue; A.moveHead(now); skin_[w].update(A);
+    // In a headlock there is an arm on every side of him, and the shortest way out changes from picture to picture: there it only settles, slowly and a little.
+    vec3& now = s_[w].head; const bool locked = w == BOONE && (st == P_STUFF || st == P_CHOKE || st == P_CHOKE_OUT); if (locked) { const float l = length(push); if (l > 0.06f) push = push * (0.06f / l); }
+    now += (push - now) * damp(locked ? 5.0f : length2(push) > length2(now) ? 30.0f : 10.0f, dt); if (length2(now) < 4e-6f) continue; A.moveHead(now); skin_[w].update(A);
   }
   static const int kBone[2][3] = {{B_L_ARM, B_L_FORE, B_L_HAND}, {B_R_ARM, B_R_FORE, B_R_HAND}};
   // An arm that has hold of something goes where that goes: Truck's with Boone's neck, Boone's with Truck's back, or with the hands he is peeling off.
   auto moved = [&](int w, int b) { return a[w].bone(b) - a[w].plain[b].p; };
-  const State now = State(s_[BOONE].state < 0 ? 0 : s_[BOONE].state); const bool neck = now == P_STUFF || now == P_CHOKE || now == P_CHOKE_OUT; const float grip = near && onFeet(now) ? sat(tussle_ * 1.3f) : 0;
+  const bool neck = st == P_STUFF || st == P_CHOKE || st == P_CHOKE_OUT; const float grip = near && onFeet(st) ? sat(tussle_ * 1.3f) : 0;
   for (int w = 1; w >= 0; w--) for (int h = 0; h < 2; h++) {
     Actor& A = a[w]; Arm& arm = s_[w].arm[h]; const vec3 S = A.bone(kBone[h][0]), E0 = A.bone(kBone[h][1]), W0 = A.bone(kBone[h][2]), tip = armPoint(A, h, 6) - W0; vec3 E = E0, W = W0; const float l1 = length(E0 - S), l2 = length(W0 - E0);
     if (grip > 0.02f) { const vec3 by = w == TRUCK ? moved(BOONE, neck ? B_HEAD : B_SPINE2) : neck ? (moved(TRUCK, B_L_HAND) + moved(TRUCK, B_R_HAND)) * 0.5f : moved(TRUCK, B_SPINE1); E += (A.plain[kBone[h][1]].p + by - E0) * grip; W += (A.plain[kBone[h][2]].p + by - W0) * grip; E = S + normalize(E - S) * l1; W = E + normalize(W - E) * l2; }

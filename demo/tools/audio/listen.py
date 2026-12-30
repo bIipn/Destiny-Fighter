@@ -23,7 +23,7 @@ def heard(x):
 
 def understood(x): return " ".join(w for w, _ in heard(x))
 
-SAME = {"a scalante": "escalante", "scalante": "escalante", "escalanti": "escalante", "boon": "boone", "rignine": "rig nine", "strouther": "strother", "struther": "strother", "strothers": "strother", "ophelia": "ofelia", "ahs": "eyes", "ah": "i", "mah": "my", "raht": "right", "em": "him", "goin": "going", "gonna": "going to", "oughta": "ought to", "ok": "okay", "yall": "y'all", "hard pan": "hardpan", "9": "nine", "24": "twenty four", "4th": "fourth", "80": "eighty", "100": "a hundred", "140": "a hundred and forty", "500": "five hundred", "$500": "five hundred dollars", "40": "forty", "3": "three", "10": "ten"}
+SAME = {"boonhard panescalante": "boone hard pan escalante", "boonhard": "boone hard", "a scalante": "escalante", "scalante": "escalante", "escalanti": "escalante", "boon": "boone", "rignine": "rig nine", "strouther": "strother", "struther": "strother", "strothers": "strother", "strauther": "strother", "stroller": "strother", "ophelia": "ofelia", "ovilia": "ofelia", "ahs": "eyes", "ah": "i", "mah": "my", "ahm": "i'm", "im": "i'm", "raht": "right", "em": "him", "goin": "going", "gonna": "going to", "oughta": "ought to", "ok": "okay", "yall": "y'all", "hard pan": "hardpan", "9": "nine", "24": "twenty four", "4th": "fourth", "80": "eighty", "100": "a hundred", "140": "a hundred and forty", "500": "five hundred", "$500": "five hundred dollars", "40": "forty", "3": "three", "10": "ten"}
 
 def _plain(t):
     t = " " + re.sub(r"[^a-z0-9$' ]", " ", t.lower().replace("-", " ").replace("’", "'")) + " "

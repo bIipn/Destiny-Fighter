@@ -11,11 +11,17 @@ from poses import FACING, Aim, Put, axes, closed, rx, ry, rz, facing, shape, sol
 
 class Pose:
     """root (2,3), R (2,23,3,3) aligned turns, hands {(man, side): shape name}, holds (the words that made it)."""
-    def __init__(self, root, R, hands=None, holds=()): self.root, self.R, self.hands, self.holds, self.soft, self.cost, self.notes = np.asarray(root, float), np.asarray(R, float), dict(hands or {}), list(holds), {}, 0.0, []
+    def __init__(self, root, R, hands=None, holds=()): self.root, self.R, self.hands, self.holds, self.soft, self.cost, self.notes = np.asarray(root, float), np.asarray(R, float), dict(hands or {}), list(holds), {}, 0.0, []; self.via = False
     def but(self, *words, drop=(), hands=None, soft=None, loose=1.0, base=None, **k):
         """The same pose with some words changed: a new word replaces the old one for that part of the body
         (and a new hand or forearm frees the rest of that arm, a new foot frees the knee). drop: parts that let go."""
         new = flat(words); gone = {h.slot for h in new} | set([drop] if isinstance(drop, str) else drop); gone |= {g[:-4] + x for g in gone if g.endswith(" hand") for x in ("elbow", "forearm")} | {g[:-4] + "knee" for g in gone if g.endswith(" foot")} | {g[:-7] + x for g in gone if g.endswith(" forearm") for x in ("hand", "elbow")}; return solve([h for h in self.holds if h.slot not in gone] + new, base or self, {**self.hands, **grips(hands)}, {**self.soft, **(soft or {})}, loose, **k)
+    def like(self, other, *limbs):
+        """The same pose with some limbs bent as in another one ("boone L arm"). Meant as a start (base) when a limb would otherwise settle the wrong way round."""
+        from clip import pick
+        p = Pose(self.root, self.R.copy(), self.hands, self.holds); p.soft = self.soft
+        for i, j in pick(limbs): p.R[i, j] = other.R[i, j]
+        return p
     def moved(self, x=0, z=0):
         """The same pose seen from an anchor that has moved."""
         d = np.array([x, 0, z], float); p = Pose(self.root + d, self.R, self.hands, [shift(h, d) for h in self.holds]); p.soft = self.soft; return p
@@ -78,13 +84,18 @@ def lying_mount():
     return p
 
 
-def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True):
-    """words: list of holds for both men. base: the pose to start from and stay near. Returns a Pose."""
+def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True, free=None):
+    """words: list of holds for both men. base: the pose to start from and stay near. free: the only limbs that may move ("boone L arm"). Returns a Pose."""
     words = flat(words); held = {**base.hands, **grips(hands)}; out = Pose(base.root, base.R, held, words); out.soft = dict(soft or {})
     for h in words: h.w = None; h.off = None
-    keep = remembered(words, base, held, soft, loose, steps, hits)
+    keep = remembered(words, base, held, soft, loose, steps, hits, *([free] if free else []))
     if keep and os.path.exists(keep): out.root, out.R, out.cost, out.notes = pickle.load(open(keep, "rb")); return out
     S = Solver(base.root[None], base.R[None]); S.w_ref[..., :3] = 1 / (.25 * loose); S.w_ref[..., 3:] = np.repeat(1 / (looseness() * loose), 3); S.w_comfort[:] = 0; S.soft = out.soft; S.tasks = words; S.w_limit = 45.0
+    if free:
+        from clip import pick
+        stay = np.ones((2, NV), bool)
+        for i, j in pick(free): stay[i, 3 + 3 * j:6 + 3 * j] = False
+        S.w_ref[:, stay] = 3e3
     for i, w in enumerate(WHO):
         for s in "LR": S.sink[i][:, man(w).gp_tip[s]] = .004 + closed(held.get((w, s), "easy"))
     # First the big shapes with bodies free to pass through each other, then the same again as solid flesh.

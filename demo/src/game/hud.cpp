@@ -68,10 +68,10 @@ void Hud::place(const char* a, const char* b, float t) { float k = ease(t / 0.8f
 void Hud::skipHint(float a) { if (a < 0.02f) return; float x = right() - 96 - width(BOLD, 28, "SKIP"); button(BTN_CROSS, pad, x - 34 - (pad == PadKind::Keyboard ? 20 : 0), 60, 42, a * 0.85f); text(BOLD, 28, x, 70, "SKIP", A(PAPER, 0.85f * a), LEFT, 2); }
 void Hud::hint(const char* s, float a) { text(BOLD, 40, W / 2, 890, s, A(PAPER, a), CENTER, 1); }
 
-void Hud::pause(const Menu& m, bool subs, bool rumble, float a) {
+void Hud::pause(const Menu& m, const char* speed, float a) {
   fade({0.01f, 0.011f, 0.014f, 0.72f * a}); float x = left() + 200; text(HEAD, 110, x, 300, "HOLD UP", A(PAPER, a), LEFT, 2); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 420 + float(i) * 74; std::string s = m.items[i]; if (on) panel(x - 34, y - 40, 7, 50, A(AMBER, a), 3); text(BOLD, 50, x, y, s.c_str(), A(on ? PAPER : DIM, a), LEFT, 1); }
   struct Line { Btn b; const char* up; const char* down; }; const Line keys[] = {{BTN_SQUARE, "Jab", "Left elbow"}, {BTN_TRIANGLE, "Right hand", "Right elbow"}, {BTN_CIRCLE, "Slip", ""}, {BTN_CROSS, "Shoot the double-leg", "Stay heavy and rest"}, {BTN_R2, "Guard (hold)", ""}}; float cx = 1010; text(BOLD, 26, cx + 110, 290, "ON YOUR FEET", A(AMBER, a), LEFT, 3); text(BOLD, 26, cx + 470, 290, "ON TOP OF HIM", A(AMBER, a), LEFT, 3); stick(pad, cx, 352, 58, {}, a); text(TEXT, 32, cx + 110, 364, "Move and circle", A(PAPER, a)); text(TEXT, 32, cx + 470, 364, "Lean against his bucks", A(PAPER, a));
-  for (int i = 0; i < 5; i++) { float y = 440 + float(i) * 76; button(keys[i].b, pad, cx, y - 12, 54, a); text(TEXT, 32, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, 32, cx + 470, y, keys[i].down, A(PAPER, a)); } text(TEXT, 30, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a));
+  for (int i = 0; i < 5; i++) { float y = 440 + float(i) * 76; button(keys[i].b, pad, cx, y - 12, 54, a); text(TEXT, 32, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, 32, cx + 470, y, keys[i].down, A(PAPER, a)); } text(TEXT, 30, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a)); text(TEXT, 24, cx, 938, speed, A(DIM, a * 0.8f));
 }
 
 void Hud::corner(const Menu& m, float a, float leftS) {

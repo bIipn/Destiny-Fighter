@@ -48,6 +48,13 @@ static void* pages(size_t size) {
   }
   p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p;      // the ordinary kind: a few hundred MB in all
 }
+uint64_t ps5_memory_left(uint64_t most) {
+  // There is a function that tells, but nobody has tried it in an app like this one. So: take it in large pieces, count, and give it all back.
+  enum { PIECES = 64 }; int64_t at[PIECES]; int n = 0; const size_t piece = 256 * MB, align = 2 * MB;
+  while (n < PIECES && n * (uint64_t)piece < most && sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), piece, align, 12, &at[n]) == 0) n++;
+  const uint64_t left = n * (uint64_t)piece; while (n) sceKernelReleaseDirectMemory(at[--n], piece);
+  return left;
+}
 static int add_arena(size_t size) {                                        // returns its number, or -1. The caller holds grow_lock or is the only one here
   int n = atomic_load_explicit(&arena_count, memory_order_relaxed); if (n >= MAX_ARENAS) return -1;
   void* base = pages(size); if (!base) return -1;

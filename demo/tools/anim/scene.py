@@ -270,8 +270,10 @@ def truck_sit_phone():
     nod = m.c([(0, 0), (2.0, 0), (2.25, 1), (2.5, 0), (2.8, 0.7), (3.1, 0), (6.0, 0), (6.35, 0.8), (6.7, 0), (8, 0)])
     m.sit(0.75).torso(nod=15)
     m.look(yaw=8, pitch=22 + 9 * nod, w=0.9, tilt=-9)
-    head = m.pos("Head")
-    m.reach("L", head + [0.150, 0.0, 0.045], elbow=(0.8, -1, 0.3), fingers=(-0.1, 0.95, -0.35), palm=(-1, 0, 0.1))
+    way = lambda *v: m.on_head(v) - m.pos("Head")
+    m.reach(
+        "L", m.on_head((0.140, -0.050, 0.075)), elbow=(0.6, -1, 0.35), fingers=way(-0.12, 0.92, -0.40), palm=way(-1, -0.05, -0.1)
+    )
     m.reach("R", on_thigh(m, "R", 0.2, 0.01, 0.12, 0), elbow=(-1, 0.1, -0.2), fingers=(0.35, -0.3, 1), palm=(0.15, -1, -0.2))
     return m.hands("phone", "half")
 

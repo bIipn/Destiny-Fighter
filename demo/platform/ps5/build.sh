@@ -43,7 +43,7 @@ wraps="malloc calloc realloc free posix_memalign malloc_usable_size fopen printf
     case $s in "$demo"/*) name=${s#"$demo"/};; *) name=toolchain/${s##*/};; esac
     flags="$defines $include"; rule=cpp; [[ $s == *.c ]] && rule=c
     case $s in *.cpp) [[ $s == "$native"/* ]] && flags="" || flags+=" -include $out/gl_names.h";; "$demo"/third_party/*) flags+=" -w";; esac
-    [[ $s != */ps5_log.cpp ]] || flags+=" -DPS5_BUILD_NAME=\\\"$build\\\""
+    [[ $s != */ps5_log.cpp ]] || flags+=" -DPS5_BUILD_NAME=\\\"$build\\\" -DPS5_TITLE=\\\"$title\\\""
     echo "build $out/obj/$name.o: $rule $s | $out/gl_names.h"; echo "  flags = $flags"; objects+=("$out/obj/$name.o")
   done
   echo "rule link"

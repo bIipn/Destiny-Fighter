@@ -4,7 +4,6 @@
 namespace gfx::lite {
 namespace {
 i32 snorm(float x, int bits) { float k = float((1 << (bits - 1)) - 1); return i32(floorf(clampf(x, -1, 1) * k + 0.5f)); }
-u32 pack10(const float* v, float w) { return (u32(snorm(v[0], 10)) & 1023) | (u32(snorm(v[1], 10)) & 1023) << 10 | (u32(snorm(v[2], 10)) & 1023) << 20 | (w < 0 ? 3u : 1u) << 30; }      // the last two bits: which way the third axis goes
 float unpack10(u32 p, int at) { i32 v = i32(p << (22 - at)) >> 22; return maxf(float(v) / 511.0f, -1); }
 
 struct Out { std::vector<u8> d; void raw(const void* p, size_t n) { const u8* b = static_cast<const u8*>(p); d.insert(d.end(), b, b + n); } template <class T> void put(const T& v) { raw(&v, sizeof v); } void name(const std::string& s, size_t n) { std::vector<char> c(n); memcpy(c.data(), s.data(), s.size() < n ? s.size() : n - 1); raw(c.data(), n); } };
@@ -26,6 +25,7 @@ bool getLevel(In& i, Level& l, size_t subs, size_t stride) {
 }
 }  // namespace
 
+u32 packDir(vec3 v, float w) { return (u32(snorm(v.x, 10)) & 1023) | (u32(snorm(v.y, 10)) & 1023) << 10 | (u32(snorm(v.z, 10)) & 1023) << 20 | (w < 0 ? 3u : 1u) << 30; }
 u32 stampOf(const char* path) {
   std::vector<u8> d; if (!readFile(path, d) || d.empty()) return 0;
   u32 h = 2166136261u ^ DFL_VERSION; for (u8 b : d) h = (h ^ b) * 16777619u; return h ? h : 1;
@@ -68,7 +68,7 @@ Level makeLevel(const Mesh& big, const SmallMesh& to, const std::vector<std::vec
   l.numVerts = u32(from.size()); l.verts.resize(from.size() * st);
   for (size_t i = 0; i < from.size(); i++) {
     const Vertex& v = big.verts[from[i]]; SmallVertex s{}; s.part = part[i]; for (int k = 0; k < 3; k++) s.pos[k] = i16(snorm((v.pos[k] - to.posB[k]) / to.posK[k], 16)); for (int k = 0; k < 2; k++) s.uv[k] = i16(snorm(v.uv[k] / to.uvK, 16));
-    s.normal = pack10(v.normal, 1); s.tangent = pack10(v.tangent, v.tangent[3]); memcpy(s.color, v.color, 4); memcpy(s.joints, v.joints, 4); memcpy(s.weights, v.weights, 4); memcpy(&l.verts[i * st], &s, st);
+    s.normal = packDir({v.normal[0], v.normal[1], v.normal[2]}, 1); s.tangent = packDir({v.tangent[0], v.tangent[1], v.tangent[2]}, v.tangent[3]); memcpy(s.color, v.color, 4); memcpy(s.joints, v.joints, 4); memcpy(s.weights, v.weights, 4); memcpy(&l.verts[i * st], &s, st);
   }
   if (order) *order = from; return l;
 }

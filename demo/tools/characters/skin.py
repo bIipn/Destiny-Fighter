@@ -119,6 +119,14 @@ def eyes(p, iris=((74, 44, 22), (128, 80, 38)), pupil=0.40, white=(206, 192, 180
     h = n // 4; c = pt.cv2.resize(c.astype(np.float32), (h, h), interpolation=pt.cv2.INTER_AREA); x0, y0 = int(round((cx - 0.062) * s)), int(round((cy - 0.062) * s)); hh = min(h, s - y0); box = np.s_[y0:y0 + hh, x0:x0 + h]; on = p.head["eyes"][box] > 0; D = pt.cv2.resize(d.astype(np.float32), (h, h), interpolation=pt.cv2.INTER_AREA)[:hh]
     for key, v in (("color", c[:hh]), ("normal", np.broadcast_to(np.array([0.5, 0.5, 1.0], np.float32), (hh, h, 3))), ("rough", (0.07 + 0.09 * pt.smooth(0.95, 1.3, D))), ("skin", np.ones((hh, h), np.float32))): t[key][box] = np.where(on if v.ndim == 2 else on[..., None], v, t[key][box])
 
+def eye_shade(s):
+    """Soft shade on the eyeball from both lids. A shade baked from the mesh comes out speckled in so narrow a gap."""
+    x, y = grid(s); x, y = np.abs(x - 0.26355) / 0.0172, np.abs(y - 0.9324) / 0.0172; return ((1 - 0.45 * pt.smooth(0.5, 1.6, y)) * (1 - 0.35 * pt.smooth(1.2, 2.6, x))).astype(np.float32)
+
+def soften(p, places, amount=0.8):
+    """Take broad photographed bumps out of the normal map and leave the pores: list of (x, y, half width, half height)."""
+    t = p.t["head"]; s = p.size["head"]; m = np.maximum.reduce([blob(s, (a, b), c, d, 0.8) for a, b, c, d in places]) * amount; v = t["normal"] * 2 - 1; v[..., :2] -= pt.blur(v, s / 100)[..., :2] * m[..., None]; v[..., 2] = np.sqrt(np.clip(1 - v[..., 0] ** 2 - v[..., 1] ** 2, 0.05, 1)); t["normal"] = v * 0.5 + 0.5
+
 def scar(p, points, width=0.0030, depth=1.0, amount=0.6):
     """An old healed cut: a little paler and shinier than the skin round it, with a slight groove; thin at the ends."""
     t = p.t["head"]; s = p.size["head"]; a = pt.line(s, points, width, taper=0.8, wobble=0.3); core = pt.line(s, points, width * 0.5, taper=0.8, wobble=0.3); pale = np.clip(p.head["ref"] * np.array([1.13, 1.12, 1.12]), 0, 1).astype(np.float32); t["color"] = pt.mix(t["color"], pale * (0.96 + 0.06 * pt.noise(s, 7, 3, 2))[..., None], np.clip(a * 1.5, 0, 1) * amount); t["normal"] = pt.add_normal(t["normal"], pt.bump((-1.0 * core + 0.4 * a) * depth * s / 1024, 1.0)); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.42, np.float32), a * 0.6)

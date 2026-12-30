@@ -147,8 +147,22 @@ def normal(x, z, e=0.01):
 
 
 # ---------------------------------------------------------------- the lot and the desert
+@lru_cache(None)
+def border(count=620):
+    """The ragged line, about where the berm ends, at which the caliche gives way to dirt."""
+    a = np.arange(count) * 2 * np.pi / count
+    ring = np.stack([np.sin(a), np.cos(a)], -1)
+    x, z = 19 * ring.T
+    return ring * (19.1 + 0.70 * noise(x, z, 3.0, 15) + 0.13 * noise(x, z, 0.55, 16))[:, None]
+
+
+def beyond_border(x, z):
+    line = border()
+    return np.hypot(x, z) > np.interp(np.arctan2(x, z) % (2 * np.pi), np.arange(len(line)) * 2 * np.pi / len(line), np.hypot(*line.T), period=2 * np.pi)
+
+
 def lot_points():
-    """Few points where the ground is even, rows of close ones along the ruts."""
+    """Few points where the ground is even, rows of close ones along the ruts and the border."""
     across = np.array([-0.34, -0.26, -0.20, -0.15, -0.10, 0, 0.10, 0.15, 0.20, 0.26, 0.34])
     rows = []
     for k in range(len(RUTS)):
@@ -166,6 +180,8 @@ def lot_points():
     keep, taken = [], cKDTree(dense)
     near = taken.query_pairs(0.045)  # crossing rows: drop doubles
     dense = dense[sorted(set(range(len(dense))) - {max(q) for q in near})]
+    line = cKDTree(border())
+    dense = dense[line.query(dense)[0] > 0.13]
     for step, r0, r1 in ((0.17, 0, 6.6), (0.36, 6.6, 99)):
         n = int(round(2 * SIZE / step))
         g = np.linspace(-SIZE, SIZE, n + 1)
@@ -173,8 +189,8 @@ def lot_points():
         r = np.hypot(*q.T)
         keep.append(q[(r >= r0) & (r < r1)])
     even = np.concatenate(keep)
-    even = even[cKDTree(dense).query(even)[0] > 0.10]
-    return np.concatenate([dense, even])
+    even = even[(cKDTree(dense).query(even)[0] > 0.10) & (line.query(even)[0] > 0.15)]
+    return np.concatenate([dense, border(), even])
 
 
 def build(name):
@@ -184,8 +200,7 @@ def build(name):
     x, z = p.T
     v = np.stack([x, height(x, z), z], -1)
     c = p[t].mean(1)
-    # Beyond an uneven line, about where the berm ends, the caliche gives way to dirt.
-    wild = np.hypot(*c.T) + 1.3 * noise(c[:, 0], c[:, 1], 3.0, 15) > 19.6
+    wild = beyond_border(*c.T)
     nrm = normal(x, z)
     for material, pick, size in (("caliche", ~wild, CALICHE), ("dirt", wild, DIRT)):
         used, inv = np.unique(t[pick], return_inverse=True)

@@ -50,6 +50,7 @@ mesh cargo_toolbox cargo_toolbox.dfm
 mesh cargo_drums cargo_drums.dfm
 mesh cargo_whip cargo_whip.dfm
 mesh cargo_roof_bar cargo_roof_bar.dfm
+mesh cargo_spotlight cargo_spotlight.dfm
 mesh strother_window strother_window.dfm
 mesh cargo_cab_light cargo_cab_light.dfm
 mesh cargo_markers cargo_markers.dfm
@@ -302,8 +303,8 @@ put cargo_whip -3.711 1.496 11.173 167.5 on=16
 put cargo_whip 3.563 1.351 11.83 202 on=18
 put cargo_roof_bar 6.679 2.178 -7.841 318 on=4
 put cargo_roof_bar -6.929 2.02 -6.959 47 on=9
-put cargo_roof_bar -9.453 2.169 -1.676 81 on=11
 put cargo_roof_bar -2.541 2.166 10.136 167.5 on=16
+put cargo_spotlight -9.539 2.199 -2.216 81 on=11
 put cargo_markers 10.375 -0.008 -1.551 277.5 on=2
 put cargo_markers -9.273 0 4.226 115 on=13
 put cargo_markers 3.974 0.001 10.353 202 on=18

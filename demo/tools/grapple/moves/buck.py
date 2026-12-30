@@ -1,7 +1,7 @@
 """Truck bridges. d is the way Boone is being thrown: -1 his left (+X), +1 his right (-X)."""
 from clip import Clip
 from moves import move
-from moves.shared import mount, scattered, stances, tipped
+from moves.shared import arms_ahead, mount, scattered, stances, tipped
 from poses import B_, T_
 
 sides = lambda d: (-d, *(("L", "R", "R", "L") if d < 0 else ("R", "L", "L", "R")))      # sign of x, Boone's near and far side, Truck's near and far side
@@ -30,11 +30,12 @@ def save(d):
 def thrown(d):
     """Over he goes: shoulder, back, hip, and up to all fours a body length away. Truck rolls through after him."""
     k, s, o, ts, to = sides(d); T = tipped(d); S = scattered(d); c = Clip("thrown_" + tag(d), 54)
-    over = T.but(*B_.hips(.56 * k, .52, .16, turn=14 * d, lean=40, tip=84 * k), *B_.chest(0, 62, 84 * k), *B_.head(0, 80, 40 * k, w=.7), *B_.down(f"{s} side of shoulder", .86 * k, .56, w=.8, y=.02), *B_.hand(s, .98 * k, .10, .86, palm=(0, -1, 0), fingers=(.6 * k, 0, .8)), *B_.ankle(s, .40 * k, .30, -.30), *B_.ankle(o, .06 * k, .94, -.16), *B_.hand(o, .50 * k, .70, .74, palm=(.4 * k, -.8, 0), fingers=(.8 * k, 0, .4)),
-                 *T_.hips(.16 * k, .32, -.10, turn=0, lean=-78, roll=-62 * k), *T_.chest(0, -84, 0, -66 * k), *T_.foot(to, .06 * k, -.44, turn=0, kind=.8), *T_.hand(to, .20 * k, .66, .42, palm=(.8 * k, -.3, 0), fingers=(.4 * k, .3, .8)), *T_.down(f"{ts} side of shoulder", w=.6), *T_.grab(ts, f"boone {s} arm", .55, w=.6, slip=.08), *T_.elbow(ts, .52 * k, .17, .36), drop=(f"boone {s} knee", f"boone {o} knee", f"truck {ts} shoulder blade"), hands={"boone L": "open", "boone R": "open", "truck L": "open", "truck R": "open"}, loose=2)
-    roll = over.but(*B_.hips(1.02 * k, .24, .10, turn=30 * d, lean=-20, tip=0, roll=-120 * d * 0, w_turn=.0), *B_.chest(20 * d, -84, 60 * k, w=.6), *B_.head(0, -50, w=.4), *B_.ankle(s, .90 * k, .62, -.42), *B_.ankle(o, .66 * k, .78, -.30), *B_.hand(s, 1.50 * k, .06, .40, palm=(0, -1, 0), fingers=(k, 0, .2)), *B_.hand(o, .96 * k, .66, .40, palm=(k, 0, 0), fingers=(0, .3, 1)),
-                    *T_.hips(.16 * k, .34, .06, turn=0, lean=-86, roll=-118 * k), *T_.chest(0, -88, 0, -118 * k), *T_.head(0, -80, 0, -90 * k), *T_.hand(to, .44 * k, .06, .50, palm=(0, -1, 0), fingers=(.3 * k, 0, 1)), *T_.hand(ts, .10 * k, .08, .70, palm=(0, -1, 0), fingers=(.2 * k, 0, 1)), *T_.foot(ts, .14 * k, -.48, turn=0, kind=1.2), *T_.foot(to, .30 * k, -.36, turn=0, kind=1.0), drop=(f"boone {s} side of shoulder", f"truck {ts} side of shoulder"), loose=2)
+    over = T.but(*B_.hips(.56 * k, .52, .16, turn=14 * d, lean=40, tip=84 * k), *B_.chest(0, 62, 84 * k), *B_.head(0, 80, 40 * k, w=.7), *B_.down(f"{s} side of shoulder", .86 * k, .56, w=.8, y=.02), *B_.hand(s, .98 * k, .12, .88), *B_.ankle(s, .40 * k, .30, -.30), *B_.ankle(o, .06 * k, .94, -.16), *B_.hand(o, .52 * k, .72, .74),
+                 *T_.hips(.16 * k, .32, -.10, turn=0, lean=-78, roll=-62 * k), *T_.chest(0, -84, 0, -66 * k), *T_.foot(to, .06 * k, -.44, turn=0, kind=.8), *T_.hand(to, .20 * k, .66, .42, palm=(.8 * k, -.3, 0), fingers=(.4 * k, .3, .8)), *T_.down(f"{ts} side of shoulder", w=.6), *T_.hand(ts, .62 * k, .30, .34), *T_.elbow(ts, .46 * k, .16, .26), drop=(f"boone {s} knee", f"boone {o} knee", f"truck {ts} shoulder blade", f"truck {ts} hand"), hands={"boone L": "open", "boone R": "open", "truck L": "open", "truck R": "open"}, loose=2, base=T.like(arms_ahead(), f"boone {o} arm"))
+    roll = over.but(*B_.hips(1.02 * k, .24, .10, turn=30 * d, lean=-20, tip=0, roll=-120 * d * 0, w_turn=.0), *B_.chest(20 * d, -84, 60 * k, w=.6), *B_.head(0, -50, w=.4), *B_.ankle(s, .90 * k, .62, -.42), *B_.ankle(o, .66 * k, .78, -.30), *B_.hand(s, 1.74 * k, .05, .78, palm=(0, -1, 0), w=.8), *B_.hand(o, .98 * k, .66, .44, w=.6),
+                    *T_.hips(.16 * k, .34, .06, turn=0, lean=-86, roll=-118 * k), *T_.chest(0, -88, 0, -118 * k), *T_.head(0, -80, 0, -90 * k), *T_.hand(to, .44 * k, .06, .50, palm=(0, -1, 0), fingers=(.3 * k, 0, 1)), *T_.hand(ts, .10 * k, .08, .70, palm=(0, -1, 0), fingers=(.2 * k, 0, 1)), *T_.foot(ts, .14 * k, -.48, turn=0, kind=1.2), *T_.foot(to, .30 * k, -.36, turn=0, kind=1.0), drop=(f"boone {s} side of shoulder", f"truck {ts} side of shoulder"), loose=2, base=over)
     c.key(0, T).key(13, over).key(26, roll).key(54, S)
+    c.via(17, f"boone {s} leg", *B_.knee(s, .52 * k, -.07, y=.09), *B_.ankle(s, .58 * k, .36, -.34)).via(20, f"truck {ts} arm", *T_.hand(ts, .36 * k, .07, .72), *T_.elbow(ts, .34 * k, .14, .46))      # his leg stays outside the big thigh, Truck's arm folds under his own chest
     return c.fall("boone", 2, 13).event("land", 14).thud("boone", 14, (8, 0, 6 * k)).thud("truck", 26, (-4, 0, 0), ("trunk", "head"))
 
 

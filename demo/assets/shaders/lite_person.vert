@@ -9,7 +9,7 @@ out vec3 vN; out vec2 vUv; out vec4 vCol; out vec3 vAmb; out vec4 vP; flat out v
 uniform vec4 uPick[6];             // for the lamps that matter most to this person: number, how much gets past the crowd at the feet, the chest and the head
 out vec4 vT; out vec3 vBind; out vec4 vE0; out vec2 vE1; flat out vec4 vFacts;
 #else
-uniform float uLayer[12];
+uniform float uLayer[12];         // which picture each material uses
 out vec4 vLight; flat out float vLayer;
 #endif
 void main() {

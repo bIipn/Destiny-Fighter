@@ -26,7 +26,8 @@ void Mixer::apply(const Cmd& c) {
   if (c.op == Cmd::START) {
     if (v.on) { popL += v.lastL; popR += v.lastR; }              // it was still sounding: let that last sample die away instead of cutting it
     v = Voice(); v.on = true; v.id = c.id; v.clip = c.clip; v.loop = c.loop; v.world = c.world; v.focus = c.focus; v.bus = c.bus; v.wait = int(c.time * RATE);
-    v.pos = c.pos; v.nearD = c.nearD; v.farD = c.farD; v.wet = c.wet; v.pitch = c.pitch; v.gain = v.gainTo = c.gain; return;
+    v.pos = c.pos; v.nearD = c.nearD; v.farD = c.farD; v.wet = c.wet; v.pitch = c.pitch; v.gain = v.gainTo = c.gain;
+    if (c.clip) v.at = double(minf(c.from * c.clip->rate, float(c.clip->frames) * 0.99f)); if (c.rise > 0) { v.fade = 0; v.fadeStep = 1 / (c.rise * RATE); } v.life = int(c.life * RATE); v.fall = c.fall; return;
   }
   if (!v.on || v.id != c.id) return;
   if (c.op == Cmd::STOP) v.fadeStep = -1.0f / maxf(c.time * RATE, 240);
@@ -79,7 +80,8 @@ void Mixer::render(Voice& v, int n) {
   if (!v.clip) { v.on = false; return; }
   float l[BLOCK], r[BLOCK]; bool more = read(v, l, r, n);
   float gain = v.gain; if (gain != v.gainTo) gain = gain < v.gainTo ? minf(gain + v.gainStep * n, v.gainTo) : maxf(gain - v.gainStep * n, v.gainTo);
-  float fade = v.fade + v.fadeStep * n; if (fade <= 0) { fade = 0; more = false; }
+  if (v.life > 0 && (v.life -= n) <= 0) v.fadeStep = -1 / maxf(v.fall * RATE, 240);
+  float fade = v.fade + v.fadeStep * n; if (fade >= 1) { fade = 1; v.fadeStep = 0; } if (fade <= 0) { fade = 0; more = false; }
   v.gain = gain; v.fade = fade; gain *= fade;
   float inside = v.focus ? focus : 0; if (v.focus) gain *= v.loop ? 1 - 0.25f * focus : 1 + 0.6f * focus;   // in the Read, breath and heart stay hushed so that a boot in the gravel lands huge
   float* outL = v.focus ? close[0] : bus[v.bus][0]; float* outR = v.focus ? close[1] : bus[v.bus][1];
@@ -112,7 +114,7 @@ void Mixer::render(Voice& v, int n) {
   if (!more) v.on = false;
 }
 
-// ---- The crowd: three beds (murmur, excited, roar), each heard from six places around the ring at different moments of the recording
+// ---- The crowd: three beds (murmur, excited, roar), each heard from four sides of the ring at different moments of the recording
 
 void Mixer::setBeds(const Clip* const* clips, const float* gains) {
   for (int b = 0; b < BEDS; b++) for (int s = 0; s < SPOTS; s++) {
@@ -123,7 +125,7 @@ void Mixer::setBeds(const Clip* const* clips, const float* gains) {
 }
 void Mixer::crowdBed(int n) {
   float dt = float(n) / RATE; energy += (energyTo - energy) * damp(energyTo > energy ? 5.0f : 0.9f, dt); mood += (moodTo - mood) * damp(1.5f, dt); wander += dt;
-  float e = energy, level = decibels(-15 + 15 * powf(sat(e), 0.8f)); if (e < 0.02f) level *= e * 50;
+  float e = energy, level = decibels(-15 + 12.5f * powf(sat(e), 0.75f)); if (e < 0.02f) level *= e * 50;
   float w[BEDS] = {1 - 0.8f * smoothstepf(0.3f, 0.85f, e), smoothstepf(0.12f, 0.5f, e) * (1 - 0.5f * smoothstepf(0.7f, 1.0f, e)), smoothstepf(0.55f, 1.0f, e)};
   for (int b = 0; b < BEDS; b++) for (int s = 0; s < SPOTS; s++) {
     Voice& v = beds[b * SPOTS + s]; if (!v.on) continue;
@@ -204,6 +206,7 @@ void Mixer::pass(int frames) {
     Voice& v = voices[i]; if (!v.on) continue;
     int left = frames; if (v.wait > 0) { int w = v.wait < left ? v.wait : left; v.wait -= w; left -= w; if (!v.clip) v.at += w; }
     if (v.fadeStep < 0 && (v.fade += v.fadeStep * float(left)) <= 0) v.on = false;
+    if (v.life > 0 && (v.life -= left) <= 0) v.on = false;
     if (!v.clip) { if (v.wait <= 0) v.on = false; }
     else if (left > 0) { v.at += double(rateOf(v)) * left; if (v.at >= v.clip->frames) { if (v.loop) v.at = fmod(v.at, double(v.clip->frames)); else v.on = false; } }
     reached[i].store(v.clip ? float(v.at / v.clip->rate) : float(v.at / RATE), std::memory_order_relaxed);

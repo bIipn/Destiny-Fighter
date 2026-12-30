@@ -11,10 +11,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "platform/platform.h"
+#include "ps5_app.h"
 #include "ps5_console.h"
 
 #ifndef PS5_BUILD_NAME
 #define PS5_BUILD_NAME "without a name"                                         // build.sh gives every build a name, so that tools/where.py finds what belongs to it
+#define PS5_TITLE "PPSA99280"                                                    // and tells us the title id from param.json
 #endif
 
 namespace ps5 {
@@ -34,9 +36,9 @@ LastRun gLast;
 Step gSteps[S_COUNT] = {
   {"log file", WAITING, 0, ""}, {"memory", WAITING, 0, ""}, {"game files", WAITING, 0, ""}, {"controller", WAITING, 0, ""}, {"sound", WAITING, 0, ""},
   {"graphics library (EGL)", WAITING, 0, ""}, {"picture on the TV (window)", WAITING, 0, ""}, {"OpenGL context", WAITING, 0, ""}, {"OpenGL functions", WAITING, 0, ""},
-  {"OpenGL version", WAITING, 0, ""}, {"first picture shown", WAITING, 0, ""}, {"shader test", WAITING, 0, ""}, {"loading the game", WAITING, 0, ""},
+  {"OpenGL version", WAITING, 0, ""}, {"first picture shown", WAITING, 0, ""}, {"shader test", WAITING, 0, ""}, {"loading the game", WAITING, 0, ""}, {"first pictures of the game", WAITING, 0, ""},
 };
-volatile int gRunning = -1; double gRunningSince = 0; volatile bool gFinished = false, gTestPage = false;
+volatile int gRunning = -1; double gRunningSince = 0; volatile bool gFinished = false, gTestPage = false, gRanOut = false;
 char gLastFile[200] = "none", gLastShader[64] = "of the PS5 side";
 
 void put(const char* s, size_t n) {                      // the caller holds the lock
@@ -77,6 +79,22 @@ void saveFile(File& f, bool mayLock) {
   close(fd); f.fresh = true; f.works = ok; if (ok) f.error = 0;
 }
 
+bool starts(const char* s, const char* with) { return strncmp(s, with, strlen(with)) == 0; }
+void readLine(const char* s) {                           // one line of the last log, without its time
+  LastRun& l = gLast; int k = 0; char name[80] = "";
+  if (sscanf(s, "step %d of %*d: %79[^\n]", &k, name) == 2 && k > 0 && k <= S_COUNT) { l.step = k - 1; l.ended = false; snprintf(l.where, sizeof l.where, "%s", name); }
+  else if (l.step >= 0 && !l.ended && (starts(s, "  ok after") || starts(s, "  NOT GREAT after"))) { l.ended = true; if (strstr(s, "left out, because")) l.leftOut |= 1u << l.step; }
+  else if (starts(s, "Headlights for PS5")) l.sameBuild = strstr(s, "build " PS5_BUILD_NAME ",") != nullptr;
+  else if (starts(s, "start-up finished")) l.finished = true;
+  else if (starts(s, "closed normally")) l.closed = true;
+  else if (starts(s, "*** CRASH")) l.crashed = true;
+  else if (starts(s, "test page opened")) l.testPage = true;
+  else if (starts(s, "test page closed")) l.testPage = false;
+  else if (starts(s, "plain page opened") || starts(s, "plain page left out")) l.plainPage = true;
+  else if (starts(s, "plain page shown")) l.plainPage = false;
+  else if (starts(s, "pictures no larger than ")) { l.pictures = atoi(s + 24); l.heldBack = strstr(s, "ran out") != nullptr; }
+  else if (starts(s, "out of picture memory")) l.ranOut = true;
+}
 void readLast(const char* path) {
   int fd = open(path, O_RDONLY, 0); if (fd < 0) return;
   struct stat st; size_t size = fstat(fd, &st) == 0 && st.st_size > 0 ? size_t(st.st_size) : 0; if (size > MAX_FILE + RING) size = MAX_FILE + RING;
@@ -85,12 +103,10 @@ void readLast(const char* path) {
   close(fd); if (!text) return;
   for (size_t i = 0; i < have; i++) if (!text[i]) text[i] = ' ';
   text[have] = 0; gLast.known = have > 0;
-  gLast.finished = strstr(text, "] start-up finished") != nullptr; gLast.crashed = strstr(text, "*** CRASH") != nullptr;
-  const char *in = nullptr, *out = nullptr; for (const char* m = text; (m = strstr(m, "] test page opened")) != nullptr; m++) in = m; for (const char* m = text; (m = strstr(m, "] test page closed")) != nullptr; m++) out = m;
-  gLast.testPage = in && in > out; gLast.failed = gLast.crashed || (!gLast.finished && !gLast.testPage && !strstr(text, "] closed normally"));
-  for (const char* m = text; (m = strstr(m, "] step ")) != nullptr; m++) { int k = 0; char name[80] = ""; if (sscanf(m, "] step %d of %*d: %79[^\n]", &k, name) == 2) { gLast.step = k - 1; snprintf(gLast.where, sizeof gLast.where, "%s", name); } }
   const char* from = text; if (have > sizeof gLast.tail - 1) { from = text + have - (sizeof gLast.tail - 1); if (const char* nl = strchr(from, '\n')) from = nl + 1; }
-  snprintf(gLast.tail, sizeof gLast.tail, "%s", from); free(text);
+  snprintf(gLast.tail, sizeof gLast.tail, "%s", from);
+  for (char *line = text, *next; line && *line; line = next) { next = strchr(line, '\n'); if (next) *next++ = 0; const char* at = *line == '[' ? strstr(line, "] ") : nullptr; if (at) readLine(at + 2); }
+  gLast.failed = gLast.crashed || (!gLast.finished && !gLast.testPage && !gLast.closed); free(text);
 }
 }
 
@@ -117,7 +133,11 @@ size_t logTail(char* out, size_t room) {
   if (start) { char* nl = strchr(out, '\n'); if (nl) { n -= size_t(nl + 1 - out); memmove(out, nl + 1, n + 1); } }
   return n;
 }
-const char* logWhere() { return gFiles[1].works ? "/data/headlights.log" : gFiles[0].works ? "inside the app's own storage" : "nowhere: no file could be written"; }
+const char* logWhere() { return gFiles[1].works ? "/data/headlights.log" : gFiles[0].works ? "inside the app (/user/download/" PS5_TITLE "/download0.dat)" : "nowhere: no file could be written"; }
+void logAsk(char* out, size_t room, const char* file, const char* cross) {
+  if (gFiles[1].works) snprintf(out, room, "Please send a photo of this page and the file /data/%s. Press CROSS %s.", file, cross);
+  else snprintf(out, room, "Please send a photo of this page. Press CROSS %s.", cross);
+}
 
 bool logCopyToUsb(char* where, size_t room) {
   for (int i = 0; i < 8; i++) {
@@ -140,6 +160,10 @@ void logFile(const char* path) {
   snprintf(gLastFile, sizeof gLastFile, "%s", path); size_t n = strlen(path);
   if (n > 5 && !strcmp(path + n - 5, ".frag")) { const char* base = strrchr(path, '/'); snprintf(gLastShader, sizeof gLastShader, "%s", base ? base + 1 : path); }
 }
+bool leaveOut(StepId id) {
+  const LastRun& l = gLast; if (!l.sameBuild || !((l.failed && !l.finished && l.step == id && !l.ended) || (l.leftOut >> id & 1))) return false;
+  stepEnd(id, WARNING, "left out, because an earlier start stopped here"); return true;
+}
 const char* lastFile() { return gLastFile; }
 const char* lastShader() { return gLastShader; }
 const Step* steps() { return gSteps; }
@@ -157,9 +181,12 @@ void stepEnd(StepId id, StepState state, const char* fmt, ...) {
 }
 void stepNote(StepId id, const char* fmt, ...) { va_list a; va_start(a, fmt); vsnprintf(gSteps[id].note, sizeof gSteps[id].note, fmt, a); va_end(a); }
 int runningStep(double* since) { if (since) *since = gRunningSince; return gRunning; }
-void startupFinished() { if (gFinished || gTestPage) return; if (gRunning == S_GAME) stepEnd(S_GAME, GOOD, "%.1f seconds after the start", seconds()); gFinished = true; logf("start-up finished"); }
+void loadingFinished() { if (gRunning != S_GAME || gTestPage) return; stepEnd(S_GAME, GOOD, "%.1f seconds after the start", seconds()); stepBegin(S_FIRST); }
+void startupFinished() { if (gFinished || gTestPage) return; loadingFinished(); if (gRunning == S_FIRST) stepEnd(S_FIRST, GOOD, "they are moving"); gFinished = true; logf("start-up finished"); }
 void testPageOpen(bool open) { gTestPage = open; logf(open ? "test page opened" : "test page closed"); logSave(); }
 bool startupIsFinished() { return gFinished; }
+void pictureLost() { gRanOut = true; }
+bool outOfPictureMemory() { return gRanOut; }
 
 void crashText(const char* text) { bool got = pthread_mutex_trylock(&gLock) == 0; putLine(text, strlen(text), nullptr); if (got) pthread_mutex_unlock(&gLock); }
 void crashSave() {
@@ -181,11 +208,18 @@ static bool worthKeeping(const char* s, size_t n, u32* count) {
   return c == 1;
 }
 
+// The driver leaves out what it has no memory for, prints one of these, and goes on.
+static bool noMemory(const char* s) { return strstr(s, "resource-allocate-failed") || strstr(s, "resource-map-failed") || strstr(s, "resource-failure"); }
+
 extern "C" void ps5_driver_text(const char* text, size_t n) {
-  using namespace ps5; static char line[1024]; static size_t len = 0; u32 count = 0;      // it prints in pieces; we keep whole lines
+  using namespace ps5; static char line[1024 + 1]; static size_t len = 0; u32 count = 0;      // it prints in pieces; we keep whole lines
   pthread_mutex_lock(&gLock);
   for (size_t i = 0; i < n; i++) {
-    if (text[i] == '\n' || len == sizeof line) { if (len && worthKeeping(line, len, &count)) { char tag[40]; snprintf(tag, sizeof tag, count > 12 ? "gl, number %u of this kind" : "gl", count); putLine(line, len, tag); } len = 0; }
+    if (text[i] == '\n' || len == sizeof line - 1) {
+      line[len] = 0; if (noMemory(line)) pictureLost();
+      if (len && worthKeeping(line, len, &count)) { char tag[40]; snprintf(tag, sizeof tag, count > 12 ? "gl, number %u of this kind" : "gl", count); putLine(line, len, tag); }
+      len = 0;
+    }
     if (text[i] != '\n' && text[i] != '\r') line[len++] = text[i];
   }
   pthread_mutex_unlock(&gLock);
@@ -198,5 +232,6 @@ void logf(const char* fmt, ...) {
     static char big[24 * 1024]; static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&lock);
     va_start(a, fmt); vsnprintf(big, sizeof big, fmt, a); va_end(a); ps5::logText(big, strlen(big)); pthread_mutex_unlock(&lock);
   }
-  if (strncmp(fmt, "loading finished", 16) == 0) ps5::startupFinished();       // the game says so itself (see README.md)
+  if (strncmp(fmt, "loading finished", 16) == 0) ps5::gameIsLoaded();          // the game says so itself (see README.md)
+  if (strncmp(fmt, "render target", 13) == 0 && strstr(fmt, "not usable")) ps5::pictureLost();
 }

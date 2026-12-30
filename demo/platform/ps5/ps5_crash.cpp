@@ -49,7 +49,7 @@ void onCrash(int sig, siginfo_t* info, void* context) {
     CodeList stack{"stack"}; const uintptr_t* s = reinterpret_cast<const uintptr_t*>((uintptr_t(line) + 7) & ~uintptr_t(7)); const uintptr_t* end = reinterpret_cast<const uintptr_t*>(stackTop(uintptr_t(s)));
     for (int i = 0; i < 8192 && s < end && stack.count < 72; i++) stack.add(*s++);
     stack.flush(); crashSave();
-    static SceNotification n; snprintf(n.message, sizeof n.message, "Headlights crashed. The log is %s.", logWhere()); sceKernelSendNotificationRequest(0, &n, sizeof n, 0);
+    static SceNotification n; snprintf(n.message, sizeof n.message, "Headlights crashed. Start it again, and it will show what went wrong. The log is %s.", logWhere()); sceKernelSendNotificationRequest(0, &n, sizeof n, 0);
   }
   signal(sig, SIG_DFL);                                                    // going back repeats the fault, and the console shows its usual error page
 }

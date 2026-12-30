@@ -10,7 +10,7 @@ bool Game::create(int crowd) {
   if (!loadLibrary()) return false;
   if (!duel_.create()) { logf("the fighters are missing"); return false; }
   struct P { Actor* a; const char *name, *other; float s; }; for (P p : {P{&cast_.lonnie, "lonnie", "crowd01", 0.97f}, P{&cast_.strother, "strother", "crowd02", 1}, P{&cast_.wyatt, "wyatt", "crowd03", 1}, P{&cast_.ofelia, "ofelia", "crowd04", 1}, P{&cast_.driver, "crowd05", "crowd01", 1.04f}, P{&cast_.kid, "crowd06", "crowd02", 0.86f}}) if (!p.a->create(p.name, p.s)) p.a->create(p.other, p.s);
-  crowd_.create(crowd); world_.create(); voice_.attach("lonnie", &cast_.lonnie); voice_.attach("boone", &duel_.a[0]); voice_.attach("truck", &duel_.a[1]); voice_.attach("wyatt", &cast_.wyatt); voice_.attach("ofelia", &cast_.ofelia); voice_.bind(&crowd_); pause_.items = {"Carry on", "Start the fight over", "Subtitles", "Vibration", "Quit to the title"}; if (canQuit) pause_.items.push_back("Quit the game");
+  crowd_.create(crowd); world_.create(); voice_.attach("lonnie", &cast_.lonnie); voice_.attach("boone", &duel_.a[0]); voice_.attach("truck", &duel_.a[1]); voice_.attach("wyatt", &cast_.wyatt); voice_.attach("ofelia", &cast_.ofelia); voice_.bind(&crowd_); pause_.items = {"Carry on", "Start the fight over", "Subtitles", "Vibration", "Light", "Effects", "Quit to the title"}; settings(false); if (canQuit) pause_.items.push_back("Quit the game");
   hNight_ = aud::loop("night", {}, 0.5f, false); hFlare_ = aud::loop("flare", normalize(arena().scene.flare) * 28.0f, 0.8f); for (auto& g : arena().scene.glows) if (!hNeon_) hNeon_ = aud::loop("neon", g.pos, 0.5f); { auto& tr = arena().scene.trucks; for (size_t i = 2; i < tr.size(); i += 7) hIdle_.push_back(aud::loop("engine_idle", tr[i].pos + vec3{0, 0.8f, 0}, 0.5f)); } hMusic_ = aud::loop("conjunto_phone", markPos("cooler", {3.4f, 0, -3.9f}) + vec3{0.5f, 0.4f, 0}, 0.0f); hBreath_ = aud::loop("breath_hard", {}, 0, false); hTruck_ = aud::loop("breath_truck", {}, 0); hHeart_ = aud::loop("heart", {}, 0, false); hTitle_ = aud::loop("title_theme", {}, 0, false);
   go(Mode::Title); return true;
 }
@@ -136,7 +136,7 @@ void Game::people(float dt) {
   for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) if (a->ok()) a->update(dt);
   vec3 focus = duelOn_ || mode == Mode::Won ? (duel_.a[0].headCenter() + duel_.a[1].headCenter()) * 0.5f : mode == Mode::Intro ? cast_.lonnie.headCenter() : vec3{0, 1.5f, 0}; crowd_.still = still_; crowd_.update(energy_, mood_, focus, dt);
 }
-void Game::stepSounds() { if (!duelOn_) return; for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) if (duel_.a[i].landed[k]) { vec3 f = duel_.a[i].footPos(k); f.y = 0; float s = length(duel_.a[i].vel); aud::play(i ? "step_heavy" : "step", f, 0.30f + 0.25f * minf(s, 2)); if (s > 0.5f && rng_.f() < 0.6f) fx_.dust(f, duel_.a[i].vel * 0.2f, i ? 0.55f : 0.38f, 1); } }
+void Game::stepSounds() { if (!duelOn_) return; for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) if (duel_.a[i].landed[k]) { vec3 f = duel_.a[i].footPos(k); f.y = 0; float s = length(duel_.a[i].vel); aud::play(i ? "step_heavy" : "step", f, 0.30f + 0.25f * minf(s, 2)); if (s > 0.5f && (rng_.f() < 0.6f || gfx::puddle(f.x, f.z, fx_.wet) > 0.35f)) fx_.dust(f, duel_.a[i].vel * 0.2f, i ? 0.55f : 0.38f, 1); } }
 
 void Game::ambience(float dt) {
   bool fightOn = mode == Mode::Fight; read_ = fightOn ? fight.read : 0; hurt_ = maxf(hurt_ - dt * (fightOn && fight.phase == PH_OVER ? 0 : 0.9f), 0); aud::focus(maxf(read_, fightOn && fight.result == R_LOSE_KO ? 0.8f : 0)); aud::crowd(world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.16f : energy_ * (1 - 0.75f * still_), mood_);
@@ -147,15 +147,23 @@ void Game::ambience(float dt) {
 
 void Game::pauseMenu(const PadState& pad, float dt) {
   int k = pause_.update(pad, latched_, dt); if (latched_ & (BTN_OPTIONS | BTN_CIRCLE)) { k = 0; aud::play2d("ui_back"); } latched_ = 0; if (k < 0) return;
-  if (k == 0) paused = false; else if (k == 1) { paused = false; startFight(false); } else if (k == 2) hud_.subtitles = !hud_.subtitles; else if (k == 3) { rumble_ = !rumble_; if (rumble_) plat::rumble(0.4f, 0.4f, 150); } else if (k == 4) go(Mode::Title); else if (k == 5) quit = true; if (!paused) aud::master(1);
+  if (k == 0) paused = false; else if (k == 1) { paused = false; startFight(false); } else if (k == 2) hud_.subtitles = !hud_.subtitles; else if (k == 3) { rumble_ = !rumble_; if (rumble_) plat::rumble(0.4f, 0.4f, 150); } else if (k == 4) world_.hour = (world_.hour + 1) % 3; else if (k == 5) { effects_ = !effects_; gfx::setExtras(effects_); } else if (k == 6) go(Mode::Title); else if (k == 7) quit = true; if (k >= 2 && k <= 5) settings(true); if (!paused) aud::master(1);
+}
+// What the player chose, kept for next time.
+void Game::settings(bool save) {
+  const std::string p = std::string(plat::saveRoot()) + "settings.txt"; if (FILE* f = fopen(p.c_str(), save ? "w" : "r")) {
+    if (save) fprintf(f, "subtitles %d\nvibration %d\nlight %d\neffects %d\n", hud_.subtitles, rumble_, world_.hour, effects_); else { char n[32]; int v = 0; while (fscanf(f, "%31s %d", n, &v) == 2) { const std::string s = n; if (s == "subtitles") hud_.subtitles = v; else if (s == "vibration") rumble_ = v; else if (s == "light") world_.hour = v < 0 || v > 2 ? 0 : v; else if (s == "effects") effects_ = v; } }
+    fclose(f); }
+  if (!save) gfx::setExtras(effects_);
 }
 
 // ---------------------------------------------------------------- one frame
 void Game::frame(const PadState& pad, float dt) {
   dt_ = dt;
-  u32 pressed = pad.buttons & ~was_; was_ = pad.buttons; latched_ |= pressed; hud_.pad = pad.kind; hud_.update(dt); pause_.items[2] = hud_.subtitles ? "Subtitles: on" : "Subtitles: off"; pause_.items[3] = rumble_ ? "Vibration: on" : "Vibration: off";
-  if (paused) { pauseMenu(pad, dt); aud::update(dt); return; }
-  if ((pressed & BTN_OPTIONS) && mode != Mode::Title && mode != Mode::Card && mode != Mode::Failed) { paused = true; pause_.at = 0; latched_ = 0; aud::master(0.25f); aud::play2d("ui_back"); return; }
+  u32 pressed = pad.buttons & ~was_; was_ = pad.buttons; latched_ |= pressed; hud_.pad = pad.kind; hud_.update(dt); pause_.items[2] = hud_.subtitles ? "Subtitles: on" : "Subtitles: off"; pause_.items[3] = rumble_ ? "Vibration: on" : "Vibration: off"; static const char* const hours[3] = {"Light: night", "Light: sunset", "Light: day"}; pause_.items[4] = hours[world_.hour]; pause_.items[5] = effects_ ? "Effects: full" : "Effects: light, for speed";
+  fx_.wet = world_.wet; if (paused) { pauseMenu(pad, dt); aud::update(dt); return; }
+  const bool gone = there_ && !pad.connected; there_ = pad.connected;      // the controller went away, or the console's own menu or another page is in front: wait for the player
+  if (((pressed & BTN_OPTIONS) || gone) && mode != Mode::Title && mode != Mode::Card && mode != Mode::Failed) { paused = true; pause_.at = 0; latched_ = 0; aud::master(0.25f); aud::play2d("ui_back"); return; }
   modeT += dt; time_ += dt; bool scene = mode != Mode::Fight; bars_ += ((mode == Mode::Intro || mode == Mode::Won ? 1.0f : 0.0f) - bars_) * damp(5, dt); if (place_ >= 0) place_ += dt; if (tape_ >= 0) tape_ += dt;
   Mode m = mode; switch (mode) {
     case Mode::Title: title_ += ((modeT > 0.5f ? 1.0f : 0.0f) - title_) * damp(2, dt); if ((pressed & (BTN_CROSS | BTN_OPTIONS)) && modeT > 1.2f) { aud::play2d("ui_pick"); go(Mode::Intro); } break;
@@ -167,7 +175,8 @@ void Game::frame(const PadState& pad, float dt) {
   }
   if (scene || m != mode) latched_ = 0;
   if (mode != Mode::Fight) director.update(dt);
-  people(mode == Mode::Fight ? maxf(dt * lerpf(1, 0.55f, read_), 1e-4f) : dt); stepSounds(); voice_.update(dt); if (mode == Mode::Fight) rig.fight(duel_, fight, dt); else rig.scene(dt); fx_.update(dt * (mode == Mode::Fight ? maxf(fight.timeScale, 0.05f) : 1), dt); ambience(dt); aud::update(dt);
+  people(mode == Mode::Fight ? maxf(dt * lerpf(1, 0.55f, read_), 1e-4f) : dt); stepSounds(); voice_.update(dt); if (mode == Mode::Fight) rig.fight(duel_, fight, dt); else rig.scene(dt); fx_.update(dt * (mode == Mode::Fight ? maxf(fight.timeScale, 0.05f) : 1), dt);
+  fx_.air = effects_; fx_.drift(rig.cam.at, dt); world_.spot(duel_.a[0].chest() + vec3{0, 0.10f, 0}, (mode == Mode::Fight || mode == Mode::Corner) && !world_.later ? 1.0f : 0.0f, dt); ambience(dt); aud::update(dt);
 }
 
 // Something lying in a palm: origin where it touches, +Z out of the palm, +Y toward the finger tips.
@@ -179,10 +188,10 @@ void Game::draw(int w, int h, GLuint target) {
   gfx::Frame& f = frame_; f.people.clear(); f.props.clear(); f.sprites.clear(); f.time = time_; f.cam = rig.cam; f.cut = rig.cut; rig.cut = false; float asp = float(w) / h; if (asp < 1.6f) f.cam.fov = 2 * atanf(tanf(f.cam.fov * 0.5f) * 1.6f / asp);
   if (mode != Mode::Card) { world_.submit(f); duel_.submit(f); int k = 10; for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) a->submit(f, k++); for (auto& h : held_) if (!h.who->bones.empty()) f.props.push_back(inHand(h.who->bones, h.hand, h.model, h.off, h.turn, h.who->scale)); crowd_.submit(f, f.cam.eye, mode == Mode::Fight ? (duel_.a[0].chest() + duel_.a[1].chest()) * 0.5f : f.cam.at); fx_.submit(f); }
   float key = 0; if (mode == Mode::Intro || mode == Mode::Won || mode == Mode::Corner || mode == Mode::Failed) for (auto& p : f.people) key = maxf(key, 1 - smoothstepf(0.7f, 1.3f, length(p.bones[B_HEAD].p - f.cam.at)));      // the soft light is for faces: none on a truck door
-  world_.light(f, time_, key); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = 1.0f; L.read = read_ * 0.85f; L.hurt = hurt_ * 0.8f; L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; if (world_.later) { L.moon = 7.0f; L.exposure = 1.25f; } L.shutter = 0.45f + 0.5f * rig.punched(); L.blur = rig.punched(); gfx::draw(f, w, h, target);
+  world_.light(f, time_, key); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = world_.hour == 2 ? 0.66f : world_.hour == 1 ? 0.92f : 1.0f; L.wet = world_.wet * (world_.hour == 2 ? 0.8f : 1.0f); L.bloom = world_.hour == 2 ? 0.018f : 0.05f; L.read = read_ * 0.85f; L.hurt = hurt_ * 0.8f; L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; if (world_.later && !world_.hour) { L.moon = 7.0f; L.exposure = 1.25f; } L.shutter = 0.45f + 0.5f * rig.punched(); L.blur = rig.punched(); gfx::draw(f, w, h, target);
   ui::begin(w, h); bool sceneOn = mode == Mode::Intro || mode == Mode::Won;
   if (tape_ >= 0) hud_.phone(tape_);
-  if (mode == Mode::Title) hud_.title(modeT, director.dark()); if (mode == Mode::Fight) hud_.fight(fight, rig, director.dark(), dt_); if (mode == Mode::Intro && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_) hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);
-  if (mode != Mode::Card && mode != Mode::Title) hud_.talk(voice_, sceneOn); if (paused) hud_.pause(pause_, hud_.subtitles, rumble_, 1); ui::end(target);
+  if (mode == Mode::Title) hud_.title(modeT, director.dark()); if (mode == Mode::Fight) hud_.fight(fight, rig, director.dark(), dt_); if (mode == Mode::Intro && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", world_.hour == 2 ? "US 285, Sorrel County. Payday Friday, 2:40 p.m." : world_.hour == 1 ? "US 285, Sorrel County. Payday Friday, 7:50 p.m." : "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_) hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);
+  if (mode != Mode::Card && mode != Mode::Title) hud_.talk(voice_, sceneOn); if (paused) hud_.pause(pause_, speed.c_str(), 1); ui::end(target);
 }
 }  // namespace game

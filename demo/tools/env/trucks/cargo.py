@@ -99,7 +99,7 @@ def whip(name):
     m = Model(name)
     t = np.linspace(0, 1, 9)
     path = np.stack([0 * t, 2.55 * t, -0.42 * t**2.2], -1)
-    m.add(T, tube(path, lerp(0.0055, 0.0028, t), 5), lathe([(0.026, 0), (0.026, 0.03), (0.010, 0.05), (0.008, 0.10)], 8))
+    m.add(T, tube(path, lerp(0.0080, 0.0050, t), 5), lathe([(0.026, 0), (0.026, 0.03), (0.010, 0.05), (0.008, 0.10)], 8))
     p = path[-1]
     flag = grid(
         lambda a, b: np.stack([0.022 * np.sin(a * 17 + b * 4), p[1] - b, p[2] - a * (1 - 0.15 * b / 0.24)], -1),
@@ -121,6 +121,19 @@ def roof_bar(name):
     for k in (1, -1):
         m.add(T, box(0.03, 0.13, 0.03, 0.004).at(k * 0.56, -0.09, -0.13), box(0.05, 0.012, 0.09, 0.003).at(k * 0.56, -0.155, -0.13))
     return _done(m, 0.2)
+
+
+def spotlight(name):
+    """The round lamp on a roof that somebody turns by hand to follow the fight. Origin in the middle of the lamp, on a post to the roof."""
+    m = Model(name)
+    can = [(0.0, -0.105), (0.045, -0.100), (0.082, -0.050), (0.094, 0.010), (0.094, 0.034), (0.084, 0.038)]
+    dish = [(0.084, 0.036), (0.066, 0.004), (0.030, -0.024), (0.0, -0.030)]
+    aim = lambda g: g.turned("x", 90).turned("x", 9)  # ahead and a little down
+    m.add(T, aim(lathe(can, 20, 45)), box(0.030, 0.030, 0.16, 0.008).at(0, 0.02, -0.17))  # the handle behind it
+    m.add(C, aim(lathe(dish, 20, 60)))
+    m.add(T, tube(curve([(-0.108, 0.02, 0), (-0.108, -0.115, 0), (0.108, -0.115, 0), (0.108, 0.02, 0)], 0.02, 3), 0.007, 6))
+    m.add(T, rod((0, -0.115, 0), (0, -0.155, 0), 0.016, 8), box(0.10, 0.010, 0.10, 0.003).at(0, -0.155, 0))
+    return _done(m, 0.1)
 
 
 def water_tank(b):
@@ -242,4 +255,4 @@ def booster(b):
         )
 
 
-MODELS = {"cargo_rack": rack, "cargo_toolbox": toolbox, "cargo_drums": drums, "cargo_whip": whip, "cargo_roof_bar": roof_bar}
+MODELS = {"cargo_rack": rack, "cargo_toolbox": toolbox, "cargo_drums": drums, "cargo_whip": whip, "cargo_roof_bar": roof_bar, "cargo_spotlight": spotlight}

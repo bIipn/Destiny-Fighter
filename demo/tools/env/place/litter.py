@@ -34,15 +34,15 @@ def bottle_cap(colour, upside=False):
         k = 1 + 0.07 * (p[:, 1] < 0.002) * np.cos(np.arctan2(p[:, 2], p[:, 0]) * 12)
         return p * np.stack([k, np.ones(len(p)), k], -1)
 
-    top = lathe([(0.0158, 0.0), (0.0150, 0.0040), (0.0128, 0.0060), (0.0, 0.0062)], 24, 60).bent(pleats)
-    inside = lathe([(0.0, 0.0050), (0.0138, 0.0036), (0.0150, 0.0003)], 24, 60).inside_out().bent(pleats)
+    top = lathe([(0.0158, 0.0), (0.0142, 0.0054), (0.0, 0.0062)], 24, 60).bent(pleats)
+    inside = lathe([(0.0, 0.0050), (0.0150, 0.0003)], 24, 60).inside_out().bent(pleats)
     parts = paint(top, colour), paint(inside, "alu")
     return small(*[g.turned("x", 172).at(0, 0.0062, 0) for g in parts] if upside else parts, dust=0.15)
 
 
 def flat_can(art, seed):
     """Stamped on: the rims lie at the ends, the wall is folded over itself between them."""
-    side, top, _ = can_shape(18, 10)
+    side, top, _ = can_shape(14, 8)
     rng = np.random.default_rng(seed)
     f = rng.uniform(0, 6.3, 4)
 

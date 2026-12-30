@@ -283,8 +283,8 @@ def signs():
     c, rough = np.full((n, n, 3), 0.05, np.float32), np.full((n, n), 0.7, np.float32)
     for b in boards:
         c[b.at], rough[b.at] = b.c, b.rough
-    save_color("signs", c, 90)
-    save_orm("signs", 1.0, rough, 0.0, 78)
+    save_color("signs", c, 86)
+    save_orm("signs", 1.0, rough, 0.0, 84, half=True)
 
 
 # ---------------------------------------------------------------- swatches and labels
@@ -568,7 +568,7 @@ def props():
     x0, y0, x1, y1 = PIECES["dumpster"]
     c[y0:y1, x0:x1], rough[y0:y1, x0:x1], metal[y0:y1, x0:x1] = dumpster_art((y1 - y0, x1 - x0))
     save_color("props", c, 88)
-    save_orm("props", 1.0, clamp(rough), clamp(metal), 80)
+    save_orm("props", 1.0, clamp(rough), clamp(metal), 86, half=True)
 
 
 PICTURES = [signs, props]

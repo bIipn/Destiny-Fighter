@@ -45,6 +45,8 @@ JOINTS = {
     "calf": (600, 25, None),
     "foot": (420, 14, 42),
 }
+#   how far a neck lets the head go against the chest before its ligaments stop it: back and ahead, round, over to the side
+NECK = np.array([[-38, -64, -30], [42, 64, 30]]) * DEG
 RELATED = [
     ("L thigh", "R thigh"),
     ("L hand", "head"),
@@ -264,6 +266,7 @@ class Body:
                     d.xfrc_applied[b, 3:] += np.cross(
                         qrot(xyzw(d.xquat[b]), np.asarray(where, float)) + d.xpos[b] - d.xipos[b], f
                     )
+            self._ligaments()
             if guide is not None:
                 b = self.id["pelvis"]
                 w = 2 * np.pi * 3.2
@@ -276,6 +279,22 @@ class Body:
                 d.xfrc_applied[b, 3:] += 900 * 2 * q[:3] - 70 * d.cvel[b, :3]
             mj.mj_step(m, d)
         return self._motion(np.array(hip), turns, fps)
+
+    def _ligaments(self):
+        """A head that has gone as far as the neck lets it takes the chest along."""
+        d = self.data
+        head, chest = (self.id[k] for k in ("head", "chest"))
+        way, at = (qmul(xyzw(d.xquat[self.id[k]]), qinv(self.rig.Q[B[b]])) for k, b in (("chest", "Spine2"), ("head", "Head")))
+        q = qmul(qinv(way), at)
+        q = q * (1 if q[3] >= 0 else -1)
+        size = np.linalg.norm(q[:3])
+        bent = q[:3] / max(size, 1e-9) * 2 * np.arctan2(size, q[3])
+        over = bent - np.clip(bent, *NECK)
+        if over.any():
+            speed = qrot(qinv(way), d.cvel[head, :3] - d.cvel[chest, :3])
+            pull = qrot(way, -600 * over - 6 * speed * (over != 0))
+            d.xfrc_applied[head, 3:] += pull
+            d.xfrc_applied[chest, 3:] -= pull
 
     def _motion(self, hip, turns, fps):
         """Back onto our skeleton. Whatever has no body of its own stays as it was in the stance."""

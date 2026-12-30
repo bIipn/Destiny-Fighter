@@ -173,11 +173,15 @@ def ease_neck(m, w, soft=0.024):
     p = m.verts["pos"].astype(float); k = smooth(1.44, 1.49, p[:, 1]) * smooth(1.66, 1.60, p[:, 1]) * (np.hypot(p[:, 0], p[:, 2]) < 0.20); near = np.nonzero(k > 0)[0]; ids = np.unique(np.concatenate([tris(m, "_body").ravel(), tris(m, "_head").ravel()]).astype(int)); ids = ids[(p[ids, 1] > 1.38) & (p[ids, 1] < 1.72)]
     ids = ids[np.unique(np.round(p[ids] / 0.006).astype(int), axis=0, return_index=True)[1]]; d, i = cKDTree(p[ids]).query(p[near], k=60); g = np.exp(-0.5 * (d / soft) ** 2); g /= g.sum(1, keepdims=True); out = w.copy(); out[near] = w[near] * (1 - k[near, None]) + np.einsum("nk,nkj->nj", g, w[ids][i]) * k[near, None]; return out
 
+def on_head(w):
+    """The small face bones ride along with the head, so whatever stretches the head must stretch jaw, lips and lids just the same."""
+    w = w.copy(); w[:, B["Head"]] += w[:, dfio.NUM_BODY:].sum(1); w[:, dfio.NUM_BODY:] = 0; return w
+
 def apply_shape(m, shape=None, scale=1.0, frozen=None):
     """Stretch the person bone by bone (same maths as dfpack), stand them on the ground, and if given, copy a frozen skeleton exactly."""
     S = read_shape(shape) if isinstance(shape, (str, type(None))) else shape; P0, Q0 = (x[0] for x in m.bind_world()); bp = m.bind_pos.copy()
     for i, p in enumerate(m.parent): bp[i] = bp[i] * (S[p] if p >= 0 else 1) * scale
-    m.bind_pos = bp; P1, Q1 = (x[0] for x in m.bind_world()); A = np.einsum("bij,bj,bkj->bik", to_mat(Q1), S * scale, to_mat(Q0)); w = weights(m); w = w if frozen is not None else ease_neck(m, w); p = m.verts["pos"].astype(float); q, M = np.zeros_like(p), np.zeros((len(p), 3, 3))
+    m.bind_pos = bp; P1, Q1 = (x[0] for x in m.bind_world()); A = np.einsum("bij,bj,bkj->bik", to_mat(Q1), S * scale, to_mat(Q0)); w = on_head(weights(m)); w = w if frozen is not None else ease_neck(m, w); p = m.verts["pos"].astype(float); q, M = np.zeros_like(p), np.zeros((len(p), 3, 3))
     for b in np.nonzero(w.max(0) > 0)[0]: k = w[:, b:b + 1]; q += ((p - P0[b]) @ A[b].T + P1[b]) * k; M += A[b] * k[..., None]
     move(m, q)
     for d in m.morphs.values(): d["dpos"] = np.einsum("nij,nj->ni", M[d["vertex"]], d["dpos"].astype(float))
@@ -192,7 +196,7 @@ def apply_shape(m, shape=None, scale=1.0, frozen=None):
 
 def bulk(m, S):
     """Thicken or thin the flesh round each bone without moving any bone. S: like a .shape table, thickness only."""
-    P, Q = (x[0] for x in m.bind_world()); R = to_mat(Q); S = np.array(S, float); S[:, 0] = 1; A = np.einsum("bij,bj,bkj->bik", R, S, R); w = weights(m); p = m.verts["pos"].astype(float); D = np.zeros((len(p), 3, 3)); q = np.zeros_like(p)
+    P, Q = (x[0] for x in m.bind_world()); R = to_mat(Q); S = np.array(S, float); S[:, 0] = 1; A = np.einsum("bij,bj,bkj->bik", R, S, R); w = on_head(weights(m)); p = m.verts["pos"].astype(float); D = np.zeros((len(p), 3, 3)); q = np.zeros_like(p)
     for b in np.nonzero(np.abs(S - 1).max(1) > 1e-6)[0]: k = w[:, b:b + 1]; q += ((p - P[b]) @ A[b].T + P[b] - p) * k; D += (A[b] - np.eye(3)) * k[..., None]
     move(m, p + q)
     for d in m.morphs.values(): d["dpos"] += np.einsum("nij,nj->ni", D[d["vertex"]], d["dpos"].astype(float))

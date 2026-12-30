@@ -22,6 +22,15 @@ def mount():
 
 
 @cache
+def arms_ahead():
+    """Only good for its arms: half bent, out in front, nothing wound up. Start from these (pose.like) when an arm would otherwise settle the wrong way round."""
+    p = standing()
+    for i, w in enumerate(("boone", "truck")):
+        for q in "LR": p.R[i, J[f"{q} UpperArm"]] = rx(-80); p.R[i, J[f"{q} Forearm"]] = bend(man(w), f"{q} Forearm", 50)
+    return p
+
+
+@cache
 def arms_free():
     """The mount with Truck's arms up in the air, touching nothing: a good place to start looking when they have to go somewhere else."""
     return mount().but(*T_.hand("L", -.46, .62, .66, palm=(.7, -.3, -.5), fingers=(0, .9, .3)), *T_.elbow("L", -.50, .32, .52), *T_.hand("R", .52, .60, .62, palm=(-.7, -.3, -.5), fingers=(0, .9, .3)), *T_.elbow("R", .52, .30, .50), hands={"truck L": "open", "truck R": "open"})

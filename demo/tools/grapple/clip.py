@@ -10,7 +10,7 @@ from people import DEMO, J, NJ, man
 from solver import DEG, NV, WHO, Solver, exp, left_jac_inv, log, looseness
 from poses import Hold, Look, Put, Touch, sole
 from flesh import settle
-from keypose import Pose
+from keypose import Pose, solve
 from poses import shape
 import dfio
 
@@ -22,8 +22,10 @@ smooth = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))
 
 
 def pick(only):
-    """'truck arms' or ('boone L arm', 'boone head') -> set of (man, joint)."""
-    if only is None: return {(i, j) for i in range(2) for j in range(NJ)}
+    """'truck arms', ('boone L arm', 'boone head') or 'not boone L arm' (all the rest) -> set of (man, joint)."""
+    everything = {(i, j) for i in range(2) for j in range(NJ)}
+    if only is None: return everything
+    if isinstance(only, str) and only.startswith("not "): return everything - pick(only[4:])
     out = set()
     for o in ([only] if isinstance(only, str) else only): who, _, part = o.partition(" "); out |= {(WHO.index(who), J[n]) for n in PARTS[part or "all"]}
     return out
@@ -47,6 +49,12 @@ class Clip:
     def key(self, f, pose, flow=1.0, only=None):
         """A key pose at frame f. flow: 0 = come to rest here, 1 = pass through, (in, out) for a hit such as (2, .2). only: limbs this key is for."""
         self.keys.append((f, pose, flow if isinstance(flow, tuple) else (flow, flow), pick(only))); return self
+    def via(self, f, limbs, *words, flow=1.0, hands=None):
+        """A waypoint: at frame f these limbs are led round a body instead of through it. All the rest stays as the keys given so far have it."""
+        root, R = self.curves(); shapes = {}
+        for a, p, _, on in self.sorted:
+            if a <= f: shapes.update({(w, s): n for (w, s), n in p.hands.items() if (WHO.index(w), J[f"{s} Hand"]) in on})
+        p = solve(words, Pose(root[f], R[f], shapes), hands, loose=1.6, free=limbs); p.via = True; return self.key(f, p, flow, limbs)
     def event(self, name, f): self.events.append((f / 60, name)); return self
     def fall(self, who, a, b): self.falls.append((WHO.index(who), a, b)); return self
     def step(self, who, side, a, b, lift=.07): self.steps.setdefault((who, side), []).append((a, b, lift)); return self
@@ -152,8 +160,8 @@ class Clip:
         P = [p for _, p, _, _ in self.sorted]; K = Solver(np.stack([p.root for p in P]), np.stack([p.R for p in P])); return K, K.kin(K.e)
     def leeway(self):
         """Skin that is pressed in or dug in at a key pose may be so on the way to and from it as well."""
-        S = self.S; K, k = self.as_solved(); f = np.arange(self.F + 1, dtype=float); at = np.array([a for a, _, _, _ in self.sorted]); T = np.unique(at)
-        over = lambda v: np.stack([np.interp(f, T, c) for c in np.stack([v[at == t].max(0) for t in T], 1)], 1)      # v: one row per key pose
+        S = self.S; K, k = self.as_solved(); f = np.arange(self.F + 1, dtype=float); whole = np.array([not p.via for _, p, _, _ in self.sorted]); at = np.array([a for a, _, _, _ in self.sorted]); T = np.unique(at[whole])
+        over = lambda v: np.stack([np.interp(f, T, c) for c in np.stack([v[whole & (at == t)].max(0) for t in T], 1)], 1)      # v: one row per key pose; waypoints do not count, only their limb was posed
         S.room = np.maximum(S.allow(), over(np.maximum(-K.hits(k)[0], 0)) + .001)
         for i, w in enumerate(WHO):
             S.sink[i] = np.maximum(.004, over(np.maximum(-K.low(k, i), 0)) + .001)

@@ -1,4 +1,4 @@
-#include "lite_common.glsl"
+#include "lite_surface.glsl"
 in vec2 vC; in vec4 vCol; in vec4 vP; flat in float vKind; in vec3 vLit; layout(location=0) out vec4 o; uniform sampler2D uNoise;
 void main() {
   float r = length(vC), a; if (r > 1.0) { o = vec4(0.0); return; }

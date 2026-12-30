@@ -41,7 +41,7 @@ def block():
     height -= flake * 0.5
     save_color("block", c, 85)
     save_normal("block", normals(height, mm, 1.0, 2.0), 88)
-    save_orm("block", 1 - 0.45 * (1 - face) - 0.4 * pits, clamp(0.62 + 0.25 * flake + 0.3 * splash + 0.1 * runs), 0.0, 82)
+    save_orm("block", 1 - 0.45 * (1 - face) - 0.4 * pits, clamp(0.62 + 0.25 * flake + 0.3 * splash + 0.1 * runs), 0.0, 86, half=True)
 
 
 def concrete():

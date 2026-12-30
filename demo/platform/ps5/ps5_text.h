@@ -20,8 +20,10 @@ struct Canvas {
   int paragraph(int x, int y, int right, int bottom, const char* s, u32 color, bool big = false);          // wraps; returns the y below it
 };
 
-// The ready-made pages. The checklist is written over the picture the console shows while it opens the app, if that can be read, otherwise on black.
+// The ready-made pages. The first two are drawn over the picture the console shows while it opens the app, if that can be read, otherwise on black.
+// done: how far loading is, from 0 to 1, as a line at the bottom; less than 0 for no line.
 bool loadBackdrop(Canvas& c, const char* jpg);
-void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop, float done = -1);      // done: how far loading is, from 0 to 1, as a line at the bottom
+void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop, float done = -1);      // every start-up step, for a photo
+void drawQuiet(Canvas& c, const Canvas& backdrop, float done = -1);                             // only the picture and the line, and whatever is not as it should be
 void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer);   // the end of the log fills the lower part
 }

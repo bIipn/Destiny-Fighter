@@ -14,14 +14,15 @@ from dfio import make_verts
 
 
 # ---------------------------------------------------------------- pictures
-def tuft(w, h, count, seed, length=(0.6, 1.0), gather=0.45, wave=0.0, waves=1.6, thick=(2.4, 0.9), margin=0.12, lean=0.0, step=3):
-    """One tuft growing from the top edge down. Returns tone (how light), hue (a number 0..1 per strand), coverage and height, each (h, w)."""
+def tuft(w, h, count, seed, length=(0.6, 1.0), gather=0.45, wave=0.0, waves=1.6, thick=(2.4, 0.9), margin=0.12, lean=0.0, start=0.28, step=3):
+    """One tuft growing from the top edge down. start: strands begin at different heights over this part of the length, thin at first, so a tuft has no hard edge where it leaves the skin. Returns tone (how light), hue (a number 0..1 per strand), coverage and height, each (h, w)."""
     r = np.random.default_rng(seed); W, H = w * step, h * step; tone, hue, cover, high = (np.zeros((H, W), np.float32) for _ in range(4)); t = np.linspace(0, 1, 22); middle = r.uniform(0.3, 0.7, 3)
     for i in range(count):
-        deep = i / max(count - 1, 1); x0 = r.uniform(margin, 1 - margin); goal = middle[r.integers(3)]; L = r.uniform(*length) * (0.8 + 0.2 * deep) * (1 - 0.35 * abs(x0 - 0.5) * 2 * r.random()); ph, amp = r.uniform(0, 6.28), wave * r.uniform(0.5, 1.4)
+        deep = i / max(count - 1, 1); x0 = r.uniform(margin, 1 - margin); goal = middle[r.integers(3)]; t0 = r.uniform(0, start) if start else -1; L = r.uniform(*length) * (0.8 + 0.2 * deep) * (1 - 0.35 * abs(x0 - 0.5) * 2 * r.random()); ph, amp = r.uniform(0, 6.28), wave * r.uniform(0.5, 1.4)
         x = x0 + (goal - x0) * gather * t ** 1.4 + amp * np.sin(6.28 * waves * t + ph) * t ** 0.7 + lean * t * t + r.normal(0, 0.05) * t * t; pts = np.stack([np.clip(x, 0.02, 0.98) * W, t * L * H], 1); a = (0.62 + 0.38 * deep) * r.uniform(0.85, 1.15); c = float(np.clip(r.beta(2, 2) * 0.8 + 0.2 * deep, 0, 1))
         for k in range(21):
-            d = max(int(round(step * (thick[0] + (thick[1] - thick[0]) * t[k]))), 1); p, q = tuple((pts[k] * 16).astype(int)), tuple((pts[k + 1] * 16).astype(int))
+            if t[k + 1] < t0: continue
+            d = max(int(round(step * (thick[0] + (thick[1] - thick[0]) * t[k]) * min(0.2 + (t[k + 1] - t0) / 0.18, 1))), 1); p, q = tuple((pts[k] * 16).astype(int)), tuple((pts[k + 1] * 16).astype(int))
             for buf, v in ((tone, a * (0.85 + 0.3 * t[k])), (hue, c), (cover, 1.0), (high, 0.3 + 0.7 * deep)): cv2.line(buf, p, q, float(v), d, cv2.LINE_AA, 4)
     down = lambda a: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); c = down(cover); return down(tone) / np.maximum(c, 0.05), down(hue) / np.maximum(c, 0.05), c, down(high)
 
@@ -94,11 +95,11 @@ def full_beard(p, zone, tip=(0.0, 1.458, 0.128), wide=0.104, deep=0.116, middle=
 def beard_cards(p, zone, tones, spacing=0.0074, seed=9):
     """What makes a beard a beard: a pelt of short tufts, long wiry locks at jaw and chin that break up the outline, and a moustache combed out over the lip.
     Two cells of the picture hold lashes."""
-    r = np.random.default_rng(seed); s = zone.shape[0]; x, y = skin.grid(s); near = np.hypot((x - MOUTH[0]) / 0.062, (y - MOUTH[1]) / 0.021); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10)
-    p.t["beard"] = picture(4, 2, 1024, tones, seed, root=0.60, count=lambda r: int(r.integers(20, 34)), length=(0.45, 1.0), gather=lambda r: r.uniform(0.0, 0.5), wave=lambda r: r.uniform(0.03, 0.10), waves=1.9, thick=(4.6, 1.5), cells={6: fringe, 7: fringe}); grow = zone * (near > 1.5) * np.where((y < 0.40) & (np.abs(x - 0.5) < 0.10), 0, 1); pick = lambda n: r.integers(6, size=n)
+    r = np.random.default_rng(seed); s = zone.shape[0]; x, y = skin.grid(s); near = np.hypot((x - MOUTH[0]) / 0.062, (y - MOUTH[1]) / 0.021); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0)
+    p.t["beard"] = picture(4, 2, 1024, tones, seed, root=0.85, count=lambda r: int(r.integers(20, 34)), length=(0.45, 1.0), gather=lambda r: r.uniform(0.0, 0.5), wave=lambda r: r.uniform(0.03, 0.10), waves=1.9, thick=(4.6, 1.5), cells={6: fringe, 7: fringe}); grow = zone * (near > 1.5) * np.where((y < 0.40) & (np.abs(x - 0.5) < 0.10), 0, 1); pick = lambda n: r.integers(6, size=n)
     def layer(gap, length, width, lift, spread, curl, soft, first, only=None):
         root, n, _ = scatter(p, grow if only is None else grow * only, gap, seed + first); low = pt.smooth(1.60, 1.50, root[:, 1]); N = len(root); fan = np.stack([root[:, 0] * 7 + r.normal(0, spread, N), np.full(N, -1.0), np.full(N, 0.32) + r.normal(0, spread, N)], 1); L = (length[0] + (length[1] - length[0]) * low) * r.uniform(0.65, 1.2, N)
-        cards(p, "beard", root, n, fan, L, width * r.uniform(0.7, 1.25, N), lift[0] + (lift[1] - lift[0]) * low + r.normal(0, 8, N), (4, 2), pull=(0, -0.20, 0.04), curl=curl + r.normal(0, 14, N), segments=3, twist=0.45, sink=0.004, shade=0.60, soft=soft * (0.3 + 0.7 * low), seed=seed + first, order=pick(N))
+        cards(p, "beard", root, n, fan, L, width * r.uniform(0.7, 1.25, N), lift[0] + (lift[1] - lift[0]) * low + r.normal(0, 8, N), (4, 2), pull=(0, -0.20, 0.04), curl=curl + r.normal(0, 14, N), segments=3, twist=0.45, sink=0.004, shade=0.85, soft=soft * (0.3 + 0.7 * low), seed=seed + first, order=pick(N))
     low = pt.smooth(0.42, 0.47, y) + pt.smooth(0.33, 0.30, np.abs(x - 0.5) * -1 + 0.5) * 0.6; layer(spacing, (0.024, 0.046), 0.0135, (15, 24), 0.20, 16, 0.25, 0); layer(0.0125, (0.045, 0.085), 0.0150, (26, 40), 0.34, 6, 0.45, 1, np.clip(low, 0, 1)); layer(0.021, (0.050, 0.105), 0.0120, (34, 52), 0.55, -20, 0.55, 2, np.clip(low, 0, 1))
     moustache(p, "beard", (4, 2), range(6), seed=seed + 3)
     lashes(p, "beard", (4, 2), (6, 7))

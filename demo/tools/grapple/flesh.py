@@ -131,6 +131,7 @@ def settle(S, hands, holding, rounds=4, steps=4, every=1, fit=4):
 # ---------------------------------------------------------------- fingers close until they touch
 SWING = np.array([-58, -44, -30, -14, 4, 22]) * DEG                                   # how far a thumb may stand off from the hand
 def _curls(name): from poses import shape; return shape(name)
+def fade(u): u = np.clip(u, 0, 1); return 1 - u * u * (3 - 2 * u)
 def wrap(S, k, hands, holding, every=2):
     """Fits every finger to what the hand is on. hands[who][side] = (curl (F,15), swing (F,)); holding(who, side) -> (F,) 0..1.
     A hand that holds something closes each finger until it meets skin or gravel; any other hand only opens a finger that would go in.
@@ -167,6 +168,6 @@ def wrap(S, k, hands, holding, every=2):
     for i, w in enumerate(WHO):
         for s in "LR":
             full = np.stack([np.interp(np.arange(S.F), frames, fit[i, s][:, a]) for a in range(6)], 1)
-            if S.F > 8: z = np.pad(full, ((4, 4), (0, 0)), "edge"); g = np.exp(-.5 * (np.arange(-4, 5) / 1.8) ** 2); full2 = np.stack([np.convolve(z[:, a], g / g.sum(), "valid") for a in range(6)], 1); u = np.minimum(np.arange(S.F), np.arange(S.F)[::-1])[:, None] / 4; full = np.where(u < 1, full * (1 - u) + full2 * u, full2)
+            if S.F > 8: z = np.pad(full, ((4, 4), (0, 0)), "edge"); g = np.exp(-.5 * (np.arange(-4, 5) / 1.8) ** 2); full2 = np.stack([np.convolve(z[:, a], g / g.sum(), "valid") for a in range(6)], 1); t = np.arange(S.F); m = min(15, S.F // 3); full = full2 + (full[0] - full2[0]) * fade(t / m)[:, None] + (full[-1] - full2[-1]) * fade(t[::-1] / m)[:, None]      # the first and last frame stay as the pose alone gives them, so that the next clip joins on; the difference fades out slowly
             curl = hands[w][s][0]; new[w][s] = (curl + np.repeat(full[:, :5] - asked[i, s], 3, 1) * span, full[:, 5])
     return new

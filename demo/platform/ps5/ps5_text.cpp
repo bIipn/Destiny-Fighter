@@ -36,25 +36,36 @@ int Canvas::paragraph(int x, int y, int right, int bottom, const char* s, u32 co
 
 bool loadBackdrop(Canvas& c, const char* jpg) {
   int w = 0, h = 0, n = 0; stbi_uc* px = stbi_load(jpg, &w, &h, &n, 4); if (!px) return false;
-  bool fits = w == c.W && h == c.H && c.ready();
-  if (fits) for (int y = 0; y < h; y++) {                                  // the upper half carries the text, so it is made darker
-    float k = 0.45f + 0.55f * smoothstepf(440, 560, float(y)); const stbi_uc* from = px + size_t(y) * size_t(w) * 4; u32* to = &c.px[size_t(y) * size_t(w)];
-    for (int x = 0; x < w; x++, from += 4) to[x] = rgb(u32(float(from[0]) * k), u32(float(from[1]) * k), u32(float(from[2]) * k));
-  }
+  bool fits = w == c.W && h == c.H && c.ready(); if (fits) memcpy(c.px.data(), px, c.px.size() * 4);
   stbi_image_free(px); return fits;
+}
+
+namespace {
+void lay(Canvas& c, const Canvas& backdrop) { if (backdrop.px.empty()) c.clear(); else c.px = backdrop.px; }
+void line(Canvas& c, float done) { if (done < 0) return; const int w = c.W - 2 * c.LEFT, at = c.H - c.TOP - 4; c.rect(c.LEFT, at, w, 4, rgb(40, 38, 34)); c.rect(c.LEFT, at, int(float(w) * minf(done, 1)), 4, AMBER); }
+void step(Canvas& c, int i, int y) {
+  static const char* const mark[] = {"[    ]", "[ .. ]", "[ ok ]", "[ !! ]", "[FAIL]"}; static const u32 color[] = {DIM, AMBER, GREEN, AMBER, RED}; const Step& s = steps()[i];
+  c.text(c.LEFT, y, mark[s.state], color[s.state]); c.textf(c.LEFT + 96, y, s.state == WAITING ? DIM : GREY, false, "%2d %s", i + 1, s.name);
+  if (s.state > RUNNING) c.textf(c.LEFT + 480, y, DIM, false, "%8.1f ms", double(s.ms));
+  c.text(c.LEFT + 640, y, s.note, s.state == FAILED ? RED : s.state == WARNING ? AMBER : GREY);
+}
 }
 
 void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop, float done) {
   if (!c.ready()) return;
-  if (backdrop.px.empty()) c.clear(); else c.px = backdrop.px;
-  int y = c.TOP; c.text(c.LEFT, y, title, WHITE); y += 38;
-  const Step* s = steps(); static const char* const mark[] = {"[    ]", "[ .. ]", "[ ok ]", "[ !! ]", "[FAIL]"}; static const u32 color[] = {DIM, AMBER, GREEN, AMBER, RED};
-  for (int i = 0; i < S_COUNT; i++, y += 28) {
-    c.text(c.LEFT, y, mark[s[i].state], color[s[i].state]); c.textf(c.LEFT + 96, y, s[i].state == WAITING ? DIM : GREY, false, "%2d %s", i + 1, s[i].name);
-    if (s[i].state > RUNNING) c.textf(c.LEFT + 480, y, DIM, false, "%8.1f ms", double(s[i].ms));
-    c.text(c.LEFT + 640, y, s[i].note, s[i].state == FAILED ? RED : s[i].state == WARNING ? AMBER : GREY);
+  lay(c, backdrop); int y = c.TOP;
+  if (!backdrop.px.empty()) for (int j = 0; j < 560; j++) {                // the upper half carries the text, so it is made darker
+    const u32 k = u32(256 * (0.45f + 0.55f * smoothstepf(440, 560, float(j)))); for (u32 *p = &c.px[size_t(j) * c.W], *e = p + c.W; p < e; p++) *p = rgb((*p & 255) * k >> 8, (*p >> 8 & 255) * k >> 8, (*p >> 16 & 255) * k >> 8);
   }
-  if (done >= 0) { const int w = c.W - 2 * c.LEFT, at = c.H - c.TOP - 4; c.rect(c.LEFT, at, w, 4, rgb(40, 38, 34)); c.rect(c.LEFT, at, int(float(w) * minf(done, 1)), 4, AMBER); }
+  c.text(c.LEFT, y, title, WHITE); y += 38;
+  for (int i = 0; i < S_COUNT; i++, y += 28) step(c, i, y);
+  line(c, done);
+}
+
+void drawQuiet(Canvas& c, const Canvas& backdrop, float done) {
+  if (!c.ready()) return;
+  lay(c, backdrop); int y = c.TOP; for (int i = 0; i < S_COUNT; i++) if (steps()[i].state >= WARNING) { step(c, i, y); y += 28; }
+  line(c, done);
 }
 
 void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer) {

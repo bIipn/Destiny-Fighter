@@ -108,10 +108,7 @@ def tape_rip(r):
         y = y / np.std(y) + (0.07 * h / np.std(h) + 0.35 * pull / np.std(pull)) * (0.4 + 0.6 * slow(T, r, 30)); place(x, y * np.interp(t, [0, 0.03, 0.85 * T, T], [0.3, 0.8, 1, 0.7]), at, g); at += T + 0.016
     return squash(high(x, 250), 5)
 
-def finger_snap(r):
-    """The finger lands on the heel of the hand: two short notes and a click, then the lot answers a little."""
-    t = clock(0.2); f = 4150 * r.uniform(0.95, 1.05); one = sum(g * np.sin(2 * np.pi * f * k * t + r.uniform(0, 6)) * np.exp(-t / (0.0014 * d)) for k, d, g in ((1, 1, 1), (1.47, 0.8, 0.49), (2.2, 0.6, 0.19), (3.4, 0.4, 0.41), (0.55, 1.2, 1.25)))
-    h = high(white(0.2, r), 700, 1) * np.exp(-t / 0.0002); x = (one + 1.27 * h / np.std(h[:500])) * np.minimum(t / 0.0004, 1); air_ = band(white(0.4, r), 500, 6000, 1) * np.exp(-clock(0.4) / 0.028); return np.pad(x, (0, n_of(0.1))) + 0.23 * fold(x, air_ / np.sqrt((air_ ** 2).sum()))[:len(x) + n_of(0.1)]
+def finger_snap(r, k=iter(("snap1", "snap2"))): x = high(load(fetch.path(next(k))), 500, 3); return edges(x[np.argmax(np.abs(x) > 0.5 * np.abs(x).max()) - 100:], 0.001, 0.03)
 
 def phone_beep(r):
     t = clock(0.09); b = np.sin(2 * np.pi * 1760 * t) + 0.3 * np.sin(2 * np.pi * 3520 * t); b *= np.minimum(t / 0.003, 1) * np.clip((0.09 - t) / 0.01, 0, 1); return np.concatenate([b, np.zeros(n_of(0.07)), b])
@@ -135,9 +132,9 @@ def read_out(r):
 
 
 TABLE = {
-    "night": (night, 1, -36, dict(loop=True, quality=5)), "flare": (flare, 1, -24, dict(loop=True, quality=3)), "neon": (neon, 1, -28, dict(loop=True, quality=3)), "engine_idle": (engine_idle, 1, -20, dict(loop=True, quality=4)),
+    "night": (night, 1, -30, dict(loop=True, quality=5)), "flare": (flare, 1, -24, dict(loop=True, quality=3)), "neon": (neon, 1, -28, dict(loop=True, quality=3)), "engine_idle": (engine_idle, 1, -20, dict(loop=True, quality=4)),
     "engine_leave": (engine_leave, 1, -18, dict(quality=4)), "tire_gravel": (tire_gravel, 2, -20), "truck_horn": (truck_horn, 4, -14), "window_down": (window_down, 1, -26, dict(quality=4)), "window_up": (window_up, 1, -26, dict(quality=4)),
-    "bell": (bell_, 1, -17), "money": (money, 2, -24), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22, dict(picks=(0, 14))), "phone_beep": (phone_beep, 1, -24),
+    "bell": (bell_, 1, -17), "money": (money, 2, -24), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22), "phone_beep": (phone_beep, 1, -24),
     "ui_move": (ui_move, 3, -27), "ui_pick": (ui_pick, 2, -21), "ui_back": (ui_back, 2, -24), "read_in": (read_in, 1, -20, dict(floor=26)), "read_out": (read_out, 1, -13, dict(floor=24)),
 }
 

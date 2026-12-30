@@ -3,14 +3,14 @@
 
   python3 pack.py <assets folder> <out folder>
 
-Big pictures are halved (nobody sees the crowd from close by, so theirs twice), everything is joined into a few gzip packs, and packs.json says what is where.
+The page uses the phone renderer, which has small models of its own (assets/lite): the big ones stay at home. Big pictures are halved (nobody sees the crowd from close by, so theirs twice), everything is joined into a few gzip packs, and packs.json says what is where.
 """
 import gzip, io, json, os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 PACK = 22_000_000                      # aim for packs of about this size once squeezed
-KEEP = {".dfm", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf"}
+KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf"}
 
 
 def small(path):
@@ -34,7 +34,8 @@ def small(path):
 def main():
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP)
+    names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP
+                   and not (f.endswith(".dfm") and os.path.exists(os.path.join(root, "lite", f[:-1] + "l"))))
     with ThreadPoolExecutor(2) as pool:
         data = list(pool.map(lambda n: small(os.path.join(root, n)), names))
     packs, files, buf, squeezed = [], [], bytearray(), 0

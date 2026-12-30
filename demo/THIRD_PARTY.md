@@ -14,6 +14,7 @@ Everything not listed here was made for this game.
 | Cloth | [84708](https://freesound.org/s/84708/) by cmusounddesign on Freesound, cut up | CC BY 3.0 |
 | Lettering on signs and plates: `tools/env/fonts` | Alfa Slab One, Overpass, Rye, Saira Extra Condensed; Permanent Marker, Yellowtail | SIL Open Font License 1.1; Apache 2.0 (each licence is beside its font) |
 | `third_party/ufbx` | [ufbx](https://github.com/ufbx/ufbx), Samuli Raivio | MIT or public domain |
+| Tool that makes the lighter phone models: `tools/phone/meshoptimizer` | [meshoptimizer](https://github.com/zeux/meshoptimizer), Arseny Kapoulkine | MIT |
 | `third_party/stb` | [stb](https://github.com/nothings/stb), Sean Barrett and contributors | MIT or public domain |
 | `third_party/khronos` | OpenGL headers, The Khronos Group | MIT |
 | Lettering: `assets/fonts` | [Barlow](https://github.com/jpt/barlow), © 2017 The Barlow Project Authors | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |

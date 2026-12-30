@@ -5,6 +5,7 @@
 #include <immintrin.h>
 #include <pthread.h>
 #include "platform/platform.h"
+#include "ps5_app.h"
 #include "ps5_console.h"
 #include "ps5_log.h"
 
@@ -26,7 +27,7 @@ int openPort() {
 }
 
 void* run(void*) {
-  int h = openPort(); gHandle = h; if (h <= 0) { gState = -1; return nullptr; }
+  knowStack(); int h = openPort(); gHandle = h; if (h <= 0) { gState = -1; return nullptr; }
   gState = 1; _mm_setcsr(_mm_getcsr() | 0x8040);                           // treat vanishingly quiet numbers as zero: they are slow and inaudible
   u32 noise = 0x12345678; int which = 0, bad = 0, told = 0, again = 0; Mixer before = nullptr; float rise = 0, rest[2] = {0, 0}, now[2] = {0, 0};
   for (;;) {

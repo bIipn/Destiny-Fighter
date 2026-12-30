@@ -10,6 +10,7 @@ ESC = "https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/"      
 MT = "https://raw.githubusercontent.com/luanti-org/minetest_game/master/mods/default/sounds/"
 CC = "https://raw.githubusercontent.com/Fris0uman/CDDA-Soundpacks/02b65460a808624b500013d4b9aa71dccd968817/sound/CC-Sounds/"      # the same, a credits file in every folder
 BL = "https://raw.githubusercontent.com/rafaelmardojai/blanket/master/data/resources/sounds/"      # a listening app that lists the source and licence of each of its recordings
+SP = "https://raw.githubusercontent.com/sonic-pi-net/sonic-pi/dev/etc/samples/"            # the recordings that come with a music program, all CC0, each with its page on Freesound
 KO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 SH = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 OPEN = os.path.join(WORK, "open"); SPEECH = os.path.join(WORK, "speech")
@@ -97,6 +98,8 @@ CLIPS = {                                                                       
     "clink": (CC + "smash_fail/glass/smash_fail_glass_1.ogg", "Sheyvan", 523254, "CC0"),
     "curtain1": (CC + "open_door/window/open_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
     "curtain2": (CC + "close_door/window/close_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
+    "snap1": (SP + "perc_snap.flac", "SoundCollectah", 109400, "CC0"),
+    "snap2": (SP + "perc_snap2.flac", "Peram", 158615, "CC0"),
     "crickets1": (ESC + "4-202749-A-13.wav", "rayjensen", 202749, "CC0"),
     "crickets2": (ESC + "4-195707-A-13.wav", "adneonlux", 195707, "CC0"),
     "idle1": (ESC + "4-186940-A-44.wav", "ReadeOnly", 186940, "CC0"),

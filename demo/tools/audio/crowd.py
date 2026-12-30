@@ -99,7 +99,8 @@ def crowd_murmur(r):
 def crowd_excited(r):
     x = bed(18, 2, 32, (("shout", 5.5, 1, 3, 15), ("talk", 2, 0.5, 3, 12), ("yeah", 1.4, 0.9, 4, 16), ("whoo", 0.9, 0.8, 5, 16), ("clap", 0.5, 0.6, 4, 14), ("tailgate", 0.16, 0.8, 6, 14), ("ha", 0.5, 0.7, 4, 14), ("whistle", 0.1, 0.3, 6, 15))); return seamless(shared(over(x, (people((("crowd1",),), 20, r), 1.0), (people(TALKING, 20, r), 0.35))), 2)
 def crowd_roar(r):
-    x = bed(16, 2, 33, (("yeah", 12, 1, 3, 15), ("whoo", 26, 0.9, 3, 15), ("oh", 9, 0.9, 4, 15), ("ooh", 4, 0.8, 4, 15), ("shout", 2, 1, 3, 13), ("clap", 1.0, 0.6, 3, 14), ("tailgate", 0.6, 1, 5, 14), ("whistle", 0.35, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 0.6), (people(CLAPPING, 18, r), 0.45))), 2)
+    """Kept thin on purpose. The game plays this from four sides at once, and forty people going wild are still forty people: pile up more and it turns into the sea."""
+    x = bed(16, 2, 33, (("yeah", 1.5, 1, 3, 13), ("whoo", 2.5, 0.9, 3, 14), ("oh", 0.9, 0.9, 4, 14), ("ooh", 0.35, 0.8, 4, 15), ("shout", 0.9, 1, 3, 12), ("clap", 1.2, 0.7, 3, 13), ("tailgate", 0.35, 1, 5, 13), ("whistle", 0.2, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 0.25), (people(CLAPPING, 18, r), 0.12))), 2)
 
 def together(r, kinds, count, seconds, spread, fade, near=3, far=15):
     """Everybody at once, but nobody quite at the same moment."""
@@ -107,21 +108,20 @@ def together(r, kinds, count, seconds, spread, fade, near=3, far=15):
     for _ in range(count): k = kinds[int(r.integers(len(kinds)))]; place(x, stand(who(k, r), r, near, far), min(abs(r.normal(0, spread)), seconds * 0.7), r.uniform(0.5, 1.2))
     t = clock(len(x) / SR); return shared(x * np.clip((seconds - t) / fade, 0, 1) ** 1.5)[:n_of(seconds)]
 
-def crowd_ooh(r): x = together(r, ("ooh", "ooh", "oh", "aw"), 34, 2.3, 0.1, 1.0); t = clock(2.3); return over(x, (people((("crowd1",),), 2.3, r) * np.interp(t, (0, 0.05, 0.6, 2.3), (0, 0.6, 1, 0)), 0.35))
+def crowd_ooh(r): x = together(r, ("ooh", "ooh", "oh", "aw"), 12, 2.3, 0.1, 1.0); t = clock(2.3); return over(x, (people((("crowd1",),), 2.3, r) * np.interp(t, (0, 0.05, 0.6, 2.3), (0, 0.6, 1, 0)), 0.35))
 def crowd_cheer(r):
-    """The lot goes up: the start of a real cheer, a crowd's worth of invented yells, hands, one or two whistles."""
-    T = 4.6; t = clock(T); a, b = r.permutation(2); burst = lambda name, v: high(respeed(load(fetch.path(name)), v), 150, 2); x = together(r, ("yeah", "whoo", "whoo", "whoo", "oh"), 60, T, 0.6, 2.2); top = np.zeros(len(t))
-    place(top, burst(("cheer1", "cheer2")[a], r.uniform(0.9, 1.05)), 0, 1); place(top, burst(("cheer1", "cheer2")[b], r.uniform(0.95, 1.12)), r.uniform(0.1, 0.4), 0.7)
-    c = stand(clap(r), r); place(x, c / np.std(c) * np.std(x) * 0.3, r.uniform(0.1, 1.2), 1)
-    for _ in range(int(r.integers(0, 3))): w = stand(whistle(r), r, 5, 14); place(x, w / np.std(w) * np.std(x) * 0.5, r.uniform(0.3, 1.6), 1)
-    return over(x, (top, 0.45)) * np.interp(t, (0, 0.02, 1.4, T), (0.6, 1, 1, 0))
+    """The lot goes up: a few people you could pick out, the start of a real cheer behind them, hands, now and then a whistle. The game plays four of these round the circle at once, so each one stays small."""
+    T = 4.6; t = clock(T); x = together(r, ("yeah", "yeah", "shout", "whoo", "oh"), 7, T, 0.7, 2.2); top = np.zeros(len(t)); place(top, high(respeed(load(fetch.path(("cheer1", "cheer2")[int(r.integers(2))])), r.uniform(0.9, 1.05)), 150, 2), 0, 1)
+    for kind, count, last, how in ((clap, 3, 1.2, 0.5), (whistle, int(r.integers(0, 2)), 1.6, 0.4)):
+        for _ in range(count): c = stand(kind(r), r, 4, 14); place(x, c / np.std(c) * np.std(x) * how, r.uniform(0.05, last), 1)
+    return over(x, (top, 0.35)) * np.interp(t, (0, 0.02, 1.4, T), (0.6, 1, 1, 0))
 def crowd_laugh(r):
     """A joke lands on the whole lot: a real group, with single people coming in over it."""
     T = 3.0; t = clock(T); x = np.zeros(len(t)); top = np.zeros(len(t)); name = ("laughs1", "laughs2")[int(r.integers(2))]; place(top, high(respeed(load(fetch.path(name))[n_of(0.0 if name == "laughs1" else 0.35):], r.uniform(0.9, 1.08)), 150, 2), 0, 1)
-    for _ in range(14): place(x, stand(laugh(r) * 3, r, 3, 14), min(abs(r.normal(0, 0.35)), 1.6), r.uniform(0.4, 1))
+    for _ in range(6): place(x, stand(laugh(r) * 3, r, 3, 14), min(abs(r.normal(0, 0.35)), 1.6), r.uniform(0.4, 1))
     return shared(over(x, (top, 1.0)) * np.interp(t, (0, 0.01, 1.2, T), (0.7, 1, 1, 0)))
-def crowd_boo(r): return together(r, ("boo", "boo", "aw"), 30, 2.4, 0.22, 0.9)
-def crowd_gasp(r): return together(r, ("gasp", "gasp", "ooh"), 24, 1.0, 0.06, 0.45)
+def crowd_boo(r): return together(r, ("boo", "boo", "aw"), 11, 2.4, 0.22, 0.9)
+def crowd_gasp(r): return together(r, ("gasp", "gasp", "ooh"), 9, 1.0, 0.06, 0.45)
 
 RIG = (("righand", "Come on, Boone!"), ("righand2", "Take him down!"), ("righand", "Stay on him!"), ("righand2", "Boone! Boone!"), ("righand", "Watch the right!"), ("righand2", "Move your feet!"), ("woman1", "There you go!"))
 FRAC = (("frachand", "Let's go, Truck!"), ("frachand2", "Put him down, Truck!"), ("frachand", "Finish it!"), ("frachand2", "Hit him!"), ("frachand", "He's tired!"), ("frachand2", "All day, baby!"))
@@ -129,7 +129,7 @@ FRAC = (("frachand", "Let's go, Truck!"), ("frachand2", "Put him down, Truck!"),
 def shout(side):
     """One person you can pick out of the crowd, performed by the same people who have lines in voice.txt."""
     import voices
-    person_, words = side; return finish(load(voices.take(person_, "far", words, 4)["path"]), "far")
+    person_, words = side; return finish(voices.dressed(voices.take(person_, "far", words, 4), person_, "far"), "far")
 def shout_rig(r, k=iter(RIG)): return shout(next(k))
 def shout_frac(r, k=iter(FRAC)): return shout(next(k))
 laugh_one = laugh
@@ -137,7 +137,7 @@ laugh_one = laugh
 
 TABLE = {
     "crowd_murmur": (crowd_murmur, 1, -24, dict(loop=True, quality=4)), "crowd_excited": (crowd_excited, 1, -19, dict(loop=True, quality=4)), "crowd_roar": (crowd_roar, 1, -15, dict(loop=True, quality=4)),
-    "crowd_ooh": (crowd_ooh, 4, -17, dict(quality=4)), "crowd_cheer": (crowd_cheer, 4, -15, dict(quality=4)), "crowd_laugh": (crowd_laugh, 3, -19, dict(quality=4)), "crowd_boo": (crowd_boo, 2, -18, dict(quality=4)), "crowd_gasp": (crowd_gasp, 3, -20, dict(quality=4)),
+    "crowd_ooh": (crowd_ooh, 4, -17, dict(quality=4)), "crowd_cheer": (crowd_cheer, 4, -15, dict(quality=4, picks=(4, 7, 6, 12))), "crowd_laugh": (crowd_laugh, 3, -19, dict(quality=4)), "crowd_boo": (crowd_boo, 2, -18, dict(quality=4)), "crowd_gasp": (crowd_gasp, 3, -20, dict(quality=4)),
     "shout_rig": (shout_rig, 7, -16, dict(quality=4)), "shout_frac": (shout_frac, 6, -16, dict(quality=4)), "laugh_one": (laugh_one, 5, -19, dict(quality=4)), "clap": (lambda r, k=iter((0, 1, 2, 3)): clap(r, next(k)), 4, -20, dict(quality=4)), "whistle": (whistle, 5, -20, dict(quality=4)), "tailgate": (tailgate, 4, -18, dict(quality=4)), "bottle": (bottle, 3, -24, dict(quality=4)),
 }
 

@@ -2,20 +2,46 @@
 in vec2 vUv; in vec3 vRay; layout(location=0) out vec4 o;
 uniform sampler2D uG0, uG1, uG2, uDepth, uHalf, uAo, uBeams; uniform vec2 uNearFar; uniform vec3 uEye; uniform float uFrame, uTime; uniform int uTaps;
 uniform int uNumGlows; uniform vec4 uGlowPos[16]; uniform vec4 uGlowCol[16];      // position and radius; colour
-uniform vec3 uSky, uBounce, uFlareDir, uFlareCol, uMoon, uMoonDir; uniform float uStars;
+uniform vec3 uSky, uBounce, uFlareDir, uFlareCol, uMoon, uMoonDir; uniform float uStars, uSsr; uniform sampler2D uOld; uniform mat4 uVPNow, uVPPrev;      // uOld: the last finished picture, which puddles mirror
 #include "common.glsl"
 #include "lights.glsl"
 
 float ggxD(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float smithV(float nl, float nv, float a) { float k = a * 0.5; return 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); }
 
+vec3 dayGrad(vec3 d) { float up = max(d.y, 0.0); vec3 c = mix(uHorizon, uTop, 1.0 - exp(-up * 3.2)); float s = max(dot(d, uSunDir), 0.0); return c + uSunCol * (0.045 * pow(s, 6.0) + 0.12 * pow(s, 48.0)) * exp(-up * 1.2); }
+vec3 daySky(vec3 d) {
+  vec3 c = dayGrad(d); float s = max(dot(d, uSunDir), 0.0);
+  if (d.y > 0.0) { // thin high cloud that the sun shines through
+    vec2 p = d.xz / (d.y + 0.16) * 0.85 + uTime * 0.0012; float n = fbm(p * vec2(0.9, 2.1) + fbm(p * 1.7) * 0.9), m = fbm(p * 5.3 + 4.0), k = smoothstep(0.44, 0.80, n * 0.84 + m * 0.16) * smoothstep(0.0, 0.10, d.y);
+    vec3 lit = uSunCol * (0.20 + 0.45 * pow(s, 5.0)) + dayGrad(vec3(d.x, 0.10, d.z)) * 0.62; c = mix(c, lit, k * 0.72);
+  }
+  return c + uSunCol * (1.6 * pow(s, 1400.0) + 26.0 * smoothstep(0.99988, 0.99994, s));
+}
 vec3 sky(vec3 d) {
+  if (uDay == 1) return daySky(d);
   float up = d.y; vec3 c = mix(vec3(0.0070, 0.0078, 0.0115), vec3(0.0016, 0.0020, 0.0042), smoothstep(-0.02, 0.5, up)); c += vec3(0.020, 0.012, 0.006) * exp(-max(up, 0.0) * 14.0);                    // towns and rigs over the horizon
   float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0); c += uFlareCol * (0.030 * pow(fl, 90.0) + 0.010 * pow(fl, 14.0)) * exp(-max(up, 0.0) * 5.0);
   float az = atan(d.x, d.z), veil = fbm(vec2(az * 2.6 + uTime * 0.004, up * 7.0 - uTime * 0.002)); c += (uBounce * 0.075 + uFlareCol * 0.0060 * (0.35 + 0.65 * fl)) * exp(-max(up, 0.0) * 3.4) * (0.25 + 1.5 * veil * veil);   // dust over the lot, lit from below by the ring and from the side by the flare
   c += uMoon * (0.06 + 0.30 * exp(-max(up, 0.0) * 4.5));
   if (up > 0.02 && uStars > 0.0) { vec2 g = vec2(atan(d.x, d.z), asin(up)) * 95.0; g.x *= cos(asin(up)); vec2 id = floor(g); float h = hash12(id); if (h > 0.90) { vec2 f = fract(g) - 0.5 - (vec2(hash12(id + 7.0), hash12(id + 13.0)) - 0.5) * 0.7; float m = pow((h - 0.90) * 10.0, 5.0); c += vec3(0.9, 0.95, 1.1) * exp(-dot(f, f) * 260.0) * (0.03 + 0.55 * m) * smoothstep(0.02, 0.25, up) * uStars * (0.85 + 0.15 * sin(uTime * (2.0 + h * 5.0) + h * 90.0)); } }
   return c;
+}
+
+// What a puddle mirrors: follow the reflected ray through the last picture. a: how sure we are that it hit something.
+vec4 mirror(vec3 P, vec3 R, float jit) {
+  float t = 0.05, last = 0.0;
+  for (int i = 0; i < 30; i++) {
+    float len = 0.05 + t * 0.17; last = t; t += len * (i == 0 ? jit + 0.3 : 1.0); vec3 S = P + R * t; vec4 c = uVPNow * vec4(S, 1.0); if (c.w < 0.1) break; vec2 u = c.xy / c.w * 0.5 + 0.5; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) break;
+    float d = c.w - textureLod(uHalf, u, 0.0).x;
+    if (d > 0.0) {
+      if (d > len * 1.5 + 0.35) continue;                  // passed behind something thin
+      for (int k = 0; k < 5; k++) { float m = (last + t) * 0.5; c = uVPNow * vec4(P + R * m, 1.0); if (c.w - textureLod(uHalf, c.xy / c.w * 0.5 + 0.5, 0.0).x > 0.0) t = m; else last = m; }
+      vec4 q = uVPPrev * vec4(P + R * t, 1.0); vec2 v = q.xy / q.w * 0.5 + 0.5, e = smoothstep(vec2(0.0), vec2(0.06), v) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - v); return vec4(min(textureLod(uOld, v, 0.0).rgb, vec3(12.0)), e.x * e.y);
+    }
+    if (t > 40.0) break;
+  }
+  return vec4(0.0);
 }
 
 void main() {
@@ -27,7 +53,7 @@ void main() {
     beams = bs / w; occ = as / w;
   }
   if (dz >= 1.0) { o = vec4(sky(normalize(vRay)) + beams, 1.0); return; }
-  vec4 g0 = texelFetch(uG0, px, 0), g1 = texelFetch(uG1, px, 0), g2 = texelFetch(uG2, px, 0); vec3 al = g0.rgb * g0.rgb, N = octDecode(g1.xy), P = uEye + vRay * z, V = normalize(-vRay); float rough = max(g1.z, 0.07), metal = g2.x, wet = g2.y, thin = g2.z; int id = int(g1.w * 3.0 + 0.5);
+  vec4 g0 = texelFetch(uG0, px, 0), g1 = texelFetch(uG1, px, 0), g2 = texelFetch(uG2, px, 0); vec3 al = g0.rgb * g0.rgb, N = octDecode(g1.xy), P = uEye + vRay * z, V = normalize(-vRay); float rough = max(g1.z, 0.07), metal = g2.x, wet = g2.y, thin = g2.z; int id = int(g1.w * 3.0 + 0.5); float wetA = id == ID_SKIN ? 0.12 : 0.035;
   float glow = exp2(g2.w * 10.0) - 1.0; if (id == ID_GLOW) { o = vec4(al * glow + beams, 1.0); return; }
   float ao = min(g0.a, 1.0) * occ, nv = max(dot(N, V), 0.02), a = rough * rough, noise = ignAt(gl_FragCoord.xy, uFrame + 11.0) * 6.2832; vec3 F0 = mix(vec3(id == ID_SKIN ? 0.032 : 0.04), al, metal), diff = al * (1.0 - metal), sumD = vec3(0.0), sumS = vec3(0.0); float cs = cos(noise), sn = sin(noise);
   float fuzz = id == ID_CLOTH ? 0.9 : id == ID_SKIN ? 0.28 : 0.0, edge = pow(1.0 - nv, 3.0);
@@ -47,8 +73,18 @@ void main() {
     if (nl > 0.0) for (int k = 0; k < 2; k++) {                                                       // one highlight per lamp
       vec3 l2 = normalize(uL0[i].xyz + uL2[i].xyz * uL1[i].w * (k == 0 ? -1.0 : 1.0) - P), H = normalize(l2 + V); float n2 = max(dot(N, l2), 0.0), nh = max(dot(N, H), 0.0), vh = max(dot(V, H), 0.0); vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
       float s = ggxD(nh, a) * smithV(n2, nv, a); if (id == ID_SKIN) s = s * 0.75 + 0.5 * ggxD(nh, 0.50) * smithV(n2, nv, 0.50);
-      vec3 sp = F * s; if (wet > 0.01) sp += vec3(0.04 + 0.96 * pow(1.0 - vh, 5.0)) * ggxD(nh, 0.035) * smithV(n2, nv, 0.035) * wet; sumS += C * 0.5 * min(sp, vec3(24.0)) * n2 * lit * PI * 0.5;
+      vec3 sp = F * s; if (wet > 0.01) sp += vec3(0.04 + 0.96 * pow(1.0 - vh, 5.0)) * ggxD(nh, wetA) * smithV(n2, nv, wetA) * wet; sumS += C * 0.5 * min(sp, vec3(24.0)) * n2 * lit * PI * 0.5;
     }
+  }
+  if (uDay == 1) {
+    vec3 L = uSunDir, C = uSunCol; float nl = dot(N, L), sh = 0.0;
+    if (nl > -0.35) { int k = sunSquare(P); vec3 Q = P + N * (k == 0 ? 0.012 + 0.020 * (1.0 - sat(nl)) : 0.05 + 0.08 * (1.0 - sat(nl))); vec2 R = vec2(1.0, 1.3333) * (k == 0 ? 0.00075 : 0.00045); for (int t = 0; t < uTaps + 4; t++) { float f = sqrt((float(t) + 0.5) / float(uTaps + 4)), th = float(t) * 2.39996; vec2 c = vec2(cos(th), sin(th)) * f; sh += sunTap(Q, vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs) * R, k); } sh /= float(uTaps + 4); }
+    float micro = sat(abs(nl) + 2.0 * ao * ao - 1.0), lit = sh * mix(1.0, micro, 0.85);
+    if (id == ID_SKIN) { vec3 wrap = vec3(0.30, 0.10, 0.05); vec3 dw = sat3((vec3(nl) + wrap) / ((1.0 + wrap) * (1.0 + wrap))); sumD += C * dw * mix(sh, lit, 0.82); sumD += C * vec3(0.75, 0.16, 0.06) * thin * pow(sat(dot(V, -L)), 3.0) * 0.9 * sh; }
+    else if (id == ID_CLOTH) sumD += C * sat((nl + 0.18) / 1.39) * lit;
+    else sumD += C * max(nl, 0.0) * lit;
+    sumS += C * fuzz * edge * sat(nl + 0.45) * 0.55 * al * sh;
+    if (nl > 0.0) { vec3 H = normalize(L + V); float nh = max(dot(N, H), 0.0), vh = max(dot(V, H), 0.0); vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0); float s = ggxD(nh, a) * smithV(nl, nv, a); if (id == ID_SKIN) s = s * 0.75 + 0.5 * ggxD(nh, 0.50) * smithV(nl, nv, 0.50); vec3 sp = F * s; if (wet > 0.01) sp += vec3(0.04 + 0.96 * pow(1.0 - vh, 5.0)) * ggxD(nh, wetA) * smithV(nl, nv, wetA) * wet; sumS += C * min(sp, vec3(24.0)) * nl * lit * PI * 0.5; }
   }
   for (int i = 0; i < uNumGlows; i++) {                                                               // neon, bulbs, phones
     vec3 d = uGlowPos[i].xyz - P; float r2 = dot(d, d), R = uGlowPos[i].w; if (r2 > R * R) continue;
@@ -61,6 +97,11 @@ void main() {
   // everything else: dark sky above, light thrown up by the bright gravel below, strongest inside the ring
   float ring = exp(-dot(P.xz, P.xz) * 0.012); vec3 up = uBounce * ring * exp(-max(P.y, 0.0) * 0.35), amb = mix(up, uSky, sat(N.y * 0.5 + 0.5)) + up * 0.16; vec3 aoC = id == ID_SKIN ? pow(vec3(ao), vec3(0.75, 1.0, 1.1)) : vec3(ao);
   vec3 R = reflect(-V, N); vec3 env = mix(up * 1.1, uSky * 1.5 + uMoon * 0.35, smoothstep(-0.25, 0.35, R.y)); env += uBounce * ring * 0.5 * exp(-R.y * R.y * 30.0) * (1.0 - rough); vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - nv, 5.0);
-  vec3 c = diff * (sumD + amb * aoC) + sumS + env * Fe * ao * mix(1.0, 1.6, wet); if (glow > 0.01) c += al * glow;
-  float haze = 1.0 - exp(-z * 0.0035); c = mix(c, vec3(0.006, 0.0065, 0.009) + uFlareCol * 0.004 + uMoon * 0.18, haze); o = vec4(c + beams, 1.0);
+  if (uDay == 1) { vec3 ov = mix(uHorizon, uTop, 0.60) * uFill, gd = (uSunCol * max(uSunDir.y, 0.04) + ov * 0.7) * uSoil; amb += mix(gd * 0.75, ov, sat(N.y * 0.5 + 0.5)); env += mix(gd, dayGrad(normalize(R + vec3(0.0, 0.02, 0.0))), smoothstep(-0.10, 0.10, R.y)); }
+  vec3 mir = env * Fe * ao * mix(1.0, 1.6, wet);
+  if (uSsr > 0.0 && id == ID_PLAIN && wet > 0.15 && N.y > 0.9) {                                       // standing water: a mirror, more so toward the horizon
+    vec3 Rw = reflect(-V, normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.55))); Rw.y = max(Rw.y, 0.01); vec4 m = mirror(P, Rw, ign(gl_FragCoord.xy + mod(uFrame, 8.0) * 3.7)); vec3 back = sky(normalize(Rw)); float f = 0.09 + 0.91 * pow(1.0 - nv, 4.0); mir = mix(mir, mix(back, m.rgb, m.a) * f, smoothstep(0.15, 0.7, wet));
+  }
+  vec3 c = diff * (sumD + amb * aoC) + sumS + mir; if (glow > 0.01) c += al * glow;
+  float haze = 1.0 - exp(-z * (uDay == 1 ? 0.0022 : 0.0035)); vec3 far = uDay == 1 ? dayGrad(normalize(vec3(vRay.x, max(vRay.y, 0.0) * 0.3 + 0.01, vRay.z))) : vec3(0.006, 0.0065, 0.009) + uFlareCol * 0.004 + uMoon * 0.18; c = mix(c, far, haze); o = vec4(c + beams, 1.0);
 }

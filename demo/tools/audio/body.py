@@ -33,10 +33,11 @@ def breath_truck(r):
     return shelf(bell(x + 0.55 * chest, 420, 3, 0.9), 4200, -5)
 
 def heart(r):
-    """Your own pulse, from the inside: eight real beats, brought closer together."""
+    """Your own pulse, from the inside: eight real beats, brought closer together. A phone can't play a thump that low, so every thump also knocks a little higher up."""
     x = high(load(fetch.path("heart")), 28, 2); starts = [0.17 + 1.0 * k for k in range(8)]; every = 0.70; out = np.zeros(n_of(8 * every) + n_of(0.6))
     for k, i in enumerate(r.permutation(8)): b = x[n_of(starts[i]):n_of(starts[i] + 0.62)]; place(out, edges(b, 0.02, 0.08), k * every + 0.02 + r.uniform(-0.008, 0.008), r.uniform(0.92, 1.05) / np.abs(b).max())
-    n = n_of(8 * every); out[:n_of(0.6)] += out[n:]; x = drive(bell(out[:n], 58, 6, 0.9), 1.4); return low(x + felt(x, 0.8, 28, 120), 900, 1)
+    n = n_of(8 * every); out[:n_of(0.6)] += out[n:]; x = drive(bell(out[:n], 58, 6, 0.9), 1.4); x = low(x + felt(x, 0.8, 28, 120), 900, 1)
+    beat = low(x, 130, 2); beat /= np.abs(beat).max(); knock = band(np.tanh(24 * beat + 0.35), 300, 2000, 2) * low(np.abs(beat), 30, 1); return x + 0.5 * np.abs(x).max() * knock / np.abs(knock).max()
 
 def ringing(r):
     """What is left in your ears after a big one."""

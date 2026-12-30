@@ -137,7 +137,7 @@ def picture(m, name, width, x, y, z, turn=0.0):
 
 
 def bottle_row(m, x0, x1, y, z, rng, step=0.105, full=0.85, material="bottles"):
-    shape = lathe([(0.030, 0), (0.032, 0.01), (0.032, 0.15), (0.013, 0.21), (0.013, 0.27)], 6)
+    shape = lathe([(0.032, 0), (0.032, 0.15), (0.013, 0.21), (0.013, 0.27)], 5)  # seen from fifteen metres at least
     m.add(
         material,
         *[

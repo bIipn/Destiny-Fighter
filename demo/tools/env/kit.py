@@ -814,35 +814,40 @@ class Model:
         m = self.mesh
         t = m.indices.reshape(-1, 3).astype(int)
         p = m.verts["pos"].astype(float)
-        clear = np.concatenate([np.full(n // 3, any(c in s for c in CLEAR)) for s, _, n in m.subs])
-        n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-        area = np.linalg.norm(n, axis=1) / 2
-        n = n / np.maximum(2 * area, 1e-12)[:, None]
-        bvh = BVHTree.FromPolygons(p.tolist(), t[~clear].tolist())
-        spots = [(1 / 3, 1 / 3, 1 / 3), (0.9, 0.05, 0.05), (0.05, 0.9, 0.05), (0.05, 0.05, 0.9), (0.48, 0.48, 0.04), (0.04, 0.48, 0.48), (0.48, 0.04, 0.48)]
-        eyes = np.random.default_rng(3).permutation(np.asarray(eyes, float))
-        look = [(eyes[k], k % 7) for k in range(len(eyes))]
+        clear = np.concatenate([np.full(count // 3, any(c in material for c in CLEAR)) for material, _, count in m.subs])
+        cross = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        area = np.linalg.norm(cross, axis=1) / 2
+        normal = cross / np.maximum(2 * area, 1e-12)[:, None]
+        solid = BVHTree.FromPolygons(p.tolist(), t[~clear].tolist())
         seen = clear | (area > keep)
+
+        # Each eye looks at one of seven spots on the triangle, in a random order, until one of them sees it.
+        spots = [(1, 1, 1), (18, 1, 1), (1, 18, 1), (1, 1, 18), (12, 12, 1), (1, 12, 12), (12, 1, 12)]
+        spots = np.array(spots) / np.sum(spots, 1, keepdims=True)
+        eyes = np.random.default_rng(3).permutation(np.asarray(eyes, float))
+        which = np.arange(len(eyes)) % len(spots)
         for i in np.flatnonzero(~seen):
-            s = np.array(spots) @ p[t[i]]
-            d = eyes - s[np.arange(len(eyes)) % 7]
-            far = np.linalg.norm(d, axis=1)
-            d /= far[:, None]
-            c = d @ n[i]
-            o = s[np.arange(len(eyes)) % 7] + n[i] * (np.sign(c) * 0.0008)[:, None]
-            for a, b, r, ok in zip(o.tolist(), d.tolist(), far.tolist(), (np.abs(c) > 0.03).tolist()):
-                if ok and bvh.ray_cast(a, b, r)[0] is None:
+            spot = (spots @ p[t[i]])[which]
+            ray = eyes - spot
+            far = np.linalg.norm(ray, axis=1)
+            ray /= far[:, None]
+            slant = ray @ normal[i]
+            start = spot + normal[i] * (np.sign(slant) * 0.0008)[:, None]
+            for k in np.flatnonzero(np.abs(slant) > 0.03):
+                if solid.ray_cast(start[k].tolist(), ray[k].tolist(), float(far[k]))[0] is None:
                     seen[i] = True
                     break
+
         V, I, subs, base = [], [], [], 0
-        for name, first, count in m.subs:
-            q = t[first // 3 : (first + count) // 3][seen[first // 3 : (first + count) // 3]]
-            used, q = np.unique(q, return_inverse=True)
-            subs.append([name, 3 * sum(len(k) for k in I), q.size])
-            V.append(m.verts[used])
-            I.append(q.reshape(-1, 3) + base)
-            base += len(used)
-        m.verts, m.indices, m.subs = np.concatenate(V), np.concatenate(I).ravel().astype("<u4"), [s for s in subs if s[2]]
+        for material, first, count in m.subs:
+            part = slice(first // 3, (first + count) // 3)
+            used, q = np.unique(t[part][seen[part]], return_inverse=True)
+            if len(used):
+                subs.append([material, sum(len(k) for k in I), q.size])
+                V.append(m.verts[used])
+                I.append(q.ravel() + base)
+                base += len(used)
+        m.verts, m.indices, m.subs = np.concatenate(V), np.concatenate(I).astype("<u4"), subs
         return self
 
     def save(self, folder=OUT):

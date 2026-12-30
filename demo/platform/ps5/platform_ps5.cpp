@@ -5,9 +5,11 @@
 #include <atomic>
 #include <cstdio>
 #include <pthread.h>
+#include "gfx/gpu.h"
 #include "ps5_app.h"
 #include "ps5_console.h"
 #include "ps5_graphics.h"
+#include "ps5_heap.h"
 #include "ps5_log.h"
 #include "ps5_pad.h"
 #include "ps5_screen.h"
@@ -16,7 +18,7 @@
 namespace {
 pthread_t gGameThread; std::atomic<bool> gHaveGameThread{false};
 std::atomic<u64> gSwaps{0}; std::atomic<int> gFatalWaiting{0}; char gFatalText[1200] = ""; bool gInFatal = false, gToldFatal = false;
-double gLastSwap = 0; int gSteady = 0, gBadSwaps = 0, gFirstOnes = 0;
+double gLastSwap = 0, gBadSince = 0, gFirstAt = 0; int gSteady = 0, gBadSwaps = 0, gOwn = 0;       // gOwn: pictures drawn by the game's own code
 
 // How fast the game runs, one line in the log every half minute. This is what we need to know to tune it for the real console.
 struct Speed { double from = 0, work = 0, wait = 0, worst = 0, mostWork = 0; int pictures = 0, late = 0; } gSpeed;
@@ -28,20 +30,18 @@ void measure(double work, double wait) {                                   // se
   logf("speed: %.1f pictures a second, %d of %d late, slowest %.0f ms; our own work %.1f ms (most %.1f), then waiting %.1f ms; sound: slowest block %.1f of 5.3 ms, %u late", n / (now - s.from), s.late, s.pictures, s.worst * 1000, s.work / n * 1000, s.mostWork * 1000, s.wait / n * 1000, double(a.worstMs), a.late); s = {};
 }
 
-// Shows a message on the TV by whichever way still works, and waits for a button.
-void showFatal(const char* message) {
-  static ps5::Canvas page; static char log[12000]; gInFatal = gToldFatal = true; ps5::soundMixer(nullptr, nullptr); ps5::logSave(); ps5::notify("Headlights: %.300s", message);
-  ps5::logTail(log, sizeof log); char footer[200]; snprintf(footer, sizeof footer, "Take a photo of this page. The log is %s. Press CROSS to go on.", ps5::logWhere());
-  ps5::drawReport(page, "HEADLIGHTS ran into a problem", message, log, footer);
-  const bool had = ps5::graphicsRunning(); bool shown = had && ps5::graphicsShow(page) && ps5::graphicsShow(page); const bool lost = had && !shown;
-  if (!shown) { ps5::graphicsStop(); shown = ps5::screenOpen(); if (shown) ps5::screenShow(page); }
-  PadState pad; bool released = false; int round = 0;                       // a button still held from the game does not count
-  for (double t0 = plat::seconds(); plat::seconds() - t0 < 600; round++) {
-    ps5::padRead(pad); if (!(pad.buttons & BTN_CROSS)) released = true; else if (released) break;
-    if (round % 60 == 59 && ps5::graphicsRunning()) ps5::graphicsShow(page);
-    ps5::stillAlive(); sceKernelUsleep(16000);
-  }
-  ps5::screenClose(); gInFatal = false; if (lost) ps5::quit("the game cannot go on without a picture");
+void showFatal(const char* message, const char* cross = "to go on") {
+  static char log[12000]; gInFatal = gToldFatal = true; ps5::soundMixer(nullptr, nullptr); ps5::logSave(); ps5::notify("Headlights: %.300s", message); ps5::logTail(log, sizeof log);
+  const bool had = ps5::graphicsRunning(); ps5::showPage("HEADLIGHTS ran into a problem", message, log, "headlights.log", cross, 600);
+  gInFatal = false; if (had && !ps5::graphicsRunning()) ps5::quit("the game cannot go on without a picture");
+}
+
+// A picture that is black from edge to edge, seconds after loading, is an error that nothing else would report. Three looks, because a scene may fade in.
+void lookAtPicture(double since) {
+  static constexpr double when[] = {3, 8, 20}; static int looks = 0; if (looks == 3 || since < when[looks]) return;
+  int brightest = 0; float average = 0; if (!ps5::graphicsLook(brightest, average)) { looks = 3; return; }
+  logf("a look at the picture after %.0f seconds: brightness %.0f of 255, the brightest spot %d", since, double(average), brightest); glCheck("the first pictures of the game");
+  if (brightest >= 8) looks = 3; else if (++looks == 3) plat::fatal("The game is running, but its picture is completely black. That is a mistake in the game, not in your console.");
 }
 }
 
@@ -50,6 +50,31 @@ void setGameThread() { gGameThread = pthread_self(); gHaveGameThread = true; }
 bool onGameThread() { return gHaveGameThread && pthread_equal(pthread_self(), gGameThread); }
 u64 swapCount() { return gSwaps; }
 bool fatalWasShown() { return gToldFatal; }
+
+bool showPage(const char* title, const char* message, const char* log, const char* file, const char* cross, double most) {
+  static Canvas page; char footer[200]; auto draw = [&](const char* button) { logAsk(footer, sizeof footer, file, button); drawReport(page, title, message, log, footer); };
+  draw(cross); const bool had = graphicsRunning(); bool shown = had && graphicsShow(page) && graphicsShow(page);      // twice: the TV swaps between two pictures
+  if (!shown) {
+    graphicsStop(); if (had) draw("to close the game");
+    logf("plain page opened"); logSave(); shown = screenOpen(); if (shown) screenShow(page); logf(shown ? "plain page shown" : "plain page: not possible"); logSave();
+  }
+  PadState pad; bool released = false; int round = 0;                       // a button still held from the game does not count
+  for (double t0 = seconds(); seconds() - t0 < most; round++) {
+    padRead(pad); if (!(pad.buttons & BTN_CROSS)) released = true; else if (released) break;
+    if (round % 60 == 59 && graphicsRunning()) graphicsShow(page);
+    stillAlive(); sceKernelUsleep(16000);
+  }
+  screenClose(); return shown;
+}
+
+// The driver leaves out whatever it has no memory for, and goes on. If that is a picture the game draws into, the whole screen stays black.
+void watchMemory() {
+  static bool told = false; if (told || gInFatal || !outOfPictureMemory()) return; told = true; logf("out of picture memory");
+  if (gMostPixels && gMostPixels <= 512) { showFatal("The PS5 does not have enough free memory, not even for small pictures, so parts of the screen may stay black. Please close everything else that is running, restart the console, and try once more."); return; }
+  showFatal("The PS5 does not have enough free memory for all of the game's pictures, so parts of the screen would stay black. Press CROSS to close the game, then start it again. It will use smaller pictures by itself from then on.", "to close the game");
+  quit("closed, so that it can start again with smaller pictures");
+}
+void gameIsLoaded() { loadingFinished(); if (onGameThread()) graphicsPage(); }      // the page stays until the game draws, so it has to say what we are waiting for
 }
 
 namespace plat {
@@ -65,13 +90,21 @@ bool pump(PadState& pad) {
 }
 
 void swap() {
-  double done = seconds(); if (!ps5::graphicsSwap()) { if (++gBadSwaps == 3) fatal("The console stopped showing our pictures."); return; }
+  ps5::watchMemory(); if (gOwn) lookAtPicture(seconds() - gFirstAt);
+  double done = seconds();
+  if (!ps5::graphicsSwap()) {                                               // after a sleep the console may need a moment before it shows pictures again
+    if (!gBadSwaps++) gBadSince = done;
+    if (gBadSwaps >= 3 && seconds() - gBadSince > 5) fatal("The PS5 stopped showing the game's pictures. That can happen after rest mode. Please start the game again."); else sceKernelUsleep(50000);
+    return;
+  }
+  if (gBadSwaps) logf("the console shows our pictures again, after %d that it refused", gBadSwaps);
   gBadSwaps = 0; double now = seconds(); u64 n = ++gSwaps; if (n > 1) measure(done - gLastSwap, now - done);
-  if (ps5::graphicsLoading(false)) { gFirstOnes = 1; logf("first picture drawn by the game's own code"); }
-  else if (gFirstOnes && gFirstOnes < 6) logf("picture %d came %.0f ms later", ++gFirstOnes, (now - gLastSwap) * 1000);      // the first ones build the last bits of the shaders
-  // Loading counts as finished when the game says so ("loading finished ..." in the log) or, failing that, once it has run smoothly for a while.
+  if (ps5::graphicsLoading(false)) { gOwn = 1; gFirstAt = now; logf("first picture drawn by the game's own code"); }
+  else if (gOwn && ++gOwn <= 6) logf("picture %d came %.0f ms later", gOwn, (now - gLastSwap) * 1000);      // the first ones build the last bits of the shaders
+  // The start counts as finished when the game has said that it is loaded and has shown some pictures, or, if it never says so, once it has run smoothly for a while.
   gSteady = now - gLastSwap < 0.1 ? gSteady + 1 : 0; gLastSwap = now;
-  if (!ps5::startupIsFinished() && gSteady > 300) ps5::startupFinished();
+  if (!gOwn || ps5::startupIsFinished() || !((ps5::runningStep(nullptr) == ps5::S_FIRST && gOwn >= 20) || gSteady > 300)) return;
+  ps5::startupFinished(); logf("memory for pictures: %.1f GB or more are still free", double(ps5_memory_left(u64(6) << 30)) / (1 << 30));
 }
 void drawableSize(int& w, int& h) { ps5::graphicsSize(w, h); }
 double seconds() { return ps5::seconds(); }

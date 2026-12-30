@@ -10,5 +10,6 @@ void main() {
   if (runs) { vec3 s = iVel.xyz, side = normalize(cross(s, uEye - P)); off = side * aCorner.x * size + s * aCorner.y * 0.5; } else off = (r * c.x + u * c.y) * size;
   P += off; gl_Position = uVP * vec4(P, 1.0); vC = aCorner; vCol = vec4(iCol.rgb, iCol.a * (runs ? thin : mix(thin, thin * thin, 0.6))); vZ = gl_Position.w; vKind = kind; vec3 V = normalize(uEye - P), sum = vec3(0.0);
   for (int i = 0; i < uNumLights; i++) { float pw = uL0[i].w; if (pw <= 0.0) continue; vec3 d = iPos.xyz - uL0[i].xyz, q = toLight(i, d); float b = beam(q, uL2[i].w); if (b < 0.01) continue; float r2 = dot(d, d), g = dot(d, V) / sqrt(r2); sum += uL3[i].rgb * pw * b / (r2 + 0.4) * (0.085 + 0.75 * pow(max(g, 0.0), 6.0)) * shadowTap(i, q, vec2(0.0), 0.05); }
+  if (uDay == 1) sum += uSunCol * ((0.10 + 0.55 * pow(max(dot(-uSunDir, V), 0.0), 6.0)) * sunTap(iPos.xyz, vec2(0.0), sunSquare(iPos.xyz))) + mix(uHorizon, uTop, 0.5) * 0.30;
   vLit = sum + vec3(0.01);
 }

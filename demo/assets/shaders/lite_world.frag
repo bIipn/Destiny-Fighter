@@ -1,4 +1,4 @@
-#include "lite_common.glsl"
+#include "lite_surface.glsl"
 in vec3 vN; in vec4 vT; in vec2 vUv; in vec4 vCol; in vec4 vP; in vec4 vLight; in vec4 vToward; flat in vec4 vPaint; flat in vec4 vMisc; layout(location=0) out vec4 o; uniform mediump sampler2DArray uAlb, uNrm;
 void main() {
   vec3 uv = vec3(vUv, vMisc.x); vec4 t = texture(uAlb, uv);

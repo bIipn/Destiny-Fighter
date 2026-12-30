@@ -171,9 +171,9 @@ def tumbleweed(name, seed=8, r=0.38):
         return p
 
     for i in range(30):
-        main = branch(unit(rng.normal(0, 1, 3)) * 0.03, r * rng.uniform(0.86, 1.0), rng.uniform(0.5, 1.5), 7, 0.0046)
-        for k in range(5):
-            branch(main[rng.integers(2, 6)], r * rng.uniform(0.88, 1.06), rng.uniform(0.35, 1.1), 5, 0.0024)
+        main = branch(unit(rng.normal(0, 1, 3)) * 0.03, r * rng.uniform(0.86, 1.0), rng.uniform(0.5, 1.5), 6, 0.0046)
+        for k in range(4):
+            branch(main[rng.integers(2, 5)], r * rng.uniform(0.88, 1.06), rng.uniform(0.35, 1.1), 4, 0.0026)
     for i in range(44):
         d = unit(rng.normal(0, 1, 3))
         flat = leaf_card("twigs", rng.uniform(0.17, 0.25), rng).turned("x", rng.uniform(-20, 20)).turned("z", rng.uniform(0, 360))

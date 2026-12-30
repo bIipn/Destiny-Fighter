@@ -55,6 +55,19 @@ static int countClicks(const std::vector<float>& s, std::vector<float>& where) {
   return found;
 }
 
+// How well a mouth keeps time with its voice: 1 = open exactly when it is loud, 0 = no connection.
+static double mouthFit(const char* id) {
+  std::vector<double> open, loud; float buffer[480 * 2], w[15]; int h = aud::say(id, {}, 1, false); double top = 1e-6;
+  while (aud::playing(h) && open.size() < 2000) {
+    aud::mix(buffer, 480, nullptr); aud::mouth(h, w); double sum = 1e-9; for (float x : buffer) sum += double(x) * x;
+    loud.push_back(sqrt(sum / 960)); top = std::max(top, loud.back()); open.push_back(w[10] + 0.8 * w[13] + 0.6 * w[11] + 0.4 * (w[12] + w[14] + w[9]) + 0.2 * (w[4] + w[5] + w[6] + w[8]));      // aa O E I U RR, and the tongue sounds
+  }
+  auto smooth = [](std::vector<double>& v) { std::vector<double> o = v; for (size_t i = 2; i + 2 < v.size(); i++) v[i] = (o[i - 2] + o[i - 1] + o[i] + o[i + 1] + o[i + 2]) / 5; };
+  for (double& e : loud) e = 20 * log10(e / top + 1e-3);
+  smooth(open); smooth(loud); double n = double(open.size()), a = 0, b = 0, aa = 0, bb = 0, ab = 0; for (size_t i = 0; i < open.size(); i++) { a += open[i]; b += loud[i]; aa += open[i] * open[i]; bb += loud[i] * loud[i]; ab += open[i] * loud[i]; }
+  double spread = sqrt((aa - a * a / n) * (bb - b * b / n)); return n > 9 && spread > 0 ? (ab - a * b / n) / spread : 0;
+}
+
 int main(int argc, char** argv) {
   const char* env = getenv("DF_ASSETS");
   double t0 = worked(); bool ok = aud::init(env ? env : "assets/"); check(ok, "tables found, loaded in this many ms", worked() - t0); if (!ok) return 1;
@@ -83,6 +96,13 @@ int main(int argc, char** argv) {
   auto heard = [&](float seconds) { double sum = 0; int n = int(seconds * 48000 / CHUNK); for (int i = 0; i < n; i++) { aud::mix(buffer, CHUNK, nullptr); for (float x : buffer) sum += double(x) * x; } return sum / (double(n) * CHUNK * 2); };
   aud::shutdown(); aud::init(env ? env : "assets/"); int hum = aud::loop("neon", {}, 0, false); double silent = heard(0.5f); aud::gain(hum, 0.5f, 0.1f); heard(0.5f); double up = heard(1); check(silent < 1e-9 && up > 1e-8, "a loop that starts silent can be turned up", up);
   aud::stop(hum, 0); heard(0.2f); hum = aud::loop("neon", {}, 0.5f, false); heard(0.5f); double begun = heard(1); aud::gain(hum, 0.5f); heard(0.5f); double same = heard(1); check(fabs(same / begun - 1) < 0.2 && fabs(up / begun - 1) < 0.2, "and gain() means the same however the loop began", same / begun);
+  aud::stop(hum, 0); heard(0.5f); int roar = aud::play("crowd_roar", {}); double swell = heard(3); heard(12); double after = heard(1); check(swell > 1e-5 && after < 1e-9 && !aud::playing(roar), "the endless roar, asked for once, dies away by itself", after);
+
+  // Every line in voice.txt: is the mouth open when the voice is loud?
+  std::vector<double> fits; char row[512], id[64]; snprintf(row, sizeof row, "%s/audio/voice.txt", env ? env : "assets");
+  if (FILE* f = fopen(row, "r")) { while (fgets(row, sizeof row, f)) if (sscanf(row, "%63[a-z0-9_]", id) == 1) fits.push_back(mouthFit(id)); fclose(f); }
+  std::sort(fits.begin(), fits.end()); fits.resize(std::max(fits.size(), size_t(1))); double usual = fits[fits.size() / 2], poor = fits[fits.size() / 10];
+  check(usual > 0.4, "mouths open on the loud moments, usual match", usual); check(poor > 0.3, "and nine lines in ten match better than", poor);
 
   // Flood it: far more sounds than there are voices, with nobody listening to the result.
   for (int i = 0; i < 400; i++) aud::play("punch_light", {float(i % 7) - 3, 1, float(i % 5) - 2});

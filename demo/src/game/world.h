@@ -15,10 +15,13 @@ class World {
   void truck(float metres, float lamps) { rolled_ = metres; lit_ = lamps; }
   vec3 truckPoint(vec3 local) const { return truckAt_ + rotate(yawQuat(truckYaw_), local + vec3{0, 0, rolled_}); }
   float window = 0;
+  int hour = 0;                                                // 0 night, 1 sunset, 2 day
+  float wet = 0.62f;                                           // it rained this evening: how much water still stands on the lot
+  void spot(vec3 at, float on, float dt);                      // the hunting light on one of the pickups: somebody up there keeps it on this man
   void submit(gfx::Frame& f) const;
   bool later = false;
  private:
-  struct Lamp { gfx::Light l; float base; float seed; }; std::vector<Lamp> lamps_; float flick_ = 0; gfx::Light work_;
+  struct Lamp { gfx::Light l; float base; float seed; }; std::vector<Lamp> lamps_; float flick_ = 0, spotK_ = 0, spotT_ = 0; gfx::Light work_, spot_; Spring3 aim_;
   std::vector<gfx::Prop> truck_; vec3 truckAt_; float truckYaw_ = 0, rolled_ = 0, lit_ = 0; int window_ = -1;
 };
 }

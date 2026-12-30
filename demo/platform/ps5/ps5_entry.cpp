@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "diagnostics.h"
+#include "gfx/gpu.h"
 #include "platform/platform.h"
 #include "ps5_app.h"
 #include "ps5_console.h"
@@ -28,12 +29,17 @@ namespace {
 std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0};
 constexpr u32 TEST_PAGE = BTN_L1 | BTN_R1;                                 // held while the app starts
 
-// If the last start died in one of these steps, leave that step out this time: a silent game is better than none.
-bool diedAt(StepId id) { const LastRun& l = lastRun(); return l.failed && !l.finished && l.step == id; }
-
+// Pictures need by far the most memory, and the driver silently leaves out what does not fit. So the console is asked how much there is,
+// and the pictures are made smaller to suit before the first one is read. What each size needs was measured with test/real_driver.c.
 void checkMemory() {
-  stepBegin(S_MEMORY); HeapInfo h; ps5_heap_info(&h); double mb = 1024.0 * 1024.0;
-  stepEnd(S_MEMORY, h.arenas ? GOOD : WARNING, "%.0f MB for the game, %.1f GB for pictures", double(h.reserved) / mb, double(sceKernelGetDirectMemorySize()) / (mb * 1024));
+  static const struct { int size; double needs; const char* name; } sizes[] = {{0, 3.7, "full size"}, {1024, 2.0, "half size"}, {512, 1.1, "small"}}; constexpr double MB = 1024.0 * 1024, GB = MB * 1024;
+  stepBegin(S_MEMORY); void* volatile first = malloc(64); free(first);      // the first malloc of all sets up the game's own memory
+  HeapInfo h; ps5_heap_info(&h); const double left = double(ps5_memory_left(u64(6) << 30)) / GB; int i = 0; while (left > 0 && i < 2 && left < sizes[i].needs) i++;      // 0: the question itself failed, which says nothing
+  const LastRun& l = lastRun(); bool before = false;
+  if (l.sameBuild && (l.ranOut || l.heldBack)) { int j = l.pictures > 512 ? 1 : l.pictures ? 2 : 0; if (l.ranOut && j < 2) j++; if (j > i) { i = j; before = true; } }
+  logf("  the console has %.1f GB for pictures in all, %.1f GB or more are free", double(sceKernelGetDirectMemorySize()) / GB, left);
+  gMostPixels = sizes[i].size; if (gMostPixels) logf("pictures no larger than %d%s", gMostPixels, before ? ", because an earlier start ran out of memory" : "");
+  stepEnd(S_MEMORY, h.arenas && !i ? GOOD : WARNING, "%.0f MB for the game, %.1f GB%s for pictures: %s", double(h.reserved) / MB, left, left >= 6 ? " or more" : "", sizes[i].name);
 }
 
 // build.sh writes a list of every file with its size. Copying over a network often leaves files out or half done, and this finds them.
@@ -56,25 +62,24 @@ void checkFiles() {
 }
 
 void startPad() {
-  stepBegin(S_PAD); if (diedAt(S_PAD)) { stepEnd(S_PAD, WARNING, "left out, because the last start stopped here"); return; }
+  stepBegin(S_PAD); if (leaveOut(S_PAD)) return;
   if (!padStart()) { stepEnd(S_PAD, FAILED, "the controller service did not start"); return; }
   PadState p; for (int i = 0; i < 40 && !p.connected; i++) { padRead(p); if (!p.connected) sceKernelUsleep(15000); }
   char note[80]; padStatus(note, sizeof note); stepEnd(S_PAD, p.connected ? GOOD : WARNING, "%s%s", note, p.connected ? "" : ": switch the controller on, it can join late");
 }
 void startSound() {
-  stepBegin(S_SOUND); if (diedAt(S_SOUND)) { stepEnd(S_SOUND, WARNING, "left out, because the last start stopped here"); return; }
+  stepBegin(S_SOUND); if (leaveOut(S_SOUND)) return;
   char note[100]; bool ok = soundStart(note, sizeof note); stepEnd(S_SOUND, ok ? GOOD : WARNING, "%s", note);
 }
 
-void waitForCross(double most) {
-  PadState p; bool released = false; double t0 = seconds();
-  while (seconds() - t0 < most) { padRead(p); if (!(p.buttons & BTN_CROSS)) released = true; else if (released) return; stillAlive(); sceKernelUsleep(16000); }
-}
-// The last start never got a picture on the TV, so tell its story without OpenGL before trying OpenGL again.
+// What went wrong last time, on a page of its own. If there was no picture last time, this comes before OpenGL is tried again, on the plain
+// page; if that one is what went wrong, there is only a message in the corner.
 void tellLastStory() {
-  const LastRun& l = lastRun(); char text[400]; static Canvas page; if (!screenOpen()) return;
-  snprintf(text, sizeof text, "The last start stopped at step %d of %d: %s. Below is the end of its log. Please take a photo of this page and send it.", l.step + 1, S_COUNT, l.where);
-  drawReport(page, "HEADLIGHTS did not get a picture last time", text, l.tail, "Press CROSS to try again. It also goes on by itself after a minute."); screenShow(page); waitForCross(60); screenClose();
+  const LastRun& l = lastRun(); char text[400], where[120]; snprintf(where, sizeof where, "%s step %d of %d (%s)", l.ended ? "soon after" : "at", l.step + 1, S_COUNT, l.where);
+  if (l.finished) snprintf(text, sizeof text, "The game crashed last time. Below is the end of that log. Nothing is broken in your console, and you can simply play again.");
+  else snprintf(text, sizeof text, "The last start stopped %s. Below is the end of its log.", where);
+  if (!graphicsRunning() && l.sameBuild && l.plainPage) { logf("plain page left out, because an earlier start stopped there"); notify("Headlights: the last start stopped %s. Please send the file /data/headlights-before.log.", where); return; }
+  showPage(l.finished ? "HEADLIGHTS crashed last time" : l.testPage ? "The test page crashed last time" : "HEADLIGHTS did not get a picture last time", text, l.tail, "headlights-before.log", l.finished ? "to play. It also goes on by itself after a minute" : "to try again. It also goes on by itself after a minute", 60);
 }
 
 bool systemLine(int i, char* out, size_t room) {
@@ -107,25 +112,26 @@ int playGame() {                                                           // th
 #endif
 
 void testPage(const char* why) {
-  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive;
+  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.lastLog = lastRun().tail; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive;
   logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
 }
 
 void* gameThread(void*) {
-  setGameThread(); knowStack(); const LastRun& last = lastRun(); const char* noPicture = "The graphics did not start, so there is no picture. The last lines below say at which step.";
+  // What went wrong last time matters only if it was this very program: a new build deserves a fresh start.
+  setGameThread(); knowStack(); const LastRun& last = lastRun(); const bool crashed = last.sameBuild && last.crashed, stuck = last.sameBuild && last.failed && !last.finished;      // stuck: it never got as far as the game
+  const bool dark = stuck && last.step <= S_PICTURE && (last.step > S_SOUND || (last.step == S_SOUND && last.ended));                                                            // dark: nor to a picture on the TV
   checkMemory(); checkFiles(); startPad(); bool held = padHolding(TEST_PAGE); startSound(); held = held || padHolding(TEST_PAGE);
-  if (steps()[S_FILES].state == FAILED) plat::fatal(gFilesHelp);
-  const bool stuck = last.failed && !last.finished;                         // the last start never got as far as the game
-  if ((stuck && last.step >= S_EGL && last.step <= S_PICTURE) || (last.crashed && last.testPage)) tellLastStory();
-  else if (last.crashed && last.finished) notify("Headlights crashed last time. That log is kept as headlights-before.log.");
-  bool picture = graphicsStart(1920, 1080); held = held || padHolding(TEST_PAGE);
-  if (picture && (TEST_ONLY || held || (stuck && !last.testPage))) {
+  if (dark || (crashed && last.testPage)) tellLastStory();
+  const bool picture = graphicsStart(1920, 1080), files = steps()[S_FILES].state != FAILED; held = held || padHolding(TEST_PAGE);
+  if (!files) plat::fatal(gFilesHelp);
+  if (!picture) { plat::fatal("The graphics did not start, so there is no picture. The last lines below say at which step."); gDone = true; return nullptr; }
+  if (crashed && last.finished && !last.testPage) tellLastStory();
+  if (TEST_ONLY || held || (stuck && !last.testPage)) {
     char why[200]; if (TEST_ONLY) snprintf(why, sizeof why, "This build has no game inside, only this page."); else if (held) snprintf(why, sizeof why, "Opened because L1 and R1 were held.");
-    else snprintf(why, sizeof why, "Opened because the last start stopped at step %d: %s.", last.step + 1, last.where);
+    else snprintf(why, sizeof why, "Opened because the last start stopped %s step %d: %s.", last.ended ? "after" : "at", last.step + 1, last.where);
     testPage(why);
   }
-  if (!picture) plat::fatal(noPicture);
-  else if (int result = playGame(); result != 0) { logf("the game ended with %d", result); if (!fatalWasShown()) plat::fatal("The game stopped by itself."); }
+  if (int result = playGame(); result != 0) { logf("the game ended with %d", result); if (!fatalWasShown()) plat::fatal("The game stopped by itself."); }
   gDone = true; return nullptr;
 }
 
@@ -165,12 +171,12 @@ void quit(const char* why) {
 }
 
 // Every file the program opens comes past here (from ps5_shims.c).
-extern "C" void ps5_file_opened(const char* path) { if (path) { logFile(path); graphicsReading(path); } }
+extern "C" void ps5_file_opened(const char* path) { if (path) { logFile(path); graphicsReading(path); if (onGameThread()) watchMemory(); } }
 
 // The graphics driver ends the program like this when the graphics chip stops answering. Say so before going.
 extern "C" [[noreturn]] void ps5_stopped(const char* how, int status) {
   char line[160]; snprintf(line, sizeof line, "*** CRASH: the program was stopped from inside by %s (%d); the lines above say why", how, status); crashText(line); crashSave();
-  notify("Headlights had to stop. The log is %s.", logWhere()); crashSave(); sceKernelUsleep(1500000); sceSystemServiceLoadExec("exit", nullptr);
+  notify("Headlights had to stop. Start it again, and it will show what went wrong."); crashSave(); sceKernelUsleep(1500000); sceSystemServiceLoadExec("exit", nullptr);
   for (;;) sceKernelUsleep(1000000);
 }
 }

@@ -24,11 +24,11 @@ static float mean(const std::vector<float>& v) { double s = 0; for (float x : v)
 static float DT_MS(float scale) { return 1000.0f / 60.0f / scale; }
 static const int KEY[] = {B_HEAD, B_SPINE2, B_PELVIS, B_L_FORE, B_R_FORE, B_L_HAND, B_R_HAND, B_L_CALF, B_R_CALF, B_L_FOOT, B_R_FOOT};
 
-struct Watch { float t, angle = 0, move = 0, back = 0; vec3 head, dir, hips; quat q; int who; bool elbow; Move m; bool heavy; };
+struct Watch { float t, angle = 0, move = 0, back = 0; vec3 head, dir, hips; quat q; int who; bool elbow; Move m; bool heavy; State from; };
 
 int main(int argc, char** argv) {
   const int fights = argc > 1 ? atoi(argv[1]) : 12; const float fps = argc > 2 ? strtof(argv[2], nullptr) : 60; Skill who = AVERAGE_BOT; if (argc > 3 && !strcmp(argv[3], "idle")) who = IDLE_BOT; if (argc > 3 && !strcmp(argv[3], "masher")) who = MASHER_BOT; if (argc > 3 && !strcmp(argv[3], "good")) who = GOOD_BOT; if (argc > 3 && !strcmp(argv[3], "shoots")) who = TRICKS[3];
-  const bool tellJumps = getenv("FEEL_JUMPS") != nullptr;           // print every one of them
+  const bool tellJumps = getenv("FEEL_JUMPS") != nullptr, tellHits = getenv("FEEL_HITS") != nullptr;           // print every one of them
   game::Duel duel; if (!duel.create()) { printf("no fighters\n"); return 1; }
   game::Skin skin[2]; for (int i = 0; i < 2; i++) skin[i].create(duel.a[i]); printf("skin points: %d and %d; arms %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f\n", int(skin[0].points.size()), int(skin[1].points.size()), double(skin[0].arm[0]), double(skin[0].arm[2]), double(skin[0].arm[4]), double(skin[0].arm[6]), double(skin[1].arm[0]), double(skin[1].arm[2]), double(skin[1].arm[4]), double(skin[1].arm[6]));
 
@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
       const float dt = 1 / fps; t += dt; played += dt; bool struck = false;
       const float gone = pace.run(dt, f, [&] {
         was = f; Input in = bot.play(f); f.step(in); if (f.timeScale < 0.45f && f.read < 0.5f) stops.push_back(DT_MS(f.timeScale));
-        for (int i = 0; i < f.numEv; i++) { const Event& e = f.ev[i]; duel.event(e, f); if (e.type == E_HIT || e.type == E_ELBOW) { int o = 1 - int(e.who); Watch w; w.t = t; w.who = o; w.elbow = e.type == E_ELBOW; w.m = e.move; w.head = duel.a[o].headCenter(); w.dir = duel.a[o].faceDir(); w.hips = duel.a[o].bone(B_PELVIS); w.q = duel.a[o].bones[B_HEAD].q; w.heavy = e.power > 0.45f; watch.push_back(w); landed++; struck = true; lastHit = t; } }
+        for (int i = 0; i < f.numEv; i++) { const Event& e = f.ev[i]; duel.event(e, f); if (e.type == E_HIT || e.type == E_ELBOW) { int o = 1 - int(e.who); Watch w; w.t = t; w.who = o; w.elbow = e.type == E_ELBOW; w.m = e.move; w.head = duel.a[o].headCenter(); w.dir = duel.a[o].faceDir(); w.hips = duel.a[o].bone(B_PELVIS); w.q = duel.a[o].bones[B_HEAD].q; w.heavy = e.power > 0.45f; w.from = was.f[o].state; watch.push_back(w); landed++; struck = true; lastHit = t; } }
         return f.phase == PH_FIGHT;
       });
       duel.update(was, f, pace.alpha, gone, dt);
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
       if (now == P_CLINCH_IN && clinch < 0) clinch = t; if (clinch >= 0 && now != P_CLINCH_IN && now != P_CLINCH) { clinches.push_back(t - clinch); clinch = -1; }
       if (!first) {
         float both = 0; for (int i = 0; i < 2; i++) { float sum = 0; for (int j = 0; j < 11; j++) { vec3 p = duel.a[i].bone(KEY[j]), v = (p - old[i][j]) * fps; sum += length(v); vec3 rel = v - (duel.a[i].bone(B_PELVIS) - old[i][2]) * fps, dv = v - vel[i][j]; vel[i][j] = v; (void)rel; float jump = length(dv) / fps; pops.push_back(jump); const bool hand = KEY[j] == B_L_HAND || KEY[j] == B_R_HAND || KEY[j] == B_L_FORE || KEY[j] == B_R_FORE; if (jump > 0.10f && !hand) { if (tellJumps) printf("jump k%d t%.2f %s %s frame %d was %s joint %d %.2f m\n", k, double(t), i ? "Truck" : "Boone", stateName(f.f[i].state), f.f[i].frame, stateName(was.f[i].state), KEY[j], double(jump)); bigPops++; popAt[std::string(i ? "Truck " : "Boone ") + stateName(f.f[i].state) + (f.f[i].state == S_ATTACK ? std::string(" ") + moveName(f.f[i].move) : "")]++; } } both += sum / 22; }
-        moving.push_back(both); stateMotion[now].push_back(both); if (both < 0.06f) { frozen += dt; still += dt; longest = std::max(longest, double(frozen)); } else frozen = 0;
+        moving.push_back(both); stateMotion[now].push_back(both); if (both < 0.06f && f.f[BOONE].state != S_KO && f.f[TRUCK].state != S_KO) { frozen += dt; still += dt; longest = std::max(longest, double(frozen)); } else { if (frozen > 0.35f && getenv("FEEL_STILL")) printf("still for %.2f s, now %s and %s\n", frozen, stateName(State(now)), stateName(f.f[1].state)); frozen = 0; }
         // ---- feet
         for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) { vec3 p = duel.a[i].footPos(j); bool down = p.y < 0.105f * duel.a[i].scale && feet[i][j].y < 0.105f * duel.a[i].scale; if (down && f.f[i].state != S_KO) { float v = length(flat(p - feet[i][j])) * fps; if (v < 6) { slide[tied].push_back(v); slideIn[std::string(i ? "Truck " : "Boone ") + stateName(f.f[i].state)].push_back(v); } lone[tied] += dt; } }
       }
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
       if (length(flat(duel.a[0].bone(B_PELVIS) - duel.a[1].bone(B_PELVIS))) < 1.5f) { float deep = 0; for (int i = 0; i < 2; i++) for (int side = 0; side < 2; side++) for (int j = 0; j < 7; j++) deep = maxf(deep, skin[i].arm[j] - skin[1 - i].outside(armPoint(duel.a[i], side, j))); deep = minf(deep, 0.4f); arms.push_back(deep * 100); clip[now].push_back(deep * 100);
         if (++tick % 6 == 0) { float in = 0; for (int j = 0; j < skin[0].torso; j += 3) in = maxf(in, -skin[1].outside(skin[0].at[size_t(j)], nullptr, true)); trunks[now].push_back(minf(in, 0.4f) * 100); } }
     }
-    for (auto& w : watch) { int c = w.elbow ? 3 : w.who == BOONE ? 0 : w.m == MV_JAB ? 1 : 2; angles[c].push_back(w.angle); shoves[c].push_back(w.back * 100); }
+    for (auto& w : watch) { int c = w.elbow ? 3 : w.who == BOONE ? 0 : w.m == MV_JAB ? 1 : 2; angles[c].push_back(w.angle); shoves[c].push_back(w.back * 100); if (tellHits) printf("blow fight %d at %.2f %s by %s: head %.0f deg, %.0f cm from the hips, pushed %.0f cm, he was in %s\n", k, double(w.t), w.elbow ? "elbow" : moveName(Move(w.m)), w.who == BOONE ? "Truck" : "Boone", double(w.angle), double(w.move * 100), double(w.back * 100), stateName(State(w.from))); }
   }
   auto line = [](const char* n, const std::vector<float>& v, const char* unit) { printf("  %-34s %5d  middle %6.2f  worst tenth %6.2f / %6.2f  most %6.2f %s\n", n, int(v.size()), double(share(v, 0.5f)), double(share(v, 0.1f)), double(share(v, 0.9f)), double(share(v, 1)), unit); };
   printf("%d fights, %.0f s played at %.0f pictures a second, player: %s\n", fights, played, double(fps), who.name);

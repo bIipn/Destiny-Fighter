@@ -59,9 +59,9 @@ $('keys').innerHTML = keys.filter(k => !touch || k[1] !== 'F').map(([a, b]) => `
 const say = t => $('say').textContent = t, log = window.gameLog = [];
 let mod = null;
 
-// The game draws at the size of the window, but never more than a full HD picture.
+// The game draws at the size of the window, with at most two dots to each of the page's own (a phone's third is too small to see), and never more than a full HD picture. If that is too much for the machine, the game itself draws a little less.
 function size() {
-  const c = $('canvas'), w = innerWidth, h = innerHeight, most = touch ? 720 : 1080, k = Math.min(devicePixelRatio || 1, most / h);
+  const c = $('canvas'), w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, 2, 1080 / Math.min(w, h));
   c.width = Math.max(320, Math.round(w * k)); c.height = Math.max(180, Math.round(h * k)); c.style.width = c.style.height = '';
 }
 
@@ -84,7 +84,7 @@ async function play() {
     if (!document.createElement('canvas').getContext('webgl2')) throw Error('This browser has no WebGL 2. Try Chrome, Edge or Firefox on a computer.');
     mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t)}); await files();
     say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
-    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--size', c.width + 'x' + c.height]; if (touch) args.push('--low', '--pictures', '512'); if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
+    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--lite', '--size', c.width + 'x' + c.height, '--pictures', touch ? '512' : '1024']; if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
     mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus();
   } catch (e) { log.push(String(e && e.stack || e)); b.disabled = false; b.textContent = 'Try again'; say(e && e.message ? e.message : 'The game did not start.'); }
 }
@@ -92,7 +92,7 @@ const full = () => document.fullscreenElement ? document.exitFullscreen().catch(
 $('play').addEventListener('click', () => { if (touch) full(); play(); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) full(); });
 fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(l.packs.reduce((s, p) => s + p.bytes, 0) / 1e6)} MB to load. Best with headphones and a controller.`); }).catch(() => {});
-document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); });
+document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); if (mod && mod._webPad && document.hidden && touch) mod._webPad(0, 0, 0, 0); });      // away for a moment: the fight waits
 
 // ---- thumbs: a stick and the same buttons the game asks for
 if (touch) {

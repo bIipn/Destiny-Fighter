@@ -15,6 +15,7 @@ void World::set(bool l) {
     i++; if (left(i) || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l) p.glow = 0; st.push_back(p);
     vec3 h = s.meshes[size_t(t.mesh)].lamp; quat q = yawQuat(t.yaw); Lamp L; L.l.pos = t.pos + rotate(q, {0, h.y, h.z}); L.l.dir = normalize(rotate(q, {0, -0.02f, 1})); L.l.gap = fabsf(h.x) * 2; L.l.color = t.lamp == LAMP_LED ? vec3{0.84f, 0.93f, 1.13f} : t.lamp == LAMP_WHITE ? vec3{1.0f, 0.96f, 0.88f} : vec3{1.0f, 0.79f, 0.54f}; L.base = t.power * 26 * (l ? 0.0f : 1.0f); L.seed = r.range(0, 100); lamps_.push_back(L);
   }
+  spot_ = gfx::Light(); spotK_ = 0; aim_ = Spring3(); if (!l && s.trucks.size() > 10) { const SceneTruck& t = s.trucks[10]; spot_.pos = t.pos + rotate(yawQuat(t.yaw), {0.52f, 2.20f, 0.35f}); spot_.color = {0.93f, 0.97f, 1.08f}; spot_.width = -0.120f; spot_.gap = 0; }      // on the roof of the lifted one, across from the icehouse
   if (l) { // one pickup across the lot still has its lights on
     if (!lamps_.empty()) { lamps_[0].base = 13; } }
   gfx::setStatic(st); gfx::clearScatter();
@@ -27,13 +28,21 @@ static float reach(const gfx::Light& l, vec3 p) {
   return l.power * (expf(-x * x * 3.4f - y * y * (y > 0 ? 13.0f : 22.0f)) + 0.30f * expf(-x * x * 1.2f - y * y * 4.0f)) / (dot(d, d) + 0.4f);
 }
 void World::work(vec3 at, vec3 toward, float power) { work_ = gfx::Light(); work_.pos = at; work_.dir = normalize(toward - at); work_.color = {1.0f, 0.74f, 0.45f}; work_.power = power; work_.width = 1.5f; work_.gap = 0.12f; }
+void World::spot(vec3 at, float on, float dt) {
+  spotK_ += (on - spotK_) * damp(on > spotK_ ? 2.2f : 4.0f, dt); spotT_ += dt; if (length2(aim_.x) < 1e-6f) aim_.x = vec3{4, 0, -5};      // comes swinging in from the dirt
+  const vec3 hand{noise1(spotT_ * 1.7f, 21) * 0.10f, noise1(spotT_ * 1.3f, 22) * 0.07f, noise1(spotT_ * 1.5f, 23) * 0.10f}; aim_.step(at + hand, 1.15f, 0.62f, dt); if (length2(spot_.pos) > 0.01f) spot_.dir = normalize(aim_.x - spot_.pos); spot_.power = 68 * spotK_ * (hour == 2 ? 0.0f : hour == 1 ? 0.5f : 1.0f);
+}
 void World::submit(gfx::Frame& f) const {
   vec3 on = yawDir(truckYaw_) * rolled_;
   for (gfx::Prop p : truck_) { p.pos += on; if (p.model == window_) p.pos.y -= 0.03f * window; p.glow = lit_; p.light = int(lamps_.size()); f.props.push_back(p); }      // light: see World::light, where its headlights come right after the others
 }
 void World::light(gfx::Frame& f, float time, float key) {
   const Scene& s = arena().scene; vec3 view = normalize(flat(f.cam.at - f.cam.eye)); f.lights.clear();
-  for (auto& L : lamps_) { gfx::Light l = L.l; float k = dot(flat(l.dir), view), b = L.base * (k > 0 ? lerpf(1.0f, key > 0 ? 0.50f : 0.24f, smoothstepf(0.0f, 0.9f, k)) : lerpf(1.0f, 1.45f, smoothstepf(0.0f, 0.9f, -k))); b *= 1 + 0.018f * noise1(time * 7, int(L.seed)); if (flick_ > 0) b *= 1 + flick_ * noise1(time * 23, int(L.seed)); l.power = b; f.lights.push_back(l); }
+  // What the sky does. By day the lamps are still on, but nobody would notice.
+  static const struct { vec3 top, horizon, dir, sun; float power, lamps, neon; } kHour[3] = {{{}, {}, {}, {}, 0, 1, 1}, {{0.080f, 0.150f, 0.360f}, {1.02f, 0.50f, 0.20f}, {-0.80f, 0.330f, -0.52f}, {1.0f, 0.55f, 0.25f}, 3.6f, 0.36f, 0.8f}, {{0.13f, 0.30f, 0.68f}, {0.66f, 0.78f, 0.92f}, {0.42f, 0.78f, 0.46f}, {1.0f, 0.95f, 0.86f}, 3.2f, 0.05f, 0.25f}};
+  const auto& H = kHour[hour < 0 || hour > 2 ? 0 : hour]; f.sky = gfx::Sky(); f.sky.sunPower = H.power; if (hour) { f.sky.top = H.top; f.sky.horizon = H.horizon; f.sky.ground = {0.34f, 0.29f, 0.22f}; f.sky.sunDir = normalize(H.dir); f.sky.sunColor = H.sun; f.sky.fill = hour == 1 ? 0.62f : 0.9f; key *= 0.4f; }
+  for (auto& L : lamps_) { gfx::Light l = L.l; float k = dot(flat(l.dir), view), b = L.base * (k > 0 ? lerpf(1.0f, key > 0 ? 0.50f : 0.24f, smoothstepf(0.0f, 0.9f, k)) : lerpf(1.0f, 1.45f, smoothstepf(0.0f, 0.9f, -k))); b *= 1 + 0.018f * noise1(time * 7, int(L.seed)); if (flick_ > 0) b *= 1 + flick_ * noise1(time * 23, int(L.seed)); l.power = b * H.lamps; f.lights.push_back(l); }
+  if (!later) f.lights.push_back(spot_);                       // always in the same place in the list: its shadow has its own square
   if (later && lit_ > 0.001f) {
     vec3 fw = yawDir(truckYaw_); gfx::Light h; h.pos = truckPoint({0, 0.985f, 2.73f}); h.dir = normalize(fw + vec3{0, -0.03f, 0}); h.color = {0.90f, 0.95f, 1.05f}; h.power = 24 * lit_; h.gap = 1.47f; f.lights.push_back(h);
     gfx::Light t; t.pos = truckPoint({0, 1.02f, -3.45f}); t.dir = normalize(fw * -1.0f + vec3{0, -0.10f, 0}); t.color = {1.0f, 0.055f, 0.025f}; t.power = 13.0f * lit_; t.gap = 1.62f; t.width = 1.6f; t.shadow = false; f.lights.push_back(t);
@@ -48,6 +57,6 @@ void World::light(gfx::Frame& f, float time, float key) {
     soft(face + (b * 0.62f + r * (0.78f * side)) * 2.1f + vec3{0, 0.55f, 0}, {1.0f, 0.88f, 0.72f}, clampf(1.00f - have, 0.16f, 0.85f) * key);
     float fs = dot(flat(s.flare), r) >= 0 ? 1.0f : -1.0f; soft(face - b * 1.35f + r * (0.95f * fs) + vec3{0, 0.75f, 0}, {1.0f, 0.62f, 0.33f}, 0.55f * key);
   }
-  f.glows.clear(); for (auto& g : s.glows) { float b = 1 + 0.05f * noise1(time * 11, int(g.pos.x * 10)); f.glows.push_back({g.pos, g.color * b, g.radius}); } f.flareDir = normalize(s.flare); float fl = 1 + 0.22f * noise1(time * 5.3f, 3) + 0.12f * noise1(time * 13, 4); f.flareColor = vec3{1.0f, 0.42f, 0.10f} * fl;
+  f.glows.clear(); for (auto& g : s.glows) { float b = 1 + 0.05f * noise1(time * 11, int(g.pos.x * 10)); f.glows.push_back({g.pos, g.color * (b * H.neon), g.radius}); } f.flareDir = normalize(s.flare); float fl = 1 + 0.22f * noise1(time * 5.3f, 3) + 0.12f * noise1(time * 13, 4); f.flareColor = vec3{1.0f, 0.42f, 0.10f} * fl;
 }
 }

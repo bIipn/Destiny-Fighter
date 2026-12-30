@@ -219,7 +219,16 @@ def save_color(name, a, quality=88, alpha=None, colours=0):
         _put(im.quantize(colours, method=Image.Quantize.FASTOCTREE) if colours else im, name + ".png", format="PNG", optimize=True)
 
 
-def save_normal(name, n, quality=92):
+def halved(a):
+    """Half as wide and high: enough for roughness and for gentle bumps, and a quarter of the memory on the console."""
+    h, w = a.shape[:2]
+    return a.reshape(h // 2, 2, w // 2, 2, -1).mean((1, 3)).reshape(h // 2, w // 2, *a.shape[2:])
+
+
+def save_normal(name, n, quality=92, half=False):
+    if half:
+        n = halved(n)
+        n = n / np.linalg.norm(n, axis=-1, keepdims=True)
     _put(
         Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).clip(0, 255).astype(np.uint8)),
         name + "_n.jpg",
@@ -230,10 +239,11 @@ def save_normal(name, n, quality=92):
     )
 
 
-def save_orm(name, occlusion, rough, metal=0.0, quality=88):
+def save_orm(name, occlusion, rough, metal=0.0, quality=88, half=False):
     shape = np.broadcast_shapes(np.shape(occlusion), np.shape(rough), np.shape(metal))
+    a = np.stack([np.broadcast_to(x, shape) for x in (occlusion, rough, metal)], -1)
     _put(
-        Image.fromarray(_bytes(np.stack([np.broadcast_to(x, shape) for x in (occlusion, rough, metal)], -1))),
+        Image.fromarray(_bytes(halved(a) if half else a)),
         name + "_orm.jpg",
         format="JPEG",
         quality=quality,

@@ -19,7 +19,7 @@ bool read(const std::string& path, Image& im, int w, int h) { if (path.empty()) 
 u8 byte(float x) { return u8(clampf(x, 0, 255) + 0.5f); }
 }  // namespace
 
-MaterialDef findMaterial(const std::unordered_map<std::string, MaterialDef>& defs, const std::string& name) {
+MaterialDef findMaterial(const Defs& defs, const std::string& name) {
   auto it = defs.find(name); if (it != defs.end()) return it->second;
   logf("no material called %s", name.c_str()); MaterialDef d; d.name = name; d.tint = {0.45f, 0.42f, 0.40f}; d.metal = 0; d.rough = 0.8f; return d;
 }
@@ -41,10 +41,11 @@ Pictures readPictures(const MaterialDef& d, Use use, int size, int rs) {
 }
 Pair uploadPair(const Pictures& p) { return {uploadTexture(p.color, TEX_SRGB), uploadTexture(p.relief, 0)}; }
 
-Image crowdPicture(const Pictures& p, int size, bool cut) {
+// For the crowd: the shade in the folds and creases goes into the colour itself, so one picture is enough.
+Image crowdPicture(const Pictures& p, int size) {
   Image c = p.color, r = p.relief; fit(c, size, size); fit(r, size, size);
   for (size_t i = 0; i < c.px.size(); i += 4) { float x = float(r.px[i]) / 127.5f - 1, y = float(r.px[i + 1]) / 127.5f - 1, z = sqrtf(maxf(1 - x * x - y * y, 0)), shade = float(r.px[i + 3]) / 255.0f; float k = sqrtf(maxf((0.35f + 0.65f * shade) * (1 + 0.55f * y - 0.35f * (1 - z)), 0.1f)); for (size_t j = 0; j < 3; j++) c.px[i + j] = byte(float(c.px[i + j]) * k); }
-  (void)cut; return c;
+  return c;
 }
 
 int Stack::add(Image&& im) { fit(im, size, size); waiting.push_back(std::move(im)); return used + int(waiting.size()) - 1; }

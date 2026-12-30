@@ -118,12 +118,12 @@ def sketch(who, feel):
 def voice_of(who, feel):
     """The same person once the performer has read that introduction in their voice: the best take of each sentence, joined. This is what gives the lines their life."""
     out = []
-    for words in re.findall(r"[^.!?]+[.!?]+", role(who, feel)[0]): x = load(best(who, feel, words.strip(), sketch(who, feel), "intro", 3)["path"]); out += [x / np.sqrt(np.mean(x ** 2)) * 0.1, np.zeros(n_of(0.18))]
+    for words in re.findall(r"[^.!?]+[.!?]+", role(who, feel)[0]): x = load(ranked(who, feel, words.strip(), sketch(who, feel), "intro", 3)[0]["path"]); out += [x / np.sqrt(np.mean(x ** 2)) * 0.1, np.zeros(n_of(0.18))]
     return np.concatenate(out)[:n_of(10)]
 
-def best(who, feel, words, voice, stage, count):
-    """The best of several performances of one phrase. All of them are kept, so running this again costs nothing."""
-    high_ = role(who, feel)[4]; tries = []; lead = "" if stage == "intro" or len(words.split()) > 16 else RUNUP[who].get(feel) or RUNUP[who]["talk"]; count += 2 * (len(words.split()) < 5)
+def ranked(who, feel, words, voice, stage, count, more=0):
+    """Several performances of one phrase, the best one first. All of them are kept, so running this again costs nothing."""
+    high_ = role(who, feel)[4]; tries = []; lead = "" if stage == "intro" or len(words.split()) > 16 else RUNUP[who].get(feel) or RUNUP[who]["talk"]; count += 2 * (len(words.split()) < 5) + more
     for seed in range(1, count + 9):
         thick = seed % 2 == 1; say = (lambda t: drawl(t, thick)) if PEOPLE[who].get("drawls") else str; spoken = " ".join(filter(None, (lead and say(lead), say(words)))); path = os.path.join(TAKES, f"{who}_{key(stage, spoken, seed, role(who, feel))}.wav")
         if not os.path.exists(path[:-4] + ".json"):
@@ -135,11 +135,25 @@ def best(who, feel, words, voice, stage, count):
         pace = max(1, len(re.findall("[aeiouy]+", words.lower()))) / m["seconds"]; off = abs(np.log2(max(m["pitch"], 40) / high_))
         m["score"] = -2.5 * m["missed"] + m["alive"] + 0.03 * min(m["wide"], 14) + (0.02 * m["end"] if feel == "far" else 0) + 0.08 * thick - 0.25 * max(0, 2.6 - pace) - 0.25 * max(0, pace - 7.5) - 0.9 * off; tries.append(m)
         clean = [t for t in tries if t["missed"] == 0]
-        if seed >= 4 and any(t["score"] > 1.25 for t in clean) or seed >= count and clean: break      # plainly good already, or good enough after a fair number of tries
+        if not more and seed >= 4 and any(t["score"] > 1.25 for t in clean) or seed >= count and clean: break      # plainly good already, or good enough after a fair number of tries
     if not tries: raise SystemExit(f"nobody could understand {who}: {words}")
-    return max(tries, key=lambda t: t["score"])
+    return sorted(tries, key=lambda t: -t["score"])
 
-def take(who, feel, words, count=6): return best(who, feel, words, voice_of(who, feel), "whole", count)
+def dressed(m, who, feel):
+    """A take with its pauses and its weight put right."""
+    k = PEOPLE[who].get("deeper", 1.0); x = load(m["path"]); x = respeed(x, k) if k != 1.0 else x; x = brisk(edges(trim(x, -40, 0.012), 0.004, 0.03), dict(far=0.26, talk=0.34, close=0.5)[feel]); return x / np.sqrt(np.mean(x ** 2)) * 0.1
+
+def take(who, feel, words, count=6):
+    """The performance that still stands up once it is out in the lot. If none of the first ones do, a few more are tried."""
+    for more in (0, 6, 12):
+        best = ranked(who, feel, words, voice_of(who, feel), "whole", count, more)[:6]
+        for m in best:
+            kept = f"{m['path'][:-4]}.{feel}.json"
+            if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), alive=alive(x)), open(kept, "w"))
+            out = json.load(open(kept)); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]); m.update(out, missed=missed(words, out["got"]))
+        top = max(best, key=lambda m: m["score"])
+        if top["missed"] == 0 and top["alive"] > 0.5: break
+    return top
 
 
 # ---- Putting a line together
@@ -163,7 +177,7 @@ def line(name, who, how, text):
     else:
         x = np.zeros(0)
         for wait, f, words, gasp in phrases(name, text, how):
-            m = take(who, f, words); s = load(m["path"]); k = PEOPLE[who].get("deeper", 1.0); s = respeed(s, k) if k != 1.0 else s; s = brisk(edges(trim(s, -40, 0.012), 0.004, 0.03), dict(far=0.26, talk=0.34, close=0.5)[f]); s = s / np.sqrt(np.mean(s ** 2)) * 0.1
+            m = take(who, f, words); s = dressed(m, who, f)
             if gasp: b = breath(r); s = np.concatenate([edges(b / np.abs(b).max() * 0.16, 0.05, 0.1), np.zeros(n_of(0.05)), s])
             print(f"   {who} {f:5} missed {m['missed']:.2f} alive {m['alive']:.2f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
             x = np.concatenate([x, np.zeros(n_of(wait)), s])

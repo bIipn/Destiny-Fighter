@@ -39,7 +39,7 @@ static int start(const Clip* clip, Cmd c, int spoken, float ownGain = 1, float o
   Slot& s = gSlots[i]; u32 old = s.id; s.id = gNext; c.slot = i; c.id = gNext; c.clip = clip; c.op = Cmd::START;
   if (!send(c)) { s.id = old; return 0; }
   gNext = (gNext + 1) & ID_MASK; if (!gNext) gNext = 1;
-  s.loop = c.loop; s.focus = c.focus; s.spoken = spoken; s.gain = ownGain; s.pitch = ownPitch; s.clip = clip; return handle(i);
+  s.loop = c.loop && c.life <= 0; s.focus = c.focus; s.spoken = spoken; s.gain = ownGain; s.pitch = ownPitch; s.clip = clip; return handle(i);
 }
 
 static const Clip* pickClip(Sound& s) {                             // a variation, but not the one we just heard
@@ -50,7 +50,8 @@ static const Clip* pickClip(Sound& s) {                             // a variati
 
 static int startSound(Sound& s, vec3 pos, float g, float p, bool world, bool loop, float delay = 0) {
   const Clip* clip = pickClip(s); if (!clip) return 0;
-  Cmd c; c.pos = pos; c.world = world; c.loop = loop; c.focus = s.focus; c.bus = s.bus; c.nearD = s.nearD; c.farD = s.farD; c.wet = s.wet; c.time = delay;
+  Cmd c; if (s.loop && !loop) { loop = true; c.from = gRng.f() * clip->seconds(); c.rise = 0.2f; c.life = 5; c.fall = 7; }      // something endless, asked for once: it swells up and dies away again
+  c.pos = pos; c.world = world; c.loop = loop; c.focus = s.focus; c.bus = s.bus; c.nearD = s.nearD; c.farD = s.farD; c.wet = s.wet; c.time = delay;
   float ownGain = s.gain * (s.vary > 0 && !loop ? decibels(gRng.range(-22, 14) * s.vary) : 1), ownPitch = loop ? 1 : 1 + gRng.range(-s.vary, s.vary);
   c.gain = ownGain * g; c.pitch = ownPitch * p; return start(clip, c, -1, ownGain, ownPitch);
 }
@@ -64,6 +65,7 @@ static int startRing(Sound& s, float g, float p) {
   }
   return first;
 }
+static bool ofTheLot(const Sound& s) { return s.ring || (s.loop && s.bus == BUS_CROWD); }
 
 static Sound* sound(const char* name) {
   if (!gReady.load(std::memory_order_acquire)) return nullptr;
@@ -74,8 +76,8 @@ static Sound* sound(const char* name) {
   return nullptr;
 }
 
-int play(const char* name, vec3 pos, float g, float p) { Sound* s = sound(name); return !s ? 0 : s->ring ? startRing(*s, g, p) : startSound(*s, pos, g, p, true, false); }
-int play2d(const char* name, float g, float p) { Sound* s = sound(name); return !s ? 0 : s->ring ? startRing(*s, g, p) : startSound(*s, {}, g, p, false, false); }
+int play(const char* name, vec3 pos, float g, float p) { Sound* s = sound(name); return !s ? 0 : ofTheLot(*s) ? startRing(*s, g, p) : startSound(*s, pos, g, p, true, false); }
+int play2d(const char* name, float g, float p) { Sound* s = sound(name); return !s ? 0 : ofTheLot(*s) ? startRing(*s, g, p) : startSound(*s, {}, g, p, false, false); }
 int loop(const char* name, vec3 pos, float g, bool world) { Sound* s = sound(name); return s ? startSound(*s, pos, g, 1, world, true) : 0; }
 
 static Cmd to(int slot, Cmd::Op op) { Cmd c; c.op = op; c.slot = slot; c.id = gSlots[slot].id; return c; }

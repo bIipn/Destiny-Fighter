@@ -55,7 +55,8 @@ CARGO = {
     "cargo_toolbox": (0, 5, 9, 12, 19),
     "cargo_drums": (4, 10, 16),
     "cargo_whip": (1, 4, 7, 11, 15, 17),
-    "cargo_roof_bar": (3, 8, 10, 15),
+    "cargo_roof_bar": (3, 8, 15),
+    "cargo_spotlight": (10,),  # its light is made by the game: src/game/world.cpp
     "cargo_markers": (1, 12, 17),
     "cargo_cab_light": (4, 9),
 }
@@ -181,6 +182,7 @@ def cargo(trucks):
                 "cargo_drums": (0, s.floor + 0.012, s.bed_f - 0.62),
                 "cargo_whip": (side, s.rail, s.bed_f - 0.06),
                 "cargo_roof_bar": (0, s.roof + 0.085, s.ws_top + 0.02),
+                "cargo_spotlight": (0.52, 2.20, 0.35),
             }.get(name, (0, 0, 0))
             put(name, local(p, yaw, x, z), yaw, float(height(*p)) + y, on=i + 1)
 
@@ -537,6 +539,8 @@ def build():
     beyond()
     lights(story)
     for name, things in loose.items():
+        for model in {id(q[0]): q[0] for q in things}.values():  # each kind once: nobody sees its underside
+            model.trim(around(model, (0.3, 1.0, 3.0), (0.1, 0.5, 1.6)))
         gather(name, things).save()
     bad = check(trucks)
     path = os.path.join(OUT, "scene.txt")

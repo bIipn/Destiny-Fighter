@@ -1,8 +1,8 @@
 // The fighters, and whoever stands close to the camera. Six lamps per pixel, the first three with shadows; the rest arrives as soft light.
-#include "lite_common.glsl"
+#include "lite_surface.glsl"
 in vec3 vN; in vec2 vUv; in vec4 vCol; in vec3 vAmb; in vec4 vP; flat in vec4 vTint; in vec4 vT; in vec3 vBind; in vec4 vE0; in vec2 vE1; flat in vec4 vFacts; layout(location=0) out vec4 o;
 uniform sampler2D uAlb, uNrm, uWounds, uNoise; uniform highp sampler2DShadow uShadow; uniform vec4 uMat;      // uMat: bump, which half of the wound map (-1 none), can be tinted, -
-uniform vec3 uTint, uFace, uToLamp[6], uLampCol[6]; uniform mat4 uShMat[3]; uniform vec4 uShOn;               // uShOn: how strongly each of the three shadows counts
+uniform vec3 uTint, uFace, uLampAt[6], uLampCol[6]; uniform mat4 uShMat[3]; uniform vec4 uShOn;               // uShOn: how strongly each of the three shadows counts
 float shade(int i, vec3 P, float on) {
   if (on <= 0.0) return 1.0;
   vec4 q = uShMat[i] * vec4(P, 1.0); vec3 s = q.xyz / q.w; vec2 d = vec2(1.9 / 1536.0, 1.9 / 512.0); float v = 0.0;
@@ -38,12 +38,15 @@ void main() {
     al = mix(al, al * vec3(0.72, 0.42, 0.47) + vec3(0.025, 0.0, 0.01), w.g * skin * 0.85); al *= mix(vec3(1.0), vec3(0.60, 0.085, 0.065), blood); al = mix(al, vec3(0.105, 0.004, 0.005), bl * 0.85); rough = mix(rough, mix(0.45, 0.24, skin), blood * 0.8);
     wet = max(wet, blood * (0.25 + 0.6 * bl)); skin *= 1.0 - bl * 0.6; al = mix(al, vec3(0.50, 0.43, 0.34), w.a * 0.7 * (1.0 - bl)); rough = mix(rough, 0.9, w.a * 0.6 * (1.0 - bl));
   }
-  vec3 n = normalize(vN), tt = normalize(vT.xyz - n * dot(vT.xyz, n)), b = cross(n, tt) * vT.w; vec2 xy = q.xy * 2.0 - 1.0; vec3 g = n; n = normalize(tt * xy.x * uMat.x - b * xy.y * uMat.x + n * sqrt(max(1.0 - dot(xy, xy), 0.05))); if (!gl_FrontFacing) { n = -n; g = -g; }
+  vec3 n = normalize(vN), tt = normalize(vT.xyz - n * dot(vT.xyz, n)), b = cross(n, tt) * vT.w; vec2 xy = q.xy * 2.0 - 1.0; vec3 g = n; n = normalize(tt * xy.x * uMat.x - b * xy.y * uMat.x + n * sqrt(max(1.0 - dot(xy, xy), 0.05)));
+#ifdef ALPHA
+  if (!gl_FrontFacing) { n = -n; g = -g; }
+#endif
   vec3 fp = vec3(abs(vBind.x), vBind.yz - uFace.yz); float ear = smoothstep(uFace.x + 0.030, uFace.x + 0.044, fp.x) * smoothstep(0.075, 0.045, abs(fp.y + 0.015));
   gN = n; gNv = max(dot(n, gV), 0.02); gAl = al; gSkin = step(0.4, skin); rough = max(rough, 0.09); gA = rough * rough; gF0 = vec3(mix(0.04, 0.032, gSkin)); gWet = wet; gFuzz = mix(0.9, 0.28, gSkin); gEdge = 1.0 - gNv; gEdge *= gEdge * gEdge; gThin = skin * vCol.b * (0.03 + 0.55 * ear); gD = gS = vec3(0.0);
   vec3 Ps = P + g * 0.022;
-  lamp(uToLamp[0], uLampCol[0] * vE0.x, shade(0, Ps, uShOn.x)); lamp(uToLamp[1], uLampCol[1] * vE0.y, shade(1, Ps, uShOn.y)); lamp(uToLamp[2], uLampCol[2] * vE0.z, shade(2, Ps, uShOn.z));
-  lamp(uToLamp[3], uLampCol[3] * vE0.w, 1.0); lamp(uToLamp[4], uLampCol[4] * vE1.x, 1.0); lamp(uToLamp[5], uLampCol[5] * vE1.y, 1.0);
+  lamp(normalize(uLampAt[0] - P), uLampCol[0] * vE0.x, shade(0, Ps, uShOn.x)); lamp(normalize(uLampAt[1] - P), uLampCol[1] * vE0.y, shade(1, Ps, uShOn.y)); lamp(normalize(uLampAt[2] - P), uLampCol[2] * vE0.z, shade(2, Ps, uShOn.z));
+  lamp(normalize(uLampAt[3] - P), uLampCol[3] * vE0.w, 1.0); lamp(normalize(uLampAt[4] - P), uLampCol[4] * vE1.x, 1.0); lamp(normalize(uLampAt[5] - P), uLampCol[5] * vE1.y, 1.0);
   float ring = ringAt(P); vec3 up = uBounce * ring * exp(-max(P.y, 0.0) * 0.35), aoC = mix(vec3(gAo), pow(vec3(gAo), vec3(0.75, 1.0, 1.1)), gSkin), R = reflect(-gV, n);
   vec3 env = mix(up * 1.1, uSky * 1.5 + uMoon * 0.35, smoothstep(-0.25, 0.35, R.y)) + uBounce * ring * 0.5 * exp(-R.y * R.y * 30.0) * (1.0 - rough) + vAmb * 0.35; float f5 = 1.0 - gNv; f5 *= f5; f5 *= f5 * (1.0 - gNv); vec3 Fe = gF0 + (max(vec3(1.0 - rough), gF0) - gF0) * f5;
   vec3 c = al * (gD + (vAmb + ambient(n.y, up)) * aoC) + gS + vAmb * gFuzz * gEdge * 0.35 * al + env * Fe * gAo * mix(1.0, 1.6, wet); o = develop(hazed(c, vP.w), vP.w);

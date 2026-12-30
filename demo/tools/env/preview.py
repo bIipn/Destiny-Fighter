@@ -36,7 +36,13 @@ def shader(name, line):
     m.use_nodes = True
     n, link = m.node_tree.nodes, m.node_tree.links.new
     skin = n["Principled BSDF"]
-    new = lambda kind, **k: [q := n.new("ShaderNode" + kind), [setattr(q, a, b) for a, b in k.items()]][0]
+
+    def new(kind, **settings):
+        q = n.new("ShaderNode" + kind)
+        for key, value in settings.items():
+            setattr(q, key, value)
+        return q
+
     paint = new("Mix", data_type="RGBA", blend_type="MULTIPLY")  # the thing's own colour, where blue says so
     link(new("ObjectInfo").outputs["Color"], paint.inputs[7])
     split = new("SeparateColor")
@@ -78,49 +84,70 @@ def model(name, known, lines):
         slot[first // 3 : (first + count) // 3] = i
     me.polygons.foreach_set("material_index", slot)
     me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
+    me.use_auto_smooth = True  # so that the model's own normals count
     me.normals_split_custom_set_from_vertices(d.verts["normal"].tolist())
     return me
 
 
-def main(out, camera="0,1.45,-3.2,0.6,1.1,8,60", width="640", samples="24"):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    s, lines, known, models, files, lamps = bpy.context.scene, materials(), {}, {}, {}, {}
-    put = lambda ob, where: [s.collection.objects.link(ob), setattr(ob, "matrix_world", UP @ where)]
+def headlights(place, lamp, opt):
+    """The two lights of a truck. place: the truck's own, lamp: where its left lens sits."""
+    for side in (-1, 1):
+        light = bpy.data.lights.new("headlight", "SPOT")
+        light.energy, light.color, light.shadow_soft_size = WATTS * float(opt["power"]), COLOR[opt["lamp"]], 0.07
+        light.spot_size, light.spot_blend = np.radians(75), 0.9
+        lens = Matrix.Translation((side * lamp[0], lamp[1], lamp[2] + 0.06))
+        yield light, place @ lens @ Matrix.Rotation(np.radians(182), 4, "X")  # a light shines down its own Z: turn it ahead, and dip it
+
+
+def scene(s):
+    """Everything scene.txt puts down, but for the glows and the flare."""
+    lines, known, models, files, lamps = materials(), {}, {}, {}, {}
+
+    def put(thing, where):
+        ob = bpy.data.objects.new(thing.name, thing)
+        ob.matrix_world = UP @ where
+        s.collection.objects.link(ob)
+        return ob
+
     for text in open(os.path.join(ASSETS, "env", "scene.txt")):
         w = text.split("#")[0].split()
-        opt = dict(q.split("=", 1) for q in w if "=" in q)
         if not w:
             continue
+        opt = dict(q.split("=", 1) for q in w if "=" in q)
         if w[0] == "mesh":
             files[w[1]] = w[2]
         elif w[0] == "lamp":
             lamps[w[1]] = [float(q) for q in w[2:5]]
         elif w[0] in ("put", "truck"):
-            models[w[1]] = models.get(w[1]) or model(files[w[1]], known, lines)
+            if w[1] not in models:
+                models[w[1]] = model(files[w[1]], known, lines)
             x, y, z, yaw = [float(q) for q in w[2:6]]
-            where = Matrix.Translation((x, y, z)) @ Matrix.Rotation(np.radians(yaw), 4, "Y") @ Matrix.Scale(float(opt.get("scale", 1)), 4)
-            ob = bpy.data.objects.new(w[1], models[w[1]])
-            ob.color = (*[float(q) for q in opt.get("tint", "1,1,1").split(",")], 1)
-            put(ob, where)
-            for side in (-1, 1) if w[0] == "truck" else ():
-                a, b, c = lamps[w[1]]
-                spot = bpy.data.lights.new("lamp", "SPOT")
-                spot.energy, spot.color, spot.shadow_soft_size = WATTS * float(opt["power"]), COLOR[opt["lamp"]], 0.07
-                spot.spot_size, spot.spot_blend = np.radians(75), 0.9
-                put(bpy.data.objects.new("lamp", spot), where @ Matrix.Translation((side * a, b, c + 0.06)) @ Matrix.Rotation(np.radians(180 + 2), 4, "X") @ Matrix.Rotation(np.pi, 4, "Z"))
+            place = Matrix.Translation((x, y, z)) @ Matrix.Rotation(np.radians(yaw), 4, "Y") @ Matrix.Scale(float(opt.get("scale", 1)), 4)
+            put(models[w[1]], place).color = (*[float(q) for q in opt.get("tint", "1,1,1").split(",")], 1)
+            if w[0] == "truck":
+                for light, where in headlights(place, lamps[w[1]], opt):
+                    put(light, where)
+
+
+def main(out, camera="0,1.45,-3.2,0.6,1.1,8,60", width="640", samples="48"):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    scene(s)
     s.world = bpy.data.worlds.new("night")
     s.world.color = (0.0004, 0.0005, 0.0009)
+
     q = [float(k) for k in camera.split(",")]
     eye, at = Vector((q[0], -q[2], q[1])), Vector((q[3], -q[5], q[4]))
     cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-    s.collection.objects.link(cam)
     cam.data.sensor_fit, cam.data.angle = "VERTICAL", np.radians(q[6])
     cam.matrix_world = Matrix.Translation(eye) @ (at - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    s.collection.objects.link(cam)
+
     s.camera, s.render.engine = cam, "CYCLES"
     s.render.resolution_x, s.render.resolution_y = int(width), int(width) * 9 // 16
     s.render.threads_mode, s.render.threads = "FIXED", 2
     s.cycles.samples, s.cycles.use_denoising, s.cycles.max_bounces, s.cycles.sample_clamp_indirect = int(samples), False, 4, 4
-    s.view_settings.view_transform, s.view_settings.exposure = "Filmic", 1.0
+    s.view_settings.view_transform, s.view_settings.exposure = "Filmic", 2.5
     s.render.filepath = os.path.abspath(out)
     bpy.ops.render.render(write_still=True)
 

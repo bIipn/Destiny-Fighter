@@ -7,13 +7,14 @@
 #include "audio/limiter.h"
 
 namespace aud {
-constexpr int SLOTS = 96, BLOCK = 256, BEDS = 3, SPOTS = 6;
+constexpr int SLOTS = 96, BLOCK = 256, BEDS = 3, SPOTS = 4;
 
 struct Cmd {
   enum Op : u8 { START, STOP, GAIN, PITCH, MOVE, LISTENER, CROWD, FOCUS, MASTER } op = START;
   bool loop = false, world = true, focus = false; Bus bus = BUS_WORLD; int slot = 0; u32 id = 0;
   const Clip* clip = nullptr;                                   // START with no clip is a silence that lasts `time`
   vec3 pos, fwd, right; float gain = 1, pitch = 1, time = 0, nearD = 1, farD = 1, wet = 1;
+  float from = 0, rise = 0, life = 0, fall = 0;                 // seconds: where in the recording to begin, how long to swell in, when to start leaving (0 = never), how long that takes
 };
 
 class Mixer {
@@ -34,7 +35,7 @@ class Mixer {
   struct Voice {
     bool on = false, loop = false, world = true, focus = false, fresh = true; Bus bus = BUS_WORLD; u32 id = 0; const Clip* clip = nullptr;
     double at = 0; int wait = 0; vec3 pos; float nearD = 1, farD = 1, wet = 1, pitch = 1;
-    float gain = 1, gainTo = 1, gainStep = 0, fade = 1, fadeStep = 0;
+    float gain = 1, gainTo = 1, gainStep = 0, fade = 1, fadeStep = 0, fall = 0; int life = 0;
     Heard ears; float dullL = 0, dullR = 0, lastL = 0, lastR = 0, peak = 0;
     float ring[64] = {}; u32 ringAt = 0;
   };

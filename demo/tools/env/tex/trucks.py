@@ -87,8 +87,8 @@ def truck_paint():
     rough = 0.24 + 0.10 * noise(n, 14, 23, 4) + 0.34 * chalk + 0.30 * clamp(brush + fine * 0.6) + 0.30 * deep + 0.55 * film + 0.10 * drops
     rough = np.maximum.reduce([rough, 0.85 * rust, 0.90 * spat, 0.7 * birds, 0.6 * chips])
     save_color("truck_paint", c, 86)
-    save_normal("truck_paint", normals(blur(height, 0.6), mm, 1.0, 1.2), 90)
-    save_orm("truck_paint", 1 - 0.25 * rust - 0.2 * spat, clamp(rough), 0.0, 84)
+    save_normal("truck_paint", normals(blur(height, 0.6), mm, 1.0, 1.2), 90, half=True)
+    save_orm("truck_paint", 1 - 0.25 * rust - 0.2 * spat, clamp(rough), 0.0, 86, half=True)
 
 
 def _chrome():
@@ -225,7 +225,7 @@ def truck_parts():
         color[cell], orm[cell] = looks[name][0] * cloth[..., None], (1.0, looks[name][1], 0.0)
     save_color("truck_parts", color, 86)
     save_normal("truck_parts", bumps, 88)
-    save_orm("truck_parts", *np.moveaxis(orm, -1, 0), 84)
+    save_orm("truck_parts", *np.moveaxis(orm, -1, 0), 88, half=True)
 
 
 # ---------------------------------------------------------------- lamps

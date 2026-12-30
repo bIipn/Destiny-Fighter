@@ -35,11 +35,14 @@ Plan planFor(const std::string& n) {
   if (is("env/mesquite")) return {{1000}, 120};
   if (is("env/tumbleweed")) return {{1100}, 60};
   if (is("env/rock") || is("env/pebble") || is("env/plate") || is("env/grass")) return {{100000}, 0};
+  if (is("env/left_behind")) return {{8000}, 900};
+  if (is("env/gone_later")) return {{2600}, 300};
+  if (is("env/worn") || is("env/wet")) return {{1300}, 0};
+  if (is("env/cargo_spotlight") || is("env/cooler")) return {{900}, 120};
   if (is("env/seed_shells")) return {{1200}, 0};
   if (is("env/fence")) return {{420}, 0};
   if (is("env/pole_span")) return {{240}, 0};
   if (is("env/tank_battery") || is("env/propane") || is("env/power_pole") || is("env/pumpjack")) return {{420}, 0};
-  if (is("env/bottle") || is("env/can_")) return {{150}, 0};
   if (is("env/phone") || is("env/bills") || is("env/ice_bag")) return {{700}, 0};
   return {{700}, 160};
 }
@@ -76,26 +79,22 @@ void prepare(Work& w, const std::string& root) {
 
 bool isHair(const std::string& mat) { return mat.find("_hair") != std::string::npos || mat.find("_beard") != std::string::npos; }
 
-// Hair is many separate little strips. Some are left out and the others made wider; a strip of three pieces becomes one of two.
+// Hair is many separate little strips. Some are left out and the others made wider.
 std::vector<u32> thinHair(Mesh& m, const std::vector<u32>& in, float keep) {
   std::vector<u32> root(m.verts.size()); for (size_t i = 0; i < root.size(); i++) root[i] = u32(i);
   auto find = [&](u32 x) { while (root[x] != x) x = root[x] = root[root[x]]; return x; };
   for (size_t i = 0; i < in.size(); i += 3) { root[find(in[i + 1])] = find(in[i]); root[find(in[i + 2])] = find(in[i]); }
   std::map<u32, std::vector<u32>> strips; for (size_t i = 0; i < in.size(); i += 3) { auto& s = strips[find(in[i])]; s.insert(s.end(), &in[i], &in[i] + 3); }
-  std::vector<u32> out; int n = 0; float wider = keep < 1 ? 1.0f / sqrtf(keep) : 1; Rng r(5); float owed = 0;
+  std::vector<u32> out; float wider = keep < 1 ? 1.0f / sqrtf(keep) : 1; Rng r(5); float owed = 0;
   for (auto& [k, s] : strips) {
     if (s.size() <= 24 && keep < 1) { owed += keep; if (owed < 1) continue; owed -= 1; }
     std::vector<u32> v = s; std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());
-    if (s.size() == 18 && v.size() == 8) {              // three pieces in a row: which corners are the two ends?
-      std::map<std::pair<u32, u32>, int> edge; for (size_t i = 0; i < 18; i += 3) for (int e = 0; e < 3; e++) { u32 a = s[i + size_t(e)], b = s[i + size_t(e + 1) % 3]; edge[{minf(float(a), float(b)) == float(a) ? a : b, a < b ? b : a}]++; }
-      std::map<u32, int> uses; for (u32 x : s) uses[x]++;
-      // corners come in rows of two along the strip, in the order they were made
+    if (s.size() == 18 && v.size() == 8) {              // three pieces in a row; its corners come in pairs along the strip, in the order they were made
       auto P = [&](u32 i) { const float* p = m.verts[i].pos; return vec3{p[0], p[1], p[2]}; };
-      u32 a0 = v[0], a1 = v[1], b0 = v[2], b1 = v[3], c0 = v[4], c1 = v[5], d0 = v[6], d1 = v[7]; bool rows = length(P(a0) - P(a1)) < 0.06f && length(P(d0) - P(d1)) < 0.06f;
       auto widen = [&](u32 l, u32 q) { vec3 mid = (P(l) + P(q)) * 0.5f; for (u32 x : {l, q}) { vec3 p = mid + (P(x) - mid) * wider; for (int c = 0; c < 3; c++) m.verts[x].pos[c] = p[c]; } };
-      if (rows) { widen(a0, a1); widen(b0, b1); widen(c0, c1); widen(d0, d1); }
+      if (length(P(v[0]) - P(v[1])) < 0.06f && length(P(v[6]) - P(v[7])) < 0.06f) for (size_t k = 0; k < 8; k += 2) widen(v[k], v[k + 1]);
     }
-    out.insert(out.end(), s.begin(), s.end()); n++;
+    out.insert(out.end(), s.begin(), s.end());
   }
   return out;
 }
@@ -139,10 +138,21 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
 }
 }  // namespace
 
+// The names of the files in a folder that end in .dfm or .dfl, without the ending.
+std::vector<std::string> listed(const std::string& folder, const char* ending) {
+  std::vector<std::string> f; DIR* o = opendir(folder.c_str()); if (!o) return f;
+  while (dirent* e = readdir(o)) { std::string n = e->d_name; if (n.size() > 4 && n.compare(n.size() - 4, 4, ending) == 0) f.push_back(n.substr(0, n.size() - 4)); }
+  closedir(o); std::sort(f.begin(), f.end()); return f;
+}
+
 int main(int c, char** v) {
   std::string root; std::vector<std::string> names; bool force = false; const char* dfm = nullptr; int level = 0;
   for (int i = 1; i < c; i++) { std::string a = v[i]; if (a == "--force") force = true; else if (a == "--dfm" && i + 2 < c) { dfm = v[i + 1]; level = atoi(v[i + 2]); i += 2; } else if (root.empty()) root = a + "/"; else names.push_back(a); }
   if (names.empty()) { printf("usage: shrink <assets folder> all | <name> ... [--force] [--dfm out.dfm level]\n"); return 1; }
-  if (names[0] == "all") { names.clear(); for (const char* d : {"characters", "env"}) { std::vector<std::string> f; if (DIR* o = opendir((root + d).c_str())) { while (dirent* e = readdir(o)) { std::string n = e->d_name; if (n.size() > 4 && n.compare(n.size() - 4, 4, ".dfm") == 0) f.push_back(std::string(d) + "/" + n.substr(0, n.size() - 4)); } closedir(o); } std::sort(f.begin(), f.end()); names.insert(names.end(), f.begin(), f.end()); } }
+  if (names[0] == "all") {
+    names.clear(); std::vector<std::string> have;
+    for (const char* d : {"characters", "env"}) for (auto& n : listed(root + d, ".dfm")) { names.push_back(std::string(d) + "/" + n); have.push_back(n); }
+    for (auto& n : listed(root + "lite", ".dfl")) if (std::find(have.begin(), have.end(), n) == have.end()) { printf("%s has no big model any more: its small one is deleted\n", n.c_str()); remove((root + "lite/" + n + ".dfl").c_str()); }
+  }
   bool ok = true; for (auto& n : names) ok = shrink(root, n, force, dfm, level) && ok; return ok ? 0 : 1;
 }

@@ -197,7 +197,7 @@ def wide(seconds, retime, back):
             (back, (-0.13, -0.40, 0.36), (-0.90, -0.50, 0.20), (0.5, -0.5, -0.5)),
             (e, *r),
         ],
-        through=((0.02, 1.60, 0.84), HIT, 0.14, 0.18),
+        through=((-0.07, 1.61, 0.84), HIT, 0.14, 0.18),
     )
     arm(
         m,
@@ -232,7 +232,7 @@ def wide_right():
     )
     m.look(yaw=0, pitch=12, tilt=0, w=m.c([(0, 1), (0.72, 0.9), (0.92, 0.5), (1.3, 0.8), (e, 1)]))
     return (
-        m.warp([(0, 0), (0.93, 0.93), (1.30, 1.54)]).event(TELL, "tell").event(HIT, "hit")
+        m.warp([(0, 0), (HIT, HIT), (0.93, 0.93), (1.30, 1.54)]).event(TELL, "tell").event(HIT, "hit")
     )  # the last bit of the way home is the game's blend
 
 
@@ -258,7 +258,7 @@ def wide_right_miss():
         },
     )
     m.look(yaw=0, pitch=14, tilt=0, w=m.c([(0, 1), (0.72, 0.9), (0.95, 0.15), (1.5, 0.7), (e, 1)]))
-    return m.warp([(0, 0), (1.05, 1.05), (1.60, 1.80)]).event(TELL, "tell").event(HIT, "hit").event(1.0, "step")
+    return m.warp([(0, 0), (HIT, HIT), (1.05, 1.05), (1.60, 1.80)]).event(TELL, "tell").event(HIT, "hit").event(1.0, "step")
 
 
 # ---------------------------------------------------------------- what gets to him, and what doesn't

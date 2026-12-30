@@ -61,21 +61,54 @@ def lattice(y0, y1, w0, w1, levels, leg, brace):
     return join(out)
 
 
-def ridge(rng):
-    """Low mesas in the west and the south, a mile of nothing in between, and the ragged line of the brush in front of them."""
+MESAS = [  # azimuth of the middle, half its width in degrees, height, width of the loose slope at each end in degrees
+    (186, 12, 44, 5),
+    (216, 5, 26, 3),
+    (240, 15, 56, 5),
+    (253, 6, 68, 3),
+    (300, 13, 36, 5),
+    (336, 5, 22, 3),
+    (354, 9, 40, 5),
+    (27, 7, 30, 4),
+]
+
+
+def waves(az, counts, seed):
+    """Something irregular between -1 and 1 that closes after a full turn."""
+    return sum(np.sin(np.radians(az * k) + seed * k * k) for k in counts) / len(counts) ** 0.5 / 1.5
+
+
+def mesas():
+    """Low flat-topped hills in the west and the south, with a mile of nothing in between: a band of cliff, and below it what fell off."""
     az = np.arange(0, 360, 0.6)
-    wave = lambda n, seed: sum(np.sin(np.radians(az * k) + seed * k * k) / k for k in n)
-    h = 4.0 + 1.6 * wave((3, 5, 8), 1.3) + 0.5 * wave((21, 34, 55), 2.1)
-    for mid, half, top, slope in ((186, 12, 44, 5), (216, 5, 26, 3), (240, 15, 56, 5), (253, 6, 68, 3), (300, 13, 36, 5), (336, 5, 22, 3), (354, 9, 40, 5), (27, 7, 30, 4)):
-        d = np.abs((az - mid + 180) % 360 - 180)
-        h = np.maximum(h, top * smooth(half + slope, half, d) ** 0.8 + 0.5 * wave((40, 73), mid))
-    out = []
-    brush = 1.4 + 0.55 * np.abs(wave((61, 97, 150), 0.7)) + rng.uniform(0, 0.9, len(az)) * (rng.random(len(az)) > 0.45)
-    for r, top, y in ((592, h, -2), (285, brush, -1)):
-        x, z = r * np.sin(np.radians(az)), r * np.cos(np.radians(az))
-        p = np.concatenate([np.stack([x, 0 * x + y, z], -1), np.stack([x * 1.004, top, z * 1.004], -1)])
-        out.append(oriented(p, -unit(p * (1, 0, 1)), quads(2, len(az), False, True)))
-    return out
+    top = 4.0 + 0.9 * waves(az, (3, 5, 8), 1.3)
+    for mid, half, high, slope in MESAS:
+        out = np.abs((az - mid + 180) % 360 - 180) - half + 0.45 * waves(az, (17, 31, 53), mid)  # degrees beyond the rim
+        fallen = 0.64 * np.clip(1 - (out - 0.4) / slope, 0, 1) ** 1.5
+        flat = high * (1 + 0.035 * waves(az, (7, 13, 29), mid) - 0.10 * (waves(az, (4, 9, 11), mid + 1) > 0.35))  # here and there a step lower
+        top = np.maximum(top, flat * np.where(out < 0, 1, np.maximum(fallen, 1 - 0.9 * out)))
+    gully = waves(az, (61, 97, 143), 0.7)
+    rows = []
+    for y, back, cut in ((-0.10, 1.25, 0.05), (0.18, 0.95, 0.12), (0.40, 0.55, 0.10), (0.62, 0.22, 0.05), (0.96, 0.04, 0.07), (1.0, -0.25, 0.0)):
+        r = 600 - top * (back + cut * gully)
+        rows.append(np.stack([r * np.sin(np.radians(az)), top * y, r * np.cos(np.radians(az))], -1))
+    g = soft_normals(np.concatenate(rows), oriented_quads(rows), 60)
+    return g.mapped(np.stack([g.p[:, 0], g.p[:, 2] + 0.7 * g.p[:, 1]], -1) / 24)
+
+
+def oriented_quads(rows):
+    """The triangles of a wall all round, facing the middle."""
+    p = np.concatenate(rows)
+    return oriented(p, -unit(p * (1, 0, 1)), quads(len(rows), len(rows[0]), False, True)).t
+
+
+def brush(rng):
+    """The ragged line of the bushes halfway out."""
+    az = np.arange(0, 360, 0.6)
+    top = 1.4 + 0.012 * np.abs(waves(az, (61, 97, 150), 0.7)) + rng.uniform(0, 0.9, len(az)) * (rng.random(len(az)) > 0.45)
+    x, z = 285 * np.sin(np.radians(az)), 285 * np.cos(np.radians(az))
+    p = np.concatenate([np.stack([x, 0 * x - 1, z], -1), np.stack([x * 1.004, top, z * 1.004], -1)])
+    return oriented(p, -unit(p * (1, 0, 1)), quads(2, len(az), False, True))
 
 
 def road(z):
@@ -184,7 +217,8 @@ def road_lamp():
 def build(name):
     m = Model(name)
     rng = np.random.default_rng(17)
-    m.add(D, *ridge(rng))
+    m.add("dirt", mesas())
+    m.add(D, brush(rng))
     places = [
         (rig(), 204.0, 236.0, 20),
         (rig(38.0), 349.0, 520.0, -35),

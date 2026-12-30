@@ -13,7 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "assets")
 ENV = os.path.join(ASSETS, "env")
-LIMITS = {"triangles": 1_200_000, "draws": 150, "megabytes": 36.0}  # draws: without the people, who take about 70 more
+LIMITS = {"triangles": 1_200_000, "draws": 150, "megabytes": 35.5}  # draws: without the people, who take about 70 more
 MARKS = """boone_start truck_start cooler tape bumper ofelia wyatt strother driver corner_boone corner_lonnie corner_truck
 payoff_lonnie payoff_boone payoff_truck kid""".split()
 BY_NAME = {"ice_bag", "phone", "bills", "bills_two", "pebble_1", "pebble_2", "pebble_3"}  # the game places these itself
