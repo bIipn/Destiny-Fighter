@@ -1,20 +1,44 @@
 """The lot: pale caliche packed flat by trucks, softer and rutted toward the edges, then open desert.
 
 height(x, z) is the one truth about how high the ground is; scene.py uses it to stand things on it.
+The models here are built where they belong, around the middle of the fight, and are put at 0 0 0.
 """
+
+from functools import lru_cache
+
+from scipy.interpolate import CubicSpline
+from scipy.spatial import ConvexHull, Delaunay, cKDTree
 
 from kit import *
 from place import icehouse
 
 SIZE = 20.0  # the lot mesh runs from -20 to 20 m
+CALICHE, DIRT = 2.5, 3.0  # metres covered by one picture
+
+# Old ruts round the soft edges: from, to, distance between the wheels.
 RUTS = [
     ((-26, 9), (2, 24), 1.62),
     ((-24, -13), (12, -25), 1.70),
     ((25, -8), (13, -27), 1.66),
     ((-9, 26), (-27, -2), 1.60),
-]  # tyre tracks: from, to, distance between wheels
+]
+# Where somebody drove across the lot today, before the ring closed: points along the way, distance between the wheels.
+PASSES = [
+    ([(-19, -8.5), (-10, -5.8), (-4.6, -4.3), (0.2, -5.6), (5.0, -9.2), (9.0, -15.5)], 1.62),
+    ([(14.5, 9.0), (9.0, 6.6), (4.9, 3.9), (4.3, -0.6), (6.6, -5.0), (12.5, -9.5)], 1.70),
+    ([(-17, 11.0), (-9.5, 7.6), (-4.4, 5.2), (0.6, 5.4), (6.2, 9.0), (9.5, 16.0)], 1.58),
+]
+# Water: (x, z), size, how far it ran, which way (degrees).
+WET = [
+    ((-0.34, -5.02), 0.30, 0.5, 20),  # ice melting out of Boone's cooler
+    ((0.12, -5.30), 0.20, 0.2, 200),
+    ((5.05, 2.35), 0.16, 0.3, 250),  # and out of the blue one
+    ((12.6, 15.2), 0.62, 1.8, 215),  # Lonnie's tank has always dripped
+    ((13.1, 14.5), 0.34, 0.6, 180),
+]
 
 
+# ---------------------------------------------------------------- how high the ground is
 def _noise(x, z, size, seed):
     """Smooth value noise: about one bump per `size` metres, -1 to 1."""
     x, z = np.asarray(x, float) / size, np.asarray(z, float) / size
@@ -34,12 +58,41 @@ def noise(x, z, size, seed, octaves=3):
     return sum(_noise(x, z, size / 2**k, seed + k) / 2**k for k in range(octaves)) / 1.75
 
 
+def rut_line(k, side, s):
+    """Points along one wheel's old rut. s: metres from its start; also returns the way across."""
+    (ax, az), (bx, bz), gauge = RUTS[k]
+    d = unit(np.array([bx - ax, bz - az], float))
+    c = np.array([-d[1], d[0]])
+    t = side * gauge / 2 - 0.5 * np.sin(s * 0.16)
+    return np.array([ax, az]) + s[:, None] * d + t[:, None] * c, np.tile(c, (len(s), 1))
+
+
+@lru_cache(None)
+def pass_lines(k, step=0.10):
+    """Both wheels of one pass as evenly spaced points, with the way across at each."""
+    pts, gauge = PASSES[k]
+    pts = np.array(pts, float)
+    t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+    curve_ = CubicSpline(t, pts)
+    fine = np.linspace(0, t[-1], 2000)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(curve_(fine), axis=0), axis=1))]
+    q = np.interp(np.arange(0, s[-1], step), s, fine)
+    d = unit(curve_(q, 1))
+    c = np.stack([-d[:, 1], d[:, 0]], -1)
+    return [(curve_(q) + side * gauge / 2 * c, c) for side in (-1, 1)]
+
+
+@lru_cache(None)
+def _pass_tree():
+    return cKDTree(np.concatenate([p for k in range(len(PASSES)) for p, _ in pass_lines(k)]))
+
+
 def height(x, z):
     x, z = np.asarray(x, float), np.asarray(z, float)
     r = np.hypot(x, z)
     out = smooth(4.8, 9.0, r)  # the fight circle stays flat
     y = 0.003 * noise(x, z, 0.9, 5) * (1 - out) + out * (0.020 * noise(x, z, 5.0, 1) + 0.008 * noise(x, z, 1.1, 2))
-    for (ax, az), (bx, bz), gauge in RUTS:  # old wheel tracks across the soft edges
+    for (ax, az), (bx, bz), gauge in RUTS:
         d = np.array([bx - ax, bz - az], float)
         L = np.hypot(*d)
         d /= L
@@ -50,32 +103,73 @@ def height(x, z):
             y = y + smooth(9.5, 14.0, r) * (-0.038 * np.exp(-((q / 0.12) ** 4)) + 0.018 * np.exp(-(((q - 0.20) / 0.07) ** 2))) * (
                 0.75 + 0.25 * noise(s, t, 2.0, 9)
             )
+    q = _pass_tree().query(np.stack([x, z], -1))[0]
+    y = y + smooth(5.0, 8.5, r) * (-0.013 * np.exp(-((q / 0.13) ** 4)) + 0.006 * np.exp(-(((q - 0.19) / 0.05) ** 2)))
     berm = np.exp(-(((r - 18.6 - 0.8 * noise(x, z, 7, 11)) / 0.9) ** 2))
     y = y + 0.13 * berm * np.clip(0.55 + noise(x, z, 6, 12), 0, 1)  # what the grader pushed aside
     a = np.radians(icehouse.SPOT[0])  # level ground under the icehouse and in front of its doors
     front, side = icehouse.SPOT[1] - (x * np.sin(a) + z * np.cos(a)), np.abs(z * np.sin(a) - x * np.cos(a))
     yard = smooth(3.6, 1.6, front) * smooth(icehouse.W / 2 + 2.2, icehouse.W / 2 + 0.7, side)
-    y = y * (1 - yard) - 0.02 * yard
-    return y - 0.05 * smooth(19.2, 20.0, np.maximum(np.abs(x), np.abs(z)))
+    return y * (1 - yard) - 0.02 * yard
+
+
+def normal(x, z, e=0.01):
+    """Which way the ground faces."""
+    dx, dz = (height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e)
+    return unit(np.stack([-dx, np.ones_like(dx), -dz], -1))
+
+
+# ---------------------------------------------------------------- the lot and the desert
+def lot_points():
+    """Few points where the ground is even, rows of close ones along the ruts."""
+    across = np.array([-0.34, -0.26, -0.20, -0.15, -0.10, 0, 0.10, 0.15, 0.20, 0.26, 0.34])
+    rows = []
+    for k in range(len(RUTS)):
+        s = np.arange(0, 45, 0.36)
+        for side in (-1, 1):
+            p, c = rut_line(k, side, s)
+            p = (p[:, None] + across[None, :, None] * c[:, None]).reshape(-1, 2)
+            rows.append(p[np.hypot(*p.T) > 9.0])
+    for k in range(len(PASSES)):
+        for p, c in pass_lines(k):
+            p = (p[::3, None] + np.array([-0.24, -0.17, -0.10, 0, 0.10, 0.17, 0.24])[None, :, None] * c[::3, None]).reshape(-1, 2)
+            rows.append(p[np.hypot(*p.T) > 5.0])
+    dense = np.concatenate(rows)
+    dense = dense[np.abs(dense).max(1) < SIZE - 0.1]
+    keep, taken = [], cKDTree(dense)
+    near = taken.query_pairs(0.045)  # crossing rows: drop doubles
+    dense = dense[sorted(set(range(len(dense))) - {max(q) for q in near})]
+    for step, r0, r1 in ((0.17, 0, 6.6), (0.36, 6.6, 99)):
+        n = int(round(2 * SIZE / step))
+        g = np.linspace(-SIZE, SIZE, n + 1)
+        q = np.stack(np.meshgrid(g, g, indexing="ij"), -1).reshape(-1, 2)
+        r = np.hypot(*q.T)
+        keep.append(q[(r >= r0) & (r < r1)])
+    even = np.concatenate(keep)
+    even = even[cKDTree(dense).query(even)[0] > 0.10]
+    return np.concatenate([dense, even])
 
 
 def build(name):
     m = Model(name)
-    n = 180
-    u = np.linspace(-1, 1, n + 1)
-    g = SIZE * (0.34 * u + 0.66 * u**3)
-    fn = lambda a, b: np.stack([a, height(a, b), b], -1)
-    lot = grid(fn, g, g, (0, 1, 0))
-    size = 2.5
-    lot.uv = lot.p[:, [0, 2]] / size
-    m.add("caliche", lot)
-    return m.build({}, rays=0, dust=None)
+    p = lot_points()
+    t = Delaunay(p).simplices
+    x, z = p.T
+    v = np.stack([x, height(x, z), z], -1)
+    c = p[t].mean(1)
+    # Beyond an uneven line, about where the berm ends, the caliche gives way to dirt.
+    wild = np.hypot(*c.T) + 1.3 * noise(c[:, 0], c[:, 1], 3.0, 15) > 19.6
+    nrm = normal(x, z)
+    for material, pick, size in (("caliche", ~wild, CALICHE), ("dirt", wild, DIRT)):
+        used, inv = np.unique(t[pick], return_inverse=True)
+        m.add(material, oriented(v[used], nrm[used], inv.reshape(-1, 3), p[used] / size))
+    return m.build({}, rays=0)
 
 
 def desert(name):
     """Flat land out to 600 m with a low roll to it. A square hole in the middle leaves room for the lot."""
     m = Model(name)
-    e = SIZE - 0.35
+    e = SIZE
     rings = np.r_[e, 21, 23, 26, 30, 36, 44, 56, 74, 100, 140, 200, 290, 420, 600]
     k = 24
     t = np.linspace(-1, 1, k + 1)[:-1]
@@ -86,41 +180,100 @@ def desert(name):
     for r in rings:
         c = sq / np.linalg.norm(sq, axis=1, keepdims=True)
         f = np.clip((r - e) / 60, 0, 1)
-        p = r * lerp(sq, c, f)
-        P.append(p)
+        P.append(r * lerp(sq, c, f))
     P = np.array(P)
     x, z = P[..., 0], P[..., 1]
     far = np.hypot(x, z)
-    y = height(x, z) * (far < 24) - 0.03 + smooth(30, 120, far) * 0.55 * noise(x, z, 60, 21)
+    y = height(x, z) * (far < 30) - 0.03 * smooth(e, 23, far) + smooth(30, 120, far) * 0.55 * noise(x, z, 60, 21)
+    y[0] -= 0.02  # tucked under the edge of the lot
     p = np.stack([x, y, z], -1).reshape(-1, 3)
     g = oriented(p, np.tile([0, 1.0, 0], (len(p), 1)), quads(len(rings), 4 * k, False, True))
     g = soft_normals(g.p, g.t, 80)
-    g.uv = g.p[:, [0, 2]] / 3.0
+    g.uv = g.p[:, [0, 2]] / DIRT
     m.add("dirt", g)
     return m.build({}, rays=0)
 
 
-def rock(name, i):
-    """An angular lump of caliche: a random hull with its edges knocked off."""
-    from scipy.spatial import ConvexHull
+# ---------------------------------------------------------------- what lies on it
+def _tone(x, z):
+    """The slow light and dark of the ground that the renderer adds (fbm in common.glsl), so that the tracks can follow it."""
 
-    rng = np.random.default_rng(100 + i)
-    size = [0.012, 0.018, 0.026, 0.034, 0.045, 0.060, 0.022][i % 7]
-    k = [16, 20, 26, 34, 42, 52, 24][i % 7]
-    q = unit(rng.normal(size=(k, 3))) * rng.uniform(0.80, 1.0, (k, 1)) * np.array([1, rng.uniform(0.5, 0.75), rng.uniform(0.7, 0.95)]) * size / 2
-    hull = ConvexHull(q)
-    t = hull.simplices.copy()
+    def hash12(a, b):
+        fract = lambda q: q - np.floor(q)
+        q = np.stack([fract(a * 0.1031), fract(b * 0.1031), fract(a * 0.1031)], -1)
+        q = q + np.sum(q * (q[..., [1, 2, 0]] + 33.33), -1, keepdims=True)
+        return fract((q[..., 0] + q[..., 1]) * q[..., 2])
+
+    def value(a, b):
+        i, j = np.floor(a), np.floor(b)
+        u, v = a - i, b - j
+        u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+        return lerp(lerp(hash12(i, j), hash12(i + 1, j), u), lerp(hash12(i, j + 1), hash12(i + 1, j + 1), u), v)
+
+    a, b, total, k = x * 0.22 + 3, z * 0.22 + 3, 0, 0.5
+    for _ in range(4):
+        total = total + k * value(a, b)
+        a, b, k = a * 2.03 + 17.1, b * 2.03 + 17.1, k / 2
+    return total
+
+
+def tracks(name):
+    """Fresh tyre prints: ragged strips a few millimetres above the ground. One picture covers 0.36 x 0.80 m.
+
+    Blue vertex colour carries the ground's own light and dark; scene.py gives them the matching tint."""
+    m = Model(name)
+    across = np.linspace(-0.18, 0.18, 5)
+    for k in range(len(PASSES)):
+        for side, (p, c) in enumerate(pass_lines(k)):
+            p, c = p[::2], c[::2]
+            q = p[:, None] + across[None, :, None] * c[:, None]
+            x, z = q[..., 0].ravel(), q[..., 1].ravel()
+            v = np.stack([x, height(x, z) + lerp(0.0025, 0.005, smooth(4.5, 7.0, np.hypot(x, z))), z], -1)
+            along = np.repeat(np.arange(len(p)) * 0.20 / 0.80 + 0.37 * k + 0.5 * side, 5)
+            uv = np.stack([np.tile(np.linspace(0, 1, 5), len(p)), along], -1)
+            m.add("tracks", oriented(v, normal(x, z), quads(len(p), 5), uv))
+    return m.build({}, rays=0, tint=lambda p, n, mat: 1 - _tone(p[:, 0], p[:, 2]))
+
+
+def wet(name):
+    """Damp patches: the same stones as the lot, darker and shinier, with an outline that ran and soaked in."""
+    m = Model(name)
+    for i, ((x, z), size, ran, way) in enumerate(WET):
+        rng = np.random.default_rng(40 + i)
+        a = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+        r = 1 + sum(rng.uniform(0.05, 0.16) * np.sin(k * a + rng.uniform(0, 6.3)) / k**0.5 for k in (2, 3, 5, 8, 13))
+        o = np.stack([np.sin(a), np.cos(a)], -1) * (size * r)[:, None]
+        d = np.array([np.sin(np.radians(way)), np.cos(np.radians(way))])
+        s = np.clip(o @ d / size, 0, None)
+        o = o + d * (s**3 * ran)[:, None] - (o - (o @ d)[:, None] * d) * (0.55 * np.clip(s, 0, 1) ** 2)[:, None]
+        v, f = fill(ccw(o))
+        v = v + (x, z)
+        m.add(
+            "caliche_wet", oriented(np.stack([v[:, 0], height(*v.T) + 0.004, v[:, 1]], -1), np.tile([0, 1.0, 0], (len(v), 1)), f, v / CALICHE)
+        )
+    return m.build({}, rays=0)
+
+
+def rock(name, size, corners, seed, split=True):
+    """An angular lump of caliche: a random hull with its edges knocked off. size: metres."""
+    rng = np.random.default_rng(seed)
+    q = unit(rng.normal(size=(corners, 3))) * rng.uniform(0.80, 1.0, (corners, 1))
+    q = q * np.array([1, rng.uniform(0.5, 0.75), rng.uniform(0.7, 0.95)]) * size / 2
+    t = ConvexHull(q).simplices.copy()
     f = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]])
     bad = np.sum(f * q[t].mean(1), 1) < 0
     t[bad] = t[bad][:, ::-1]
-    c = q[t].mean(1)
-    tris = []
-    P = [q]  # split every face once and push the middle out a little: 60 to 200 triangles
-    for j, (a, b, d) in enumerate(t):
-        m_ = len(q) + j
-        tris += [(a, b, m_), (b, d, m_), (d, a, m_)]
-    P = np.concatenate([q, c * rng.uniform(1.0, 1.06, (len(c), 1))])
-    P[:, 1] -= P[:, 1].min() * 0.55
+    if split:  # every face in three, its middle pushed out a little
+        c = q[t].mean(1) * rng.uniform(1.0, 1.06, (len(t), 1))
+        k = len(q) + np.arange(len(t))
+        t = np.concatenate([np.stack([t[:, 0], t[:, 1], k], -1), np.stack([t[:, 1], t[:, 2], k], -1), np.stack([t[:, 2], t[:, 0], k], -1)])
+        q = np.concatenate([q, c])
+    q[:, 1] -= q[:, 1].min() * 0.55  # sits a little way into the ground
     m = Model(name)
-    m.add("rock", soft_normals(P, np.array(tris), 32))
+    m.add("rock", soft_normals(q, t, 32))
     return m.build({"rock": box_layout(0.25)}, rays=24, reach=0.05, ground=0.6)
+
+
+# Loose stones: (size, corners). The game scatters the pebbles by the hundred; scene.py puts the rocks.
+PEBBLES = [(0.012, 14), (0.019, 16), (0.027, 20)]
+ROCKS = [(0.034, 22), (0.042, 26), (0.052, 30), (0.064, 38), (0.085, 46)]

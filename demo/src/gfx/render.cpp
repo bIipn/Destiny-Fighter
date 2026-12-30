@@ -12,7 +12,7 @@ namespace {
 constexpr int BONE_W = NUM_BONES * 3, GROUND_SIZE = 2048, WOUND_SIZE = 1024, SHADOW_COLS = 4, SHADOW_ROWS = 6;
 constexpr float SH_NEAR = 0.30f, SH_FAR = 45.0f, SH_TANH = 1.28f, SH_TANV = 0.64f, CAM_NEAR = 0.08f, CAM_FAR = 900.0f;
 
-struct Mat { MaterialDef d; GLuint alb = 0, nrm = 0, orm = 0; float head = 0; };
+struct Mat { MaterialDef d; GLuint alb = 0, nrm = 0, orm = 0; float head = 0, part = -1; };      // part: which half of the wound map it is painted on. 0 body, 1 head, -1 not at all (hair, caps)
 struct Model { Mesh mesh; GLuint vao = 0, shVao = 0, vbo = 0, ibo = 0, shIbo = 0, inst = 0, shInst = 0, face = 0; int shCount = 0; std::vector<int> mats; bool faceOn = false; vec3 center; float radius = 1; std::vector<vec3> faceD; std::vector<u8> faceTouched; };
 struct PersonInst { float a[4], b[4], c[4], d[4]; };
 struct PropInst { float r0[4], r1[4], r2[4], tint[4], misc[4]; };
@@ -30,7 +30,7 @@ int material(const std::string& n) {
   auto it = gMatIdx.find(n); if (it != gMatIdx.end()) return it->second;
   Mat m; auto d = gDefs.find(n); if (d != gDefs.end()) m.d = d->second; else { logf("no material called %s", n.c_str()); m.d.name = n; m.d.tint = {0.45f, 0.42f, 0.40f}; m.d.metal = 0; m.d.rough = 0.8f; }
   m.alb = tex(m.d.albedo, TEX_SRGB, gWhite); m.nrm = tex(m.d.normal, 0, gFlat); m.orm = tex(m.d.orm, 0, 0); if (!m.orm) { bool skin = (m.d.flags & MAT_CHAR) && n.find("head") != std::string::npos; static GLuint noSkin = solidTexture(255, 255, 0, 255), allSkin = solidTexture(255, 255, 255, 255); m.orm = (m.d.flags & MAT_CHAR) ? (skin ? allSkin : noSkin) : gWhite; }
-  m.head = n.find("head") != std::string::npos || n.find("hair") != std::string::npos || n.find("beard") != std::string::npos ? 1.0f : 0.0f; gMats.push_back(m); return gMatIdx[n] = int(gMats.size()) - 1;
+  m.head = n.find("head") != std::string::npos || n.find("hair") != std::string::npos || n.find("beard") != std::string::npos ? 1.0f : 0.0f; m.part = n.size() > 5 && n.compare(n.size() - 5, 5, "_head") == 0 ? 1.0f : n.size() > 5 && n.compare(n.size() - 5, 5, "_body") == 0 ? 0.0f : -1.0f; gMats.push_back(m); return gMatIdx[n] = int(gMats.size()) - 1;
 }
 
 void vertexAttribs(bool person) {
@@ -79,10 +79,12 @@ void ensureSize(int w, int h) {
   glGenFramebuffers(1, &gHdrDepthFbo); glBindFramebuffer(GL_FRAMEBUFFER, gHdrDepthFbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gHdr.color[0], 0); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, gG.depth, 0); GLenum b0 = GL_COLOR_ATTACHMENT0; glDrawBuffers(1, &b0); gHistValid = false; logf("picture size %dx%d", W, H);
 }
 
+vec3 eyeOf(const Model& m) { return m.mesh.invBind.size() > size_t(B_FACE0 + 1) ? inverse(m.mesh.invBind[size_t(B_FACE0 + 1)]).p : vec3{}; }      // the left eye of the resting body
 void drawModel(Model& m, int count, bool person, Shader& s) {
+  if (person) s.v3("uFace", eyeOf(m));
   for (size_t i = 0; i < m.mesh.subs.size(); i++) {
     const Mat& mt = gMats[size_t(m.mats[i])]; const MaterialDef& d = mt.d; s.tex("uAlb", 0, mt.alb); s.tex("uNrm", 1, mt.nrm); s.tex("uOrm", 2, mt.orm); s.v3("uTint", d.tint); s.f("uRough", d.rough); s.f("uMetal", d.metal); s.f("uBump", d.bump); s.f("uCut", d.flags & MAT_ALPHA ? 1.0f : 0.0f);
-    if (person) { s.f("uPart", mt.head); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); bool lit = d.glowK > 0 || d.glow.x + d.glow.y + d.glow.z > 0; s.i("uKind", d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : lit ? 3 : 0); s.v3("uGlow", d.glow); s.f("uGlowK", d.glowK > 0 ? d.glowK : 1.0f); }
+    if (person) { s.f("uPart", mt.part); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); bool lit = d.glowK > 0 || d.glow.x + d.glow.y + d.glow.z > 0; s.i("uKind", d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : lit ? 3 : 0); s.v3("uGlow", d.glow); s.f("uGlowK", d.glowK > 0 ? d.glowK : 1.0f); }
     glDrawElementsInstanced(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4), count); gTime.draws++; gTime.tris += int(m.mesh.subs[i].count / 3) * count;
   }
 }
@@ -134,8 +136,8 @@ void clearWounds(int who) { glBindFramebuffer(GL_FRAMEBUFFER, gWounds.fbo); glEn
 void clearGround() { glBindFramebuffer(GL_FRAMEBUFFER, gGround.fbo); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); }
 void wound(int who, int model, vec3 at, float radius, vec4 amt, float seed, float drip) {
   if (model < 0) return;
-  Model& m = gModels[size_t(model)]; gWounds.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); sStamp.use(); sStamp.v3("uAt", at); sStamp.f("uRadius", radius); sStamp.f("uSeed", seed); sStamp.f("uDrip", drip); sStamp.v4("uAmount", amt); vec3 eye = m.mesh.invBind.size() > size_t(B_FACE0 + 1) ? inverse(m.mesh.invBind[size_t(B_FACE0 + 1)]).p : vec3{}; sStamp.v4("uEye", {fabsf(eye.x), eye.y, eye.z, 0.0165f}); glBindVertexArray(m.shVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
-  for (size_t i = 0; i < m.mesh.subs.size(); i++) { const Mat& mt = gMats[size_t(m.mats[i])]; if (mt.d.flags & MAT_ALPHA) continue; sStamp.v4("uCell", {0.5f, 0.5f, mt.head * 0.5f, float(who) * 0.5f}); glDrawElements(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4)); }
+  Model& m = gModels[size_t(model)]; gWounds.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); sStamp.use(); sStamp.v3("uAt", at); sStamp.f("uRadius", radius); sStamp.f("uSeed", seed); sStamp.f("uDrip", drip); sStamp.v4("uAmount", amt); vec3 eye = eyeOf(m); sStamp.v4("uEye", {fabsf(eye.x), eye.y, eye.z, 0.0165f}); glBindVertexArray(m.shVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
+  for (size_t i = 0; i < m.mesh.subs.size(); i++) { const Mat& mt = gMats[size_t(m.mats[i])]; if (mt.part < 0) continue; sStamp.v4("uCell", {0.5f, 0.5f, mt.part * 0.5f, float(who) * 0.5f}); glDrawElements(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4)); }
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glDisable(GL_BLEND);
 }
 void groundMark(float x, float z, float hw, float hl, float turn, vec4 amt, int shape, float seed) {
@@ -203,7 +205,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   vec3 bounce; for (int i = 0; i < nl; i++) bounce += f.lights[size_t(i)].color * (f.lights[size_t(i)].power / 64.0f); bounce = bounce * (0.020f * f.look.bounce);
   screenPass(sLight, gHdr); rays(sLight); setLights(sLight, f.lights); sLight.tex("uG0", 0, gG.color[0]); sLight.tex("uG1", 1, gG.color[1]); sLight.tex("uG2", 2, gG.color[2]); sLight.tex("uDepth", 3, gG.depth); sLight.tex("uHalf", 4, gHalf.color[0]); sLight.tex("uAo", 5, gAo[0].color[0]); sLight.tex("uBeams", 6, gBeam[0].color[0]); sLight.tex("uShadow", 7, gShadowDepth);
   sLight.i("uTaps", gQ.shadowTaps); { vec4 a[MAX_GLOWS], b[MAX_GLOWS]; int n = int(f.glows.size()) < MAX_GLOWS ? int(f.glows.size()) : MAX_GLOWS; for (int i = 0; i < n; i++) { a[i] = V4(f.glows[size_t(i)].pos, f.glows[size_t(i)].radius); b[i] = V4(f.glows[size_t(i)].color, 0); } sLight.i("uNumGlows", n); if (n) { sLight.v4a("uGlowPos", a, n); sLight.v4a("uGlowCol", b, n); } }
-  sLight.v3("uSky", {0.0045f, 0.0055f, 0.0090f}); sLight.v3("uBounce", bounce * vec3{1.0f, 0.90f, 0.74f}); sLight.v3("uFlareDir", normalize(f.flareDir)); sLight.v3("uFlareCol", f.flareColor); sLight.f("uStars", f.look.stars); drawFullscreen();
+  sLight.v3("uSky", {0.0045f, 0.0055f, 0.0090f}); sLight.v3("uBounce", bounce * vec3{1.0f, 0.90f, 0.74f}); sLight.v3("uFlareDir", normalize(f.flareDir)); sLight.v3("uFlareCol", f.flareColor); { vec3 fd = normalize(flat(f.flareDir)); sLight.v3("uMoon", vec3{0.55f, 0.72f, 1.0f} * (0.024f * f.look.moon)); sLight.v3("uMoonDir", normalize(vec3{-fd.x, 0.95f, -fd.z})); } sLight.f("uStars", f.look.stars); drawFullscreen();
   // ---- dust and drops
   if (!f.sprites.empty()) {
     std::vector<Sprite> sp = f.sprites; std::sort(sp.begin(), sp.end(), [&](const Sprite& a, const Sprite& b) { return dot(a.pos - f.cam.eye, fwd) > dot(b.pos - f.cam.eye, fwd); }); std::vector<float> v; v.reserve(sp.size() * 12);

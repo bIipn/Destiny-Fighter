@@ -54,7 +54,7 @@ bool Mixer::read(Voice& v, float* l, float* r, int n) {
   const int ch = c.channels;
   while (i < n) {
     if (at >= c.frames) { if (!v.loop) { more = false; break; } at -= c.frames; }
-    int run = int((c.frames - at) / step) + 1; if (run > n - i) run = n - i;
+    int run = int(ceil((c.frames - at) / step)); if (run > n - i) run = n - i;          // how many samples are left before the end, at this speed
     if (step == 1.0 && at == double(u32(at))) {
       const i16* p = c.pcm + size_t(at) * size_t(ch);
       if (ch == 1) for (int j = 0; j < run; j++) l[i + j] = p[j] * k;
@@ -80,7 +80,7 @@ void Mixer::render(Voice& v, int n) {
   float gain = v.gain; if (gain != v.gainTo) gain = gain < v.gainTo ? minf(gain + v.gainStep * n, v.gainTo) : maxf(gain - v.gainStep * n, v.gainTo);
   float fade = v.fade + v.fadeStep * n; if (fade <= 0) { fade = 0; more = false; }
   v.gain = gain; v.fade = fade; gain *= fade;
-  float inside = v.focus ? focus : 0; if (v.focus) gain *= 1 + 0.6f * focus;             // what is left in the Read steps up close
+  float inside = v.focus ? focus : 0; if (v.focus) gain *= v.loop ? 1 - 0.25f * focus : 1 + 0.6f * focus;   // in the Read, breath and heart stay hushed so that a boot in the gravel lands huge
   float* outL = v.focus ? close[0] : bus[v.bus][0]; float* outR = v.focus ? close[1] : bus[v.bus][1];
   const float per = 1.0f / n; float peak = 0; for (int i = 0; i < n; i++) peak = maxf(peak, fabsf(l[i]));
 

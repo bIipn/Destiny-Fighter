@@ -143,28 +143,28 @@ def truck_bed():
 
 
 # ---------------------------------------------------------------- tyres
+def tread(w, p):
+    """The tyre's pattern: two crooked grooves, centre blocks, shoulder blocks half a step out of line, thin cuts in the rubber.
+    w: -1 to 1 from shoulder to shoulder; p: how many blocks along. Returns 1 on the blocks, and 1 where there is no cut."""
+    saw = lambda a: np.abs((a % 1) - 0.5) * 2  # 0 at the half, 1 at the whole
+    gap = lambda a: 0.5 - np.abs((a % 1) - 0.5)  # distance to the nearest whole number
+    groove = lambda d, wide, soft=0.35: step(wide * (1 - soft), wide, np.abs(d))
+    middle = np.abs(w + 0.045 * (saw(p) * 2 - 1))
+    centre, slant = middle < 0.33, p + 0.55 * w
+    across = np.where(centre, groove(gap(slant), 0.085), groove(gap(p + 0.5 + 0.10 * w), 0.105))
+    sipe = np.where(centre, 0.022, 0.0176) * np.sin(w * 60)
+    cuts = np.where(centre, groove(gap(slant * 3 + sipe), 0.030, 0.6), groove(gap((p + 0.5) * 3 + sipe), 0.028, 0.6))
+    return groove(middle - 0.33, 0.050) * across, cuts
+
+
 def truck_rubber():
     """Top: the tread, six pictures round the wheel. Bottom: the sidewall, two pictures round, its rim edge at the bottom."""
     n = 1024
     yy, xx = np.mgrid[0:n, 0:n] + 0.5
     v = yy / n
 
-    # Tread: two crooked grooves, centre blocks, shoulder blocks half a step out of line, thin cuts in the rubber.
-    w = (v - 0.24) / 0.22  # -1 and 1 at the shoulders
-    p = xx / n * 9
-    saw = lambda a: np.abs((a % 1) - 0.5) * 2  # 0 at the half, 1 at the whole
-    groove = lambda d, wide, soft=0.35: step(wide * (1 - soft), wide, np.abs(d))
-    zig = 0.045 * (saw(p) * 2 - 1)
-    around = groove(np.abs(w + zig) - 0.33, 0.050)
-    gap = lambda a: 0.5 - np.abs((a % 1) - 0.5)  # distance to the nearest whole number
-    centre = np.abs(w + zig) < 0.33
-    slant = p + 0.55 * w
-    cross_c = groove(gap(slant * 1.0), 0.085)
-    cross_s = groove(gap(p + 0.5 + 0.10 * np.sign(w) * np.abs(w)), 0.105)
-    block = around * np.where(centre, cross_c, cross_s)
-    sipe = 0.10 * np.where(centre, 1, 0.8) * np.sin(w * 60) * 0.22
-    cuts = np.where(centre, groove(gap(slant * 3 + sipe), 0.030, 0.6), groove(gap((p + 0.5) * 3 + sipe), 0.028, 0.6))
-    tread = 9.0 * block - 2.2 * block * (1 - cuts)
+    block, cuts = tread((v - 0.24) / 0.22, xx / n * 9)
+    height_tread = 9.0 * block - 2.2 * block * (1 - cuts)
 
     # Sidewall: ribs, raised letters, a scuffed shoulder.
     t = (v - 0.52) / 0.46  # 0 at the shoulder, 1 at the rim
@@ -174,13 +174,13 @@ def truck_rubber():
         + 0.35 * np.exp(-(((t - 0.72) / 0.008) ** 2))
         + 0.35 * np.exp(-(((t - 0.76) / 0.008) ** 2))
     )
-    lugs = step(0.17, 0.15, t) * groove(gap(xx / n * 27), 0.16)
+    lugs = step(0.17, 0.15, t) * step(0.10, 0.16, 0.5 - np.abs((xx / n * 27 % 1) - 0.5))
     letters = text((n, n), "TIERRA MALA", "narrow", 62, 255, (0.52 + 0.46 * 0.47) * n, wide=1.25, spacing=5)
     letters = np.maximum(letters, text((n, n), "LT245/75R16", "narrow", 34, 650, (0.52 + 0.46 * 0.45) * n, wide=1.15, spacing=3))
     letters = np.maximum(letters, text((n, n), "ALL TERRAIN", "narrow", 26, 890, (0.52 + 0.46 * 0.47) * n, wide=1.1, spacing=3))
     knurl = 0.12 * (np.sin(xx * 0.9) > 0) * step(0.60, 0.62, t) * step(0.70, 0.68, t)
     wall = wall + 1.6 * lugs + 0.7 * letters + knurl
-    height = np.where(v < 0.49, tread, wall)
+    height = np.where(v < 0.49, height_tread, wall)
 
     low = np.where(v < 0.49, 1 - block, 0)
     scuff = streaks(n, 700, 70, 0.4, 1, 0, 40)

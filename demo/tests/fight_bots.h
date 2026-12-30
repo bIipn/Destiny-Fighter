@@ -26,14 +26,18 @@ struct Skill {
 };
 
 //                                  react spread hears fumble follow count early  jabs right  mash lean  elbow letgo  circ back stand  guard obeys learns
-constexpr Skill BEGINNER_BOT = {"beginner", .43f, .12f, .48f, .19f, .48f, .15f, 1.4f, .45f, .16f, 5.6f, .64f, 1.9f, .75f, .35f, .25f, .25f, .22f, .60f, .045f};
+constexpr Skill BEGINNER_BOT = {"beginner", .43f, .12f, .48f, .19f, .48f, .15f, 1.0f, .45f, .16f, 6.1f, .64f, 1.9f, .75f, .35f, .25f, .25f, .22f, .60f, .045f};
 constexpr Skill AVERAGE_BOT  = {"average",  .30f, .07f, .60f, .14f, .66f, .18f, 0.8f, .60f, .16f, 6.4f, .74f, 1.8f, .92f, .50f, .15f, .18f, .18f, .85f, .030f};
 constexpr Skill GOOD_BOT     = {"good",     .25f, .045f,.90f, .04f, .85f, .12f, 0.2f, .70f, .18f, 7.5f, .95f, 1.5f, .99f, .62f, .10f, .10f, .12f, .97f, .020f};
 constexpr Skill PERFECT_BOT  = {"perfect",  .20f, .000f,1.00f, .00f, 1.0f, .00f, 0.0f, .80f, .10f, 9.0f, 1.0f, 1.35f, 1.00f, .80f, .05f, .02f, .05f, 1.00f, .000f};
-constexpr Skill BOXER_BOT    = {"boxer",    .26f, .050f,.85f, .05f, 0.0f, 1.0f, 0.0f, 1.00f, .22f, 7.0f, .80f, 1.6f, .98f, .62f, .12f, .10f, .12f, .10f, .020f};      // good, but never goes for the legs
+// Good, but he would rather box than go for the legs; and a man who sticks him, moves, slips, and never takes a risk.
+constexpr Skill BOXER_BOT    = {"boxer",    .26f, .050f,.85f, .05f, 0.0f, 1.0f, 0.0f, 1.00f, .22f, 7.0f, .80f, 1.6f, .98f, .62f, .12f, .10f, .12f, .10f, .020f};
+constexpr Skill CAREFUL_BOT  = {"careful",  .26f, .050f,.92f, .03f, 0.0f, 0.0f, 0.0f, .55f, .00f, 7.0f, .80f, 1.6f, .98f, .85f, .08f, .02f, .15f, .10f, .020f};
 
 // People who don't play, and an average player who thinks he has found a trick.
-constexpr Skill oddOne(const char* name, Style style, u32 button = 0, u32 thenButton = 0) { Skill s = AVERAGE_BOT; s.name = name; s.style = style; s.button = button; s.thenButton = thenButton; return s; }
+constexpr Skill oddOne(const char* name, Style style, u32 button = 0, u32 thenButton = 0) {
+  Skill s = AVERAGE_BOT; s.name = name; s.style = style; s.button = button; s.thenButton = thenButton; return s;
+}
 constexpr Skill IDLE_BOT = oddOne("idle", IDLES), MASHER_BOT = oddOne("masher", MASHES), DANCER_BOT = oddOne("only dances", DANCES);
 constexpr Skill TRICKS[] = {
   oddOne("only guards", REPEATS), oddOne("only jabs", REPEATS, fight::PRESS_JAB), oddOne("only rights", REPEATS, fight::PRESS_RIGHT), oddOne("only shoots", REPEATS, fight::PRESS_SHOOT),
@@ -59,7 +63,10 @@ class Bot {
     if (together(b.state)) { onTheGround(f, in, float(dt), right); return in; }
     onTop = false;
     if (k.style == REPEATS) { repeat(f, in, to, d); return in; }
-    if (k.style == DANCES) { in.move = normalize(right + to * clampf(d - 2.1f, -1, 1)); if (length(b.pos) > 3.7f) in.move = normalize(in.move - b.pos * 0.3f); return in; }
+    if (k.style == DANCES) {
+      in.move = normalize(right + to * clampf(d - 2.1f, -1, 1)); if (length(b.pos) > 3.7f) in.move = normalize(in.move - b.pos * 0.3f);
+      return in;
+    }
 
     // Feet
     if (now >= stepUntil) {
@@ -90,7 +97,8 @@ class Bot {
   struct Later { double at = 0; u32 press = 0; };
   Skill k; Rng rng;
   Later later[6]; double stepUntil = 0, busyUntil = 0, guardFrom = 0, wantRight = 0, leanFrom = 0, leanUntil = 0, nextPress = 0, stickUntil = 0;
-  Feet feet = STAND; bool hold = false, obeying = true, onTop = false, stopped = false, alternate = true, second = false; int leanSide = 0, side = -1, tells = 0, rides = 0; float fingers = 1; vec3 wander; fight::Prompt lastPrompt = fight::PR_NONE;
+  Feet feet = STAND; bool hold = false, obeying = true, onTop = false, stopped = false, alternate = true, second = false;
+  int leanSide = 0, side = -1, tells = 0, rides = 0; float fingers = 1; vec3 wander; fight::Prompt lastPrompt = fight::PR_NONE;
 
   bool chance(float p) { return rng.f() < p; }
   float reaction() { return maxf(0.17f, k.react + k.spread * 1.7f * (rng.f() + rng.f() + rng.f() - 1.5f)); }
@@ -122,8 +130,15 @@ class Bot {
     using namespace fight;
     const vec3 right{-cosf(f.anchorYaw), 0, sinf(f.anchorYaw)}, fwd = yawDir(f.anchorYaw); const State s = f.f[BOONE].state; const float every = 1 / k.mash;
     if (s == P_STUFF && f.f[BOONE].frame == 0) { nextPress = now + double(reaction()) + 0.25; fingers = rng.range(0.78f, 1.22f); }
-    if (s == P_STUFF || s == P_CHOKE) { if (now >= nextPress) { in.press |= chance(0.92f) ? PRESS_SHOOT : PRESS_JAB; nextPress = now + double(every * rng.range(0.7f, 1.3f) / fingers); } return; }
-    if (s == P_CLINCH) { in.move = chance(k.obeys) ? fwd * -1.0f : right; if (now >= nextPress) { in.press |= PRESS_JAB; nextPress = now + double(every * rng.range(0.8f, 1.6f)); } return; }
+    if (s == P_STUFF || s == P_CHOKE) {
+      if (now >= nextPress) { in.press |= chance(0.92f) ? PRESS_SHOOT : PRESS_JAB; nextPress = now + double(every * rng.range(0.7f, 1.3f) / fingers); }
+      return;
+    }
+    if (s == P_CLINCH) {
+      in.move = chance(k.obeys) ? fwd * -1.0f : right;
+      if (now >= nextPress) { in.press |= PRESS_JAB; nextPress = now + double(every * rng.range(0.8f, 1.6f)); }
+      return;
+    }
     if (s == P_SHOT && f.f[BOONE].frame == F_SHOT_LAND + 14 && chance(k.obeys)) in.press |= PRESS_SHOOT;
     if (now >= leanFrom && now < leanUntil && leanSide) { in.move = right * float(leanSide); }
     if (s == P_TAP && f.f[BOONE].frame == 0) stopped = chance(k.letsGo);
@@ -150,4 +165,4 @@ class Bot {
   }
 };
 
-constexpr const Skill* ALL_BOTS[] = {&IDLE_BOT, &MASHER_BOT, &BEGINNER_BOT, &AVERAGE_BOT, &GOOD_BOT, &PERFECT_BOT, &BOXER_BOT, &DANCER_BOT};
+constexpr const Skill* ALL_BOTS[] = {&IDLE_BOT, &MASHER_BOT, &BEGINNER_BOT, &AVERAGE_BOT, &GOOD_BOT, &PERFECT_BOT, &BOXER_BOT, &CAREFUL_BOT, &DANCER_BOT};

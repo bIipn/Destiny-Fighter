@@ -140,6 +140,7 @@ void runDiagnostics(const DiagnosticsHost& host) {
     if (pressed & BTN_SQUARE) tones.ask[0] = 48000;
     if (pressed & BTN_CIRCLE) tones.ask[1] = 48000;
     if ((pressed & BTN_TRIANGLE) && host.copyLog) { char where[100] = ""; bool ok = host.copyLog(where, sizeof where); snprintf(said, sizeof said, ok ? "The log is now at %s" : "The log was not copied: %s", where); }
+    if (host.choices && host.choice) { if ((pressed & BTN_RIGHT) && host.choices[*host.choice + 1]) ++*host.choice; if ((pressed & BTN_LEFT) && *host.choice > 0) --*host.choice; }
     if ((pressed & BTN_CROSS) && frame > 10) break;
     if (pad.l2 > 0.05f || pad.r2 > 0.05f) plat::rumble(pad.l2, pad.r2, 120);
 
@@ -148,14 +149,16 @@ void runDiagnostics(const DiagnosticsHost& host) {
 
     float x = 96, y = 60; flat.text(x, y, "HEADLIGHTS  test page", kWhite, true); y += 40; flat.text(x, y, host.why, kAmber); y += 40; char line[200];
     for (int i = 0; host.line && host.line(i, line, sizeof line); i++, y += 27) flat.text(x, y, line, strstr(line, "!!") ? kAmber : kGrey);
-    y += 10; flat.textf(x, y, kGrey, "OpenGL        %.60s, %.60s", version ? version : "?", renderer ? renderer : "?"); y += 27; flat.textf(x, y, person.bad ? kRed : kGrey, "person        %s", person.note.c_str()); y += 27;
+    y += 10; flat.textf(x, y, kGrey, "OpenGL        %.70s", version ? version : "?"); y += 27; flat.textf(x, y, kGrey, "graphics      %.70s", renderer ? renderer : "?"); y += 27; flat.textf(x, y, person.bad ? kRed : kGrey, "person        %s", person.note.c_str()); y += 27;
     flat.textf(x, y, shown[0] > 17.5f || shown[0] <= 0 ? kAmber : kGrey, "picture       %.1f a second, %.2f ms each, slowest %.1f ms; our own work %.2f ms", shown[0] > 0 ? double(1000 / shown[0]) : 0.0, double(shown[0]), double(shown[1]), double(shown[2])); y += 34;
     for (int i = 0; i < KEEP; i++) { float g = minf(gap[(n + i) % KEEP] * 1.6f, 64); flat.box(x + float(i) * 4, y + 64 - g, 3, g, gap[(n + i) % KEEP] > 18 ? kAmber : kDim); } flat.box(x, y + 64 - 16.67f * 1.6f, KEEP * 4, 1, kGreen); flat.text(x + KEEP * 4 + 12, y + 26, "16.7 ms", kGreen); y += 84;
     drawPad(flat, pad, x, y); y += 130;
     for (int i = 0; host.step && host.step(i, line, sizeof line); i++, y += 26) flat.text(x, y, line, strstr(line, "FAIL") ? kRed : strstr(line, "!!") ? kAmber : kDim);
     y = PH - 118; if (said[0]) flat.text(x, y - 34, said, kGreen);
     flat.box(x - 10, y - 6, PW - 2 * x + 20, 2, kDim); flat.text(x, y + 4, "SQUARE left speaker    CIRCLE right speaker    L2 / R2 rumble    TRIANGLE copy the log to a USB stick", kGrey);
-    flat.text(x, y + 34, host.mayPlay ? "CROSS  play the game" : "This page is all there is in this build. Close it with the PS button.", kAmber); flat.draw(); glCheck("test page");
+    if (!host.mayPlay) flat.text(x, y + 34, "This page is all there is in this build. Close it with the PS button.", kAmber);
+    else { float end = flat.text(x, y + 34, "CROSS play the game", kAmber); if (host.choices && host.choice) flat.textf(end + 48, y + 34, kAmber, "LEFT / RIGHT picture quality: %s", host.choices[*host.choice]); }
+    flat.draw(); glCheck("test page");
     float mine = float((plat::seconds() - now) * 1000); if (!host.frames) plat::swap();
     double after = plat::seconds(); gap[n] = float((after - last) * 1000); work[n] = mine; last = after; n = (n + 1) % KEEP;
     if (frame % 30 == 29) { float g = 0, top = 0, own = 0; int c = frame + 1 < KEEP ? frame + 1 : KEEP; for (int i = 0; i < c; i++) { g += gap[i]; own += work[i]; top = maxf(top, frame + 1 < KEEP && i < 3 ? 0 : gap[i]); } shown[0] = g / float(c); shown[1] = top; shown[2] = own / float(c); }

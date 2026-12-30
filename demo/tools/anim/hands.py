@@ -84,6 +84,14 @@ POSES = {
         (58, 66, 44, 1),
         (60, 70, 48, 3),
     ),  # thumb and first finger: a seed, a banknote
+    "tips": (
+        (59, 42, -18),
+        (0, 0),
+        (51, 47, 8, 0),
+        (70, 74, 40, 0),
+        (80, 88, 60, 1),
+        (82, 92, 70, 2),
+    ),  # the very tips of thumb and first finger: a hair tie, a thread
     "snap": (
         (56, 38, 2),
         (16, 34),
@@ -93,6 +101,7 @@ POSES = {
         (82, 98, 84, 0),
     ),  # thumb loaded against the middle finger
 }
+TIPS = (0.090, 0.063, -0.028)  # where they meet, in metres from the wrist: along the hand, out of the palm, away from the thumb
 _ready = {}
 
 

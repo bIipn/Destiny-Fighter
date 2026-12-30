@@ -28,21 +28,24 @@ int openPort() {
 void* run(void*) {
   int h = openPort(); gHandle = h; if (h <= 0) { gState = -1; return nullptr; }
   gState = 1; _mm_setcsr(_mm_getcsr() | 0x8040);                           // treat vanishingly quiet numbers as zero: they are slow and inaudible
-  u32 noise = 0x12345678; int which = 0, bad = 0;
+  u32 noise = 0x12345678; int which = 0, bad = 0, told = 0, again = 0; Mixer before = nullptr; float rise = 0, rest[2] = {0, 0}, now[2] = {0, 0};
   for (;;) {
     double t0 = seconds(); gMixing = true; Mixer mix = gMixer; bool have = mix != nullptr;
     if (have) mix(gMix, FRAMES, gUser);
     gMixing = false; float ms = float((seconds() - t0) * 1000); if (ms > gWorst) gWorst = ms; if (ms > 5.3f) gLate++;
+    if (mix != before) { before = mix; rise = 0; rest[0] = now[0]; rest[1] = now[1]; }      // no click when the sound starts, stops or changes hands: the old one dies away in 5 ms, the new one takes 20 ms to come up
     i16* out = gOut[which]; which = (which + 1) % BUFFERS;
     for (int i = 0; i < FRAMES * 2; i++) {
-      float v = have ? gMix[i] * 32766.0f : 0; if (v != v) v = 0;           // never send a broken number to the speakers
+      int side = i & 1; float v = have ? gMix[i] * rise : 0; if (v != v) v = 0;           // never send a broken number to the speakers
+      v += rest[side]; rest[side] *= 0.98f; now[side] = v; if (side) rise = minf(rise + 1 / 960.0f, 1);
       noise = noise * 1664525 + 1013904223; float n1 = float(noise >> 16) / 65536; noise = noise * 1664525 + 1013904223; float n2 = float(noise >> 16) / 65536;
-      if (have) v += n1 - n2;                                              // a breath of noise hides the steps of 16-bit sound in quiet scenes
+      v *= 32766.0f; if (have) v += n1 - n2;                              // a breath of noise hides the steps of 16-bit sound in quiet scenes
       v = clampf(v, -32768, 32767); out[i] = i16(_mm_cvtss_si32(_mm_set_ss(v)));
     }
-    int rc = sceAudioOutOutput(h, out); gBlocks++;                         // waits here until there is room
-    if (rc < 0 && ++bad <= 3) logf("sound: the console refused a block (0x%08x)", unsigned(rc));
-    if (rc < 0) sceKernelUsleep(5000);
+    int rc = sceAudioOutOutput(h, out); gBlocks++; if (rc >= 0) { bad = 0; continue; }      // waits here until there is room
+    if (++told <= 3) logf("sound: the console refused a block (0x%08x)", unsigned(rc));
+    sceKernelUsleep(5000);
+    if (++bad % 400 == 0 && ++again <= 10) { logf("sound: refused for two seconds, so the output is opened again"); sceAudioOutClose(h); h = openPort(); gHandle = h; }      // it may have been lost while the console was asleep
   }
 }
 }

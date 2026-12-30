@@ -47,10 +47,21 @@ def sweat(p, collar=0.07, arms=0.085, amount=0.45):
     k = np.maximum(k, np.exp(-(q[..., 0] / 0.05) ** 2) * pt.smooth(1.20, 1.42, q[..., 1]) * (cv.nrm[..., 2] < -0.3) * 0.85 * cv.on); damp(p, k, amount)
 
 
+def even(p, kinds, amount=0.6, wide=30):
+    """Take the broad light and shade that was photographed into the cloth back out; folds stay."""
+    t = p.t["body"]; s = p.size["body"]; m = p.where(*kinds); on = m * p.canvas().on; c = t["color"]; L = pt.luma(c); low = pt.blur_in(L, on, s / wide); goal = float(np.median(L[on > 0.5])); t["color"] = pt.mix(c, np.clip(c * (np.clip(goal / np.maximum(low, 0.02), 0.5, 2.5) ** amount)[..., None], 0, 1), m)
+
+def belt(p, rgb=None, y=0.030):
+    """The leather belt painted along the top of the trousers: returns its mask, or gives it a new colour."""
+    t = p.t["body"]; s = p.size["body"]; c = t["color"]; row = (np.arange(s) + 0.5) / s; m = p.where("legs") * (row < y)[:, None] * pt.smooth(0.04, 0.12, c[..., 0] - c[..., 2])
+    if rgb is None: return m
+    t["color"] = pt.recolor(c, m, np.array(rgb) / 255, 0.2); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.42, np.float32), m); return m
+
 def grease(p, amount=0.6, seed=23):
-    """A rig hand's day: crude and drilling mud wiped on chest, thighs, hands and forearms."""
-    t = p.t["body"]; cv = p.canvas(); q = cv.pos; n = pt.noise3(q, 0.09, 3, seed) + 0.5 * pt.noise3(q, 0.018, 3, seed + 1); front = pt.smooth(-0.2, 0.5, cv.nrm[..., 2]); wiped = np.exp(-((q[..., 1] - 0.98) / 0.22) ** 2) * front; hands = cv.bones(*[b for b in mx.BONES if "Hand" in b or "Finger" in b]) * 0.35 + cv.bones("L Forearm", "R Forearm") * 0.25
-    k = pt.smooth(0.35, 0.95, n + 0.45 * wiped + hands) * np.maximum(wiped, hands * 1.4) * amount * cv.on; t["color"] = pt.mix(t["color"], np.array([0.085, 0.070, 0.055], np.float32), k * 0.8); t["rough"] = pt.mix(t["rough"], np.full_like(t["rough"], 0.55), k * 0.6)
+    """A rig hand's day: drilling mud and crude wiped off on the thighs and the front, smudges on sleeves and hands."""
+    t = p.t["body"]; cv = p.canvas(); q = cv.pos; x, y = np.abs(q[..., 0]), q[..., 1]; front = pt.smooth(0.0, 0.6, cv.nrm[..., 2]); n = pt.noise3(q, 0.07, 3, seed); drag = pt.noise3(q * [1, 0.16, 1], 0.009, 3, seed + 1); fine = pt.noise3(q, 0.012, 3, seed + 2)
+    wiped = np.exp(-((x - 0.125) / 0.045) ** 2 - ((y - 0.80) / 0.11) ** 2) * front + 0.7 * np.exp(-((x - 0.09) / 0.06) ** 2 - ((y - 1.20) / 0.09) ** 2) * front; spots = pt.smooth(0.55, 0.85, n * 0.6 + fine * 0.7) * (y < 1.35) * 0.55; arm = cv.bones("L Forearm", "R Forearm") * pt.smooth(0.0, 0.6, n) * 0.5; hand = cv.bones(*[b for b in mx.BONES if "Hand" in b or "Finger" in b]) * pt.smooth(-0.1, 0.7, n + 0.5 * fine) * 0.45
+    k = np.clip((wiped * (0.75 + 0.7 * n) + arm) * (0.62 + 0.75 * drag) + spots + hand, 0, 1) * amount * cv.on; t["color"] = pt.mix(t["color"], t["color"] * np.array([0.30, 0.26, 0.22], np.float32) + np.array([0.030, 0.024, 0.018], np.float32), k); t["rough"] = pt.mix(t["rough"], np.full_like(t["rough"], 0.62), k * 0.5)
 
 def crease(p, amount=0.16):
     """Jeans that went to the cleaner's: one sharp line down the front and back of each leg."""
@@ -59,18 +70,21 @@ def crease(p, amount=0.16):
     k = pt.smooth(0.0032, 0.0, d) * pt.smooth(0.92, 0.75, q[..., 1]) * leg * cv.on; t["color"] = np.clip(t["color"] * (1 + k * amount * 1.6)[..., None], 0, 1); t["normal"] = pt.add_normal(t["normal"], pt.bump(k * 2.5, 1.0), leg)
 
 def western_boots(p, rgb=(86, 50, 30)):
-    """Turn lace-ups into plain cowboy boots: long narrow toe, smooth polished leather, a stitched toe line."""
+    """Turn lace-ups into plain cowboy boots: long narrow toe, smooth polished leather, no laces."""
     m = p.m; T = mx.tris(m, "_body").astype(int); ids = np.unique(T[p.kind == 4]); q = m.verts["pos"].astype(float); P = m.bind_world()[0][0]
-    for side in "LR": A = P[mx.B[side + " Foot"]]; own = ids[np.sign(q[ids, 0]) == np.sign(A[0])]; toe = pt.smooth(0.06, 0.20, q[own, 2]); xc = np.median(q[own][q[own, 2] > 0.12][:, 0]); q[own, 0] += (xc - q[own, 0]) * 0.42 * toe; q[own, 2] += 0.022 * toe; q[own, 1] += 0.006 * toe * (q[own, 1] < 0.03)
-    mx.move(m, q); p.changed(); t = p.t["body"]; s = p.size["body"]; k = p.where("shoes", soft=0.8); cv = p.canvas(); g = pt.grain(s, 5, 0.6, 1.6); soft = pt.noise3(cv.pos, 0.04, 3, 9); stitch = np.abs(np.linalg.norm((cv.pos - np.array([0, 0.05, 0.135])) * [0, 1, 1], axis=-1) - 0.045) < 0.0022
-    c = np.array(rgb, np.float32) / 255 * (1 + 0.10 * soft + 0.03 * g - 0.25 * stitch)[..., None]; t["color"] = pt.mix(t["color"], c, k); t["normal"] = pt.mix(t["normal"], pt.bump(g * 0.12 - stitch * 0.8, 1.0), k); t["rough"] = pt.mix(t["rough"], np.clip(0.34 + 0.08 * soft, 0.2, 0.6), k)
+    for side in "LR": A = P[mx.B[side + " Foot"]]; own = ids[np.sign(q[ids, 0]) == np.sign(A[0])]; toe = pt.smooth(0.05, 0.21, q[own, 2]); xc = np.median(q[own][q[own, 2] > 0.12][:, 0]); q[own, 0] += (xc - q[own, 0]) * 0.46 * toe; q[own, 2] += 0.024 * toe; q[own, 1] += 0.006 * toe * (q[own, 1] < 0.03)
+    mx.move(m, q); p.changed(); t = p.t["body"]; k = p.where("shoes", soft=0.8); cv = p.canvas(); g = pt.grain(p.size["body"], 5, 0.8, 2.0); soft = pt.noise3(cv.pos, 0.05, 2, 9); bend = np.exp(-((cv.pos[..., 2] - 0.085) / 0.018) ** 2) * np.sin(cv.pos[..., 2] * 420 + 4 * soft) * pt.smooth(0.02, 0.05, cv.pos[..., 1])
+    c = np.array(rgb, np.float32) / 255 * (1 + 0.12 * soft + 0.02 * g - 0.10 * np.clip(-bend, 0, 1))[..., None]; t["color"] = pt.mix(t["color"], c, k); t["normal"] = pt.mix(t["normal"], pt.bump((g * 0.03 + bend * 0.5).astype(np.float32), 1.0), k); t["rough"] = pt.mix(t["rough"], np.clip(0.38 + 0.06 * soft, 0.2, 0.6), k)
 
-def piping(p, rgb=(226, 220, 204), width=0.0016):
-    """Contrast cord along the yoke and pocket flaps of the western shirt."""
-    t = p.t["body"]; s = p.size["body"]; k = np.zeros((s, s), np.float32)
-    for line in ([(0.3897, 0.4581), (0.4283, 0.4710), (0.4908, 0.4618)], [(0.5129, 0.4588), (0.5644, 0.4710), (0.6122, 0.4618)], [(0.4055, 0.4990), (0.4364, 0.5138), (0.4695, 0.5010)], [(0.5302, 0.5002), (0.5655, 0.5138), (0.5964, 0.5010)]):
-        for a, b in zip(line, line[1:]): k = np.maximum(k, pt.line(s, [a, b], max(width, 1.1 / s), 0.5))
-    k = np.clip(k * 1.6, 0, 1); t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255, k); t["normal"] = pt.add_normal(t["normal"], pt.bump(k * 1.6, 1.0))
+YOKE = ([(0.3897, 0.4581), (0.4283, 0.4710), (0.4908, 0.4618)], [(0.5129, 0.4588), (0.5644, 0.4710), (0.6122, 0.4618)]); FLAPS = ([(0.4055, 0.4990), (0.4364, 0.5138), (0.4695, 0.5010)], [(0.5302, 0.5002), (0.5655, 0.5138), (0.5964, 0.5010)]); SHOULDERS = [(0.35, 0.3750), (0.3897, 0.3746), (0.4559, 0.3680), (0.5478, 0.3690), (0.6122, 0.3673), (0.66, 0.3673)]
+
+def two_tone(p, yoke, cord=(226, 220, 204), width=0.0016):
+    """The loud half of a western shirt: shoulders, collar and cuffs in a second colour, a pale cord along the yoke and the pocket flaps."""
+    t = p.t["body"]; s = p.size["body"]; a = (np.arange(s) + 0.5) / s; x, y = np.meshgrid(a, a); front = np.array([(0.35, 0.4560), *YOKE[0], *YOKE[1], (0.65, 0.4600)]); line = lambda pts: np.interp(x, [v[0] for v in pts], [v[1] for v in pts]); m = p.where("torso") * ((y > line(SHOULDERS)) & (y < line(front)) & (x > 0.35) & (x < 0.65)); collar = p.where("torso") * (y > 0.70) * (y < 0.745); cuff = p.where("sleeves") * (y > 0.772)
+    k = pt.blur(np.maximum.reduce([m, collar, cuff]).astype(np.float32), 0.7); p.dye(k, yoke, 0.1, 0.95); k = np.zeros((s, s), np.float32)
+    for pts in (*YOKE, *FLAPS):
+        for a, b in zip(pts, pts[1:]): k = np.maximum(k, pt.line(s, [a, b], max(width, 1.1 / s), 0.5))
+    k = np.clip(k * 1.6, 0, 1); t["color"] = pt.mix(t["color"], np.array(cord, np.float32) / 255, k); t["normal"] = pt.add_normal(t["normal"], pt.bump(k * 1.6, 1.0))
 
 
 # ---------------------------------------------------------------- shirts

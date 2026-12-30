@@ -39,8 +39,20 @@ vec3 CameraRig::toWorld(vec2 s) const { vec3 f = normalize(flat(cam.at - cam.eye
 vec2 CameraRig::toScreen(vec3 d) const { vec3 f = normalize(flat(cam.at - cam.eye)), r = cross(f, {0, 1, 0}); return normalize(vec2{dot(d, r), dot(d, f)}); }
 
 Shot closeUp(const Actor& a, float ang, float dist, float high, float fov, float drift) {
-  const Actor* p = &a; vec3 h0; bool set = false;
-  return [=](gfx::Camera& c, float t) mutable { vec3 h = p->headCenter(); if (!set) { h0 = h; set = true; } h0 = lerp(h0, h, 0.06f); float az = p->yaw + ang; c.at = h0 + vec3{0, -0.03f, 0}; c.eye = c.at + yawDir(az) * (dist - drift * t) + vec3{0, high, 0}; c.fov = fov * DEG; c.focus = length(h - c.eye) - 0.06f; c.aperture = 0.011f; };
+  const Actor* p = &a; vec3 h0; float az = 0; bool set = false;
+  return [=](gfx::Camera& c, float t) mutable {
+    vec3 h = p->headCenter(); if (!set) { h0 = h; set = true; vec3 f = p->faceDir(); float off = length(flat(f)) > 0.35f ? wrapPi(yawOf(f) - p->yaw) : 0; az = p->yaw + ang + (fabsf(off) > 1.0f ? off : 0.4f * off); }      // some moves turn a man right round: go by his face, not by where he stands
+    h0 = lerp(h0, h, 0.06f); c.at = h0 + vec3{0, -0.03f, 0}; c.eye = c.at + yawDir(az) * (dist - drift * t) + vec3{0, high, 0}; c.fov = fov * DEG; c.focus = length(h - c.eye) - 0.06f; c.aperture = 0.011f;
+  };
+}
+Shot both(const Actor& a, const Actor& b, float ang, float fov, float room, float high) {
+  const Actor *p = &a, *q = &b; vec3 ha, hb, dir; float dist = 0; bool set = false;
+  return [=](gfx::Camera& c, float) mutable {
+    vec3 x = p->headCenter(), y = q->headCenter(); if (!set) { ha = x; hb = y; vec3 l = flat(y - x); l = length(l) > 0.08f ? normalize(l) : yawDir(p->yaw); dir = rotate(yawQuat(ang), cross(l, {0, 1, 0})); }
+    ha = lerp(ha, x, 0.07f); hb = lerp(hb, y, 0.07f); vec3 mid = (ha + hb) * 0.5f, d = hb - ha; float th = tanf(fov * DEG * 0.5f), side = fabsf(dot(d, cross(dir, {0, 1, 0}))) * 0.5f + room, up = fabsf(d.y) * 0.5f + room * 0.8f;
+    float need = maxf(side / (th * 1.70f), up / (th * 0.72f)) + fabsf(dot(d, dir)) * 0.5f; dist = set ? lerpf(dist, need, 0.05f) : need; set = true;                  // the black bars leave about three quarters of the height
+    c.at = mid + vec3{0, -0.05f, 0}; c.eye = mid + dir * dist + vec3{0, high, 0}; c.eye.y = maxf(c.eye.y, 0.30f); c.fov = fov * DEG; c.focus = minf(length(x - c.eye), length(y - c.eye)); c.aperture = 0.007f;
+  };
 }
 Shot over(const Actor& from, const Actor& to, float side, float fov, float back) {
   const Actor *a = &from, *b = &to; vec3 ha, hb; bool set = false;

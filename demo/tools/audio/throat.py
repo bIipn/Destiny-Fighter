@@ -1,7 +1,7 @@
 """Speaking voices: the speech engine, blending of its voices into new people, and an effort control that turns talk into hollering."""
 import functools, os
 import numpy as np, pyworld
-from kit import *
+from finish import *
 
 SPEECH = os.path.join(WORK, "speech")                                                       # kokoro-v1.0.onnx and voices-v1.0.bin (Apache-2.0), see README.md
 MEN = ("am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck")
@@ -26,9 +26,6 @@ def stranger(r, women=0.2):
 def speak(words, who, speed=1.0, sounds=False):
     """Say it. words are ordinary text, or phonetic spelling when sounds is True. Returns 48 kHz, silence trimmed."""
     x, sr = engine().create(words, voice=who, speed=speed, lang="en-us", is_phonemes=sounds, trim=False); x = signal.resample_poly(np.asarray(x, float), 2, 1); return trim(x)
-
-def trim(x, floor=-46, keep=0.02):
-    e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same")); on = np.flatnonzero(e > e.max() * db(floor)); return x[max(0, on[0] - n_of(keep)):on[-1] + n_of(keep)] if len(on) else x
 
 
 # ---- Effort: what changes in a voice when it has to cross a parking lot
@@ -59,16 +56,6 @@ def reshape(x, pitch=1.0, swing=1.0, size=1.0, bright=0.0, slowly=1.0, rough=0.0
         pace = slowly * (1 + drawl * np.clip(loud, 0, 1)); t = np.concatenate([[0], np.cumsum(pace)])[:-1]; at = np.interp(np.arange(0, t[-1]), t, np.arange(len(t))); i = np.clip(at.astype(int), 0, len(f) - 2); u = (at - i)[:, None]
         f = np.where((f[i] > 0) & (f[i + 1] > 0), f[i] * (1 - u[:, 0]) + f[i + 1] * u[:, 0], np.where(u[:, 0] < 0.5, f[i], f[i + 1])); sp = np.exp(np.log(sp[i] + 1e-16) * (1 - u) + np.log(sp[i + 1] + 1e-16) * u); ap = ap[i] * (1 - u) + ap[i + 1] * u
     return pyworld.synthesize(np.ascontiguousarray(f), np.ascontiguousarray(sp), np.ascontiguousarray(ap), SR, 5.0)
-
-def press(x, amount=2.0, attack=0.004, release=0.09, target=-20):
-    """Even out loud and soft, the way a raised voice sits at one level."""
-    e = np.sqrt(_follow(x ** 2, np.exp(-1 / (attack * SR)), np.exp(-1 / (release * SR)))) + 1e-9; e = e / np.sqrt(np.mean(x ** 2)) * db(target); g = np.where(e > db(target), (e / db(target)) ** (1 / amount - 1), 1); return x * g
-
-@njit(cache=True)
-def _follow(p, a, b):
-    y = np.empty_like(p); e = 0.0
-    for i in range(len(p)): k = a if p[i] > e else b; e = p[i] + (e - p[i]) * k; y[i] = e
-    return y
 
 def holler(x, r, effort=1.0):
     """The same person louder. 1 = over the noise of a crowd, 2 = across a parking lot. Higher and wider melody, open mouth, pressed throat, torn at the top."""

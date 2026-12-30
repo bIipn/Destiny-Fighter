@@ -173,24 +173,31 @@ def grass(name, seed=5):
 
 
 def tumbleweed(name, seed=8, r=0.38):
-    """A ball of dry curved twigs."""
+    """A dry ball of branches that all start from one stem, bend outward and curl round each other."""
     m = Model(name)
     rng = np.random.default_rng(seed)
-    for i in range(120):
-        d, s = unit(rng.normal(0, 1, 3)), unit(rng.normal(0, 1, 3))
-        t = np.linspace(0.05, 1, 6)[:, None]
-        p = d * r * t**0.8 * rng.uniform(0.8, 1.05) + np.cross(d, s) * r * 0.75 * t**2.2
-        k = r / max(np.linalg.norm(p, axis=1).max(), r)
-        m.add("bark", tube(p * k, np.linspace(0.0042, 0.0014, 6), 3, caps=False).mapped_box((0, 0, 0.15, 1)))
-    for i in range(46):
+
+    def branch(start, r1, bend, n, thick):
+        """From a point out to radius r1, turning about the middle of the ball on the way."""
+        r0 = np.linalg.norm(start)
+        d, s = start / r0, unit(np.cross(start, rng.normal(0, 1, 3)))
+        t = np.linspace(0, 1, n)[:, None]
+        a = bend * t**1.4
+        p = (d * np.cos(a) + np.cross(s, d) * np.sin(a)) * lerp(r0, r1, np.sin(t * 1.5))
+        m.add("bark", tube(p, np.linspace(thick, thick * 0.35, n), 3, caps=False).mapped_box((0, 0, 0.15, 1)))
+        return p
+
+    for i in range(30):
+        main = branch(unit(rng.normal(0, 1, 3)) * 0.03, r * rng.uniform(0.86, 1.0), rng.uniform(0.5, 1.5), 7, 0.0046)
+        for k in range(5):
+            branch(main[rng.integers(2, 6)], r * rng.uniform(0.88, 1.06), rng.uniform(0.35, 1.1), 5, 0.0024)
+    for i in range(44):
         d = unit(rng.normal(0, 1, 3))
-        m.add(
-            "plants",
-            leaf_card("twigs", rng.uniform(0.20, 0.30), rng).turned("x", rng.uniform(0, 360)).turned("y", rng.uniform(0, 360)).at(*(d * r * 0.55)),
-        )
-    model = m
-    for gs in model.parts.values():
-        gs[:] = [g.at(0, r * 0.93, 0) for g in gs]
+        flat = leaf_card("twigs", rng.uniform(0.17, 0.25), rng).turned("x", rng.uniform(-20, 20)).turned("z", rng.uniform(0, 360))
+        flat = flat.turned("x", -np.degrees(np.arcsin(d[1]))).turned("y", np.degrees(np.arctan2(d[0], d[2])))
+        m.add("plants", flat.at(*(d * r * rng.uniform(0.50, 0.74))))
+    for gs in m.parts.values():
+        gs[:] = [g.at(0, r * 0.95, 0) for g in gs]
     return m.build({}, rays=20, reach=0.4, ground=0.5, tint=lambda p, n, mat: np.ones(len(p)))
 
 

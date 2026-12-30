@@ -9,6 +9,8 @@ bool graphicsRunning();
 void graphicsStop();                               // gives the TV back
 bool graphicsSwap();                               // shows the finished picture
 bool graphicsShow(const Canvas& c);                // a page of plain text, whatever state the game left OpenGL in
+bool graphicsLoading(bool on);                     // while this is on, the start-up page stays on the TV and says which file the game is at. Returns what it was before
+void graphicsReading(const char* file);            // the game opens this file
 void graphicsSize(int& w, int& h);
 void* graphicsFunction(const char* name);
 }

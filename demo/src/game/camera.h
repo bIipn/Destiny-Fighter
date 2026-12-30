@@ -24,5 +24,6 @@ class CameraRig {
 // Ready-made framings around people.
 Shot closeUp(const Actor& a, float angle, float dist, float high, float fov, float drift = 0);        // angle: 0 straight in front of the face, positive toward their left
 Shot over(const Actor& from, const Actor& to, float side, float fov, float back = 0.75f);             // over one person's shoulder at another
+Shot both(const Actor& a, const Actor& b, float angle, float fov, float room, float high = 0);        // two heads in one picture, however they move. angle: 0 square to them with the first on the left
 Shot fixed(vec3 eye, vec3 at, float fov, vec3 eyeMove = {}, vec3 atMove = {}, float aperture = 0.004f);   // moves are metres per second
 }

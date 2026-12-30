@@ -1,6 +1,7 @@
 #include "gfx/gpu.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include "asset/formats.h"
 #include "platform/platform.h"
 #include "stb/stb_image.h"
@@ -62,7 +63,18 @@ GLuint uploadTexture(const Image& im, u32 fl) {
   if (mip && maxAnisotropy() > 1) glTexParameterf(GL_TEXTURE_2D, 0x84FE, minf(8, maxAnisotropy()));
   return t;
 }
-GLuint loadTexture(const char* path, u32 fl) { Image im; if (!loadImage(path, im)) { logf("texture missing: %s", path); return 0; } return uploadTexture(im, fl); }
+int gMostPixels = 0;
+void halve(Image& im) {
+  int w = im.w / 2, h = im.h / 2; const u8* s = im.px.data(); u8* d = im.px.data();      // in place: every pixel is written after the four it is made from are read
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int c = 0; c < 4; c++) { size_t a = (size_t(y) * 2 * size_t(im.w) + size_t(x) * 2) * 4 + size_t(c), b = a + size_t(im.w) * 4; d[(size_t(y) * size_t(w) + size_t(x)) * 4 + size_t(c)] = u8((s[a] + s[a + 4] + s[b] + s[b + 4] + 2) / 4); }
+  im.w = w; im.h = h; im.px.resize(size_t(w) * size_t(h) * 4);
+}
+GLuint loadTexture(const char* path, u32 fl) {
+  Image im; if (!loadImage(path, im)) { logf("texture missing: %s", path); return 0; }
+  static bool asked = false; if (!asked) { asked = true; if (const char* e = getenv("DF_PICTURES")) gMostPixels = atoi(e); }
+  int most = gMostPixels; if (most && strstr(path, "/crowd")) most /= 2; while (most >= 64 && (im.w > most || im.h > most) && im.w > 1 && im.h > 1) halve(im);
+  return uploadTexture(im, fl);
+}
 GLuint solidTexture(u8 r, u8 g, u8 b, u8 a) { Image im; im.w = im.h = 1; im.px = {r, g, b, a}; return uploadTexture(im, TEX_NOMIP); }
 GLuint floatTexture(int w, int h, const float* d) {
   GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, w, h, 0, GL_RGBA, GL_FLOAT, d);

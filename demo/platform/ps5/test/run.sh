@@ -18,7 +18,9 @@ try() {
 wanted() { [[ -z $only || $only == "$1" ]]; }
 
 wanted normal && { fresh; try normal 'all complete|1 connected|right colours|first picture drawn' FAKE_SIZE=640x360 FAKE_SECONDS=8 FAKE_SHOTS=7; }
+wanted asleep && { fresh; try asleep 'the console is awake again|the app was asleep for 4 seconds|first picture drawn' FAKE_SIZE=640x360 FAKE_ASLEEP=3-7 FAKE_SECONDS=11 FAKE_SHOTS=10; }
 wanted testpage && { fresh; try testpage 'Opened because L1 and R1 were held|log copied to|test page closed' FAKE_BUTTONS='0-0.8:L1+R1+STICK,1.2-3:SQUARE+STICK,3.5-4.3:TRIANGLE,5.5-6.3:CROSS' FAKE_SHOTS=2.8,5 FAKE_SECONDS=9; }
+wanted quality && { fresh; try quality 'picture quality chosen on the test page: high|first picture drawn' FAKE_SIZE=640x360 FAKE_BUTTONS='0-0.8:L1+R1,1.5-1.8:RIGHT,2.5-2.8:CROSS' FAKE_SECONDS=25; }
 wanted late && { fresh; rm -r data; try late 'controller: connected|/data is there now' FAKE_SIZE=640x360 FAKE_PAD_AT=3 FAKE_DATA_AT=4 FAKE_SECONDS=12; }
 wanted noegl && { fresh; try noegl 'FAILED after|plain picture|closed normally' FAKE_BREAK=egl FAKE_BUTTONS=2:CROSS FAKE_SECONDS=8; }
 wanted nocontext && { fresh; try nocontext 'eglCreateContext failed|plain picture|closed normally' FAKE_BREAK=context FAKE_BUTTONS=2:CROSS FAKE_SECONDS=8; }
@@ -26,11 +28,13 @@ wanted crash && { fresh; try crash '*** CRASH: bad address|during step 8: OpenGL
   try aftercrash 'did NOT finish loading|CRASHED|plain picture|Opened because the last start stopped at step 8|test page closed' FAKE_BUTTONS='1.5:CROSS,4:CROSS' FAKE_SHOTS=3 FAKE_SECONDS=6; }
 wanted hang && { fresh; try hang 'is taking very long' FAKE_BREAK=hang FAKE_SECONDS=20; }
 wanted nofile && { fresh; rm -r data download0; try nofile 'MESSAGE ON THE TV (3120): Headlights: graphics library (EGL)|MESSAGE ON THE TV (3120): Headlights: sound' FAKE_SIZE=640x360 FAKE_SECONDS=6; }
-wanted halfcopied && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/ps5/PPSA99280/assets/* app0/assets/; rm app0/assets/files.txt; { cat "$demo/dist/ps5/PPSA99280/assets/files.txt"; echo '12345 assets/characters/not_copied.dfm'; } > app0/assets/files.txt
+wanted halfcopied && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/ps5/PPSA99280/assets/* app0/assets/; rm app0/assets/files.list; { cat "$demo/dist/ps5/PPSA99280/assets/files.list"; echo '12345 assets/characters/not_copied.dfm'; } > app0/assets/files.list
   try halfcopied 'missing: assets/characters/not_copied.dfm|FAILED after|plain picture|FATAL' FAKE_BUTTONS=2:CROSS FAKE_SIZE=640x360 FAKE_SECONDS=6; rm -r app0; }
+wanted textfiles && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/ps5/PPSA99280/assets/* app0/assets/; rm app0/assets/files.list; { cat "$demo/dist/ps5/PPSA99280/assets/files.list"; echo '12345 assets/refused.txt'; } > app0/assets/files.list
+  try textfiles 'missing: assets/refused.txt|Transfer type > Binary' FAKE_BUTTONS=2:CROSS FAKE_SECONDS=6; rm -r app0; }
 wanted nosound && { fresh; try nosound 'the game will be silent|first picture drawn' FAKE_BREAK=sound FAKE_SIZE=640x360 FAKE_SECONDS=8; }
 wanted secondport && { fresh; try secondport 'opening the output for the system user failed|48 kHz stereo' FAKE_BREAK=port FAKE_SIZE=640x360 FAKE_SECONDS=4; }
 wanted nopad && { fresh; try nopad 'the controller service did not start|first picture drawn' FAKE_BREAK=pad FAKE_SIZE=640x360 FAKE_SECONDS=8; }
-wanted swapfails && { fresh; try swapfails 'The console stopped showing our pictures|plain picture' FAKE_BREAK=swap FAKE_SIZE=640x360 FAKE_SECONDS=12; }
+wanted swapfails && { fresh; try swapfails 'The console stopped showing our pictures|plain picture|cannot go on without a picture|closed normally' FAKE_BREAK=swap FAKE_SIZE=640x360 FAKE_BUTTONS=11:CROSS FAKE_SECONDS=20; }
 wanted nothing && { fresh; try nothing 'FAILED after|plain screen: opening the TV output failed|MESSAGE ON THE TV' FAKE_BREAK='egl video' FAKE_BUTTONS=6:CROSS FAKE_SECONDS=8; }
 (( bad )) && echo "$bad failed" || echo "all as expected"; exit $(( bad > 0 ))

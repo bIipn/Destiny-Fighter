@@ -8,7 +8,7 @@ GRID = 8  # the props sheet is GRID x GRID cells
 CELLS = """
 red blue white green yellow orange black grey
 rust galv steel chrome alu brown_glass green_glass cap
-wood_new wood_old leather denim canvas rope rubber foam
+enamel wood_old leather denim canvas rope rubber foam
 can_a can_a can_b can_b label_a label_b label_c ice
 phone cup cork tin_red tin_blue insulator tape bone
 """.split()

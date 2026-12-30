@@ -300,14 +300,19 @@ def swatch(colour, seed, kind):
     rough, metal = np.full((s, s), 0.5, np.float32), np.zeros((s, s), np.float32)
     cloud = noise(s, 4, seed, 5, 0.6)
     if kind == "plastic":
-        scratch = clamp(streaks(s, 240, 60, 0.0, seed + 1, 0, 70) * 0.7 + streaks(s, 24, 110, 0.4, seed + 2, 10, 40))
-        c = mix(c * (0.92 + 0.12 * cloud)[..., None], np.mean(c, -1, keepdims=True) * 0.6 + 0.30, scratch * 0.45)
+        scratch = clamp(streaks(s, 160, 26, 0.0, seed + 1, 0, 80) * 0.6 + streaks(s, 9, 70, 0.4, seed + 2, 10, 40))
+        scratch *= step(0.42, 0.66, noise(s, 5, seed + 3, 3))  # scuffed where it rubs, not everywhere
+        c = mix(c * (0.90 + 0.16 * cloud)[..., None], np.mean(c, -1, keepdims=True) * 0.5 + 0.5 * c + 0.10, scratch * 0.5)
         rough = 0.42 + 0.25 * cloud + 0.3 * scratch
     elif kind == "metal":
         rust = step(0.70, 0.84, noise(s, 9, seed + 1, 5, 0.75))
         c = mix(c * (0.85 + 0.25 * cloud)[..., None], RUST, rust * 0.8)
         c = c * (1 - 0.25 * streaks(s, 200, 60, 0.0, seed + 2, 0, 60))[..., None]
         rough, metal = 0.34 + 0.2 * cloud + 0.45 * rust, 1 - rust
+    elif kind == "enamel":  # painted steel, chipped down to the metal
+        chip = step(0.71, 0.75, noise(s, 14, seed + 1, 5, 0.75)) + 0.7 * step(0.6, 0.9, streaks(s, 26, 50, 0.3, seed + 2, 0, 60))
+        c = mix(c * (0.86 + 0.22 * cloud)[..., None], srgb(132, 124, 112), clamp(chip))
+        rough, metal = 0.40 + 0.22 * cloud, clamp(chip) * 0.8
     elif kind == "bright":
         rough, metal = 0.16 + 0.14 * cloud + 0.2 * streaks(s, 160, 60, 0.0, seed, 0, 60), np.ones((s, s))
     elif kind == "glass":
@@ -318,10 +323,10 @@ def swatch(colour, seed, kind):
         c = c * (0.6 + 0.8 * g)[..., None]
         rough[:] = 0.85
     elif kind == "leather":
-        crease = step(2.0, 0.3, cells(s, 300, seed)[0])
-        c = c * (0.75 + 0.45 * cloud)[..., None]
-        c = mix(c, c * 0.45, crease * 0.5)
-        rough = 0.65 + 0.2 * cloud
+        crease = step(1.2, 0.2, cells(s, 2600, seed)[0])
+        c = c * (0.70 + 0.55 * cloud)[..., None] * (1 - 0.22 * crease)[..., None]
+        c = mix(c, c * 0.28, step(0.52, 0.80, noise(s, 5, seed + 1, 4)))  # grease
+        rough = 0.62 + 0.22 * cloud
     elif kind == "cloth":
         w = 0.5 + 0.25 * np.sin(np.arange(s) * np.pi / 3)[None, :] + 0.25 * np.sin(np.arange(s) * np.pi / 3)[:, None]
         c = c * (0.7 + 0.35 * w + 0.2 * (cloud - 0.5))[..., None]
@@ -346,7 +351,7 @@ SWATCHES = {
     "brown_glass": ((74, 34, 8), "glass"),
     "green_glass": ((26, 66, 28), "glass"),
     "cap": ((180, 170, 120), "bright"),
-    "wood_new": ((180, 140, 94), "wood"),
+    "enamel": ((92, 78, 60), "enamel"),
     "wood_old": ((130, 116, 98), "wood"),
     "leather": ((166, 128, 84), "leather"),
     "denim": ((62, 78, 104), "cloth"),
@@ -355,7 +360,6 @@ SWATCHES = {
     "rubber": ((38, 37, 36), "plastic"),
     "foam": ((196, 188, 164), "plastic"),
     "ice": ((190, 208, 216), "glass"),
-    "phone": ((24, 24, 26), "glass"),
     "cup": ((166, 22, 20), "plastic"),
     "cork": ((176, 134, 90), "leather"),
     "tin_red": ((146, 32, 24), "metal"),
@@ -424,6 +428,20 @@ def label_art(which):
     return a.c
 
 
+def phone_art():
+    """What the phone in the cup is playing."""
+    size = (256, 256)
+    a = Art(size, srgb(12, 14, 22))
+    hills = [(24, 128), (24, 112), (70, 84), (104, 100), (150, 70), (232, 106), (232, 128)]
+    a.put(frame(size, 24, 24, 232, 128), srgb(196, 92, 44)).put(shape(size, hills), srgb(40, 26, 40))
+    a.words("PAYDAY", "slab", 30, 128, 150, WHITE).words("the caliche boys", "narrow", 17, 128, 172, srgb(150, 156, 170))
+    a.put(frame(size, 24, 188, 232, 191), srgb(70, 76, 92)).put(frame(size, 24, 188, 150, 191), WHITE)
+    a.put(shape(size, [(112, 206), (112, 238), (150, 222)]), WHITE)
+    for x in (56, 188):
+        a.put(frame(size, x, 214, x + 12, 230), srgb(150, 156, 170))
+    return a.c
+
+
 def props():
     s = 256
     n = GRID * s
@@ -440,6 +458,8 @@ def props():
             c[at], rough[at], metal[at] = can_art(name), 0.24, 0.75
         elif name.startswith("label_"):
             c[at], rough[at] = label_art(name), 0.45
+        elif name == "phone":
+            c[at], rough[at] = phone_art(), 0.1
         else:
             col, kind = SWATCHES[name]
             c[at], rough[at], metal[at] = swatch(srgb(*col), i * 7, kind)

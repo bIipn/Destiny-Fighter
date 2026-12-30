@@ -19,7 +19,8 @@ size_t logTail(char* out, size_t room);                  // the last lines, for 
 const char* logWhere();                                  // where the person can find the log, in words
 bool logCopyToUsb(char* where, size_t room);             // the whole log onto the first USB stick we can see
 void notify(const char* fmt, ...) __attribute__((format(printf, 1, 2)));  // a message in the corner of the TV; works without any picture of ours
-const char* lastFile();                                  // the file the program opened last, for crash reports
+void logFile(const char* path);                          // remembers the file the program opened last, for crash reports
+const char* lastFile();
 const char* lastShader();                                // and the last shader file, so the log can say which one is being built
 
 // ---- the start before this one
@@ -38,6 +39,7 @@ struct Step { const char* name; StepState state; float ms; char note[100]; };
 const Step* steps();
 void stepBegin(StepId id);                               // saved to the file before the work starts, so the file shows where it stopped
 void stepEnd(StepId id, StepState state, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
+void stepNote(StepId id, const char* fmt, ...) __attribute__((format(printf, 2, 3)));      // how far it is, for the page on the TV
 int runningStep(double* since);                          // -1 when nothing is being waited for
 void startupFinished();                                  // loading is done: the next start will not open the test page
 void testPageOpen(bool open);                            // closing the app from the test page is not a failed start either
@@ -48,4 +50,3 @@ void crashText(const char* text);
 void crashSave();
 }
 extern "C" void ps5_driver_text(const char* text, size_t n);   // what the graphics driver prints, a piece at a time (from ps5_shims.c)
-extern "C" void ps5_file_opened(const char* path);             // every file the program opens (from ps5_shims.c)

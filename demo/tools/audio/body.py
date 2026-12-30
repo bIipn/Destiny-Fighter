@@ -33,12 +33,10 @@ def breath_truck(r):
     return shelf(bell(x + 0.55 * chest, 420, 3, 0.9), 4200, -5)
 
 def heart(r):
-    """Your own pulse, from the inside: two soft thuds, a little uneven."""
-    beats = 9; every = 0.72; n = n_of(beats * every); x = np.zeros(n + n_of(0.5))
-    for i in range(beats):
-        t = i * every + 0.02 + r.uniform(-0.012, 0.012); g = r.uniform(0.88, 1.05); place(x, drop(0.3, 74, 41, 0.03, 0.2, 0.012), t, g); place(x, drop(0.24, 88, 52, 0.022, 0.14, 0.01), t + 0.235, 0.62 * g)
-        for at, a in ((t, 1.0), (t + 0.235, 0.6)): place(x, band(white(0.09, r), 90, 340, 1) * np.sin(np.pi * clock(0.09) / 0.09) ** 2, at, 0.07 * a * g)
-    x[:n_of(0.5)] += x[n:]; return low(drive(x[:n], 1.6), 420, 1)
+    """Your own pulse, from the inside: eight real beats, brought closer together."""
+    x = high(load(fetch.path("heart")), 28, 2); starts = [0.17 + 1.0 * k for k in range(8)]; every = 0.70; out = np.zeros(n_of(8 * every) + n_of(0.6))
+    for k, i in enumerate(r.permutation(8)): b = x[n_of(starts[i]):n_of(starts[i] + 0.62)]; place(out, edges(b, 0.02, 0.08), k * every + 0.02 + r.uniform(-0.008, 0.008), r.uniform(0.92, 1.05) / np.abs(b).max())
+    n = n_of(8 * every); out[:n_of(0.6)] += out[n:]; return low(drive(bell(out[:n], 58, 6, 0.9), 1.4), 700, 1)
 
 def ringing(r):
     """What is left in your ears after a big one."""

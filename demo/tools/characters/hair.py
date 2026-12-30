@@ -101,7 +101,7 @@ def full_beard(p, zone, tip=(0.0, 1.458, 0.128), wide=0.104, deep=0.116, middle=
     for _ in range(12): acc, cnt = np.zeros((n, 3)), np.zeros(n); np.add.at(acc, E[:, 0], new[E[:, 1]]); np.add.at(acc, E[:, 1], new[E[:, 0]]); np.add.at(cnt, E[:, 0], 1); np.add.at(cnt, E[:, 1], 1); new += (acc / np.maximum(cnt, 1)[:, None] - new) * (0.5 * k * (cnt > 0))[:, None]
     full = mx.weights(m); g = pt.smooth(0.004, 0.022, out)[:, None]; head = np.zeros((1, full.shape[1])); head[0, mx.B["Head"]] = 1; mx.set_weights(m, full[ids] * (1 - g) + head * g, ids); mx.move(m, new[w]); m.verts["color"][ids, 3] = np.minimum(m.verts["color"][ids, 3], 255 * (1 - 0.30 * pt.smooth(1.56, 1.47, new[w][ids, 1]) * g[:, 0])); p.changed()
 
-def beard_cards(p, zone, tones, spacing=0.0074, seed=9, lash=(96, 44, 20)):
+def beard_cards(p, zone, tones, spacing=0.0074, seed=9):
     """What makes a beard a beard: a pelt of short tufts, long wiry locks at jaw and chin that break up the outline, and a moustache combed out over the lip.
     Two cells of the picture hold lashes."""
     r = np.random.default_rng(seed); s = zone.shape[0]; x, y = skin.grid(s); near = np.hypot((x - MOUTH[0]) / 0.062, (y - MOUTH[1]) / 0.021); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10)

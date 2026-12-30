@@ -34,8 +34,8 @@ def pose_clips(poses, fps=1.0):
     return out
 
 
-def sheet(clip_b, clip_t, out, views=("side", "34", "front", "top"), times=(0,), cell=(430, 400), dist=0, target=None, fov=32, extra=(), cols=7):
-    """One row per view and one column per time, in blocks of `cols` times; a single time makes a square of views."""
+def sheet(clip_b, clip_t, out, views=("side", "34", "front", "top"), times=(0,), cell=(430, 400), dist=0, target=None, fov=32, extra=(), cols=7, follow=True):
+    """One row per view and one column per time, in blocks of `cols` times; a single time makes a square of views. follow: keep both men in the middle (then only the height of target counts)."""
     from PIL import Image
     chars = os.path.join(DEMO, "assets/characters"); pics = []; times = list(times); blocks = [times[i:i + cols] for i in range(0, len(times), cols)]
     with tempfile.TemporaryDirectory() as tmp:
@@ -43,7 +43,7 @@ def sheet(clip_b, clip_t, out, views=("side", "34", "front", "top"), times=(0,),
         for block in blocks:
             for v in views:
                 yaw, pitch = VIEWS[v] if isinstance(v, str) else v; tg = target or (0, .55, .4)
-                cmd = [DFVIEW, "sheet", p, "--char", f"{chars}/boone.dfm", "--clip", a, "--char", f"{chars}/truck.dfm", "--clip", b, "--times", ",".join(f"{t:.4f}" for t in block), "--cols", str(len(block)), "--cell", f"{cell[0]}x{cell[1]}", "--yaw", str(yaw), "--pitch", str(pitch), "--fov", str(fov), "--dist", str(dist or 3.4), "--target", ",".join(map(str, tg)), "--follow", *extra]
+                cmd = [DFVIEW, "sheet", p, "--char", f"{chars}/boone.dfm", "--clip", a, "--char", f"{chars}/truck.dfm", "--clip", b, "--times", ",".join(f"{t:.4f}" for t in block), "--cols", str(len(block)), "--cell", f"{cell[0]}x{cell[1]}", "--yaw", str(yaw), "--pitch", str(pitch), "--fov", str(fov), "--dist", str(dist or 3.4), "--target", ",".join(map(str, tg)), *(["--follow"] if follow else []), *extra]
                 subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "DF_ASSETS": os.path.join(DEMO, "assets")}); pics.append(Image.open(p).convert("RGB").copy())
     across = 1 if len(times) > 1 else 2; w, h = max(p.width for p in pics), pics[0].height; im = Image.new("RGB", (w * across, h * -(-len(pics) // across)))
     for n, p in enumerate(pics): im.paste(p, (n % across * w, n // across * h))

@@ -6,6 +6,8 @@
 #include <EGL/eglext.h>
 #include "gfx/gpu.h"
 #include "platform/platform.h"
+#include "ps5_app.h"
+#include "ps5_console.h"
 #include "ps5_log.h"
 #include "ps5_quick_gl.h"
 
@@ -13,6 +15,7 @@ namespace ps5 {
 namespace {
 EGLDisplay gDisplay = EGL_NO_DISPLAY; EGLSurface gSurface = EGL_NO_SURFACE; EGLContext gContext = EGL_NO_CONTEXT; EGLint gW = 1920, gH = 1080;
 bool gRunning = false; GLuint gPage = 0, gPageFbo = 0;
+Canvas gStartPage, gBackdrop; bool gLoading = false, gPageWorks = true; int gFilesRead = 0; double gNextPage = 0;      // the page people look at while the game loads
 
 bool fail(StepId id, const char* what) { stepEnd(id, FAILED, "%s, EGL error 0x%04x", what, unsigned(eglGetError())); graphicsStop(); return false; }
 const char* glText(GLenum name) { const char* s = reinterpret_cast<const char*>(glGetString(name)); return s ? s : "?"; }
@@ -55,6 +58,23 @@ bool shaderTest(char* note, size_t room) {
   if (!right) logf("  got %d %d %d %d and %d %d %d %d, OpenGL error 0x%04x", px[0], px[1], px[2], px[3], px[12], px[13], px[14], px[15], unsigned(e));
   return right && !e;
 }
+
+// Everything graphicsShow changes, put back afterwards.
+struct KeepGL {
+  static constexpr GLenum PIXELS[] = {GL_UNPACK_ALIGNMENT, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS};
+  GLint unit = 0, texture = 0, buffer = 0, draw = 0, read = 0, scissor = 0, mask[4] = {1, 1, 1, 1}, pixels[4] = {};
+  KeepGL() {
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit); glActiveTexture(GL_TEXTURE0); glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture); glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &buffer);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw); glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read); glGetIntegerv(GL_SCISSOR_TEST, &scissor); glGetIntegerv(GL_COLOR_WRITEMASK, mask);
+    for (int i = 0; i < 4; i++) glGetIntegerv(PIXELS[i], &pixels[i]);
+  }
+  ~KeepGL() {
+    glBindTexture(GL_TEXTURE_2D, GLuint(texture)); glActiveTexture(GLenum(unit)); glBindBuffer(GL_PIXEL_UNPACK_BUFFER, GLuint(buffer));
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, GLuint(draw)); glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(read)); if (scissor) glEnable(GL_SCISSOR_TEST);
+    glColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0); for (int i = 0; i < 4; i++) glPixelStorei(PIXELS[i], pixels[i]);
+  }
+};
+bool showLoading() { drawChecklist(gStartPage, "HEADLIGHTS is loading. If this page stays for more than a minute, please take a photo of it.", gBackdrop); return graphicsShow(gStartPage); }
 }
 
 bool graphicsStart(int width, int height) {
@@ -71,16 +91,15 @@ bool graphicsStart(int width, int height) {
   stepEnd(S_VERSION, GOOD, "%s, %s", glText(GL_VERSION), glText(GL_RENDERER)); gRunning = true;
 
   stepBegin(S_PICTURE);
-  static Canvas page; drawChecklist(page, "HEADLIGHTS is starting", nullptr);
-  bool shown = true; for (int i = 0; i < 2; i++) shown = shown && graphicsShow(page);         // twice: the TV swaps between two pictures
+  bool behind = loadBackdrop(gBackdrop, PS5_APP0 "/start.jpg"); drawChecklist(gStartPage, "HEADLIGHTS is starting.", gBackdrop);
+  bool shown = true; for (int i = 0; i < 2; i++) shown = shown && graphicsShow(gStartPage);   // twice: the TV swaps between two pictures
   if (!shown) return fail(S_PICTURE, "showing it failed");
   GLint rate = 0, mw = 0, mh = 0; using GetMode = EGLBoolean (*)(EGLDisplay, EGLint*, EGLint*, EGLint*);
   if (auto get = reinterpret_cast<GetMode>(eglGetProcAddress("eglGetDisplayModePS5"))) get(gDisplay, &mw, &mh, &rate);
-  stepEnd(S_PICTURE, GOOD, "%d x %d at %d a second", mw ? mw : gW, mh ? mh : gH, rate);
+  stepEnd(S_PICTURE, GOOD, "%d x %d at %d a second%s", mw ? mw : gW, mh ? mh : gH, rate, behind ? "" : ", without the picture behind this text");
 
   stepBegin(S_SHADER); char note[100]; bool ok = shaderTest(note, sizeof note); stepEnd(S_SHADER, ok ? GOOD : WARNING, "%s", note);
-  stepBegin(S_GAME); drawChecklist(page, "HEADLIGHTS is starting", "This page stays while the game loads. If it stays for more than a minute, take a photo of it."); graphicsShow(page);
-  return true;
+  stepBegin(S_GAME); showLoading(); return true;
 }
 bool graphicsRunning() { return gRunning; }
 
@@ -95,6 +114,22 @@ void graphicsStop() {
 }
 
 bool graphicsSwap() { if (eglSwapBuffers(gDisplay, gSurface)) return true; logf("showing the picture failed, EGL error 0x%04x", unsigned(eglGetError())); return false; }
+
+bool graphicsLoading(bool on) {
+  const bool was = gLoading; if (on == was) return was;
+  if (on) { gFilesRead = 0; gNextPage = 0; } else { logf("%d files read while loading", gFilesRead); for (Canvas* c : {&gStartPage, &gBackdrop}) std::vector<u32>().swap(c->px); }
+  gLoading = on; return was;
+}
+// Called for every file, in the middle of whatever the game is doing. A few times a second it brings the page up to date, so that it is
+// alive, and so that a photo of it tells us where the game stopped.
+void graphicsReading(const char* file) {
+  if (!gLoading || !gPageWorks || !gRunning || !onGameThread()) return;
+  gFilesRead++; double now = seconds(); if (now < gNextPage) return;
+  gNextPage = now + 1000;                                                   // not again while this one is being drawn
+  const char* name = strstr(file, "/assets/"); stepNote(S_GAME, "%d files read, now %.60s", gFilesRead, name ? name + 8 : file);
+  { KeepGL keep; gPageWorks = showLoading(); }
+  gNextPage = seconds() + 0.3;
+}
 void graphicsSize(int& w, int& h) { w = gW; h = gH; }
 void* graphicsFunction(const char* name) { void* quick = quickFunction(name); return quick ? quick : reinterpret_cast<void*>(eglGetProcAddress(name)); }
 

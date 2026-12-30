@@ -71,13 +71,18 @@ def held(home, side, world=False):
     return v if world else tuple(c[0] @ x for x in v)
 
 
-def arm(m, side, rows, through=None, world=False):
+def head_went(m, home):
+    """How far his head is from where the stance holds it. A guard hand that carries this along stays by his chin."""
+    return m.pos("Head") - home().pos("Head")[0]
+
+
+def arm(m, side, rows, through=None, world=False, carry=0.0):
     """Lead one arm through a table of moments. Each row: seconds, wrist, where the elbow points, where the palm faces.
 
     They are told in the chest's own directions (left, up, forward), the wrist measured from the base of the neck; or, with world,
     in the clip's own space (his left, up, toward the other man). The knuckles stay in line with the forearm.
     through = (point, seconds, before, after): the wrist is drawn aside so that it passes exactly through this point of the clip's
-    space at that moment."""
+    space at that moment. carry: a path added to the wrist."""
     t = [r[0] for r in rows]
     n, c = chest_space(m)
     wrist, elbow, palm = (m.c(list(zip(t, [tuple(r[k]) for r in rows]))) for k in (1, 2, 3))
@@ -87,6 +92,7 @@ def arm(m, side, rows, through=None, world=False):
             np.einsum("ni,nij->nj", elbow, c),
             np.einsum("ni,nij->nj", palm, c),
         )
+    wrist = wrist + carry
     if through is not None:
         point, at, before, after = through
         pull = ease((m.t - at + before) / before) * ease((at + after - m.t) / after)
@@ -105,14 +111,15 @@ def knocked(name, home, keys, moves=None, back=0.5):
     return steps(m.mix(home(e), w), home(), moves or {})
 
 
-def out_cold(name, limp=0.35):
-    """A simulated knockout made into a clip: the fists come open, nothing sinks into the ground, and at the end he lies still."""
+def out_cold(name, limp=0.35, belly=0.0):
+    """A simulated knockout made into a clip: the fists come open, nothing sinks into the ground (but a soft belly, which
+    flattens), and at the end he lies still."""
     m = take("own/" + name, name.split("_")[0])
     e = m.seconds
     P, _ = m.world()
     y = P[:, [B["Pelvis"], B["Spine2"]], 1].mean(1)
     fall = np.gradient(np.gradient(blur(y, 1))) * m.fps**2
-    m.hands([(0, "fist"), (limp, "relaxed")], [(0, "fist"), (limp, "relaxed")]).floor(0.25).mix(
+    m.hands([(0, "fist"), (limp, "relaxed")], [(0, "fist"), (limp, "relaxed")]).floor(0.25, belly=belly).mix(
         m.still(e), ease((m.t - e + 0.6) / 0.55)
     )
     return m.event(m.t[np.argmax(fall)], "land")

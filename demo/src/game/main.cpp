@@ -1,5 +1,5 @@
 // Headlights: starts the game, or plays it by itself without a window and records what happens.
-//   headlights [--window] [--size 1920x1080] [--low|--high]
+//   headlights [--window] [--size 1920x1080] [--low|--high] [--pictures 512]        --pictures: nothing bigger than this, for small graphics memories
 //   headlights --capture out.mp4 [--bot good|average|bad] [--seed 3] [--seconds 60] [--from intro|fight|corner|won|late|decision|failed|card] [--size 960x540] [--fps 30]
 //   headlights --stills folder --at 2,5.5,9 [...]            pictures at those seconds instead of a video
 //   headlights --stills folder --cuts 1.0 --seconds 90 [...]  one picture this long after every camera cut
@@ -23,7 +23,7 @@ Args parse(int argc, char** argv) {
   Args a; for (int i = 1; i < argc; i++) {
     std::string s = argv[i]; auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
     if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
-    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--low") a.quality = 0; else if (s == "--high") a.quality = 2; else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
+    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
   } return a;
 }
 gfx::Quality quality(int q) { gfx::Quality x; if (q <= -1) x = {0.66f, 512, 3, 2, 4, false}; else if (q == 0) x = {0.80f, 1024, 4, 3, 5, true}; else if (q == 2) x = {1, 2048, 8, 6, 12, true}; return x; }

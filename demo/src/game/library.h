@@ -16,5 +16,6 @@ const Mesh& meshOf(int model);
 struct Arena { Scene scene; std::vector<int> models; bool ok = false; };
 bool loadLibrary();                                               // clips.txt, materials, the arena
 Arena& arena();
+int arenaModel(const char* name);                                 // a model named in scene.txt; -1 if there is none
 vec3 markPos(const char* name, vec3 fallback = {}); float markYaw(const char* name, float fallback = 0);
 }

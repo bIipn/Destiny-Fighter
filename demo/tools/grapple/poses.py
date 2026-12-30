@@ -55,6 +55,7 @@ class Hold:
     def slot(self, v): self._slot = v
     def __init__(self): self.w = None; self.off = None
     def miss(self, k, S, f): return None                     # how far off it is in frame f, in a form that can be blended
+    def between(self, f, t, v): return np.stack([np.interp(f, t, v[:, c]) for c in range(v.shape[1])], 1)      # the misses v at the key frames t, blended for the frames f
     def weights(self, F): return np.full(F, 1.0) if self.w is None else self.w
     def frames(self, S): w = self.weights(S.F); f = np.nonzero(w > 1e-4)[0]; return f, w[f]
 
@@ -93,6 +94,9 @@ class Grab(Touch):
         add(f, np.stack([g * (rr - self.r), g * t * al], 1), lambda: np.stack([g[:, None] * dot(e, Jd()), (g * t)[:, None] * (dot(v, S.jac_point(k, i, b1, o1, f) - S.jac_point(k, j, b2, o2, f)) + dot(d, S.jac_way(k, j, b2, self.v, f)))], 1))
         add(f, q[:, None] * (S.way(k, i, b1, n1, f) + e), lambda: q[:, None, None] * (S.jac_way(k, i, b1, n1, f) + (np.eye(3) - e[:, :, None] * e[:, None, :]) @ Jd() / np.maximum(rr, .02)[:, None, None]))
         u, _, h = self.across; U = S.way(k, i, b1, u, f); add(f, (h * w * np.sum(U * v, 1))[:, None], lambda: (h * w)[:, None, None] * (dot(v, S.jac_way(k, i, b1, u, f)) + dot(U, S.jac_way(k, j, b2, self.v, f)))[:, None])
+    def between(self, f, t, v):
+        """Between two keys the hand goes round the limb, never through it."""
+        u = unit(np.cross(self.v, (.3, .5, .8))); q = np.cross(self.v, u); a = np.unwrap(np.arctan2(v[:, :3] @ q, v[:, :3] @ u)); r = np.hypot(v[:, :3] @ q, v[:, :3] @ u); al, a, r, tilt = (np.interp(f, t, x) for x in (v[:, :3] @ self.v, a, r, v[:, 3])); return np.column_stack([al[:, None] * self.v + r[:, None] * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * q), tilt])
     def error(self, k, S): _, _, al, rr, _ = self.parts(S, k, np.arange(S.F)); return np.hypot(rr - self.r, np.maximum(np.abs(al) - self.slip, 0))
 
 class Put(Hold):

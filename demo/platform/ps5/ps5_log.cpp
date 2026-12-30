@@ -136,6 +136,10 @@ void notify(const char* fmt, ...) {
 }
 
 const LastRun& lastRun() { return gLast; }
+void logFile(const char* path) {
+  snprintf(gLastFile, sizeof gLastFile, "%s", path); size_t n = strlen(path);
+  if (n > 5 && !strcmp(path + n - 5, ".frag")) { const char* base = strrchr(path, '/'); snprintf(gLastShader, sizeof gLastShader, "%s", base ? base + 1 : path); }
+}
 const char* lastFile() { return gLastFile; }
 const char* lastShader() { return gLastShader; }
 const Step* steps() { return gSteps; }
@@ -151,6 +155,7 @@ void stepEnd(StepId id, StepState state, const char* fmt, ...) {
   logf("  %s after %.1f ms%s%s", state == GOOD ? "ok" : state == WARNING ? "NOT GREAT" : "FAILED", double(s.ms), s.note[0] ? ": " : "", s.note);
   if (state == FAILED) logSave();
 }
+void stepNote(StepId id, const char* fmt, ...) { va_list a; va_start(a, fmt); vsnprintf(gSteps[id].note, sizeof gSteps[id].note, fmt, a); va_end(a); }
 int runningStep(double* since) { if (since) *since = gRunningSince; return gRunning; }
 void startupFinished() { if (gFinished || gTestPage) return; if (gRunning == S_GAME) stepEnd(S_GAME, GOOD, "%.1f seconds after the start", seconds()); gFinished = true; logf("start-up finished"); }
 void testPageOpen(bool open) { gTestPage = open; logf(open ? "test page opened" : "test page closed"); logSave(); }
@@ -184,12 +189,6 @@ extern "C" void ps5_driver_text(const char* text, size_t n) {
     if (text[i] != '\n' && text[i] != '\r') line[len++] = text[i];
   }
   pthread_mutex_unlock(&gLock);
-}
-
-extern "C" void ps5_file_opened(const char* path) {
-  using namespace ps5; if (!path) return;
-  snprintf(gLastFile, sizeof gLastFile, "%s", path); size_t n = strlen(path);
-  if (n > 5 && !strcmp(path + n - 5, ".frag")) { const char* base = strrchr(path, '/'); snprintf(gLastShader, sizeof gLastShader, "%s", base ? base + 1 : path); }
 }
 
 void logf(const char* fmt, ...) {

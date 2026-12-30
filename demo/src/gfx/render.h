@@ -21,7 +21,7 @@ struct Light { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 
 struct Glow { vec3 pos, color; float radius = 3; };
 struct Sprite { vec3 pos; float size = 0.1f; vec3 color{1, 1, 1}; float alpha = 1; vec3 stretch; int kind = 0; float turn = 0; };            // kind 0: a puff of dust, 1: a drop or grain
 struct Camera { vec3 eye{0, 1.4f, 4}, at{0, 1.2f, 0}; float fov = 40 * DEG, roll = 0, focus = 4, aperture = 0; };
-struct Look { float exposure = 1, saturation = 1, vignette = 0.35f, grain = 0.035f, read = 0, hurt = 0, fade = 1, bars = 0, bloom = 0.05f, shutter = 0.5f, dust = 1, stars = 1, bounce = 1; };
+struct Look { float exposure = 1, saturation = 1, vignette = 0.35f, grain = 0.035f, read = 0, hurt = 0, fade = 1, bars = 0, bloom = 0.05f, shutter = 0.5f, dust = 1, stars = 1, bounce = 1, moon = 1; };
 struct Frame {
   Camera cam; Look look; float time = 0; bool cut = false;     // cut: the camera jumped, so don't blend with the last picture
   std::vector<Person> people; std::vector<Prop> props; std::vector<Light> lights; std::vector<Glow> glows; std::vector<Sprite> sprites;

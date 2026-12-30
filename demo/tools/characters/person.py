@@ -87,11 +87,17 @@ class Person:
         mx.move(m, m.verts["pos"].astype(float) + q); self.changed()
 
     def scrub(self, box, k="body", threshold=None):
-        """Remove a print inside a box (left, top, right, bottom as fractions of the texture)."""
-        t = self.t[k]; s = self.size[k]; x0, y0, x1, y1 = (int(v * s) for v in box); m = np.zeros((s, s), bool); m[y0:y1, x0:x1] = True
+        """Remove a print inside a box (left, top, right, bottom as fractions of the texture) or under a mask."""
+        t = self.t[k]; s = self.size[k]; m = np.zeros((s, s), bool)
+        if isinstance(box, np.ndarray): m = box > 0.3
+        else: x0, y0, x1, y1 = (int(v * s) for v in box); m[y0:y1, x0:x1] = True
         if threshold is not None: c = t["color"]; far = np.abs(pt.luma(c) - pt.blur(pt.luma(c), s / 20)) + np.ptp(c, axis=-1); m &= pt.blur((far > threshold).astype(np.float32), 2) > 0.1
         t["color"] = pt.heal(t["color"], m)
         if "normal" in t: t["normal"] = pt.mix(t["normal"], pt.blur(t["normal"], s / 256), pt.blur(m.astype(np.float32), 2))
+
+    def flatten(self, box, k="body", amount=0.9):
+        """Smooth away the photographed bumps inside a box (embossed letters, the groove of a necklace)."""
+        t = self.t[k]; s = self.size[k]; x0, y0, x1, y1 = (int(v * s) for v in box); m = np.zeros((s, s), np.float32); m[y0:y1, x0:x1] = amount; t["normal"] = pt.mix(t["normal"], np.array([0.5, 0.5, 1.0], np.float32), pt.blur(m, s / 400))
 
     def refine(self, select):
         """Split triangles in four for a rounder outline. select: function giving one flag per triangle."""

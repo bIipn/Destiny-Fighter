@@ -5,7 +5,7 @@
 
 Every build of build.sh leaves its symbols there under the build's name, which is also in the first line of the log.
 SPDX-License-Identifier: GPL-3.0-or-later"""
-import gzip, re, shutil, subprocess, sys, tempfile
+import gzip, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 if len(sys.argv) not in (2, 3): sys.exit(__doc__)
@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
         if name not in ready:
             packed = folder / f"{name}.elf.gz"; ready[name] = None
             if packed.exists():
-                ready[name] = Path(temp) / name
+                ready[name] = Path(temp) / f"{name}.elf"
                 with gzip.open(packed) as src, open(ready[name], "wb") as dst: shutil.copyfileobj(src, dst)
         return ready[name]
 
@@ -34,6 +34,9 @@ with tempfile.TemporaryDirectory() as temp:
         numbers = [int(n, 16) for n in m[2].split()]
         # What lies on the stack is where a call will come back to; the call itself is just before.
         asked = [f"{max(n - (m[1] == 'stack'), 0):#x}" for n in numbers]
-        told = subprocess.run(["llvm-symbolizer-18", "--obj", str(file), "--output-style=GNU", "--functions", "--demangle", "--no-inlines", *asked], capture_output=True, text=True).stdout.splitlines()
-        for n, function, place in zip(numbers, told[0::2], told[1::2]):
-            print(f"        {n:8x}  {function[:110]}  {'/'.join(place.split('/')[-2:])}")
+        told = subprocess.run(["llvm-symbolizer-18", "--obj", str(file), "--output-style=JSON", *asked], capture_output=True, text=True).stdout
+        for n, found in zip(numbers, json.loads(told)):
+            frames = [(f["FunctionName"] or "?", "/".join(f["FileName"].split("/")[-2:]) + f":{f['Line']}") for f in found.get("Symbol", [])]
+            if not frames: print(f"        {n:8x}  ?"); continue
+            function, place = frames[-1]                # the real function; the others were built into it
+            print(f"        {n:8x}  {function[:110]}, {place}" + (f", in {frames[0][0][:60]} ({frames[0][1]})" if len(frames) > 1 else ""))

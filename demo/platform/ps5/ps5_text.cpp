@@ -4,6 +4,7 @@
 #include <cstdio>
 #include "ps5_font.h"
 #include "ps5_log.h"
+#include "stb/stb_image.h"
 
 namespace ps5 {
 bool Canvas::ready() { if (px.empty()) { px.reserve(size_t(W) * H); if (px.capacity() < size_t(W) * H) return false; px.resize(size_t(W) * H, BLACK); } return true; }
@@ -33,16 +34,26 @@ int Canvas::paragraph(int x, int y, int right, int bottom, const char* s, u32 co
   return y;
 }
 
-void drawChecklist(Canvas& c, const char* title, const char* footer) {
+bool loadBackdrop(Canvas& c, const char* jpg) {
+  int w = 0, h = 0, n = 0; stbi_uc* px = stbi_load(jpg, &w, &h, &n, 4); if (!px) return false;
+  bool fits = w == c.W && h == c.H && c.ready();
+  if (fits) for (int y = 0; y < h; y++) {                                  // the upper half carries the text, so it is made darker
+    float k = 0.45f + 0.55f * smoothstepf(440, 560, float(y)); const stbi_uc* from = px + size_t(y) * size_t(w) * 4; u32* to = &c.px[size_t(y) * size_t(w)];
+    for (int x = 0; x < w; x++, from += 4) to[x] = rgb(u32(float(from[0]) * k), u32(float(from[1]) * k), u32(float(from[2]) * k));
+  }
+  stbi_image_free(px); return fits;
+}
+
+void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop) {
   if (!c.ready()) return;
-  c.clear(); int y = c.TOP; c.text(c.LEFT, y, title, WHITE, true); y += 52;
+  if (backdrop.px.empty()) c.clear(); else c.px = backdrop.px;
+  int y = c.TOP; c.text(c.LEFT, y, title, WHITE); y += 38;
   const Step* s = steps(); static const char* const mark[] = {"[    ]", "[ .. ]", "[ ok ]", "[ !! ]", "[FAIL]"}; static const u32 color[] = {DIM, AMBER, GREEN, AMBER, RED};
-  for (int i = 0; i < S_COUNT; i++, y += 30) {
+  for (int i = 0; i < S_COUNT; i++, y += 28) {
     c.text(c.LEFT, y, mark[s[i].state], color[s[i].state]); c.textf(c.LEFT + 96, y, s[i].state == WAITING ? DIM : GREY, false, "%2d %s", i + 1, s[i].name);
     if (s[i].state > RUNNING) c.textf(c.LEFT + 480, y, DIM, false, "%8.1f ms", double(s[i].ms));
     c.text(c.LEFT + 640, y, s[i].note, s[i].state == FAILED ? RED : s[i].state == WARNING ? AMBER : GREY);
   }
-  if (footer) c.paragraph(c.LEFT, y + 24, c.W - c.LEFT, c.H - c.TOP, footer, GREY);
 }
 
 void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer) {

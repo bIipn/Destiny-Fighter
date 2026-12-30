@@ -1,7 +1,8 @@
 """The cast between fights. Each one has a way of standing, and something their hands are always doing."""
 
 from crowd import loop
-from motion import B, UPPER, blur, ease, np, slerp, unit, wander
+from hands import TIPS
+from motion import B, UPPER, axes_quat, axis_angle, blur, ease, np, qrot, slerp, unit, wander
 from sources import take
 
 TAPE_GAP = 0.90  # Lonnie kneels this far in front of the cooler while he tapes
@@ -274,39 +275,49 @@ def truck_sit_phone():
     return m.hands("phone", "half")
 
 
+# The tie on his right forearm: its middle, then from there to its edge the long way and the short way (forearm's own axes)
+TIE = (0.261, 0.008, 0.002), (0, 0.0535, 0.022), (0, -0.017, 0.041)
+
+
+def on_tie(m, way):
+    """The spot on the outside of the tie that faces this way."""
+    P, Q = m.world()
+    f = B["R Forearm"]
+    middle, u, v = [qrot(Q[:, f], np.broadcast_to(x, (m.n, 3))) for x in TIE]
+    a, b = np.sum(way * u, -1, keepdims=True), np.sum(way * v, -1, keepdims=True)
+    return P[:, f] + middle + (a * u + b * v) / np.hypot(a, b)
+
+
 def truck_hairtie():
-    """Rolls the tie on his right wrist, once, the way a man checks for his wallet. Then his fists come up.
-    The camera sits on his hands for 1.7 seconds, then climbs to his face by 2.7: the fists climb with it."""
+    """Rolls the tie on his right wrist between finger and thumb, once, the way a man checks for his wallet. Then his fists come up.
+    The camera sits on his hands for 1.7 seconds, then climbs to his face by 2.7: his eyes go first and the fists climb with it.
+    It is cut to, so it starts with the hands already on their way to each other."""
     from truck import stance
 
     m = truck_stand().cut(0, 4.6, 60)
-    meet = m.c([(0, 0), (0.32, 1), (1.68, 1), (2.25, 0), (4.6, 0)])
-    left = m.c([(0, 0), (0.22, 0.15), (0.52, 1), (1.24, 1), (1.55, 0), (4.6, 0)])
-    roll = m.c([(0, 0), (0.55, 0), (1.20, 1), (4.6, 1)])
-    m.torso(nod=6 * meet, eyes=0)
-    belly = m.pos("Spine2") + [-0.03, -0.17, 0.41]
-    along = unit(np.array([0.74, 0.16, 0.65]))  # his right forearm, lying across the front of him
-    wrist = belly + along * -0.02
-    turn = roll * 1.9
-    palm = np.stack([0.25 * np.cos(turn), -np.cos(turn - 0.35), 0.75 * np.sin(turn - 0.35) - 0.2], -1)
-    m.reach("R", wrist, w=meet, elbow=(-1, -0.55, -0.1), fingers=along, palm=palm)
-    ring = 0.036 * np.stack([-0.3 * np.sin(turn - 0.5), np.cos(turn - 0.5), np.sin(turn - 0.5)], -1)
-    pinch = unit(np.stack([-0.72 + 0 * roll, -0.42 + 0.25 * roll, -0.12 - 0.30 * roll], -1))  # finger and thumb going around it
-    m.reach(
-        "L",
-        wrist - along * 0.03 + ring - 0.125 * pinch,
-        w=left,
-        elbow=(1, -0.5, 0.1),
-        fingers=pinch,
-        palm=np.stack([-0.35 + 0 * roll, -0.35 - 0.3 * roll, -0.85 + 0.2 * roll], -1),
-    )
-    m.look(yaw=-4, pitch=30, w=meet * 0.9)
+    meet = m.c([(0, 0.75), (0.30, 1), (4.6, 1)])
+    left = m.c([(0, 0.35), (0.48, 1), (4.6, 1)])
+    roll = m.c([(0, -0.45), (0.52, -0.45), (0.92, 0.35), (1.22, 0), (4.6, 0)])  # around the wrist, in radians
+    done = m.c([(0, 0), (1.26, 0), (1.80, 1), (4.6, 1)])
+    m.torso(nod=6)
+    over = np.broadcast_to(unit(np.array([0.70, -0.35, 0.55])), (m.n, 3))  # his right hand hangs over his belly
+    palm = qrot(axis_angle(over, -0.8 * roll), np.broadcast_to([-0.10, -1.0, -0.35], (m.n, 3)))
+    m.reach("R", m.pos("Spine2") + [-0.05, -0.17, 0.42], w=meet, elbow=(-1, -0.55, -0.1), fingers=over, palm=palm)
+    way = np.stack([0 * roll - 0.1, np.cos(roll), np.sin(roll)], -1)
+    across = np.broadcast_to(unit(np.array([-0.93, -0.25, 0.25])), (m.n, 3))
+    hand = axes_quat(across, np.cross(across, -way))
+    wrist = on_tie(m, way) - qrot(hand, np.broadcast_to(TIPS, (m.n, 3))) + done[:, None] * [0.10, 0.02, 0.07]
+    m.reach("L", wrist, w=left, elbow=(1, -0.3, 0.1), fingers=across, palm=-way)
+    m.look(yaw=-4, pitch=30, w=m.c([(0, 0.9), (1.45, 0.9), (2.10, 0), (4.6, 0)]))
     up = m.c([(0, 0), (1.62, 0), (2.62, 1), (4.6, 1)])
     ready = stance()
     ready = ready.pick(np.arange(m.n) % (ready.n - 1))
     f, g = m.feet(), ready.feet()
     m.mix(ready, up)
-    m.hands([(0, "half"), (0.45, "pinch"), (1.25, "pinch"), (2.3, "loose")], [(0, "half"), (1.7, "half"), (2.3, "loose")])
+    m.hands(
+        [(0, "half"), (0.45, "tips"), (1.26, "tips"), (1.60, "half"), (2.3, "loose")],
+        [(0, "half"), (0.6, "half"), (0.95, "relaxed"), (1.3, "half"), (1.7, "half"), (2.3, "loose")],
+    )
     step = {"L": m.c([(0, 0), (1.80, 0), (2.20, 1), (4.6, 1)]), "R": m.c([(0, 0), (2.15, 0), (2.60, 1), (4.6, 1)])}
     out = {}
     for s in "LR":

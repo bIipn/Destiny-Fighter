@@ -16,7 +16,7 @@ from moves import load
 
 
 def one(name, out):
-    t = time.time(); c = load()[name]().build(); pair = c.save(out); return name, line(measure(*pair)), time.time() - t
+    t = time.time(); c = load()[name]().build(); pair = c.save(out); over, joint = c.past(); return name, f"{line(measure(*pair, contacts=c.contacts()))}  limit {over:2.0f} ({joint})", time.time() - t
 
 
 if __name__ == "__main__":

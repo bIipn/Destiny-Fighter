@@ -50,7 +50,7 @@ class Man:
 
     def _solid(self):
         """The skin that counts when two bodies touch: body and head, without hair, beard, ties and the inner layers of rolled cloth.
-        keep: which of the mesh's points those are. Everything below knows only these."""
+        keep: which of the mesh's points those are; points added by _fill come after them. Everything below knows only these."""
         m = self.mesh; pos = m.verts["pos"].astype(float); joints, weights = m.verts["joints"].astype(int), m.verts["weights"] / 255.0
         n = m.verts["normal"][:, :3].astype(float); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         main = self._to_core(joints[np.arange(len(pos)), weights.argmax(1)]); solid = np.zeros(len(pos), bool)
@@ -61,7 +61,19 @@ class Man:
             solid[v[np.sum(out * n[v], 1) < (.3 if bone.endswith("Forearm") else -.2) * r]] = False
             if bone.endswith("Forearm"): pos[v] -= out * np.maximum(1 - CUFF / r, 0)[:, None]          # a loose cuff gives way until it lies on the arm
         self.keep = np.nonzero(solid)[0]; self.skin, self.main, self.normal, self.joints, self.weights = pos[solid], main[solid], n[solid], joints[solid], weights[solid]
-        new = np.full(len(pos), -1); new[self.keep] = np.arange(len(self.keep)); t = new[m.indices.reshape(-1, 3).astype(int)]; self.tris = t[(t >= 0).all(1)]
+        new = np.full(len(pos), -1); new[self.keep] = np.arange(len(self.keep)); t = new[m.indices.reshape(-1, 3).astype(int)]; self.tris = t[(t >= 0).all(1)]; self._fill()
+
+    def _fill(self, gap=.022):
+        """Big triangles have nothing in their middle that could be tested, so points are added there, `gap` apart."""
+        corner = self.skin[self.tris]; size = np.linalg.norm(corner - np.roll(corner, 1, 1), axis=2).max(1); parts = np.minimum(np.ceil(size / gap).astype(int), 8); at, tri = [], []
+        for n in range(2, 9):
+            b = np.array([(i, j, n - i - j) for i in range(n + 1) for j in range(n + 1 - i) if max(i, j, n - i - j) < n]) / n; r = np.nonzero(parts == n)[0]; at.append(np.tile(b, (len(r), 1))); tri.append(np.repeat(r, len(b)))
+        at, tri = np.concatenate(at), self.tris[np.concatenate(tri)]; mix = lambda x: np.einsum("nc,nc...->n...", at, x[tri]); pos = mix(self.skin); _, one = np.unique(np.floor(pos / (gap * .5)).astype(int), axis=0, return_index=True)
+        at, tri, pos = at[one], tri[one], pos[one]; W = np.zeros((len(pos), len(BONES)))
+        for c in range(3):
+            for q in range(4): np.add.at(W, (np.arange(len(pos)), self.joints[tri[:, c], q]), at[:, c] * self.weights[tri[:, c], q])
+        four = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, four, 1); n = mix(self.normal); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        self.skin, self.normal, self.joints, self.weights = np.vstack([self.skin, pos]), np.vstack([self.normal, n]), np.vstack([self.joints, four]), np.vstack([self.weights, w / w.sum(1, keepdims=True)]); self.main = np.append(self.main, self._to_core(four[:, 0]))
 
     def _to_core(self, bones):
         """Fingers count as the hand, face bones as the head."""

@@ -70,7 +70,8 @@ void padRead(PadState& out) {
   // The person who last pressed something plays.
   if (!have[gActive] || !busy(data[gActive])) for (int i = 0; i < 4; i++) if (i != gActive && have[i] && (!have[gActive] || busy(data[i]))) { gActive = i; gLightSent = gShakeSent = false; break; }
   if (!have[gActive]) return;
-  out.connected = true; const ScePadData& d = data[gActive]; if (d.buttons & PAD_TAKEN) { sendExtras(now); return; }      // the system menu is open: hands off
+  const ScePadData& d = data[gActive]; if (d.buttons & PAD_TAKEN) { sendExtras(now); return; }      // the system menu is open: hands off, and "not connected", so that the game can pause
+  out.connected = true;
   stick(d.left.x, d.left.y, out.lx, out.ly); stick(d.right.x, d.right.y, out.rx, out.ry); out.l2 = d.trigger.l2 / 255.0f; out.r2 = d.trigger.r2 / 255.0f;
   for (const Map& m : kButtons) if (d.buttons & m.pad) out.buttons |= m.btn;
   if (out.l2 > 0.5f) out.buttons |= BTN_L2;

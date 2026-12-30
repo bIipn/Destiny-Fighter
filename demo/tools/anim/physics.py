@@ -79,7 +79,7 @@ class Body:
     legs=False leaves the legs out: his hips then follow a guide, and he still carries most of his own weight.
     fat: how far his belly gives before it carries him, in metres. grip: how well everything but his boots grips the ground."""
 
-    def __init__(self, stance, mass, legs=True, bounce=0.55, fat=0.0, grip=0.95):
+    def __init__(self, stance, mass, legs=True, bounce=0.55, fat=0.0, grip=0.5):
         import mujoco
 
         self.mj, self.stance, self.rig, self.legs = mujoco, stance, stance.rig, legs

@@ -15,7 +15,7 @@ body{margin:0;background:var(--night);color:var(--paper);color-scheme:dark;font:
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;background:#000}
 #door{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:22px;padding:max(24px,env(safe-area-inset-top)) max(6vw,24px) max(44px,env(safe-area-inset-bottom));background:linear-gradient(90deg,#07080bf2 0,#07080bb0 38%,#07080b20 70%),linear-gradient(0deg,#07080b 0,#07080b00 46%),url(poster.jpg) center/cover,var(--night);transition:opacity .7s;overflow-y:auto;touch-action:pan-y}
 #door.gone{opacity:0;pointer-events:none}
-h1{margin:0;font:800 clamp(64px,13vw,168px)/.86 "Barlow Condensed",Impact,sans-serif;letter-spacing:-.005em}
+h1{margin:0;padding-bottom:.05em;font:800 clamp(64px,13vw,168px)/.86 "Barlow Condensed",Impact,sans-serif;letter-spacing:-.005em}
 .lead{margin:0;max-width:34em;font-size:19px}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
 button{font:800 26px/1 "Barlow Condensed",sans-serif;color:#15110a;background:var(--lamp);border:0;border-radius:4px;min-height:58px;padding:0 34px;cursor:pointer}
@@ -33,8 +33,9 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 .k.w{width:112px;border-radius:33px;font:800 20px/1 "Barlow Condensed",sans-serif;color:#fff}
 .k.s{width:46px;height:46px}
 #turn{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:var(--night);font:600 28px/1.2 "Barlow Condensed",sans-serif;padding:24px}
-@media(orientation:portrait){.touch.playing #turn{display:grid}}
-@media(max-height:560px){dl{display:none}h1{font-size:84px}#door{gap:14px}}
+#thanks{max-width:900px;color:var(--dim);font-size:15px}#thanks summary{cursor:pointer;width:max-content}#thanks p{margin:6px 0 0}
+@media(orientation:portrait){.touch.playing #turn{display:grid}#door{background-position:center,center,74% center}#door{background-image:linear-gradient(0deg,#07080b 0,#07080bd9 52%,#07080b30 86%),linear-gradient(#0000,#0000),url(poster.jpg)}}
+@media(max-height:560px){dl,#thanks{display:none}h1{font-size:84px}#door{gap:14px}}
 </style>
 </head>
 <body>
@@ -42,8 +43,9 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 <main id="door">
   <h1>Headlights</h1>
   <p class="lead">Payday Friday behind a West Texas icehouse. Twenty pickups, five hundred dollars, and a 280-pound man named Truck.</p>
-  <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">About 55 MB to load. Best with headphones and a controller.</p></div>
+  <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">Best with headphones and a controller.</p></div>
   <dl id="keys"></dl>
+  <details id="thanks"><summary>Credits</summary><p>Every person, place and name in this story is invented. People built on Microsoft Rocketbox avatars (MIT). Movement built on data from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217. Stand-in voices made with Kokoro (Apache 2.0). Sounds, cut up and layered, from Freesound: Corsica_S (30039, 30043), klankbeeld (189830) and cmusounddesign (84708) under CC BY 3.0, klankbeeld (181954) under CC BY 4.0, and many CC0 recordings. Lettering: Barlow (SIL Open Font License).</p></details>
 </main>
 <div id="thumbs"></div>
 <div id="turn">Turn your phone sideways to fight.</div>
@@ -51,9 +53,9 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 <script>
 {
 const $ = id => document.getElementById(id), B = {x: 1, o: 2, sq: 4, tri: 8, opt: 4096, r2: 65536};
-const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Pause', 'Options or Esc']];
-$('keys').innerHTML = keys.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Pause', 'Options or Esc'], ['Full screen', 'F']];
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches; document.body.classList.toggle('touch', touch);
+$('keys').innerHTML = keys.filter(k => !touch || k[1] !== 'F').map(([a, b]) => `<div><dt>${a}</dt><dd>${touch ? b.split(' or ')[0].replace('Hold R2', 'Hold Guard').replace('Options', 'Top right corner') : b}</dd></div>`).join('');
 const say = t => $('say').textContent = t, log = window.gameLog = [];
 let mod = null;
 
@@ -82,11 +84,14 @@ async function play() {
     if (!document.createElement('canvas').getContext('webgl2')) throw Error('This browser has no WebGL 2. Try Chrome, Edge or Firefox on a computer.');
     mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t)}); await files();
     say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
-    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--size', c.width + 'x' + c.height]; if (touch) args.push('--low'); if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
-    mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); c.focus();
+    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--size', c.width + 'x' + c.height]; if (touch) args.push('--low', '--pictures', '512'); if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
+    mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus();
   } catch (e) { log.push(String(e && e.stack || e)); b.disabled = false; b.textContent = 'Try again'; say(e && e.message ? e.message : 'The game did not start.'); }
 }
-$('play').addEventListener('click', play);
+const full = () => document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().then(() => touch && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+$('play').addEventListener('click', () => { if (touch) full(); play(); });
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) full(); });
+fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(l.packs.reduce((s, p) => s + p.bytes, 0) / 1e6)} MB to load. Best with headphones and a controller.`); }).catch(() => {});
 document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); });
 
 // ---- thumbs: a stick and the same buttons the game asks for

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the three pictures of the PS5's home screen from photos of the game (make_art.sh takes the photos).
+"""Makes the pictures for the PS5's home screen and for starting up from photos of the game (make_art.sh takes the photos).
 
     make_art.py <folder with ring.png, wide.png and title.png> <folder with the game's fonts> <folder for the results>
 
@@ -29,10 +29,11 @@ glow = Image.new("RGB", image.size); ImageDraw.Draw(glow).text(at, word, font=fo
 image = picture(np.asarray(image, np.float32) / 255 + np.asarray(glow, np.float32) / 255 * 0.55); ImageDraw.Draw(image).text(at, word, font=font, fill=PAPER)
 image.resize((512, 512), Image.LANCZOS).save(out / "icon0.png", optimize=True)
 
-# While Headlights is selected: the ring on the right; the left stays dark, because the console writes its own words there.
+# While Headlights is selected: the ring on the right. The left and the top stay dark, because the console writes its own words there.
 a = read("wide.png"); h, w = a.shape[:2]; y, x = np.mgrid[0:h, 0:w]; x = x / w; y = y / h
-a *= (0.16 + 0.84 * soft(0.10, 0.58, x))[..., None] * (1 - 0.35 * soft(0.80, 1.0, y))[..., None]
+a *= (0.16 + 0.84 * soft(0.10, 0.58, x))[..., None] * ((1 - 0.35 * soft(0.80, 1.0, y)) * soft(-0.02, 0.16, y))[..., None]
 picture(a).resize((3840, 2160), Image.LANCZOS).save(out / "pic0.jpg", quality=90, subsampling=0)
 
-# While it starts: the game's own title page.
-Image.open(photos / "title.png").convert("RGB").resize((3840, 2160), Image.LANCZOS).save(out / "pic1.jpg", quality=90, subsampling=0)
+# While it starts: the game's own title page.  First the console shows it, then the app does, with its start-up steps written over it.
+title = Image.open(photos / "title.png").convert("RGB")
+title.resize((3840, 2160), Image.LANCZOS).save(out / "pic1.jpg", quality=90, subsampling=0); title.resize((1920, 1080), Image.LANCZOS).save(out / "start.jpg", quality=90, subsampling=0)

@@ -29,7 +29,8 @@ class Actor {
   void submit(gfx::Frame& f, int key) const;
   vec3 bone(int b) const { return bones[size_t(b)].p; }
   vec3 mouth() const { return bones[B_HEAD] * vec3{0, 0, 0} + vec3{0, 0.06f * scale, 0}; }
-  vec3 headCenter() const; vec3 chest() const { return bones[B_SPINE2].p; }
+  vec3 headCenter() const; vec3 faceDir() const;               // faceDir: where the nose points
+  vec3 chest() const { return bones[B_SPINE2].p; }
   vec3 restPoint(int b) const;                                 // where a bone sits on the resting body
   vec3 bindPoint(int b, vec3 world) const;                     // a point on the body, back on the resting body: where to paint a wound
 

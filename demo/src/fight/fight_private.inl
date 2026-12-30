@@ -60,6 +60,7 @@ float scored[2] = {};                    // damage done and control held, for Of
 float blame[5] = {};                     // what has been beating Boone, in the order of Miss
 
 // ---------------------------------------------------------------- helpers
+static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }          // the right-hand side of somebody facing that way
 // fight.cpp
 void emit(Ev type, Who who = BOONE, float power = 0, int dir = 0, Move move = MV_NONE, vec3 pos = {});
 void enter(Who who, State s, int length = 0, int dir = 0);
@@ -73,10 +74,12 @@ void footwork(const Input& in); void stepIn(Who who); void turn(Who who, float f
 float reachOf(Who who) const; float picksOff(Move m) const; void contact(Who who); void hurtBoone(Move m, float q); void hurtTruck(Move m, float q);
 // tied.cpp
 void tie(State s, int frames, int dir = 0); void untie();
-void tiedUp(const Input& in); void place(); void drift(float from, float to, float fastest);
-void inTheChoke(const Input& in); void inTheClinch(const Input& in); void onTop(const Input& in); void elbow(int side); void landElbow(); void bucking(const Input& in); void tapping(const Input& in);
+void tiedUp(const Input& in); void place(); void drift(float from, float to, float fastest); void climbOn(); void takeTheNeck();
+void inTheChoke(const Input& in); void inTheClinch(const Input& in); void onTop(const Input& in); void elbow(int side); void landElbow();
+void bucking(const Input& in); void tapping(const Input& in);
 // truck.cpp
-void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed); float fresh() const; int nextBuck(); int leanWindow() const;
+void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed);
+float fresh() const; int nextBuck(); int leanWindow() const;
 // lesson.cpp
 void teach(); void learned(Lesson next); void schoolsOut(); void laugh(); void catchHim(); void prompts(); Prompt askOnTheFeet();
 // crowd.cpp

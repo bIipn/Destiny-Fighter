@@ -1,4 +1,4 @@
-"""Efforts, grunts and hurt noises. Every one starts as a real throat (a cough, a laugh, a snore), taken apart and put back as a man in a fight.    python cries.py [name ...]"""
+"""Efforts, grunts and hurt noises. All of it starts as a real person: hurt men slowed to the right size, real breath, and coughs and laughs taken apart and put back as somebody straining.    python cries.py [name ...]"""
 import functools, sys
 import fetch
 from throat import *
@@ -40,18 +40,24 @@ def mix(a, b, level):
     n = max(len(a), len(b)); x = np.zeros(n); x[:len(a)] += a; x[:len(b)] += level * b; return x
 
 def grunt_boone(r): return cry(HEAVE[r.integers(4)], r, r.uniform(.5, .72), some(r, 130, 146, 124, 82), r.uniform(1.0, 1.05), r.uniform(.65, .95), r.uniform(.2, .45), float(r.choice([0, .4])), 1.9)
-def effort_boone(r): return mix(gust(r, r.uniform(.17, .24), r.uniform(1.05, 1.25)), cry(SHOCK[r.integers(5)], r, r.uniform(.15, .22), some(r, 150, 165, 128, 98), 1.0, .5, .5, .35, 1.4), r.uniform(.25, .55))
-def hurt_boone(r): return cry(SHOCK[r.integers(5)], r, r.uniform(.3, .46), some(r, 178, 168, 128, 84), 1.02, r.uniform(.5, .9), r.uniform(.6, .95), float(r.choice([0, 0, .35])), 1.7)
+def ouch(r, speed, which=(1, 2, 4)):
+    """A real man getting hurt, slowed down until he is the right size."""
+    k = which[int(r.integers(len(which)))]; x = high(load(fetch.path(f"hurt{k}")), 120, 2)[n_of({1: 0.04, 2: 0.012, 3: 0.004, 4: 0.004}[k]):]; return respeed(edges(x, 0.004, 0.03), speed)
+def huff(r, speed, voice, share):
+    """Breath let go on a punch: one real sharp breath, with a little voice caught in it."""
+    x = respeed(high(load(fetch.path("breath_man")), 150, 2)[n_of(1.035):], speed); x = edges(x, 0.002, 0.15) * np.exp(-clock(len(x) / SR) / (0.16 / speed)); v = ouch(r, voice, (3, 2, 4))[:len(x)]; return mix(x / np.abs(x).max(), edges(v, 0.012, 0.08) / np.abs(v).max(), share)
+def effort_boone(r): return huff(r, r.uniform(1.15, 1.5), r.uniform(.68, .8), r.uniform(.08, .3))
+def hurt_boone(r): return mix(ouch(r, r.uniform(.67, .78)), np.pad(gust(r, r.uniform(.25, .4), r.uniform(.8, 1), 3000), (n_of(.12), 0)), r.uniform(.05, .16))
 def grunt_truck(r): return cry((("throat1", 1.94, .27), ("throat1", 1.16, .16), ("throat5", .66, .16), ("throat3", .23, .24))[r.integers(4)], r, r.uniform(.42, .7), some(r, 100, 118, 88, 60), r.uniform(1.14, 1.2), r.uniform(.6, .85), r.uniform(.25, .45), r.uniform(.45, .65), 1.7)
-def effort_truck(r): return mix(gust(r, r.uniform(.2, .28), r.uniform(.8, .92), 3000), cry(SHOCK[r.integers(5)], r, r.uniform(.2, .3), some(r, 104, 112, 86, 64), 1.18, .6, .4, .3, 1.6), r.uniform(.5, .85))
-def hurt_truck(r): return cry(SHOCK[r.integers(4)], r, r.uniform(.36, .55), some(r, 128, 118, 88, 58), 1.17, r.uniform(.55, .85), r.uniform(.5, .8), float(r.choice([0, .3])), 1.7)
+def effort_truck(r): return huff(r, r.uniform(.8, .98), r.uniform(.5, .58), r.uniform(.25, .5))
+def hurt_truck(r): return mix(ouch(r, r.uniform(.52, .6)), np.pad(gust(r, r.uniform(.3, .5), r.uniform(.6, .75), 2200), (n_of(.16), 0)), r.uniform(.06, .18))
 
 def choke_boone(r):
-    """Forearm across the throat: the voice caught and creaking, a thread of air going the wrong way, and again."""
+    """Forearm across the throat: thin, high, stuck. Air going the wrong way, and again."""
     x = np.zeros(n_of(3)); t = 0.0
     for k in range(int(r.integers(2, 4))):
-        d = r.uniform(.28, .5); c = cry((("throat1", 1.94, .27), ("throat5", .66, .16), ("laugh1", 1.53, .19))[r.integers(3)], r, d, some(r, 92, 128, 116, 74, by=.12), .97, 1.15, .5, .7, 2.2); place(x, c, t, r.uniform(.6, 1)); t += d * .92
-        name, at, long = (("snore3", 1.55, .6), ("snore1", .1, .7), ("snore2", 2.0, .7))[r.integers(3)]; s = respeed(high(load(fetch.path(name)), 240, 3)[n_of(at):n_of(at + long)], r.uniform(1.5, 1.9)); s = edges(s, .05, .08); place(x, bell(s / np.abs(s).max(), 1500, 6), t, r.uniform(.22, .4)); t += len(s) / SR * r.uniform(.9, 1.1)
+        v = band(ouch(r, r.uniform(.8, .98)), 380, 2400, 2); T = len(v) / SR; v = v * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(28 + 14 * slow(T, r, 8)) / SR)) * slow(T, r, 30)); v = low(v, 3000, 1); place(x, v / np.abs(v).max(), t, r.uniform(.5, .9)); t += T * r.uniform(.8, 1.0)
+        b = respeed(high(load(fetch.path("breath_man")), 300, 2)[n_of(1.03):n_of(1.42)], r.uniform(.95, 1.25)); b = bell(b[::-1] if k % 2 == 0 else b, r.uniform(1300, 1900), 9, 1.4) * (0.4 + 0.6 * slow(len(b) / SR, r, 34)); place(x, edges(b, .05, .05) / np.abs(b).max(), t, r.uniform(.35, .6)); t += len(b) / SR * r.uniform(.85, 1.05)
     return x[:n_of(t + .02)]
 
 

@@ -141,8 +141,8 @@ def check_pictures(folder):
 
 def check_files(app):
     listed = {}
-    for line in (app / "assets/files.txt").read_text().splitlines(): size, name = line.split(" ", 1); listed[name] = int(size)
-    here = {str(f.relative_to(app)): f.stat().st_size for f in (app / "assets").rglob("*") if f.is_file() and f.name != "files.txt"}
+    for line in (app / "assets/files.list").read_text().splitlines(): size, name = line.split(" ", 1); listed[name] = int(size)
+    here = {str(f.relative_to(app)): f.stat().st_size for f in (app / "assets").rglob("*") if f.is_file() and f.name != "files.list"}
     check(listed == here and here, f"{len(here)} game files, {sum(here.values()) / 1e6:.0f} MB, all in the list the app checks")
     everything = [f for f in app.rglob("*")]; names = [str(f.relative_to(app)) for f in everything]
     check(len({n.lower() for n in names}) == len(names), "no two names differ only in capitals")

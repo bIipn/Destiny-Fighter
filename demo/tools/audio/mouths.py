@@ -16,13 +16,16 @@ def _listener():
     from pocketsphinx import Decoder
     return Decoder(lm=None, loglevel="FATAL", samprate=16000, beam=1e-80, pbeam=1e-80, wbeam=1e-60)
 
+NAMES = {"hardpan": "HH AA R D P AE N", "hardpan's": "HH AA R D P AE N Z", "ofelia's": "OW F IY L IY AH Z"}      # the only words of the script that no dictionary knows
+
 @functools.lru_cache(None)
 def _speller():
     from kokoro_onnx.tokenizer import Tokenizer
     return Tokenizer()
 
 def _spelled(word):
-    """Sounds of a word that is in no dictionary."""
+    """Sounds of a word that is in no dictionary. New words in the script need either a line in NAMES or the speech packages from README.md."""
+    if word in NAMES: return NAMES[word]
     out = []
     for c in _speller().phonemize(word, "en-us").replace("aɪ", "1").replace("aʊ", "2").replace("eɪ", "3").replace("oʊ", "4").replace("ɔɪ", "5").replace("dʒ", "6").replace("tʃ", "7"):
         p = {"1": "AY", "2": "AW", "3": "EY", "4": "OW", "5": "OY", "6": "JH", "7": "CH"}.get(c) or IPA.get(c)

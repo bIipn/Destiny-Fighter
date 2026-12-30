@@ -7,58 +7,58 @@
 #   wet=    how much echo from the lot (1 = normal)               ring   heard from all round the circle, not from one spot
 
 # ---- The fight
-punch_light      sfx/punch_light_1.ogg sfx/punch_light_2.ogg sfx/punch_light_3.ogg sfx/punch_light_4.ogg sfx/punch_light_5.ogg sfx/punch_light_6.ogg sfx/punch_light_7.ogg  gain=0.80 near=3 far=60 vary=0.07
-punch_heavy      sfx/punch_heavy_1.ogg sfx/punch_heavy_2.ogg sfx/punch_heavy_3.ogg sfx/punch_heavy_4.ogg sfx/punch_heavy_5.ogg sfx/punch_heavy_6.ogg  gain=1.00 near=4 far=90 vary=0.05
-punch_body       sfx/punch_body_1.ogg sfx/punch_body_2.ogg sfx/punch_body_3.ogg sfx/punch_body_4.ogg sfx/punch_body_5.ogg sfx/punch_body_6.ogg  gain=0.90 near=3 far=60 vary=0.06
-punch_guard      sfx/punch_guard_1.ogg sfx/punch_guard_2.ogg sfx/punch_guard_3.ogg sfx/punch_guard_4.ogg sfx/punch_guard_5.ogg  gain=0.62 near=3 far=45 vary=0.07
-elbow            sfx/elbow_1.ogg sfx/elbow_2.ogg sfx/elbow_3.ogg sfx/elbow_4.ogg sfx/elbow_5.ogg sfx/elbow_6.ogg  gain=0.85 near=3 far=60 vary=0.06
-swing_light      sfx/swing_light_1.ogg sfx/swing_light_2.ogg sfx/swing_light_3.ogg sfx/swing_light_4.ogg sfx/swing_light_5.ogg  gain=0.42 near=2 far=18 vary=0.10
-swing_heavy      sfx/swing_heavy_1.ogg sfx/swing_heavy_2.ogg sfx/swing_heavy_3.ogg sfx/swing_heavy_4.ogg  gain=0.60 near=2.5 far=24 vary=0.08
+punch_light      sfx/punch_light_1.ogg sfx/punch_light_2.ogg sfx/punch_light_3.ogg sfx/punch_light_4.ogg sfx/punch_light_5.ogg sfx/punch_light_6.ogg sfx/punch_light_7.ogg  gain=1.20 near=3 far=60 vary=0.07
+punch_heavy      sfx/punch_heavy_1.ogg sfx/punch_heavy_2.ogg sfx/punch_heavy_3.ogg sfx/punch_heavy_4.ogg sfx/punch_heavy_5.ogg sfx/punch_heavy_6.ogg  gain=1.19 near=4 far=90 vary=0.05
+punch_body       sfx/punch_body_1.ogg sfx/punch_body_2.ogg sfx/punch_body_3.ogg sfx/punch_body_4.ogg sfx/punch_body_5.ogg sfx/punch_body_6.ogg  gain=1.20 near=3 far=60 vary=0.06
+punch_guard      sfx/punch_guard_1.ogg sfx/punch_guard_2.ogg sfx/punch_guard_3.ogg sfx/punch_guard_4.ogg sfx/punch_guard_5.ogg  gain=0.88 near=3 far=45 vary=0.07
+elbow            sfx/elbow_1.ogg sfx/elbow_2.ogg sfx/elbow_3.ogg sfx/elbow_4.ogg sfx/elbow_5.ogg sfx/elbow_6.ogg  gain=1.43 near=3 far=60 vary=0.06
+swing_light      sfx/swing_light_1.ogg sfx/swing_light_2.ogg sfx/swing_light_3.ogg sfx/swing_light_4.ogg sfx/swing_light_5.ogg  gain=0.75 near=2 far=18 vary=0.10
+swing_heavy      sfx/swing_heavy_1.ogg sfx/swing_heavy_2.ogg sfx/swing_heavy_3.ogg sfx/swing_heavy_4.ogg  gain=0.95 near=2.5 far=24 vary=0.08
 crunch           sfx/crunch_1.ogg sfx/crunch_2.ogg sfx/crunch_3.ogg sfx/crunch_4.ogg sfx/crunch_5.ogg  gain=1.00 near=4 far=60 vary=0.03 focus wet=0.3
-step             sfx/step_1.ogg sfx/step_2.ogg sfx/step_3.ogg sfx/step_4.ogg sfx/step_5.ogg sfx/step_6.ogg sfx/step_7.ogg sfx/step_8.ogg sfx/step_9.ogg  gain=0.32 near=2 far=22 vary=0.08
-step_heavy       sfx/step_heavy_1.ogg sfx/step_heavy_2.ogg sfx/step_heavy_3.ogg sfx/step_heavy_4.ogg sfx/step_heavy_5.ogg sfx/step_heavy_6.ogg  gain=0.50 near=2.5 far=30 vary=0.06
-scuff            sfx/scuff_1.ogg sfx/scuff_2.ogg sfx/scuff_3.ogg sfx/scuff_4.ogg sfx/scuff_5.ogg sfx/scuff_6.ogg  gain=0.30 near=2 far=20 vary=0.09
-cloth            sfx/cloth_1.ogg sfx/cloth_2.ogg sfx/cloth_3.ogg sfx/cloth_4.ogg sfx/cloth_5.ogg sfx/cloth_6.ogg  gain=0.22 near=1.5 far=12 vary=0.12
-grab             sfx/grab_1.ogg sfx/grab_2.ogg sfx/grab_3.ogg sfx/grab_4.ogg sfx/grab_5.ogg  gain=0.55 near=2 far=25 vary=0.07
-shove            sfx/shove_1.ogg sfx/shove_2.ogg sfx/shove_3.ogg  gain=0.70 near=3 far=45 vary=0.05
+step             sfx/step_1.ogg sfx/step_2.ogg sfx/step_3.ogg sfx/step_4.ogg sfx/step_5.ogg sfx/step_6.ogg sfx/step_7.ogg sfx/step_8.ogg sfx/step_9.ogg  gain=0.68 near=2 far=22 vary=0.08
+step_heavy       sfx/step_heavy_1.ogg sfx/step_heavy_2.ogg sfx/step_heavy_3.ogg sfx/step_heavy_4.ogg sfx/step_heavy_5.ogg sfx/step_heavy_6.ogg  gain=0.79 near=2.5 far=30 vary=0.06
+scuff            sfx/scuff_1.ogg sfx/scuff_2.ogg sfx/scuff_3.ogg sfx/scuff_4.ogg sfx/scuff_5.ogg sfx/scuff_6.ogg  gain=0.71 near=2 far=20 vary=0.09
+cloth            sfx/cloth_1.ogg sfx/cloth_2.ogg sfx/cloth_3.ogg sfx/cloth_4.ogg sfx/cloth_5.ogg sfx/cloth_6.ogg  gain=0.62 near=1.5 far=12 vary=0.12
+grab             sfx/grab_1.ogg sfx/grab_2.ogg sfx/grab_3.ogg sfx/grab_4.ogg sfx/grab_5.ogg  gain=0.98 near=2 far=25 vary=0.07
+shove            sfx/shove_1.ogg sfx/shove_2.ogg sfx/shove_3.ogg  gain=0.88 near=3 far=45 vary=0.05
 bodyfall         sfx/bodyfall_1.ogg sfx/bodyfall_2.ogg sfx/bodyfall_3.ogg sfx/bodyfall_4.ogg  gain=0.90 near=3.5 far=70 vary=0.05
 bodyfall_heavy   sfx/bodyfall_heavy_1.ogg sfx/bodyfall_heavy_2.ogg sfx/bodyfall_heavy_3.ogg  gain=1.00 near=5 far=110 vary=0.04
-slap_gravel      sfx/slap_gravel_1.ogg sfx/slap_gravel_2.ogg sfx/slap_gravel_3.ogg sfx/slap_gravel_4.ogg  gain=0.80 near=3 far=50 vary=0.05
-spit             sfx/spit_1.ogg sfx/spit_2.ogg  gain=0.34 near=1.5 far=14 vary=0.05
+slap_gravel      sfx/slap_gravel_1.ogg sfx/slap_gravel_2.ogg sfx/slap_gravel_3.ogg sfx/slap_gravel_4.ogg  gain=1.13 near=3 far=50 vary=0.05
+spit             sfx/spit_1.ogg sfx/spit_2.ogg  gain=0.85 near=1.5 far=14 vary=0.05
 hood_dent        sfx/hood_dent_1.ogg sfx/hood_dent_2.ogg  gain=0.90 near=4 far=80 vary=0.03
 
 # ---- Bodies
 breath_calm      sfx/breath_calm.ogg  gain=0.55 near=1.2 far=9 loop focus vary=0
-breath_hard      sfx/breath_hard.ogg  gain=0.60 near=1.5 far=12 loop focus vary=0
-breath_truck     sfx/breath_truck.ogg  gain=0.70 near=1.8 far=14 loop focus vary=0
-grunt_boone      sfx/grunt_boone_1.ogg sfx/grunt_boone_2.ogg sfx/grunt_boone_3.ogg sfx/grunt_boone_4.ogg sfx/grunt_boone_5.ogg sfx/grunt_boone_6.ogg  gain=0.62 near=2 far=22 vary=0.04
-effort_boone     sfx/effort_boone_1.ogg sfx/effort_boone_2.ogg sfx/effort_boone_3.ogg sfx/effort_boone_4.ogg sfx/effort_boone_5.ogg sfx/effort_boone_6.ogg sfx/effort_boone_7.ogg  gain=0.55 near=2 far=20 vary=0.05
-hurt_boone       sfx/hurt_boone_1.ogg sfx/hurt_boone_2.ogg sfx/hurt_boone_3.ogg sfx/hurt_boone_4.ogg sfx/hurt_boone_5.ogg sfx/hurt_boone_6.ogg  gain=0.70 near=2.5 far=28 vary=0.04
-choke_boone      sfx/choke_boone_1.ogg sfx/choke_boone_2.ogg sfx/choke_boone_3.ogg  gain=0.70 near=2 far=22 vary=0.03
-grunt_truck      sfx/grunt_truck_1.ogg sfx/grunt_truck_2.ogg sfx/grunt_truck_3.ogg sfx/grunt_truck_4.ogg sfx/grunt_truck_5.ogg sfx/grunt_truck_6.ogg  gain=0.72 near=2.5 far=30 vary=0.04
-effort_truck     sfx/effort_truck_1.ogg sfx/effort_truck_2.ogg sfx/effort_truck_3.ogg sfx/effort_truck_4.ogg sfx/effort_truck_5.ogg sfx/effort_truck_6.ogg  gain=0.65 near=2.5 far=26 vary=0.05
-hurt_truck       sfx/hurt_truck_1.ogg sfx/hurt_truck_2.ogg sfx/hurt_truck_3.ogg sfx/hurt_truck_4.ogg sfx/hurt_truck_5.ogg sfx/hurt_truck_6.ogg  gain=0.80 near=3 far=36 vary=0.04
-heart            sfx/heart.ogg  gain=0.90 near=2 far=20 loop focus vary=0 bus=body
+breath_hard      sfx/breath_hard.ogg  gain=0.48 near=1.5 far=12 loop focus vary=0
+breath_truck     sfx/breath_truck.ogg  gain=0.56 near=1.8 far=14 loop focus vary=0
+grunt_boone      sfx/grunt_boone_1.ogg sfx/grunt_boone_2.ogg sfx/grunt_boone_3.ogg sfx/grunt_boone_4.ogg sfx/grunt_boone_5.ogg sfx/grunt_boone_6.ogg  gain=0.93 near=2 far=22 vary=0.04
+effort_boone     sfx/effort_boone_1.ogg sfx/effort_boone_2.ogg sfx/effort_boone_3.ogg sfx/effort_boone_4.ogg sfx/effort_boone_5.ogg sfx/effort_boone_6.ogg sfx/effort_boone_7.ogg  gain=0.92 near=2 far=20 vary=0.05
+hurt_boone       sfx/hurt_boone_1.ogg sfx/hurt_boone_2.ogg sfx/hurt_boone_3.ogg sfx/hurt_boone_4.ogg sfx/hurt_boone_5.ogg sfx/hurt_boone_6.ogg  gain=0.99 near=2.5 far=28 vary=0.04
+choke_boone      sfx/choke_boone_1.ogg sfx/choke_boone_2.ogg sfx/choke_boone_3.ogg  gain=0.99 near=2 far=22 vary=0.03
+grunt_truck      sfx/grunt_truck_1.ogg sfx/grunt_truck_2.ogg sfx/grunt_truck_3.ogg sfx/grunt_truck_4.ogg sfx/grunt_truck_5.ogg sfx/grunt_truck_6.ogg  gain=0.96 near=2.5 far=30 vary=0.04
+effort_truck     sfx/effort_truck_1.ogg sfx/effort_truck_2.ogg sfx/effort_truck_3.ogg sfx/effort_truck_4.ogg sfx/effort_truck_5.ogg sfx/effort_truck_6.ogg  gain=0.92 near=2.5 far=26 vary=0.05
+hurt_truck       sfx/hurt_truck_1.ogg sfx/hurt_truck_2.ogg sfx/hurt_truck_3.ogg sfx/hurt_truck_4.ogg sfx/hurt_truck_5.ogg sfx/hurt_truck_6.ogg  gain=1.01 near=3 far=36 vary=0.04
+heart            sfx/heart.ogg  gain=0.75 near=2 far=20 loop focus vary=0 bus=body
 ring             sfx/ring.ogg  gain=0.70 near=2 far=20 focus vary=0.02 bus=body
 
 # ---- The crowd: the three beds, big reactions, and the odd single voice the game sprinkles round the ring
-crowd_murmur     sfx/crowd_murmur.ogg  gain=0.42 near=6 far=60 loop vary=0
-crowd_excited    sfx/crowd_excited.ogg  gain=0.52 near=6 far=80 loop vary=0
-crowd_roar       sfx/crowd_roar.ogg  gain=0.62 near=7 far=100 loop vary=0
+crowd_murmur     sfx/crowd_murmur.ogg  gain=0.40 near=6 far=60 loop vary=0
+crowd_excited    sfx/crowd_excited.ogg  gain=0.44 near=6 far=80 loop vary=0
+crowd_roar       sfx/crowd_roar.ogg  gain=0.46 near=7 far=100 loop vary=0
 crowd_ooh        sfx/crowd_ooh_1.ogg sfx/crowd_ooh_2.ogg sfx/crowd_ooh_3.ogg sfx/crowd_ooh_4.ogg  gain=0.62 near=7 far=90 ring vary=0.03
-crowd_cheer      sfx/crowd_cheer_1.ogg sfx/crowd_cheer_2.ogg sfx/crowd_cheer_3.ogg sfx/crowd_cheer_4.ogg  gain=0.70 near=7 far=100 ring vary=0.03
+crowd_cheer      sfx/crowd_cheer_1.ogg sfx/crowd_cheer_2.ogg sfx/crowd_cheer_3.ogg sfx/crowd_cheer_4.ogg  gain=0.62 near=7 far=100 ring vary=0.03
 crowd_laugh      sfx/crowd_laugh_1.ogg sfx/crowd_laugh_2.ogg sfx/crowd_laugh_3.ogg  gain=0.55 near=7 far=70 ring vary=0.03
 crowd_boo        sfx/crowd_boo_1.ogg sfx/crowd_boo_2.ogg  gain=0.55 near=7 far=80 ring vary=0.03
 crowd_gasp       sfx/crowd_gasp_1.ogg sfx/crowd_gasp_2.ogg sfx/crowd_gasp_3.ogg  gain=0.60 near=7 far=70 ring vary=0.03
 shout_rig        sfx/shout_rig_1.ogg sfx/shout_rig_2.ogg sfx/shout_rig_3.ogg sfx/shout_rig_4.ogg sfx/shout_rig_5.ogg sfx/shout_rig_6.ogg sfx/shout_rig_7.ogg  gain=0.42 near=5 far=60 bus=crowd vary=0.05
 shout_frac       sfx/shout_frac_1.ogg sfx/shout_frac_2.ogg sfx/shout_frac_3.ogg sfx/shout_frac_4.ogg sfx/shout_frac_5.ogg sfx/shout_frac_6.ogg  gain=0.42 near=5 far=60 bus=crowd vary=0.05
-laugh_one        sfx/laugh_one_1.ogg sfx/laugh_one_2.ogg sfx/laugh_one_3.ogg sfx/laugh_one_4.ogg sfx/laugh_one_5.ogg  gain=0.32 near=5 far=45 bus=crowd vary=0.06
-clap             sfx/clap_1.ogg sfx/clap_2.ogg sfx/clap_3.ogg sfx/clap_4.ogg  gain=0.26 near=5 far=50 bus=crowd vary=0.08
-whistle          sfx/whistle_1.ogg sfx/whistle_2.ogg sfx/whistle_3.ogg sfx/whistle_4.ogg sfx/whistle_5.ogg  gain=0.24 near=5 far=80 bus=crowd vary=0.04
-tailgate         sfx/tailgate_1.ogg sfx/tailgate_2.ogg sfx/tailgate_3.ogg sfx/tailgate_4.ogg  gain=0.40 near=5 far=60 bus=crowd vary=0.06
-bottle           sfx/bottle_1.ogg sfx/bottle_2.ogg sfx/bottle_3.ogg  gain=0.20 near=4 far=25 bus=crowd vary=0.08
+laugh_one        sfx/laugh_one_1.ogg sfx/laugh_one_2.ogg sfx/laugh_one_3.ogg sfx/laugh_one_4.ogg sfx/laugh_one_5.ogg  gain=0.40 near=5 far=45 bus=crowd vary=0.06
+clap             sfx/clap_1.ogg sfx/clap_2.ogg sfx/clap_3.ogg sfx/clap_4.ogg  gain=0.41 near=5 far=50 bus=crowd vary=0.08
+whistle          sfx/whistle_1.ogg sfx/whistle_2.ogg sfx/whistle_3.ogg sfx/whistle_4.ogg sfx/whistle_5.ogg  gain=0.38 near=5 far=80 bus=crowd vary=0.04
+tailgate         sfx/tailgate_1.ogg sfx/tailgate_2.ogg sfx/tailgate_3.ogg sfx/tailgate_4.ogg  gain=0.48 near=5 far=60 bus=crowd vary=0.06
+bottle           sfx/bottle_1.ogg sfx/bottle_2.ogg sfx/bottle_3.ogg  gain=0.45 near=4 far=25 bus=crowd vary=0.08
 truck_horn       sfx/truck_horn_1.ogg sfx/truck_horn_2.ogg sfx/truck_horn_3.ogg sfx/truck_horn_4.ogg  gain=0.55 near=8 far=160 bus=crowd vary=0.02
-money            sfx/money_1.ogg sfx/money_2.ogg  gain=0.50 near=2 far=14 vary=0.05
+money            sfx/money_1.ogg sfx/money_2.ogg  gain=0.71 near=2 far=14 vary=0.05
 
 # ---- The place
 night            sfx/night.ogg  gain=0.80 loop vary=0
@@ -68,9 +68,9 @@ engine_idle      sfx/engine_idle.ogg  gain=0.45 near=4 far=70 loop vary=0.02
 engine_leave     sfx/engine_leave.ogg  gain=0.70 near=6 far=160 vary=0.02
 tire_gravel      sfx/tire_gravel_1.ogg sfx/tire_gravel_2.ogg  gain=0.55 near=4 far=60 vary=0.04
 bell             sfx/bell.ogg  gain=0.75 near=4 far=45 vary=0
-seed_crack       sfx/seed_crack_1.ogg sfx/seed_crack_2.ogg sfx/seed_crack_3.ogg sfx/seed_crack_4.ogg  gain=0.34 near=1.2 far=8 vary=0.08
+seed_crack       sfx/seed_crack_1.ogg sfx/seed_crack_2.ogg sfx/seed_crack_3.ogg sfx/seed_crack_4.ogg  gain=0.60 near=1.2 far=8 vary=0.08
 can_open         sfx/can_open_1.ogg sfx/can_open_2.ogg  gain=0.45 near=2 far=20 vary=0.04
-ice              sfx/ice_1.ogg sfx/ice_2.ogg sfx/ice_3.ogg  gain=0.40 near=1.5 far=12 vary=0.07
+ice              sfx/ice_1.ogg sfx/ice_2.ogg sfx/ice_3.ogg  gain=0.57 near=1.5 far=12 vary=0.07
 tape_rip         sfx/tape_rip_1.ogg sfx/tape_rip_2.ogg sfx/tape_rip_3.ogg  gain=0.50 near=2 far=18 vary=0.06
 window_down      sfx/window_down.ogg  gain=0.40 near=2 far=16 vary=0
 window_up        sfx/window_up.ogg  gain=0.40 near=2 far=16 vary=0

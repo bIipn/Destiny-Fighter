@@ -7,6 +7,7 @@ Almost every method changes the motion and returns it, so an edit reads as a cha
 
 import os
 import sys
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from dfio import *  # noqa: F401,F403,E402  (the maths, the skeleton and the file formats)
@@ -770,21 +771,112 @@ class Motion:
             f[s].lift = np.maximum(f[s].lift - np.percentile(f[s].lift, 10), 0) + feet
         return self.set_feet(f)
 
-    def floor(self, after=0.0, fade=0.1, sink=0.004, belly=0.0):
-        """Keep the whole body above the ground from this moment on: lifts him wherever skin would go under.
-        belly: how far a soft belly may flatten against the ground."""
-        m = self.rig.mesh
-        soft = belly * np.isin(m.verts["joints"][:, 0], [B["Spine"], B["Spine1"]])
-        hip = self.hip / self.rig.H
-        low = np.zeros(self.n)
-        for i in range(self.frame(after), self.n):
-            P, Q = fk(m, hip[[i]], self.rot[[i]])
-            low[i] = (skin(m, P, Q)[:, 1] + soft).min()
-        up = np.maximum(-low - sink, 0)
-        r = max(1, int(fade * self.fps))
-        wide = np.array([up[max(0, i - r) : i + r + 1].max() for i in range(self.n)])
-        self.hip[:, 1] += np.maximum(blur(wide, r / 2), up)
+    # ---- touching himself and the ground
+    def off_body(self, wrap=False, until=None, press=0.01, fade=0.08):
+        """Keep his forearms and hands outside the rest of him. Where one would sink in, the arm swings out from the shoulder,
+        then from the elbow, until it rests on the cloth. press: how far flesh gives. until: only up to this moment."""
+        n = self.n - 1 if wrap else self.n
+        look = np.arange(0, n if until is None else self.frame(until), max(1, round(self.fps / 30)))
+        rest = [B["Pelvis"], B["L Clavicle"], B["R Clavicle"], B["L Thigh"], B["R Thigh"]] + SPINE
+        body, out = self._posed(self._skin_of(rest, 0.035), look)
+        for s in "LR":
+            fore, hand = self._skin_of([ARM[s][2]], 0.025), self._skin_of([ARM[s][3]] + FINGERS_OF[s], 0.02)
+            for joint, part in (("UpperArm", fore), ("Forearm", hand)) * 3:
+                P, Q = self.world()
+                turn = np.zeros((len(look), 3))
+                for k, v in enumerate(self._posed(part, look)[0]):
+                    near = (v**2).sum(1)[:, None] - 2 * np.einsum("vi,bi->vb", v, body[k]) + (body[k] ** 2).sum(1)
+                    j = near.argmin(1)
+                    deep = np.where(near.min(1) < 0.16**2, np.sum((body[k][j] - v) * out[k][j], -1) - press, 0)
+                    if deep.max() > 0:
+                        w = np.maximum(deep, 0)[:, None]
+                        r = (v * w).sum(0) / w.sum() - P[look[k], B[f"{s} {joint}"]]
+                        turn[k] = np.cross(r, unit((out[k][j] * w).sum(0)) * deep.max()) / max(r @ r, 0.02)
+                if turn.any():
+                    each = np.minimum(np.arange(self.n) % n, look[-1])
+                    size = np.interp(each, look, np.linalg.norm(turn, axis=1))
+                    way = np.stack([np.interp(each, look, x) for x in turn.T], -1)
+                    q = axis_angle(blur(way, fade * self.fps / 2, wrap), np.minimum(self._ahead(size, fade, wrap), 1.0))
+                    Q[:, CARRIED[f"{s} {joint}"]] = qmul(q[:, None], Q[:, CARRIED[f"{s} {joint}"]])
+                    self.set_world(Q)
         return self
+
+    def floor(self, after=0.0, fade=0.1, sink=0.004, belly=0.0):
+        """Keep him above the ground from this moment on. He lies on his trunk, head and legs, and is lifted wherever they would
+        go under. An arm that is still too low, often one he fell on, then turns up at the shoulder and the elbow by itself.
+        belly: how far a soft belly may flatten against the ground."""
+        start = self.frame(after)
+        arms = ARMS["L"][1:] + ARMS["R"][1:]
+        body = self._skin_of([b for b in range(NUM_BONES) if b not in arms])
+        soft = belly * np.isin(body.verts["joints"][:, 0], [B["Spine"], B["Spine1"]])
+        P, Q = fk(self.rig.mesh, self.hip / self.rig.H, self.rot)
+        up = np.zeros(self.n)
+        for i in range(start, self.n):
+            up[i] = max(-(skin(body, P, Q, i)[:, 1] + soft).min() - sink, 0)
+        self.hip[:, 1] += self._ahead(up, fade)
+        for s in "LR":
+            for joint in ("UpperArm", "Forearm", "UpperArm"):
+                self._raise(f"{s} {joint}", start, fade, sink)
+        return self
+
+    def _skin_of(self, bones, gap=None):
+        """The skin that these bones carry, as something skin() can pose. With gap: one point every so many metres, and only of
+        his body and head: no hair, no hat, no inside of a sleeve."""
+        m = self.rig.mesh
+        v = m.verts
+        own = v["joints"][np.arange(len(v)), v["weights"].argmax(1)]
+        mine = np.isin(own, bones)
+        if gap:
+            flesh = np.zeros(len(v), bool)
+            for part, first, count in m.subs:
+                if part.endswith(("_body", "_head")):
+                    flesh[m.indices[first : first + count]] = True
+            for b in bones:
+                k = own == b
+                flesh[k] &= np.sum(v["normal"][k] * (v["pos"][k] - v["pos"][k].mean(0)), -1) > 0
+            mine &= flesh
+            _, one = np.unique(np.floor(v["pos"][mine] / gap).astype(int), axis=0, return_index=True)
+            return SimpleNamespace(inv_bind=m.inv_bind, verts=v[mine][one])
+        return SimpleNamespace(inv_bind=m.inv_bind, verts=v[mine])
+
+    def _posed(self, part, frames):
+        """Where those points are at these frames, and which way the skin faces there."""
+        P, Q = fk(self.rig.mesh, self.hip[frames] / self.rig.H, self.rot[frames])
+        turn = np.einsum("fbij,bjk->fbik", to_mat(Q), part.inv_bind)
+        turn[..., 3] += P
+        v = part.verts
+        at, out = 0, 0
+        for k in range(4):
+            w = v["weights"][:, k : k + 1] / 255.0
+            m = turn[:, v["joints"][:, k]]
+            at = at + w * (np.einsum("fvij,vj->fvi", m[..., :3], v["pos"]) + m[..., 3])
+            out = out + w * np.einsum("fvij,vj->fvi", m[..., :3], v["normal"])
+        return at, unit(out)
+
+    def _ahead(self, up, fade, wrap=False):
+        """An amount that is never less than asked for, and comes and goes smoothly around it."""
+        r = max(1, int(fade * self.fps))
+        i = np.arange(self.n)[:, None] + np.arange(-r, r + 1)
+        wide = up[i % (self.n - 1) if wrap else np.clip(i, 0, self.n - 1)].max(1)
+        return np.maximum(blur(wide, r / 2, wrap), up)
+
+    def _raise(self, bone, start, fade, sink):
+        """Turn this bone, and what hangs from it, up until none of its skin is under the ground."""
+        b = B[bone]
+        part = self._skin_of(CARRIED[bone])
+        P, Q = fk(self.rig.mesh, self.hip / self.rig.H, self.rot)
+        angle, axis = np.zeros(self.n), np.zeros((self.n, 3))
+        for i in range(start, self.n):
+            v = skin(part, P, Q, i)
+            r = v[v[:, 1].argmin()] - P[i, b]
+            flat = max(np.hypot(r[0], r[2]), 0.08)
+            axis[i] = [-r[2], 0, r[0]]
+            angle[i] = np.clip((-v[:, 1].min() - sink) / flat, 0, 0.5)
+        if angle.any():
+            Q = Q[:, :N]
+            q = axis_angle(blur(axis, fade * self.fps / 2), self._ahead(angle, fade))
+            Q[:, CARRIED[bone]] = qmul(q[:, None], Q[:, CARRIED[bone]])
+            self.set_world(Q)
 
     # ---- out
     def save(self, path, fps=None, loop=False):

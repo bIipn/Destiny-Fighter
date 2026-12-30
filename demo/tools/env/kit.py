@@ -7,6 +7,7 @@ way real ones do without spending many triangles.
 
 import os
 import sys
+import bpy
 import numpy as np
 from mathutils.geometry import delaunay_2d_cdt
 from mathutils.bvhtree import BVHTree
@@ -706,6 +707,32 @@ def soft_normals(p, t, angle=40):
                 N.append(n)
             T[i, c] = seen[k]
     return Geo(P, N, T)
+
+
+def melt(g, voxel, smooth=3, tris=900):
+    """Blends overlapping parts into one skin with about `tris` triangles, for gloves and other things without edges."""
+    me = bpy.data.meshes.new("melt")
+    me.from_pydata(g.p.tolist(), [], g.t.tolist())
+    ob = bpy.data.objects.new("melt", me)
+    bpy.context.collection.objects.link(ob)
+    a = ob.modifiers.new("skin", "REMESH")
+    a.mode, a.voxel_size = "VOXEL", voxel
+    b = ob.modifiers.new("soft", "SMOOTH")
+    b.factor, b.iterations = 0.5, smooth
+
+    def result():
+        ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        out = ev.to_mesh()
+        out.calc_loop_triangles()
+        return np.array([v.co for v in out.vertices]), np.array([q.vertices for q in out.loop_triangles])
+
+    c = ob.modifiers.new("thin", "DECIMATE")
+    c.ratio = 1.0
+    c.ratio = min(1.0, tris / len(result()[1]))
+    p, t = result()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return soft_normals(p, t, 75)
 
 
 # ---------------------------------------------------------------- a finished model

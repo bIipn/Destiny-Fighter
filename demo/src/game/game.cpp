@@ -16,7 +16,7 @@ bool Game::create(int crowd) {
 }
 
 void Game::go(Mode m) {
-  mode = m; modeT = 0; paused = false; voice_.reset(); fx_.clear(); skip_ = 0; hurt_ = 0; still_ = 0; place_ = -1; tape_ = -1; over_ = 0; aud::focus(0); if (m != Mode::Won && world_.later) world_.set(false); if (m != Mode::Fight) duel_.a[0].fade = duel_.a[1].fade = 1;
+  mode = m; modeT = 0; paused = false; if (hTruck2_) { aud::stop(hTruck2_, 0.6f); hTruck2_ = 0; } voice_.reset(); fx_.clear(); skip_ = 0; hurt_ = 0; still_ = 0; place_ = -1; tape_ = -1; over_ = 0; aud::focus(0); if (m != Mode::Won && world_.later) world_.set(false); if (m != Mode::Fight) duel_.a[0].fade = duel_.a[1].fade = 1;
   switch (m) {
     case Mode::Title: memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); energy_ = 0.18f; mood_ = 0; titleScene(); break;
     case Mode::Intro: memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); losses = 0; assist_ = learned_ = false; duel_.sweatK = 0; intro(); break;
@@ -87,7 +87,10 @@ void Game::event(const Event& e) {
     case E_STUFFED: aud::play("grab", T.chest(), 1); aud::play("grunt_truck", T.headCenter(), 1); voice_.group("coach_early", 6, 6); rig.shake(0.5f); rum(0.7f, 0.2f, 200); break;
     case E_CHOKE: aud::play("choke_boone", B.headCenter(), 0.9f); break;
     case E_SQUEEZE: aud::play("cloth", T.chest(), 0.7f); if (rng_.f() < 0.4f) aud::play("choke_boone", B.headCenter(), 0.8f); rum(0.5f, 0.1f, 180); break;
-    case E_CHOKE_OUT: aud::play("scuff", B.pos, 1); aud::play("effort_boone", B.headCenter(), 0.9f); crowd_.cheer(1, 3); break;
+    case E_CHOKE_OUT:
+      if (w == TRUCK) { aud::play("shove", B.chest(), 1); aud::play("grunt_truck", T.headCenter(), 0.9f); voice_.group("truck_laugh", 3, 7); rig.shake(0.45f); rum(0.6f, 0.4f, 200); }       // he lets go because he feels like it
+      else { aud::play("effort_boone", B.headCenter(), 0.9f); crowd_.cheer(1, 3); }
+      aud::play("scuff", B.pos, 1); break;
     case E_CLINCH: aud::play("grab", T.chest(), 0.8f); voice_.group("coach_clinch", 12, 4); break; case E_CLINCH_OUT: aud::play("shove", T.chest(), 0.7f); break;
     case E_MOUNT: aud::play("scuff", B.pos, 0.8f); voice_.group("coach_elbow", 9, 5); break;
     case E_BUCK: aud::play("effort_truck", T.headCenter(), 1); aud::play("scuff", T.pos, 1); fx_.dust(T.bone(B_L_FOOT), {}, 1.0f, 8); rig.shake(0.35f); rum(0.6f, 0.3f, 200); voice_.group("coach_base", 7, 5); break;
@@ -121,6 +124,10 @@ void Game::shout() {
 
 // ---------------------------------------------------------------- everybody else, and the sound of the place
 void Game::people(float dt) {
+  if (world_.later) {      // Strother's pickup: parking lamps while it idles, then it rolls off
+    world_.window += clampf(winTo_ - world_.window, -dt * 1.1f, dt * 1.1f); if (rollT_ >= 0) rollT_ += dt; float s = maxf(rollT_ - 0.45f, 0); world_.truck(0.55f * s * s, rollT_ < 0 ? 0.16f : lerpf(0.16f, 1.0f, sat(rollT_ * 6))); if (rollT_ > 0.5f && s < 3.4f && int(rollT_ * 14) != int((rollT_ - dt) * 14)) { vec3 out = yawDir(markYaw("strother")); int side = int(rollT_ * 14) & 1; fx_.dust(world_.truckPoint({side ? 0.86f : -0.86f, 0.10f, -1.75f}), out * 0.9f + vec3{0, 0.35f, 0}, 0.9f, 2); if (s < 0.6f) fx_.gravel(world_.truckPoint({side ? 0.86f : -0.86f, 0.05f, -1.9f}), out * 1.6f + vec3{0, 0.8f, 0}, 1); }
+    if (hTruck2_ && rollT_ > 0) aud::move(hTruck2_, world_.truckPoint({0, 0.8f, 2.0f}));
+  }
   for (size_t i = 0; i < walks_.size();) { Walk& w = walks_[i]; w.t += dt; float k = sat(w.t / w.dur); w.a->pos = lerp(w.from, w.to, k); if (k >= 1) { w.a->vel = {}; walks_.erase(walks_.begin() + long(i)); } else i++; }
   if (!duelOn_) for (auto& a : duel_.a) { a.breathRate = 0.35f; a.breathDepth = 0.6f; a.update(dt); if (a.crossed("step")) aud::play(&a == &duel_.a[1] ? "step_heavy" : "step", a.pos, 0.8f); if (a.crossed("tell")) aud::play("crunch", a.footPos(1), 1.2f, 0.9f); }
   if (mode == Mode::Fight) { Actor& L = cast_.lonnie; cornerT_ -= dt; L.watching = &duel_.a[0]; L.look = 0.8f; L.yaw += wrapPi(yawOf(duel_.a[0].pos - L.pos) - L.yaw) * damp(3, dt); if (cornerT_ < 0) { cornerT_ = rng_.range(2.5f, 5); const char* h[] = {"scene/lonnie_hype_1", "scene/lonnie_hype_3", "scene/lonnie_hype_4", "scene/lonnie_listen"}; float hot = energy_ * 0.6f + (voice_.talking("lonnie") ? 0.5f : 0); L.play(clip(hot > 0.5f ? h[rng_.i(3)] : h[3], "crowd/idle_1"), 0.35f); } L.face = duel_.a[0].face == FACE_HURT ? FACE_WORRY : FACE_JOY; for (Actor* a : {&cast_.wyatt, &cast_.strother, &cast_.ofelia}) { a->watching = &duel_.a[0]; a->look = 0.6f; } }
@@ -160,10 +167,16 @@ void Game::frame(const PadState& pad, float dt) {
   people(mode == Mode::Fight ? maxf(dt * lerpf(1, 0.55f, read_), 1e-4f) : dt); stepSounds(); voice_.update(dt); if (mode == Mode::Fight) rig.fight(duel_, fight, dt); else rig.scene(dt); fx_.update(dt * (mode == Mode::Fight ? maxf(fight.timeScale, 0.05f) : 1)); ambience(dt); aud::update(dt);
 }
 
+// Something lying in a palm: origin where it touches, +Z out of the palm, +Y toward the finger tips.
+static gfx::Prop inHand(const std::vector<xform>& b, int hand, int model, vec3 off, float turn, float scale) {
+  int f0 = hand ? B_R_FINGER0 : B_L_FINGER0; vec3 w = b[size_t(hand ? B_R_HAND : B_L_HAND)].p, m = b[size_t(f0 + 6)].p, y = normalize(m - w), thumb = normalize(b[size_t(f0 + 3)].p - b[size_t(f0 + 12)].p), x = hand ? thumb : thumb * -1.0f, z = normalize(cross(x, y)); x = cross(y, z);
+  gfx::Prop p; p.model = model; p.pos = lerp(w, m, 0.60f) + (thumb * off.x + y * off.y + z * (off.z + 0.016f)) * scale; p.rot = lookRot(z, y) * axisAngle({0, 0, 1}, turn); return p;
+}
 void Game::draw(int w, int h, GLuint target) {
   gfx::Frame& f = frame_; f.people.clear(); f.props.clear(); f.sprites.clear(); f.time = time_; f.cam = rig.cam; f.cut = rig.cut; rig.cut = false; float asp = float(w) / h; if (asp < 1.6f) f.cam.fov = 2 * atanf(tanf(f.cam.fov * 0.5f) * 1.6f / asp);
-  if (mode != Mode::Card) { duel_.submit(f); int k = 10; for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) a->submit(f, k++); crowd_.submit(f, f.cam.eye, mode == Mode::Fight ? (duel_.a[0].chest() + duel_.a[1].chest()) * 0.5f : f.cam.at); fx_.submit(f); }
-  world_.light(f, time_, mode == Mode::Intro || mode == Mode::Won || mode == Mode::Corner || mode == Mode::Failed ? 1.0f : 0.0f); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = 1.0f; L.read = read_ * 0.85f; L.hurt = hurt_ * 0.8f; L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; L.shutter = 0.45f; gfx::draw(f, w, h, target);
+  if (mode != Mode::Card) { world_.submit(f); duel_.submit(f); int k = 10; for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) a->submit(f, k++); for (auto& h : held_) if (!h.who->bones.empty()) f.props.push_back(inHand(h.who->bones, h.hand, h.model, h.off, h.turn, h.who->scale)); crowd_.submit(f, f.cam.eye, mode == Mode::Fight ? (duel_.a[0].chest() + duel_.a[1].chest()) * 0.5f : f.cam.at); fx_.submit(f); }
+  float key = 0; if (mode == Mode::Intro || mode == Mode::Won || mode == Mode::Corner || mode == Mode::Failed) for (auto& p : f.people) key = maxf(key, 1 - smoothstepf(0.7f, 1.3f, length(p.bones[B_HEAD].p - f.cam.at)));      // the soft light is for faces: none on a truck door
+  world_.light(f, time_, key); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = 1.0f; L.read = read_ * 0.85f; L.hurt = hurt_ * 0.8f; L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; if (world_.later) { L.moon = 7.0f; L.exposure = 1.25f; } L.shutter = 0.45f; gfx::draw(f, w, h, target);
   ui::begin(w, h); bool sceneOn = mode == Mode::Intro || mode == Mode::Won;
   if (tape_ >= 0) hud_.phone(tape_);
   if (mode == Mode::Title) hud_.title(modeT, director.dark()); if (mode == Mode::Fight) hud_.fight(fight, rig, director.dark(), 1 / 60.0f); if (mode == Mode::Intro && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_) hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);

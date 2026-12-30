@@ -8,6 +8,7 @@
 //   FAKE_BUTTONS  "0-3:L1+R1,8-8.2:CROSS"   what is held, and when
 //   FAKE_BREAK    any of: egl window context crash hang swap sound port pad video notify    what goes wrong
 //   FAKE_PAD_AT, FAKE_DATA_AT         the controller, or the /data folder, turns up this many seconds late
+//   FAKE_ASLEEP   "5-9"               the console goes to sleep in between: the whole program stands still, the clock does not
 //   FAKE_SECONDS  the person closes the app from the PS menu after this long
 //   FAKE_SIZE     "640x360"           picture size, because drawing with a processor is slow
 //   FAKE_SPEED    0.2                 the clock runs this much slower than real time, for the same reason
@@ -15,9 +16,11 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <cstdio>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <spawn.h>
 #include <string>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -43,6 +46,12 @@ std::mutex gClock; double gFrozenAt = -1, gLost = 0;                       // th
 void houseKeeping() {
   static double end = atof(env("FAKE_SECONDS", "0")), data = atof(env("FAKE_DATA_AT", "0")); double t = now();
   if (data > 0 && t > data) { data = 0; mkdir(PS5_DATA, 0777); SAY("[fake %.1f] /data is there now\n", t); }
+  static double asleep = atof(env("FAKE_ASLEEP", "0")); static std::mutex once; std::lock_guard<std::mutex> hold(once);
+  if (asleep > 0 && t > asleep) {
+    const char* until = strchr(env("FAKE_ASLEEP"), '-'); double rest = until ? atof(until + 1) - asleep : 3; asleep = 0; SAY("[fake %.1f] the console goes to sleep for %.1f seconds\n", t, rest);
+    char wake[100]; snprintf(wake, sizeof wake, "sleep %.2f; kill -CONT %d", rest / speed(), int(getpid())); char sh[] = "sh", c[] = "-c"; char* args[] = {sh, c, wake, nullptr}; pid_t pid; posix_spawn(&pid, "/bin/sh", nullptr, nullptr, args, environ); raise(SIGSTOP);
+    SAY("[fake %.1f] the console is awake again\n", now());
+  }
   if (end > 0 && t > end) { SAY("[fake %.1f] closed from the PS menu\n", t); _exit(0); }
 }
 void picture(const char* kind, int w, int h, const u8* rgba, bool flip) {
@@ -81,6 +90,7 @@ int sceKernelUsleep(uint32_t us) { houseKeeping(); rest(us * 1e-6); return 0; }
 int64_t sceKernelGetDirectMemorySize(void) { return int64_t(12) << 30; }
 int32_t sceKernelAllocateDirectMemory(int64_t, int64_t, size_t size, size_t, int, int64_t* physical) { static int64_t next = 0x10000000; *physical = next; next += int64_t(size); return broken("memory") ? int32_t(0x8002000C) : 0; }
 int32_t sceKernelMapDirectMemory(void** address, size_t size, int, int, int64_t, size_t align) { u8* p = static_cast<u8*>(mmap(nullptr, size + align, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)); *address = reinterpret_cast<void*>((uintptr_t(p) + align - 1) & ~uintptr_t(align - 1)); return 0; }
+int32_t sceKernelReleaseDirectMemory(int64_t, size_t) { return 0; }
 int sceKernelSendNotificationRequest(uint32_t, SceNotification* n, size_t size, int) { static_assert(sizeof(SceNotification) == 3120); if (!broken("notify")) SAY("[fake %.1f] MESSAGE ON THE TV (%zu): %s\n", now(), size, n->message); return 0; }
 int sceSystemServiceHideSplashScreen(void) { return 0; }
 int sceSystemServiceLoadExec(const char* path, const char**) { SAY("[fake %.1f] the app asked to be closed (%s)\n", now(), path); _exit(0); }
@@ -98,7 +108,7 @@ int scePadSetVibration(int, const ScePadVibration* v) { SAY("[fake %.1f] rumble 
 int scePadSetLightBar(int, const ScePadColor* c) { static int said = 0; if (said++ < 5) SAY("[fake %.1f] light bar %d %d %d\n", now(), c->r, c->g, c->b); return 0; }
 int scePadReadState(int, ScePadData* d) {
   houseKeeping(); memset(d, 0, sizeof *d); d->left = d->right = {128, 128}; double t = now(); d->connected = t >= atof(env("FAKE_PAD_AT", "0"));
-  static const struct { const char* name; u32 bit; } names[] = {{"CROSS", PAD_CROSS}, {"CIRCLE", PAD_CIRCLE}, {"SQUARE", PAD_SQUARE}, {"TRIANGLE", PAD_TRIANGLE}, {"L1", PAD_L1}, {"R1", PAD_R1}, {"OPTIONS", PAD_OPTIONS}, {"TOUCH", PAD_TOUCH}, {"UP", PAD_UP}, {"DOWN", PAD_DOWN}};
+  static const struct { const char* name; u32 bit; } names[] = {{"CROSS", PAD_CROSS}, {"CIRCLE", PAD_CIRCLE}, {"SQUARE", PAD_SQUARE}, {"TRIANGLE", PAD_TRIANGLE}, {"L1", PAD_L1}, {"R1", PAD_R1}, {"OPTIONS", PAD_OPTIONS}, {"TOUCH", PAD_TOUCH}, {"UP", PAD_UP}, {"DOWN", PAD_DOWN}, {"LEFT", PAD_LEFT}, {"RIGHT", PAD_RIGHT}};
   for (const char* s = env("FAKE_BUTTONS"); *s;) {
     char* e; double from = strtod(s, &e), to = *e == '-' ? strtod(e + 1, &e) : from + 0.15; const char* end = strchr(e, ','); std::string held = end ? std::string(static_cast<const char*>(e), end) : std::string(e); s = end ? end + 1 : e + strlen(e);
     if (t < from || t > to) continue;

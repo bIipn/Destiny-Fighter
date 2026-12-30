@@ -5,9 +5,14 @@ namespace game {
 void World::create() { set(false); }
 void World::set(bool l) {
   later = l; Arena& A = arena(); const Scene& s = A.scene; std::vector<gfx::Prop> st; lamps_.clear(); Rng r(11); auto isStone = [&](int m) { return s.meshes[size_t(m)].name.find("pebble") != std::string::npos; };
-  for (auto& p : s.puts) if (!isStone(p.mesh) && A.models[size_t(p.mesh)] >= 0) st.push_back({A.models[size_t(p.mesh)], p.pos, yawQuat(p.yaw), p.scale, p.tint});
+  const ScenePut* own = nullptr; truck_.clear(); rolled_ = lit_ = window = 0; window_ = arenaModel("strother_window"); if (l) for (auto& p : s.puts) if (s.meshes[size_t(p.mesh)].name == "strother_truck") { own = &p; truckAt_ = p.pos; truckYaw_ = p.yaw; }
+  auto left = [l](int i) { return l && i % 7 != 0; };           // which of the twenty (counted from 1) have gone home by then
+  for (auto& p : s.puts) if (!isStone(p.mesh) && A.models[size_t(p.mesh)] >= 0 && !(p.on && left(p.on))) {
+    gfx::Prop g{A.models[size_t(p.mesh)], p.pos, yawQuat(p.yaw), p.scale, p.tint}; const std::string& n = s.meshes[size_t(p.mesh)].name;
+    bool his = own && (&p == own || n == "strother_window" || (n.compare(0, 5, "plate") == 0 && length(p.pos - own->pos) < 4.0f)); (his ? truck_ : st).push_back(g);
+  }
   int i = 0; for (auto& t : s.trucks) {
-    i++; bool gone = l && i % 7 != 0; if (gone || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l) p.glow = 0; st.push_back(p);
+    i++; if (left(i) || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l) p.glow = 0; st.push_back(p);
     vec3 h = s.meshes[size_t(t.mesh)].lamp; quat q = yawQuat(t.yaw); Lamp L; L.l.pos = t.pos + rotate(q, {0, h.y, h.z}); L.l.dir = normalize(rotate(q, {0, -0.02f, 1})); L.l.gap = fabsf(h.x) * 2; L.l.color = t.lamp == LAMP_LED ? vec3{0.84f, 0.93f, 1.13f} : t.lamp == LAMP_WHITE ? vec3{1.0f, 0.96f, 0.88f} : vec3{1.0f, 0.79f, 0.54f}; L.base = t.power * 26 * (l ? 0.0f : 1.0f); L.seed = r.range(0, 100); lamps_.push_back(L);
   }
   if (l) { // one pickup across the lot still has its lights on
@@ -21,9 +26,19 @@ static float reach(const gfx::Light& l, vec3 p) {
   float x = dot(d, r) / z, y = dot(d, cross(l.dir, r)) / z; if (fabsf(x) > 1.5f || fabsf(y) > 0.62f) return 0;
   return l.power * (expf(-x * x * 3.4f - y * y * (y > 0 ? 13.0f : 22.0f)) + 0.30f * expf(-x * x * 1.2f - y * y * 4.0f)) / (dot(d, d) + 0.4f);
 }
+void World::work(vec3 at, vec3 toward, float power) { work_ = gfx::Light(); work_.pos = at; work_.dir = normalize(toward - at); work_.color = {1.0f, 0.74f, 0.45f}; work_.power = power; work_.width = 1.5f; work_.gap = 0.12f; }
+void World::submit(gfx::Frame& f) const {
+  vec3 on = yawDir(truckYaw_) * rolled_;
+  for (gfx::Prop p : truck_) { p.pos += on; if (p.model == window_) p.pos.y -= 0.03f * window; p.glow = lit_; p.light = int(lamps_.size()); f.props.push_back(p); }      // light: see World::light, where its headlights come right after the others
+}
 void World::light(gfx::Frame& f, float time, float key) {
   const Scene& s = arena().scene; vec3 view = normalize(flat(f.cam.at - f.cam.eye)); f.lights.clear();
   for (auto& L : lamps_) { gfx::Light l = L.l; float k = dot(flat(l.dir), view), b = L.base * (k > 0 ? lerpf(1.0f, key > 0 ? 0.50f : 0.24f, smoothstepf(0.0f, 0.9f, k)) : lerpf(1.0f, 1.45f, smoothstepf(0.0f, 0.9f, -k))); b *= 1 + 0.018f * noise1(time * 7, int(L.seed)); if (flick_ > 0) b *= 1 + flick_ * noise1(time * 23, int(L.seed)); l.power = b; f.lights.push_back(l); }
+  if (later && lit_ > 0.001f) {
+    vec3 fw = yawDir(truckYaw_); gfx::Light h; h.pos = truckPoint({0, 0.985f, 2.73f}); h.dir = normalize(fw + vec3{0, -0.03f, 0}); h.color = {0.90f, 0.95f, 1.05f}; h.power = 24 * lit_; h.gap = 1.47f; f.lights.push_back(h);
+    gfx::Light t; t.pos = truckPoint({0, 1.02f, -3.45f}); t.dir = normalize(fw * -1.0f + vec3{0, -0.10f, 0}); t.color = {1.0f, 0.055f, 0.025f}; t.power = 13.0f * lit_; t.gap = 1.62f; t.width = 1.6f; t.shadow = false; f.lights.push_back(t);
+  }
+  if (later && work_.power > 0) f.lights.push_back(work_);
   vec3 back = f.cam.eye - f.cam.at; float d = length(back); key *= 1 - smoothstepf(3.3f, 5.2f, d);
   if (key > 0.01f && int(f.lights.size()) + 2 <= gfx::MAX_LIGHTS) {
     // The lighting crew. A soft lamp by the camera brings the face up to the same level wherever they stand, and a warm one behind them, from the side of the gas flare, lifts them off the night.

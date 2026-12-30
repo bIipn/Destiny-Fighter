@@ -3,7 +3,7 @@
 
   python3 pack.py <assets folder> <out folder>
 
-Big pictures are halved, everything is joined into a few gzip packs, and packs.json says what is where.
+Big pictures are halved (nobody sees the crowd from close by, so theirs twice), everything is joined into a few gzip packs, and packs.json says what is where.
 """
 import gzip, io, json, os, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +19,8 @@ def small(path):
     if ext not in (".jpg", ".png"):
         return open(path, "rb").read()
     im = Image.open(path)
-    if max(im.size) > 1024:
+    most = 512 if os.path.basename(path).startswith("crowd") else 1024
+    while max(im.size) > most:
         im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
     out = io.BytesIO()
     if ext == ".jpg":

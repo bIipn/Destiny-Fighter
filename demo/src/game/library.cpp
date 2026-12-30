@@ -29,6 +29,7 @@ bool loadLibrary() {
   logf("library: %d clips, arena %s, %.1f s", int(gClips.size()), gArena.ok ? "ready" : "MISSING", plat::seconds() - t0); return gArena.ok;
 }
 Arena& arena() { return gArena; }
+int arenaModel(const char* n) { for (size_t i = 0; i < gArena.scene.meshes.size(); i++) if (gArena.scene.meshes[i].name == n) return gArena.models[i]; return -1; }
 vec3 markPos(const char* n, vec3 f) { const SceneMark* m = gArena.scene.mark(n); return m ? m->pos : f; }
 float markYaw(const char* n, float f) { const SceneMark* m = gArena.scene.mark(n); return m ? m->yaw : f; }
 }

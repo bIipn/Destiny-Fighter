@@ -1,7 +1,9 @@
 """Caliche gravel, desert hardpan, loose stones and the highway."""
 
 from tex.canvas import *
+from tex.trucks import tread
 
+FINES = srgb(186, 172, 149), srgb(163, 147, 122)  # the two colours of caliche dust
 STONES = [  # colour of the stone, how common
     (srgb(206, 196, 178), 0.31),
     (srgb(190, 172, 145), 0.25),
@@ -95,9 +97,38 @@ def caliche():
         2500.0,
         [(90, 17, 29, 0.40, 0.75), (2300, 8.5, 17, 0.25, 0.70), (15000, 4.4, 8.5, 0.10, 0.60), (30000, 2.0, 4.4, 0.05, 0.50)],
         11,
-        (srgb(186, 172, 149), srgb(163, 147, 122)),
+        FINES,
         "caliche",
     )
+
+
+def tracks():
+    """A tyre print in packed dust, ragged at the edges and gone in places. The picture covers 0.36 x 0.80 m."""
+    size = h, w = 1024, 512
+    unit = 0.74  # millimetres
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    x = (xx / w - 0.5) * 360 / 118  # -1 and 1 at the shoulders of the tyre
+    block, cuts = tread(np.clip(x, -1, 1), yy / h * 18)
+    under = step(1.14, 0.90, np.abs(x) + 0.30 * (noise(size, (30, 12), 83, 4, 0.7) - 0.5))
+    crumbled = 0.12 + 0.88 * step(0.34, 0.70, noise(size, (22, 10), 71, 4, 0.7))
+    height, owner, count = stones(1024, unit, [(26, 5, 10, 0.75, 0.95), (700, 1.8, 4.5, 0.3, 0.8)], 72)
+    height, owner = height[:, :w], owner[:, :w]
+    floor = -3.4 * under * (1 - (1 - blur(block * (0.7 + 0.3 * cuts), 2.2)) * crumbled * 0.85)
+    ridge = 1.10 + 0.16 * (noise(size, (18, 6), 81, 3) - 0.5)  # squeezed up along the shoulders, here and there
+    floor += 1.3 * np.exp(-(((np.abs(x) - ridge) / 0.09) ** 2)) * step(0.50, 0.75, noise(size, (14, 4), 82, 3, 0.7))
+    floor = blur(floor, 1.5) + (noise(size, (40, 18), 73, 3) - 0.5) * 1.5 + grain(size, 0.8, 74) * 0.10 + specks(size, 0.02, 0.9, 75) * 0.6
+    surface = np.where(owner >= 0, np.maximum(height - 2.4 * under + 0.5, floor), floor)
+    above = np.where(owner >= 0, clamp((surface - floor) / 1.0), 0)
+    dust = mix(FINES[0], FINES[1], step(0.22, 0.78, noise(size, (30, 14), 76, 4, 0.7)))
+    dust = dust * (1 + 0.05 * grain(size, 0.7, 77) + 0.07 * under * block)[..., None]
+    hollow = 0.40 + 0.60 * step(0.50, 0.93, shade(surface, unit))
+    color = mix(dust, stone_colors(count, 78)[owner], above * 0.8) * (0.74 + 0.26 * hollow)[..., None]
+    # Worn away in patches, and thin to nothing at both sides.
+    left = noise(size, (26, 12), 79, 5, 0.75) - 0.5 + 1.1 * (noise(size, (5, 2), 80, 4, 0.7) - 0.5)
+    there = clamp(0.5 + 3.0 * (0.16 + left - 0.9 * step(0.86, 1.30, np.abs(x))))
+    save_color("tracks", color, alpha=there)
+    save_normal("tracks", normals(surface, unit, 1.0, 1.8), 90)
+    save_orm("tracks", hollow, 0.94 - 0.05 * under * block, 0.0, 84)
 
 
 def dirt():
@@ -149,4 +180,4 @@ def asphalt():
     save_orm("asphalt", 1.0, clamp(0.92 - 0.22 * tar - 0.08 * oil + 0.0 * x), 0.0, 80)
 
 
-PICTURES = [caliche, dirt, rock, asphalt]
+PICTURES = [caliche, tracks, dirt, rock, asphalt]

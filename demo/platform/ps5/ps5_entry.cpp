@@ -37,18 +37,22 @@ void checkMemory() {
 }
 
 // build.sh writes a list of every file with its size. Copying over a network often leaves files out or half done, and this finds them.
+const char* gFilesHelp = "Some of the game's files are missing or damaged. Please copy the whole folder to the console again. The list is below.";
 void checkFiles() {
-  stepBegin(S_FILES); const char* list = PS5_APP0 "/assets/files.txt"; FILE* f = fopen(list, "rb"); if (!f) { stepEnd(S_FILES, WARNING, "the list of files is missing: was the whole folder copied?"); return; }
-  char row[400], first[200] = ""; int all = 0, bad = 0; double bytes = 0;
+  stepBegin(S_FILES); FILE* f = fopen(PS5_APP0 "/assets/files.list", "rb"); if (!f) { stepEnd(S_FILES, FAILED, "the list of files is missing: was the whole folder copied?"); return; }
+  char row[400], first[200] = ""; int all = 0, bad = 0, textFiles = 0; double bytes = 0;
   while (fgets(row, sizeof row, f)) {
     char* name = nullptr; long long want = strtoll(row, &name, 10); if (!name || *name != ' ') continue;
     name++; name[strcspn(name, "\r\n")] = 0; char path[500]; snprintf(path, sizeof path, PS5_APP0 "/%s", name); all++; bytes += double(want);
-    int fd = open(path, O_RDONLY, 0); struct stat st; long long have = fd >= 0 && fstat(fd, &st) == 0 ? (long long)st.st_size : -1; if (fd >= 0) close(fd);
-    if (have != want) { if (++bad <= 20) logf("  %s: %s, expected %lld bytes, found %lld", have < 0 ? "missing" : "incomplete", name, want, have); if (bad == 1) snprintf(first, sizeof first, "%s", name); }
+    int fd = open(path, O_RDONLY, 0); struct stat st; long long have = fd >= 0 && fstat(fd, &st) == 0 ? (long long)st.st_size : -1; if (fd >= 0) close(fd); if (have == want) continue;
+    if (++bad <= 20) { if (have < 0) logf("  missing: %s", name); else logf("  %s: %s, %lld bytes instead of %lld", have < want ? "incomplete" : "changed on the way", name, have, want); }
+    if (bad == 1) snprintf(first, sizeof first, "%s", name);
+    if (size_t n = strlen(name); n > 4 && !strcmp(name + n - 4, ".txt")) textFiles++;
   }
-  fclose(f);
-  if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
-  stepEnd(S_FILES, FAILED, "%d of %d missing or half copied, first: %.50s", bad, all, first);
+  fclose(f); if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
+  // nexHEN's network server refuses everything that is sent "as text", which FileZilla does by itself with files called .txt.
+  if (textFiles == bad) gFilesHelp = "Only .txt files are missing or damaged, so the copying program sent them in text mode. In FileZilla choose Transfer > Transfer type > Binary, then copy the whole folder again.";
+  stepEnd(S_FILES, FAILED, "%d of %d missing or damaged, first: %.50s", bad, all, first);
 }
 
 void startPad() {
@@ -85,25 +89,31 @@ bool systemLine(int i, char* out, size_t room) {
 }
 bool stepLine(int i, char* out, size_t room) {
   if (i >= S_COUNT) return false;
-  const Step& s = steps()[i]; static const char* const mood[] = {"-", "...", "ok", "!!", "FAILED"}; snprintf(out, room, "%2d %-27s %-7s %8.1f ms  %.70s", i + 1, s.name, mood[s.state], double(s.ms), s.note); return true;
+  const Step& s = steps()[i]; static const char* const mood[] = {"-", "...", "ok", "!!", "FAILED"}; snprintf(out, room, "%2d %-27s %-7s %8.1f ms  %.42s%s", i + 1, s.name, mood[s.state], double(s.ms), s.note, strlen(s.note) > 42 ? ".." : ""); return true;
 }
 bool copyLog(char* where, size_t room) { logSave(); return logCopyToUsb(where, room); }
 
+// The test page lets the person choose how good the game should look, for this one start.
+const char* const kQuality[] = {"low", "normal", "high", nullptr}; int gQuality = 1;
 #ifdef DF_NO_GAME
 constexpr bool TEST_ONLY = true; int playGame() { return 0; }
 #else
-constexpr bool TEST_ONLY = false; int playGame() { return gameMain(gArgc, gArgv); }
+constexpr bool TEST_ONLY = false;
+int playGame() {
+  graphicsLoading(true); if (gQuality == 1) return gameMain(gArgc, gArgv);
+  static char name[] = "headlights", low[] = "--low", high[] = "--high"; char* args[] = {name, gQuality ? high : low, nullptr}; logf("picture quality chosen on the test page: %s", kQuality[gQuality]); return gameMain(2, args);
+}
 #endif
 
 void testPage(const char* why) {
-  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.mayPlay = !TEST_ONLY; host.tick = stillAlive;
+  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive;
   logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
 }
 
 void* gameThread(void*) {
   setGameThread(); knowStack(); const LastRun& last = lastRun(); const char* noPicture = "The graphics did not start, so there is no picture. The last lines below say at which step.";
   checkMemory(); checkFiles(); startPad(); bool held = padHolding(TEST_PAGE); startSound(); held = held || padHolding(TEST_PAGE);
-  if (steps()[S_FILES].state == FAILED) plat::fatal("Some of the game's files are missing or were only half copied. Please copy the whole folder to the console again. The list is below.");
+  if (steps()[S_FILES].state == FAILED) plat::fatal(gFilesHelp);
   const bool stuck = last.failed && !last.finished;                         // the last start never got as far as the game
   if ((stuck && last.step >= S_EGL && last.step <= S_PICTURE) || (last.crashed && last.testPage)) tellLastStory();
   else if (last.crashed && last.finished) notify("Headlights crashed last time. That log is kept as headlights-before.log.");
@@ -136,7 +146,7 @@ bool startGame() {
     double since = 0; int step = runningStep(&since); const bool loading = step == S_GAME; const double patience = loading ? 60 : 15;
     if (u64 n = swapCount(); n != swaps) { swaps = n; moved = now; toldStuck = false; }
     if (step >= 0 && step != toldStep && now - since > patience && now - gAlive > patience && now - moved > patience) {
-      toldStep = step; notify("Headlights: \"%s\" is taking very long. If nothing happens, close the app and start it again: it will then show what went wrong.", steps()[step].name); logSave();
+      toldStep = step; notify("Headlights: \"%s\" is taking very long. If nothing happens, close the app and start it again: it will then show what went wrong.", steps()[step].name); logf("  last file opened: %s", lastFile()); logSave();
     }
     if (startupIsFinished() && swaps && !toldStuck && now - moved > 10 && now - gAlive > 10) { toldStuck = true; logf("the picture has not changed for 10 seconds"); logSave(); }
     if (startupIsFinished() && !savedFinish) { savedFinish = true; HeapInfo h; ps5_heap_info(&h); logf("memory after loading: %llu MB in use, %llu MB at most", (unsigned long long)(h.live >> 20), (unsigned long long)(h.peak >> 20)); logSave(); saved = now; }
@@ -152,6 +162,9 @@ void quit(const char* why) {
   int rc = sceSystemServiceLoadExec("exit", nullptr); logf("the console did not close the app (0x%08x)", unsigned(rc)); logSave();
   for (;;) sceKernelUsleep(1000000);
 }
+
+// Every file the program opens comes past here (from ps5_shims.c).
+extern "C" void ps5_file_opened(const char* path) { if (path) { logFile(path); graphicsReading(path); } }
 
 // The graphics driver ends the program like this when the graphics chip stops answering. Say so before going.
 extern "C" [[noreturn]] void ps5_stopped(const char* how, int status) {

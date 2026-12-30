@@ -11,7 +11,7 @@ tag = lambda d: "l" if d < 0 else "r"
 def buck(d):
     """Heels in, hips up, then the whole trunk rolls. It ends at the moment nobody could hold for long."""
     k, s, o, ts, to = sides(d); M = mount(); c = Clip("buck_" + tag(d), 45)
-    load = M.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(0, -50), *T_.foot("L", -.24, -.46, turn=6), *T_.foot("R", .24, -.46, turn=-6), *T_.grab(ts, f"boone {s} forearm", TRAP[d], w=.8, slip=.06), *B_.hips(0, .52, .10, turn=0, lean=12, w=.3, w_turn=1), *B_.chest(0, 30), hands={f"truck {ts}": "grip"})
+    load = M.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(0, -50), *T_.foot("L", -.24, -.46, turn=6), *T_.foot("R", .24, -.46, turn=-6), *T_.grab(ts, f"boone {s} forearm", TRAP, w=.8, slip=.06), *B_.hips(0, .52, .10, turn=0, lean=12, w=.3, w_turn=1), *B_.chest(0, 30), hands={f"truck {ts}": "grip"})
     up = load.but(*T_.hips(.02 * k, .50, -.13, turn=0, lean=-66, roll=-6 * k), *T_.chest(0, -84, 0, -6 * k), *T_.head(0, -62), *T_.down("upper back", w=.7), *B_.hips(.05 * k, .82, .14, turn=0, lean=40, tip=10 * k), *B_.chest(0, 52, 12 * k), *B_.head(0, 26), *B_.hand(o, -.20 * k, .74, .74, palm=(0, -.9, .3), fingers=(0, 0, 1)), *B_.ankle("L", .32, .30, -.30, toe=(.1, -.5, -1)), *B_.ankle("R", -.32, .30, -.30, toe=(-.1, -.5, -1)), *T_.hand(to, -.36 * k, .64, .34, palm=(k, 0, -.3), fingers=(0, .9, .2)), hands={f"boone {o}": "open", f"truck {to}": "open"}, loose=1.4)
     T = tipped(d); c.key(0, M).key(11, load, .6).key(27, up, .9).key(45, T, (.5, 0))
     return c.shake("truck", "all", 10, 44, .35, 9).event("step", 9)

@@ -70,6 +70,8 @@ def beard_zone(size, soft=0.010):
 
 BROW = [(0.468, 0.262), (0.458, 0.246), (0.425, 0.238), (0.398, 0.243), (0.380, 0.262), (0.397, 0.254), (0.425, 0.251), (0.450, 0.259)]
 
+BROW_THIN = [(0.476, 0.253), (0.459, 0.2425), (0.435, 0.2375), (0.412, 0.2425), (0.392, 0.257), (0.412, 0.2495), (0.435, 0.2455), (0.459, 0.2505), (0.474, 0.259)]      # plucked and drawn on
+
 def brow_area(size, soft=0.004): return np.clip(pt.region(size, BROW, soft) + pt.region(size, [(1 - a, b) for a, b in BROW], soft), 0, 1)
 
 def pores(p, strength=1.0, lumps=1.0, seed=2):
@@ -83,9 +85,9 @@ def stubble(p, rgb, amount=0.5, length=4.0, seed=4, zone=None, per=13.0):
     t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = grid(s); m = (beard_zone(s) if zone is None else zone) * np.maximum(p.head["skin"], 0.0); patch = np.clip(0.75 + 0.5 * pt.noise(s, 60 * z, seed, 3), 0.2, 1); a, tone = pt.strokes(m * patch, np.pi / 2 + (0.5 - x) * 2.2, length * z, 0.62 * max(z, 0.6), per * z * z, seed)
     c = t["color"]; under = c * (1 - (1 - np.array([0.86, 0.87, 0.90], np.float32)) * (m * amount)[..., None]); t["color"] = pt.mix(under, np.array(rgb, np.float32) / 255 * tone[..., None], a * min(amount * 1.5, 0.95)); t["normal"] = pt.add_normal(t["normal"], pt.bump(a * 0.8, 1.0), 0.7 * m); t["rough"] = np.clip(t["rough"] + 0.07 * m * amount, 0, 1)
 
-def brows(p, rgb, amount=0.8, length=13, thick=1.0, gap=None, seed=6, per=7.0):
+def brows(p, rgb, amount=0.8, length=13, thick=1.0, gap=None, seed=6, per=7.0, shape=BROW):
     """Thicken and darken the eyebrows with single hairs. gap: (start, end, width) of a scar with no hair, on the texture."""
-    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = grid(s); m = np.maximum(pt.region(s, BROW, 0.004), pt.region(s, [(1 - a, b) for a, b in BROW], 0.004)) * thick; side = np.where(x < 0.5, 1.0, -1.0); inner = np.clip(1 - np.abs(np.abs(x - 0.5) - 0.045) / 0.075, 0, 1); a = np.where(side > 0, np.pi - 0.15 + inner * 0.95, 0.15 - inner * 0.95)
+    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = grid(s); m = np.maximum(pt.region(s, shape, 0.004), pt.region(s, [(1 - a, b) for a, b in shape], 0.004)) * thick; side = np.where(x < 0.5, 1.0, -1.0); inner = np.clip(1 - np.abs(np.abs(x - 0.5) - 0.045) / 0.075, 0, 1); a = np.where(side > 0, np.pi - 0.15 + inner * 0.95, 0.15 - inner * 0.95)
     c, tone = pt.strokes(np.clip(m, 0, 1) ** 1.3, a, length * z, 0.55 * max(z, 0.7), per * z * z, seed, 0.16, side * -0.45); c = c * amount
     if gap: c = c * (1 - np.clip(pt.line(s, gap[0], gap[1], taper=0.4, wobble=0.6) * 1.6, 0, 1))
     t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * tone[..., None], c); t["normal"] = pt.add_normal(t["normal"], pt.bump(c * 1.4, 1.0), 0.8); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.62, np.float32), c); t["skin"] = t["skin"] * (1 - 0.5 * c)
@@ -153,6 +155,10 @@ def hair_ramp(tones, x):
     import hair
     return hair.ramp(tones, x)
 
+def hat_line(p, y=0.205, amount=0.10):
+    """The pale strip of forehead that a hat or cap has kept out of the sun."""
+    t = p.t["head"]; s = p.size["head"]; k = pt.smooth(y + 0.012, y - 0.012, grid(s)[1] + 0.006 * pt.noise(s, s / 30, 5, 2)) * p.head["skin"] * (np.abs(grid(s)[0] - 0.5) < 0.2) * amount; t["color"] = np.clip(t["color"] * (1 + k[..., None] * np.array([0.8, 1.25, 1.5], np.float32)), 0, 1)
+
 def freckles(p, amount=0.35, rgb=(150, 82, 52), seed=14, body=True):
     """A scatter of small soft spots over nose, cheeks, forehead and forearms."""
     for part, k in (("head", p.head["skin"]), ("body", p.t["body"]["skin"])) if body else (("head", p.head["skin"]),):
@@ -175,13 +181,17 @@ def lines(p, sets, depth=1.0, shade=0.12):
         for flip in (False, True): q = [((1 - a) if flip else a, b) for a, b in (np.array(pts) + r.normal(0, 0.0012, (len(pts), 2)))]; core, bank = pt.line(s, q, w, taper=0.7, wobble=0.35), pt.line(s, q, w * 2.6, taper=0.7); h += (bank * 0.5 - core * 1.25) * d; dark = np.maximum(dark, core * d)
     k = np.maximum(p.head["skin"], 0.2); t["normal"] = pt.add_normal(t["normal"], pt.bump(h * depth * 2.4 * s / 2048, 1.0), k); t["color"] = t["color"] * (1 - (dark * shade * depth * k)[..., None] * np.array([0.8, 1.15, 1.2], np.float32)); t["cavity"] = t.get("cavity", np.ones((s, s), np.float32)) * (1 - 0.25 * dark * depth)
 
-def grey(p, amount=0.6, rgb=(176, 170, 162), seed=19):
-    """Grey in dark hair: single strands and streaks, strongest at the temples. Follows the strands that are there."""
+def rest(p, amount=0.5):
+    """Lighten the dark rings round the eyes, for somebody young or well slept."""
+    t = p.t["head"]; s = p.size["head"]; k = p.head["skin"]; m = sum(blob(s, (x, 0.297), 0.055, 0.042, 0.7) for x in (0.428, 0.572)) * k; L = pt.luma(t["color"]); low = pt.blur_in(L, k, s / 70); goal = float(np.median(L[sum(blob(s, q, 0.035) for q in CHEEKS) > 0.5])); t["color"] = np.clip(t["color"] * (1 + (np.clip(goal / np.maximum(low, 0.02), 1.0, 1.8) - 1) * amount * m)[..., None], 0, 1)
+
+def grey(p, amount=0.6, rgb=(188, 182, 174), seed=19):
+    """Grey in dark hair: single strands that run with the photographed ones, thickest at the temples and the hairline."""
     for part in ("head", "hair"):
         if part not in p.t: continue
-        t = p.t[part]; c = t["color"][..., :3]; s = c.shape[0]; L = pt.luma(c); fine = (L - pt.blur(L, s / 150)) / np.maximum(pt.blur(L, s / 60), 0.03); streak = pt.noise(s, s / 26, seed, 3); at = 1.0
-        if part == "head": at = np.clip(p.head["hair"] + p.head["other"], 0, 1) * (0.55 + 0.9 * np.maximum(blob(s, (0.345, 0.235), 0.09, 0.12, 0.9), blob(s, (0.655, 0.235), 0.09, 0.12, 0.9)))
-        k = np.clip(pt.smooth(-0.15, 0.75, fine * 1.6 + streak * 0.8) * at * amount, 0, 0.9); t["color"][..., :3] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * np.clip(0.55 + 1.2 * L[..., None] / max(float(np.median(L[L > 0.01])), 0.03) * 0.35, 0.3, 1.25), 0, 1), k)
+        t = p.t[part]; c = t["color"][..., :3]; s = c.shape[0]; z = s / 2048; L = pt.blur(pt.luma(c), 1.5 * z); gy, gx = np.gradient(L); jx, jy, jc = (pt.blur(v.astype(np.float32), 14 * z) for v in (gx * gx, gy * gy, gx * gy)); along = 0.5 * np.arctan2(2 * jc, jx - jy) + np.pi / 2; where = np.full((s, s), 0.75, np.float32)
+        if part == "head": front = np.maximum(blob(s, (0.345, 0.235), 0.10, 0.14, 0.9), blob(s, (0.655, 0.235), 0.10, 0.14, 0.9)); where = np.clip(p.head["hair"] * (0.35 + 0.8 * front) + p.head["other"] * 0.7, 0, 1) * (1 - np.maximum(*(blob(s, e, 0.034, 0.062, 0.3) for e in EARS)))
+        where = where * np.clip(0.5 + 0.9 * pt.noise(s, s / 22, seed, 3), 0.05, 1); cover, tone = pt.strokes(where, along, 110 * z, 0.62 * max(z, 0.7), 26 * z * z, seed, 0.08); t["color"][..., :3] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * (0.55 + 0.5 * tone)[..., None], 0, 1), np.clip(cover * amount, 0, 1))
 
 MOUSTACHE = [(0.500, 0.366), (0.468, 0.363), (0.446, 0.372), (0.432, 0.392), (0.438, 0.400), (0.455, 0.389), (0.480, 0.384), (0.500, 0.388)]
 

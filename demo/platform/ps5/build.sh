@@ -6,6 +6,7 @@
 # PS5_BUILD   where the in-between files go (default: demo/build-ps5)
 # PS5_JOBS    how many files to compile at once (default: 2)
 # PS5_TESTPAGE=1   leaves the game out and makes the test page the whole program
+# PS5_ZIP=1   also makes demo/dist/ps5/Headlights-PS5.zip, which only has to be unpacked onto a USB stick
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd); demo=$(cd -- "$here/../.." && pwd)
@@ -66,14 +67,20 @@ tool=$T/host/ps5-native-tool; strip=$out/headlights.elf; llvm-strip-18 --strip-d
 # ---------------------------------------------------------------- the folder to copy
 stage=$out/stage/$title; rm -rf -- "$out/stage"; mkdir -p "$stage/sce_sys" "$stage/sce_module"
 "$tool" self --sign --in "$out/eboot.elf" --out "$stage/eboot.bin" --magic 0x1D3D154F
-cp "$T/host/libc.prx" "$stage/sce_module/libc.prx"; cp "$here/app/param.json" "$here/art/icon0.png" "$stage/sce_sys/"
+cp "$T/host/libc.prx" "$stage/sce_module/libc.prx"; cp "$here/app/param.json" "$here/art/icon0.png" "$stage/sce_sys/"; cp "$here/art/start.jpg" "$stage/"
 dds=$out/picture_to_dds; [[ $dds -nt $here/tools/picture_to_dds.cpp ]] || { "$clang" -O2 -w -I"$demo/third_party" -c "$demo/third_party/stb/stb_impl.c" -o "$out/stb_host.o"; clang++-18 -std=c++20 -O2 -I"$demo/third_party" "$here/tools/picture_to_dds.cpp" "$out/stb_host.o" -o "$dds"; }
 for n in pic0 pic1; do [[ $out/$n.dds -nt $here/art/$n.jpg && $out/$n.dds -nt $dds ]] || "$dds" "$here/art/$n.jpg" "$out/$n.dds"; cp "$out/$n.dds" "$stage/sce_sys/"; done
 cp -r "$demo/assets" "$stage/assets"; find "$stage/assets" -name '.*' -type f -delete
 # The app checks this list when it starts, because copying over a network often leaves files out.
-(cd "$stage" && find assets -type f ! -name files.txt -printf '%s %p\n' | LC_ALL=C sort -k2 > "$out/files.txt" && mv "$out/files.txt" assets/files.txt)
+(cd "$stage" && find assets -type f ! -name files.list -printf '%s %p\n' | LC_ALL=C sort -k2 > "$out/files.list" && mv "$out/files.list" assets/files.list)
+# Everyone's licences travel with the program.
+cp "$here/app/NOTICES.md" "$demo/THIRD_PARTY.md" "$stage/"; cp "$T/opengl/LICENSE" "$stage/LICENSE.txt"; mkdir "$stage/LICENSES"
+for n in OpenGNM-PSBC OpenGNM SPIRV-Headers Vulkan-Headers SDL2; do cp "$T/opengl/LICENSES/$n.txt" "$stage/LICENSES/"; done
+for n in MIT Apache-2.0 BSL-1.0 SGI-B-2.0; do cp "$T/opengl/LICENSES/Mesa/$n" "$stage/LICENSES/Mesa-$n.txt"; done
+cp "$T/src/llvm/libcxx/LICENSE.TXT" "$stage/LICENSES/LLVM.txt"; sed -n '/^\/\/ Copyright/,/^\/\/ SPDX/s/^\/\/ \{0,1\}//p' "$here/ps5_font.h" > "$stage/LICENSES/Spleen.txt"
 chmod -R 0777 "$stage"                                                      # the console refuses to start files that not everyone may open (CE-107750-0)
 rm -rf -- "$app.old"; mkdir -p "${app%/*}"; [[ ! -e $app ]] || mv "$app" "$app.old"; mv "$stage" "$app"; rm -rf -- "$app.old"
 keep=${app%/*}/symbols; mkdir -p "$keep"; gzip -1 -c "$out/headlights-symbols.elf" > "$keep/$build.elf.gz"; ls -1 "$keep"/*.elf.gz | sort -r | tail -n +9 | xargs -r rm -f    # tools/where.py needs them to read a crash report
 python3 -I "$here/tools/check_app.py" "$app" "$T"
 echo "Ready to copy: $app ($(du -sh "$app" | cut -f1)), build $build"
+if [[ ${PS5_ZIP:-0} != 0 ]]; then python3 -I "$here/tools/make_zip.py" "$app" "$here/INSTALL.md" "${app%/*}/Headlights-PS5.zip"; fi

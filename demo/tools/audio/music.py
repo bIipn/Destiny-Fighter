@@ -18,33 +18,33 @@ SCALE = {"G": "GABCDEF#", "D": "GABCDEF#", "C": "CDEFGAB", "G7": "CDEFGAB", "F":
 
 def _third(note, chord):
     """The scale note two steps below, which is how a conjunto accordion sings."""
-    names = {"GABCDEF#": ("G", "A", "B", "C", "D", "E", "F#"), "CDEFGAB": ("C", "D", "E", "F", "G", "A", "B")}[SCALE[chord]]; m = round(69 + 12 * np.log2(hz(note) / 440)); at = sorted(round(69 + 12 * np.log2(hz(n + str(o)) / 440)) for n in names for o in range(2, 8)); return at[max(0, np.searchsorted(at, m) - 2)]
+    names = {"GABCDEF#": ("G", "A", "B", "C", "D", "E", "F#"), "CDEFGAB": ("C", "D", "E", "F", "G", "A", "B")}[SCALE[chord]]; m = number(note); at = sorted(number(n + str(o)) for n in names for o in range(2, 8)); return at[max(0, np.searchsorted(at, m) - 2)]
 
 def polka(r):
-    bars = VERSE + TURN + BRIDGE + VERSE + TURN[8:]; beat = 60 / 121; step = beat / 4; total = len(bars) * 2 * beat; n = n_of(total); out = np.zeros(n + n_of(2)); squeeze = np.zeros(n + n_of(2)); swing = 0.16
-    when = lambda bar, s: bar * 2 * beat + s * step + (swing * step if s % 2 else 0) + r.normal(0, 0.0045)
+    bars = VERSE + TURN + BRIDGE + VERSE + TURN[8:]; beat = 60 / 121; step = beat / 4; total = len(bars) * 2 * beat; n = n_of(total); band_ = np.zeros(n + n_of(2)); box_ = np.zeros(n + n_of(2)); swing = 0.16; push = slow(total, r, 0.12, -0.006, 0.006)
+    def when(bar, s): t = bar * 2 * beat + s * step + (swing * step if s % 2 else 0); return max(0, t + push[min(n - 1, n_of(t))] + r.normal(0, 0.0045))
     for b, (chord, line) in enumerate(bars):
-        s = 0; root, fifth, strings = SHAPES[chord]; fill = b % 8 == 7
+        s = 0; root, fifth, strings = SHAPES[chord]; fill = b % 8 == 7; phrase = 0.84 + 0.16 * np.sin(np.pi * ((b % 4) + 0.5) / 4)                                                                    # every four bars lean in and ease off
         for word in line.split():                                                           # the accordion
             name, length = word.split(":"); length = int(length); both = name[0] == "+"; name = name.strip("+")
             if name != ".":
-                t = max(0, when(b, s) + (0.004 if b % 4 else -0.004)); d = length * step * (0.93 if length < 3 else 0.86); loud = (0.8 if s % 4 else 1.0) * (0.86 + 0.14 * np.sin(2 * np.pi * (b + s / 8) / 4)) * r.uniform(0.92, 1.05); f = hz(name)
-                if length >= 3 and r.random() < 0.5: lay(squeeze, reed(0.045, f * 2 ** (-1 / 12), r, 0.7), t); t += 0.036; d -= 0.036
+                t = when(b, s); d = length * step * (0.9 if length < 3 else 0.84); loud = (0.82 if s % 4 else 1.0) * phrase * r.uniform(0.92, 1.05); m = number(name)
+                if length >= 3 and r.random() < 0.5: place(box_, squeeze(m - 1, 0.045, r, 0.7), t); t += 0.036; d -= 0.036
                 if length >= 4 and r.random() < 0.55:                                        # a turn on the long ones
-                    q = step * 0.5; up = f * 2 ** (2 / 12); [lay(squeeze, reed(q * 0.95, g, r, loud * 0.85), t + k * q) for k, g in enumerate((f, up, f))]; t += 3 * q; d -= 3 * q
-                lay(squeeze, reed(d, f, r, loud), t)
-                if both: lay(squeeze, reed(d, hz(_third(name, chord)), r, loud * 0.72), t + r.uniform(0, 0.004))
+                    q = step * 0.5; [place(box_, squeeze(g, q * 0.95, r, loud * 0.85), t + k * q) for k, g in enumerate((m, m + 2, m))]; t += 3 * q; d -= 3 * q
+                place(box_, squeeze(m, d, r, loud), t)
+                if both: place(box_, squeeze(_third(name, chord), d, r, loud * 0.75), t + r.uniform(0, 0.006))
             s += length
-        for k, note in ((0, root), (4, fifth)):                                             # bajo sexto: thumb on the beat, brush on the off beat; bass and kick under the thumb
-            t = max(0, when(b, k)); f = hz(note); out_level = 0.5 * r.uniform(0.9, 1.08); lay(out, box(pluck(0.42, f, r, 1.1, 0.16, 0.13, 0.0004) + 0.8 * pluck(0.42, 2 * f, r, 0.9, 0.12, 0.13, 0.0003), r, BAJO), t, out_level); lay(out, low(pluck(0.45, f / 2 if f > 85 else f, r, 0.9, 0.42, 0.3, 0.002), 900), t + 0.004, 1.0); lay(out, kick(r), t, 0.34)
-            if fill and k == 4:
-                for j in range(4): lay(out, snare(r, 0.06), when(b, k + j), 0.2 + 0.05 * j)
+        for k, note in ((0, root), (4, fifth)):                                             # bajo sexto: thumb on the beat with its octave string, brush on the off beat; the upright and the kick under the thumb
+            t = when(b, k); m = number(note); g = 0.55 * r.uniform(0.9, 1.08); place(band_, real(STEEL, m, 0.3, r, g, 0.05), t); place(band_, real(STEEL, m + 12, 0.24, r, 0.7 * g, 0.05), t + 0.003); place(band_, real(UPRIGHT, m if m < 44 else m - 12, 0.32, r, 0.75, 0.06), t + 0.004); place(band_, kick(r), t, 0.4)
+            if fill and k == 4: [place(band_, snare(r, 0.06), when(b, k + j), 0.22 + 0.06 * j) for j in range(4)]
         for k in (2, 6):
-            t = max(0, when(b, k)); g = r.uniform(0.85, 1.1) * (1.1 if k == 6 else 1)
-            for j, note in enumerate(strings): x = pluck(0.2, hz(note), r, 0.35, 0.1, 0.12, 0.00025, 0, 0, 0.3) + 0.8 * pluck(0.2, hz(note) * (2 if j < 2 else 1.0025), r, 0.3, 0.1, 0.14, 0.00025, 0, 0, 0.3); lay(out, box(x * np.clip((0.2 - clock(0.2)) / 0.09, 0, 1), r, BAJO), t + j * 0.0034, 0.2 * g)
-            lay(out, snare(r, 0.09), t + 0.002, 0.2 * g); lay(out, hat(r), t, 0.14 * g)
-        for k in (0, 4): lay(out, hat(r, 0.03), max(0, when(b, k)), 0.07)
-    bellows = 0.9 + 0.1 * slow(len(squeeze) / SR, r, 0.7); x = out + 0.62 * squeeze * bellows; room = fold(x, 0.5 * low(r.standard_normal(n_of(0.32)), 5200) * np.exp(-clock(0.32) / 0.055) / 12); x = x + room[:len(x)]; return around(x, n)
+            t = when(b, k); g = 0.3 * r.uniform(0.85, 1.1) * (1.1 if k == 6 else 1)
+            for j, note in enumerate(strings): m = number(note); place(band_, real(STEEL, m, 0.075, r, g, 0.05), t + j * 0.0036); place(band_, real(STEEL, m + (12 if j < 2 else 0.05), 0.07, r, 0.7 * g, 0.05), t + j * 0.0036 + 0.0012)
+            place(band_, snare(r, 0.08), t + 0.002, 0.34 * r.uniform(0.85, 1.1)); place(band_, hat(r), t, 0.2)
+        for k in (0, 4): place(band_, hat(r, 0.03), when(b, k), 0.1)
+    lead = drive(bell(bell(high(box_, 300, 1), 1000, 4, 0.8), 2800, 7, 0.8) * 3, 1.0) * (0.9 + 0.1 * slow(len(box_) / SR, r, 0.7)); x = band_ + 2.5 * lead / np.std(lead) * np.std(box_)      # the accordion is the singer: nasal, and well in front
+    room = fold(x, 0.5 * low(r.standard_normal(n_of(0.32)), 5200) * np.exp(-clock(0.32) / 0.055) / 12); x = x + room[:len(x)]; return around(x, n)
 
 def in_a_cup(x, r):
     """That recording, out of a phone, dropped in a plastic cup on a tailgate."""
@@ -77,13 +77,13 @@ def pumpjack(r):
 
 def title_theme(r):
     beat = 1.0; total = 64 * beat; n = n_of(total); guitar = np.zeros(n + n_of(12)); steel = np.zeros(n + n_of(12))
-    for at, note, ring, hard, slide in TUNE: lay(guitar, baritone(note, ring * 1.25, hard * r.uniform(0.9, 1.05), r, slide), at * beat + r.normal(0.012, 0.012) + 0.02)
-    for at, note, ring, hard in ((29, "B3", 6, 0.5), (30.5, "A3", 6, 0.4), (52.5, "A3", 5, 0.45), (54, "G3", 5, 0.4), (60, "E4", 7, 0.35)): lay(steel, baritone(note, ring, hard, r, 3, 2.2), at * beat)
+    for at, note, ring, hard, slide in TUNE: place(guitar, baritone(note, ring * 1.25, hard * r.uniform(0.9, 1.05), r, slide), at * beat + r.normal(0.012, 0.012) + 0.02)
+    for at, note, ring, hard in ((29, "B3", 6, 0.5), (30.5, "A3", 6, 0.4), (52.5, "A3", 5, 0.45), (54, "G3", 5, 0.4), (60, "E4", 7, 0.35)): place(steel, baritone(note, ring, hard, r, 3, 2.2), at * beat)
     t = clock(len(guitar) / SR); drone = np.zeros((len(t), 2))
     for f, a, w in ((55.0, 1, 0.011), (55.0 * 1.003, 0.7, 0.017), (82.4, 0.42, 0.023), (110.2, 0.2, 0.031), (164.9, 0.06, 0.013)):
         k = max(1, round(f * total)) / total                                                  # whole cycles in the loop, so it closes
         for side in (0, 1): drone[:, side] += a * np.sin(2 * np.pi * k * t + side * 0.9) * (0.72 + 0.28 * np.sin(2 * np.pi * max(1, round(w * total)) / total * t + side * 1.7 + f))
-    wind = np.stack([seamless(band(tilted(total + 4, r, 3), 180, 900, 1) * slow(total + 4, r, 0.18, 0.15, 1) ** 1.5, 4) for _ in (0, 1)], 1); pump = np.zeros(n + n_of(12)); [lay(pump, pumpjack(r), 4 * k * beat) for k in range(16)]
+    wind = np.stack([seamless(band(tilted(total + 4, r, 3), 180, 900, 1) * slow(total + 4, r, 0.18, 0.15, 1) ** 1.5, 4) for _ in (0, 1)], 1); pump = np.zeros(n + n_of(12)); [place(pump, pumpjack(r), 4 * k * beat) for k in range(16)]
     g = amp(guitar, 0.16); s = amp(steel, 0.1); sky = bigsky(4.6, r); send = 0.75 * g + 1.25 * s; far = np.stack([fold(send, sky[:, c])[:len(send) + n_of(5)] for c in (0, 1)], 1)
     out = around(spread(g, -0.12) + 0.65 * spread(s, 0.3), n) + 0.3 * around(far, n); out += 0.052 * drone[:n] + 0.05 * wind + 0.16 * around(spread(pump, 0.0), n); return out
 
@@ -92,22 +92,25 @@ def win_theme(r):
     beat = 0.78; T = 31.0; out = np.zeros(n_of(T + 6)); pad = np.zeros(n_of(T + 6)); soft = np.zeros(n_of(T + 6))
     chords = (("A1", ("E2", "A2", "C#3", "E3")), ("D2", ("A2", "D3", "F#3", "A3")), ("F#1", ("C#2", "A2", "C#3", "F#3")), ("E2", ("B2", "E3", "G#3", "B3")), ("D2", ("A2", "D3", "F#3", "A3")), ("A1", ("E2", "A2", "C#3", "E3")), ("E1", ("B1", "E2", "G#2", "D3")), ("A1", ("E2", "A2", "C#3", "E3")), ("A1", ("E2", "A2", "E3", "A3")))
     for c, (root, notes) in enumerate(chords):
-        t = c * 4 * beat; last = c >= 7; lay(out, baritone(root, 4.5 if not last else 8, 0.85, r), t)
-        for k, j in enumerate((0, 1, 2, 3, 2, 1, 2) if c < 8 else (0, 1, 2, 3)): lay(soft, pluck(3.4, hz(notes[j]), r, 2.8, 0.2, 0.16, 0.0007), t + (0.5 + 0.5 * k) * beat + r.normal(0, 0.006), 0.32 * r.uniform(0.85, 1.1))
-        if c < 8: [lay(pad, reed(4 * beat + 0.3, hz(m), r, 0.4, 7, 2, 0.5) * np.sin(np.pi * np.clip(clock(4 * beat + 0.3) / (4 * beat + 0.3), 0, 1)) ** 0.7, t) for m in notes[1:]]
+        t = c * 4 * beat; last = c >= 7; place(out, baritone(root, 4.5 if not last else 8, 0.85, r), t)
+        for k, j in enumerate((0, 1, 2, 3, 2, 1, 2) if c < 8 else (0, 1, 2, 3)): place(soft, real(STEEL, notes[j], 2.4, r, 1, 0.8), t + (0.5 + 0.5 * k) * beat + r.normal(0, 0.006), 0.3 * r.uniform(0.85, 1.1))
+        if c < 8: [place(pad, edges(squeeze(number(m) + 12, 4 * beat + 0.3, r, 0.35, 0.5), 0.6, 0.7), t) for m in notes[1:]]
     for at, note, ring, hard, slide in ((2.5, "C#3", 3, 0.8, 0), (3, "E3", 5, 1, 2), (5.5, "D3", 2, 0.65, 0), (6, "C#3", 2, 0.65, 0), (6.5, "A2", 3, 0.75, 0), (10.5, "C#3", 3, 0.8, 0), (11, "E3", 4, 1, 2), (12.5, "F#3", 3, 0.8, 0), (13.5, "E3", 2, 0.65, 0), (14, "C#3", 3, 0.7, 0), (14.5, "B2", 3, 0.7, 0),
-                                        (18.5, "F#3", 3, 0.8, 0), (19, "A3", 5, 1, 3), (21, "F#3", 2, 0.65, 0), (21.5, "E3", 2, 0.7, 0), (22, "C#3", 3, 0.7, 0), (25, "D3", 2, 0.7, 0), (25.5, "C#3", 2, 0.7, 0), (26, "B2", 3, 0.75, 0), (28, "A2", 7, 0.9, 2), (30, "E3", 7, 0.5, 0), (32, "A3", 7, 0.45, 0)): lay(out, baritone(note, ring * 1.3, hard, r, slide), at * beat)
-    for k in range(4, 28): lay(out, kick(r, 46), k * beat, 0.22 if k % 2 == 0 else 0); lay(soft, band(white(0.12, r), 2500, 8000, 1) * fall(0.12, 0.07, 0.01), (k + 0.5) * beat, 0.02)
-    g = amp(out, 0.08) + 0.75 * box(soft, r, BAJO, 0.8); sky = bigsky(3.0, r, 3200); dry = spread(g, -0.08) + 0.3 * spread(low(pad, 2600), 0.18); wetness = np.stack([fold(g + 0.3 * pad, sky[:, c])[:len(g)] for c in (0, 1)], 1); x = dry + 0.22 * wetness; t = clock(len(x) / SR); return (x * np.clip((T + 4 - t) / 5, 0, 1)[:, None])[:n_of(T + 4)]
+                                        (18.5, "F#3", 3, 0.8, 0), (19, "A3", 5, 1, 3), (21, "F#3", 2, 0.65, 0), (21.5, "E3", 2, 0.7, 0), (22, "C#3", 3, 0.7, 0), (25, "D3", 2, 0.7, 0), (25.5, "C#3", 2, 0.7, 0), (26, "B2", 3, 0.75, 0), (28, "A2", 7, 0.9, 2), (30, "E3", 7, 0.5, 0), (32, "A3", 7, 0.45, 0)): place(out, baritone(note, ring * 1.3, hard, r, slide), at * beat)
+    for k in range(4, 28): place(out, low(kick(r), 140), k * beat, 0.3 if k % 2 == 0 else 0); place(soft, band(white(0.12, r), 2500, 8000, 1) * fall(0.12, 0.07, 0.01), (k + 0.5) * beat, 0.02)
+    g = amp(out, 0.08) + 0.9 * soft; sky = bigsky(3.0, r, 3200); dry = spread(g, -0.08) + 0.3 * spread(low(pad, 2600), 0.18); wetness = np.stack([fold(g + 0.3 * pad, sky[:, c])[:len(g)] for c in (0, 1)], 1); x = dry + 0.22 * wetness; t = clock(len(x) / SR); return (x * np.clip((T + 4 - t) / 5, 0, 1)[:, None])[:n_of(T + 4)]
 
 def payday(r):
-    x = np.zeros(n_of(3.6))
-    for t, note, h, s in ((0, "A1", 0.9, 0), (0.09, "E2", 0.6, 0), (0.18, "A2", 0.65, 0), (0.27, "C#3", 0.7, 0), (0.42, "E3", 1.0, 2)): lay(x, baritone(note, 3.2, h, r, s), t)
-    g = amp(x); sky = bigsky(2.4, r); return edges(spread(g, 0) + 0.25 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.7)
+    """Money in hand: one big strum, the baritone sliding up into it, and the accordion next door grinning."""
+    x = np.zeros(n_of(3.6)); y = np.zeros(n_of(3.6)); z = np.zeros(n_of(3.6)); place(x, baritone("A1", 3.2, 0.9, r), 0); place(x, baritone("E3", 2.8, 0.8, r, 2), 0.34)
+    for k, note in enumerate(("A2", "E3", "A3", "C#4", "E4", "A4")): place(y, real(STEEL, note, 2.6, r, 0.5, 0.8), 0.012 + 0.021 * k)
+    for t, note, d in ((0.40, "C#5", 0.1), (0.51, "D5", 0.1), (0.62, "E5", 0.16), (0.83, "A5", 0.75)): [place(z, squeeze(number(note) + k, d, r, g), t) for k, g in ((0, 0.5), (-3, 0.35))]
+    g = amp(x) + 0.8 * y + 0.35 * bell(z, 1800, 4, 0.8); sky = bigsky(2.4, r); return edges(spread(g, 0) + 0.2 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.7)
 
 def failed(r):
-    x = np.zeros(n_of(3.6)); T = 3.4; t = clock(T); f = hz("E1") * 2 ** (-1.0 * np.clip((t - 0.35) / 1.2, 0, 1) ** 1.4 / 12 * 2); low_note = pluck(T, f, r, 7, 0.3, 0.17, 0.001, 0.23, 0.1); lay(x, low_note / np.abs(low_note).max(), 0, 1); lay(x, baritone("B1", 2.6, 0.45, r), 0.02); lay(x, baritone("F2", 2.4, 0.4, r), 0.05)
-    g = amp(x) + 0; place(g, drop(1.2, 70, 36, 0.08, 0.9, 0.004), 0, 0.8); sky = bigsky(2.6, r, 1600); return edges(spread(g, 0) + 0.28 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.8)
+    """A low string let down two turns, and a note beside it that does not belong."""
+    T = 3.4; t = clock(T + 1); sag = -2.0 * np.clip((t - 0.3) / 1.3, 0, 1) ** 1.4; x = np.zeros(n_of(3.6)); place(x, real(STEEL, "E2", T, r, 0.9, 0.5, 0, sag), 0); place(x, real(STEEL, "E1", T, r, 0.9, 0.5, 0, sag), 0); place(x, real(STEEL, "Bb2", 2.6, r, 0.3, 0.8), 0.03); place(x, real(STEEL, "F3", 2.2, r, 0.18, 0.8), 0.045)
+    g = amp(x); place(g, drop(1.0, 66, 38, 0.06, 0.7, 0.004), 0, 0.35); sky = bigsky(2.6, r, 1600); return edges(spread(g, 0) + 0.24 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.8)
 
 
 TABLE = {

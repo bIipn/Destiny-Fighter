@@ -13,6 +13,8 @@ from trucks import cargo, fleet  # noqa: E402
 MODELS = {
     "ground": ground.build,
     "desert": ground.desert,
+    "tracks": ground.tracks,
+    "wet": ground.wet,
     "icehouse": icehouse.build,
     "cooler_red": lambda n: props.cooler(n, "red", big=True),
     "cooler_blue": lambda n: props.cooler(n, "blue"),
@@ -49,7 +51,8 @@ MODELS = {
     "sign_road": lambda n: far.road_sign(n, "road_name", 3.2),
     "sign_route": lambda n: far.road_sign(n, "route", 0.75),
     **{"plate_%d" % i: props.number_plate for i in range(12)},
-    **{"rock_%d" % i: (lambda n, i=i: ground.rock(n, i)) for i in range(1, 8)},
+    **{"pebble_%d" % i: (lambda n, i=i, q=q: ground.rock(n, *q, 100 + i, split=False)) for i, q in enumerate(ground.PEBBLES, 1)},
+    **{"rock_%d" % i: (lambda n, i=i, q=q: ground.rock(n, *q, 110 + i)) for i, q in enumerate(ground.ROCKS, 1)},
     **{n: fleet.build for n in fleet.SPECS},
     **cargo.MODELS,
     "cargo_door_sign": fleet.door_sign,

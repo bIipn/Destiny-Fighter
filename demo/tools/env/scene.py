@@ -146,16 +146,16 @@ def ring():
     return trucks
 
 
-def plates(i, model, p, yaw):
+def plates(i, model, p, yaw, **opt):
     """Twelve plates for all the trucks: the same number comes back only on the far side of the ring."""
     for x, y, z, turn in fleet.plates(model):
-        put("plate_%d" % (i % 12), local(p, yaw, x, z), yaw + turn, float(height(*p)) + y)
+        put("plate_%d" % (i % 12), local(p, yaw, x, z), yaw + turn, float(height(*p)) + y, **opt)
 
 
 def cargo(trucks):
-    title("Number plates")
+    title("Number plates. on=7: this belongs to the seventh truck above and leaves with it")
     for i, (model, _, p, yaw) in enumerate(trucks):
-        plates(i, model, p, yaw)
+        plates(i, model, p, yaw, on=i + 1)
     title("What they carry")
     for name, rows in CARGO.items():
         for i in rows:
@@ -169,7 +169,7 @@ def cargo(trucks):
                 "cargo_whip": (side, s.rail, s.bed_f - 0.06),
                 "cargo_roof_bar": (0, s.roof + 0.085, s.ws_top + 0.02),
             }.get(name, (0, 0, 0))
-            put(name, local(p, yaw, x, z), yaw, float(height(*p)) + y)
+            put(name, local(p, yaw, x, z), yaw, float(height(*p)) + y, on=i + 1)
 
 
 def crowd(trucks):
@@ -246,12 +246,14 @@ def corner(trucks):
 
 
 def outsiders():
-    """The three trucks that aren't part of the ring."""
+    """The three trucks that aren't part of the ring. Returns where the first and the last stand."""
+    story = {}
     title("Strother's truck, tailgate down, just outside the light; Truck's own; Lonnie's water truck")
     a = 110.5
     s = fleet.spec("strother_truck")
     p = spot(a, 18.3)
     put("strother_truck", p, a, tint="0.018,0.020,0.026")
+    story["strother_truck"] = p, a
     plates(8, "strother_truck", p, a)
     solids.append(("strother_truck", outline("strother_truck", p, a)))
     q = local(p, a, 0.05, s.bed_r - 0.32)
@@ -270,12 +272,14 @@ def outsiders():
     s = fleet.spec("water_truck")
     p, yaw = spot(a, 17.6), a + 180 + 8
     put("water_truck", p, yaw, tint="0.30,0.37,0.40")
+    story["water_truck"] = p, yaw
     plates(11, "water_truck", p, yaw)
     solids.append(("water_truck", outline("water_truck", p, yaw)))
     y = float(height(*p))
     mark("payoff_boone", local(p, yaw, -0.18, s.bumper_f - 0.05), yaw, y)
     q = local(p, yaw, 1.13, s.nose - 0.42)
     mark("payoff_lonnie", q, facing(q, local(p, yaw, 0.0, s.nose - 0.50)), y)
+    return story
 
 
 def building():
@@ -290,7 +294,7 @@ def building():
         ("dumpster", 9.6, 0.3, 14),
         ("pallet", 8.1, 1.1, 20),
     ):
-        put(name, house(x, z), yaw + turn)
+        put(name, house(x, z), yaw + turn, **({"tint": "0.20,0.38,0.28"} if name == "dumpster" else {}))
     p = house(8.13, 1.08)
     put("pallet", p, yaw + 27, float(height(*p)) + 0.14)
     put("bulb_string", house(-7.2, 0.80), yaw, 3.92)
@@ -298,6 +302,15 @@ def building():
     p = house(-3.1, -0.55)
     h = icehouse.H + 0.10 + 0.52 * (0.75 + 0.55) / (0.75 + icehouse.D + 0.2)
     mark("kid", p, yaw + 118, h)
+
+
+def stones():
+    """Loose rock outside the fight circle, the big ones out by the berm. The game scatters the pebbles itself."""
+    rng = np.random.default_rng(31)
+    for i in range(150):
+        r = rng.uniform(5.2, 17.0) if i < 95 else rng.uniform(17.4, 19.6)
+        kind = 1 + rng.choice(5, p=(0.36, 0.28, 0.20, 0.11, 0.05) if i < 95 else (0.10, 0.20, 0.28, 0.24, 0.18))
+        put("rock_%d" % (min(kind, 2) if r < 6.4 else kind), spot(rng.uniform(0, 360), r), rng.uniform(0, 360), scale=n(rng.uniform(0.7, 1.2)))
 
 
 def clutter(trucks):
@@ -319,14 +332,14 @@ def clutter(trucks):
             spot(a, r),
             rng.uniform(0, 360),
         )
-    for i, name, x, z, y in ((0, "hard_hat", 0.45, 0.62, None), (10, "hard_hat", -0.5, 0.80, None)):  # on hoods, up by the windshield
+    for i, name, x in ((0, "hard_hat", 0.45), (10, "hard_hat", -0.5)):  # on hoods, up by the windshield
         s = fleet.spec(trucks[i][0])
         p, yaw = trucks[i][2], trucks[i][3]
-        put(name, local(p, yaw, x, s.cowl + 0.30), yaw + 25, float(height(*p)) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005)
+        put(name, local(p, yaw, x, s.cowl + 0.30), yaw + 25, float(height(*p)) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005, on=i + 1)
     for i in (6, 16):  # gloves over a mirror
         s = fleet.spec(trucks[i][0])
         p, yaw = trucks[i][2], trucks[i][3]
-        put("gloves", local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, float(height(*p)) + s.belt + 0.265)
+        put("gloves", local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, float(height(*p)) + s.belt + 0.265, on=i + 1)
 
 
 def beyond():
@@ -340,7 +353,6 @@ def beyond():
         q = line1 + along * (k * 38.0 + 11)
         put("power_pole" if k in (0, -2, 3) else "power_pole_plain", q, a + 90, -0.05)
         put("pole_span", q, a + 90, -0.05)
-    q = line1 + along * (0 * 38.0 + 11)  # a drop from the transformer to the icehouse
     q = base - spot(a, 7.5) + along * 27
     put("sign_road", q, facing(q, spot(a, ROAD) + along * 60), -0.05)
     q = base - spot(a, 7.2) - along * 24
@@ -392,8 +404,8 @@ def beyond():
     line("flare", f[0], far.FLARE_TOP, f[1])
 
 
-def lights():
-    title("Small lights without shadows, the most important first (the renderer takes sixteen, and the game may want a few)")
+def lights(story):
+    title("Small lights without shadows, the most important first (the renderer takes sixteen)")
 
     def glow(x, y, z, colour, radius):
         p = house(x, z)
@@ -411,8 +423,13 @@ def lights():
         glow(c, 2.2, 1.0, (3.4, 3.3, 2.7), 8)
     for x, y, z, colour in icehouse.NEON:
         glow(x, y, z + 0.25, colours[colour], 6)
-    p = spot(158.5, 5.15)
-    line("glow", p[0], 0.22, p[1], 0.06, 0.08, 0.11, 0.9)  # the phone in its cup
+    for name, x, z, up, colour, radius in (
+        ("strother_truck", 0.0, -1.00, 1.70, (2.6, 2.0, 1.25), 4.5),  # the lamp over the back window
+        ("water_truck", 0.32, 0.95, 1.62, (2.1, 1.55, 0.88), 3.8),  # the work lamp clamped to the roof
+    ):
+        p, yaw = story[name]
+        q = local(p, yaw, x, z)
+        line("glow", q[0], float(height(*p)) + up, q[1], *colour, radius)
     for x in (-2.6, 1.5):
         glow(x, icehouse.SIGN_Y + 0.55, 1.25, (2.6, 1.9, 1.1), 4.5)
     glow(-5.9, 2.35, 0.45, (1.2, 0.82, 0.40), 4)
@@ -465,15 +482,18 @@ def build():
     title("The ground")
     line("put", "ground", 0, 0, 0, 0)
     line("put", "desert", 0, 0, 0, 0)
+    line("put", "tracks", 0, 0, 0, 0, "tint=0.643,0.643,0.643")
+    line("put", "wet", 0, 0, 0, 0)
+    stones()
     trucks = ring()
     cargo(trucks)
     crowd(trucks)
     corner(trucks)
-    outsiders()
+    story = outsiders()
     building()
     clutter(trucks)
     beyond()
-    lights()
+    lights(story)
     bad = check(trucks)
     path = os.path.join(OUT, "scene.txt")
     with open(path + ".tmp", "w") as f:

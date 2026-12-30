@@ -8,7 +8,6 @@ namespace fight {
 static_assert(std::is_trivially_copyable_v<Fight>, "copying a Fight is how a retry works");
 
 static constexpr u32 SLIPS = PRESS_SLIP | PRESS_SLIP_LEFT | PRESS_SLIP_RIGHT;
-static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }
 static vec3 stick(const Input& in) { vec3 m = flat(in.move); float l = length(m); return l > 1 ? m * (1 / l) : m; }
 
 // ---------------------------------------------------------------- the round
@@ -27,7 +26,7 @@ void Fight::nextRound(Corner c) {
   if (phase != PH_BREAK) return;
   round++; advice = c; lesson = L_OFF; if (reads == 0) reads = 1;
   Fighter &b = f[BOONE], &t = f[TRUCK];
-  b.stamina = minf(1, b.stamina + BREAK_BOONE); b.head = maxf(0, b.head - BREAK_HEAD); b.body = maxf(0, b.body - 0.10f);
+  b.stamina = minf(1, b.stamina + BREAK_BOONE); b.head = clampf(b.head - BREAK_HEAD, 0, FIT_TO_GO); b.body = maxf(0, b.body - 0.10f);
   const float fullest = FULLEST[round - 1] * (setup.truckTired ? 0.8f : 1.0f);
   t.stamina = maxf(t.stamina, minf(fullest, t.stamina + BREAK_TRUCK)); t.head = maxf(0, t.head - 0.05f);
   toTheMarks();
@@ -40,7 +39,7 @@ void Fight::toTheMarks() {
     enter(Who(i), S_IDLE); f[i].vel = {}; f[i].balance = 1; f[i].guard = false; f[i].pos = {0, 0, i ? 1.6f : -1.6f}; f[i].yaw = i ? PI : 0; effort[i] = 0;
   }
   held = 0; lunge = guardFor = slipSpam = open = shrug = plant = lull = hitStop = 0; stillFor = 0; sure = tellIsOut = false;
-  plan = T_STALK; planFor = 0; wait = 45; next = MV_PAW; due = rng.range(DUE[round - 1][0], DUE[round - 1][1]) * 0.6f; anger = 0; windedWait = 0;
+  plan = T_STALK; planFor = 0; wait = 45; next = MV_PAW; due = maxf(DUE_BELL, rng.range(DUE[round - 1][0], DUE[round - 1][1]) * 0.6f); anger = 0; windedWait = 0;
   base = 1; choke = 0; pain *= PAIN_KEPT; read = readGoal = 0; timeScale = 1; prompt = PR_NONE; promptAge = 0;
   if (round == 3 && rng.f() < 0.6f) { plan = T_CHARGE; planFor = 90; }                       // the last one: sometimes he comes straight out swinging
 }
@@ -97,7 +96,7 @@ void Fight::slowTime() {
   if (read < readGoal) read = minf(readGoal, read + real / READ_IN);
   else if (read > readGoal) read = maxf(readGoal, read - real / readFade);
   timeScale = lerpf(1, SLOWEST, read);
-  if (f[BOONE].state == S_KO || f[TRUCK].state == S_KO || f[TRUCK].state == P_KO_GROUND) timeScale = lerpf(0.4f, 1, smoothstepf(6, 60, float(f[TRUCK].frame)));
+  for (const Fighter& x : f) if (x.state == S_KO || x.state == P_KO_GROUND) timeScale = lerpf(0.4f, 1, smoothstepf(6, 60, float(x.frame)));     // and so does a man going down
   if (hitStop > 0) { hitStop--; timeScale = HIT_STOP; }
 }
 
@@ -154,8 +153,8 @@ int Fight::incoming() const { const Fighter& t = f[TRUCK]; return t.state == S_A
 int Fight::freeIn() const { const int at = cutIn(PRESS_SLIP); return at >= NEVER ? NEVER : at > f[BOONE].frame ? at - f[BOONE].frame : 0; }
 
 void Fight::control(const Input& in) {
-  Fighter& b = f[BOONE];
-  if (b.state == S_SLIP && incoming() && b.frame + incoming() <= slipTo) { if (held) heldFor = 0; b.guard = false; return; }       // still under the punch: keep the button for when it has gone by
+  Fighter& b = f[BOONE]; const bool stillUnder = b.state == S_SLIP && incoming() && b.frame + incoming() <= slipTo;
+  if (stillUnder) { if (held) heldFor = 0; b.guard = false; return; }                     // keep the button for when the punch has gone by
   const int n = b.frame;
   if ((held & SLIPS) && n >= cutIn(PRESS_SLIP)) { const u32 how = held; held = 0; slip(how, in); return; }
   if (n >= cutIn(PRESS_SHOOT) && pressed(PRESS_SHOOT)) { if (gap() <= SHOT_FROM) { shoot(); return; } enter(BOONE, S_IDLE); lunge = LUNGE; }
@@ -163,11 +162,11 @@ void Fight::control(const Input& in) {
   if (n >= cutIn(PRESS_JAB) && pressed(PRESS_JAB)) { punch(MV_JAB); return; }
   if (lunge > 0) {
     lunge--;
-    if (b.state != S_IDLE || in.guard) lunge = 0;
+    if (b.state != S_IDLE) lunge = 0;
     else if (gap() <= SHOT_FROM) { shoot(); return; }
   }
   const bool can = b.state == S_IDLE || b.state == S_GUARD_HIT || ((b.state == S_ATTACK || b.state == S_HIT || b.state == S_SHOVED) && n >= cutIn(PRESS_SLIP) + 2);
-  b.guard = in.guard && can;
+  b.guard = in.guard && can && lunge == 0;                                                // nobody runs in to shoot with his hands on his forehead
   guardFor = b.guard ? guardFor + 1 : 0;
   if (b.guard && b.state != S_IDLE && b.state != S_GUARD_HIT) enter(BOONE, S_IDLE);
 }
@@ -231,7 +230,10 @@ void Fight::onTheFeet(const Input& in) {
   think();
   control(in);
   if (together(b.state)) { place(); return; }
-  for (int i = 0; i < 2; i++) if (f[i].state == S_ATTACK && f[i].frame == (f[i].hitFrame > 9 ? f[i].hitFrame - 9 : 0)) emit(E_SWING, Who(i), BLOW[f[i].move].power, 0, f[i].move, f[i].pos + vec3{0, 1.5f, 0});
+  for (int i = 0; i < 2; i++) {                                        // the arm starts to move nine frames before it lands
+    const Fighter& x = f[i]; const int starts = x.hitFrame > 9 ? x.hitFrame - 9 : 0;
+    if (x.state == S_ATTACK && x.frame == starts) emit(E_SWING, Who(i), BLOW[x.move].power, 0, x.move, x.pos + vec3{0, 1.5f, 0});
+  }
   const bool boones = b.state == S_ATTACK && b.frame == b.hitFrame, trucks = t.state == S_ATTACK && t.frame == t.hitFrame;
   footwork(in);
   if (boones) contact(BOONE);
@@ -250,7 +252,8 @@ void Fight::footwork(const Input& in) {
   // Boone
   float ease = SPEED_EASE; vec3 want;
   switch (b.state) {
-    case S_IDLE: case S_GUARD_HIT: want = lunge > 0 ? to * SPEED_LUNGE : steer * (pace(BOONE) * (b.guard ? GUARD_PACE : 1)); if (b.state == S_GUARD_HIT) { want = want * 0.4f; ease = 9; } break;
+    case S_IDLE: want = lunge > 0 ? to * SPEED_LUNGE : steer * (pace(BOONE) * (b.guard ? GUARD_PACE : 1)); break;
+    case S_GUARD_HIT: want = steer * (pace(BOONE) * (b.guard ? GUARD_PACE : 1)) * 0.4f; ease = 9; break;
     case S_ATTACK: if (b.frame > b.hitFrame) want = steer * (0.5f * pace(BOONE)); break;
     case S_SLIP: {
       if (b.frame <= 14) want = (b.dir ? side * (1.15f * b.dir) : to * -1.7f) * pace(BOONE);
@@ -269,8 +272,11 @@ void Fight::footwork(const Input& in) {
   keepApart();
 
   turn(BOONE, b.state == S_HIT ? 2.0f : TURN_BOONE, 14);
-  const bool loading = t.state == S_ATTACK, chasing = plan == T_CHARGE || lesson == L_CAUGHT || (lesson == L_READ && lessonFor > 240);
-  const float quick = sure ? 3.0f : loading ? (t.frame < t.hitFrame - 8 ? TURN_LOADING : t.frame > t.hitFrame + 20 ? 0.8f : 0) : t.state == S_IDLE ? (chasing ? TURN_CHASE : TURN_TRUCK * pace(TRUCK)) : 0.5f;
+  const bool chasing = plan == T_CHARGE || lesson == L_CAUGHT || (lesson == L_READ && lessonFor > 240);
+  float quick = 0.5f;
+  if (sure) quick = 3.0f;
+  else if (t.state == S_ATTACK) quick = t.frame < t.hitFrame - 8 ? TURN_LOADING : t.frame > t.hitFrame + 20 ? 0.8f : 0;       // once the fist is on its way he can't steer it
+  else if (t.state == S_IDLE) quick = chasing ? TURN_CHASE : TURN_TRUCK * pace(TRUCK);
   turn(TRUCK, quick, 5);
 
   // How far round him has Boone walked, and has he been standing there like a mailbox?
@@ -308,10 +314,11 @@ void Fight::keepApart() {
   const float into = dot(b.vel, out); if (into < 0) b.vel -= out * into;
 }
 
-// The crowd is the fence: hands shove whoever backs into it.
+// The crowd is the fence: hands shove whoever backs into it. But while everybody waits for that right hand they only hold him.
 void Fight::theFence(Who who) {
   Fighter& x = f[who]; const float r = length(x.pos); if (r < CIRCLE - 0.03f) return;
   if (r > CIRCLE) x.pos *= CIRCLE / r;
+  if (who == BOONE && (plant > 0 || tellIsOut)) { const vec3 out = x.pos * (1 / r); x.vel -= out * maxf(0, dot(x.vel, out)); return; }
   if (x.state != S_IDLE && x.state != S_GUARD_HIT) return;
   enter(who, S_SHOVED, SHOVED); x.vel = x.pos * (-2.7f / r); x.guard = false; x.balance = maxf(0, x.balance - 0.35f); spend(who, 0.06f); lunge = 0;
   emit(E_SHOVE, who, 0.8f, 0, MV_NONE, x.pos + vec3{0, 1.2f, 0});
@@ -340,8 +347,9 @@ void Fight::contact(Who who) {
   Fighter &b = f[BOONE], &t = f[TRUCK]; const Move m = f[who].move; const float q = reachOf(who); const Blow& w = BLOW[m];
   if (who == BOONE) {
     if (q <= 0) { emit(E_WHIFF, BOONE, w.power, 0, m, b.pos + vec3{0, 1.6f, 0}); return; }
-    const bool picked = rng.f() < picksOff(m); lull = 0;
-    if (picked) { emit(E_BLOCK, BOONE, w.power * 0.7f, 0, m, lerp(b.pos, t.pos, 0.72f) + vec3{0, 1.62f, 0}); spend(TRUCK, w.cost * 0.2f); anger = minf(1, anger + 0.04f); } else hurtTruck(m, q);
+    const bool picked = rng.f() < picksOff(m); lull = 0;                                   // in this order: picksOff() wants to know what came just before
+    if (!picked) { hurtTruck(m, q); return; }
+    emit(E_BLOCK, BOONE, w.power * 0.7f, 0, m, lerp(b.pos, t.pos, 0.72f) + vec3{0, 1.62f, 0}); spend(TRUCK, w.cost * 0.2f); anger = minf(1, anger + 0.04f);
     return;
   }
 
@@ -353,7 +361,7 @@ void Fight::contact(Who who) {
   t.length = t.hitFrame + w.afterMiss + (big ? int(14 * (1 - strength(TRUCK)) / 0.4f) : 0);
   if (big) {
     t.balance = maxf(0, t.balance - 0.30f); spend(TRUCK, 0.022f); readGoal = 0; readFade = clean ? 0.10f : 0.35f;
-    open = !clean || !under ? OPEN_WIDE : lateSlip ? OPEN_LATE : OPEN; if (lesson == L_READ) open = 70;
+    open = !clean || !under ? OPEN_WIDE : lateSlip ? OPEN_LATE : OPEN; if (advice == C_MAKE_HIM_MISS) open += A_BEAT_LONGER; if (lesson == L_READ) open = 70;
     if (tellIsOut) { stats.tellsHeard++; missedInARow = 0; }
   } else if (clean) open = m == MV_HOOK ? 20 : 10;
   tellIsOut = sure = false; slipSpam = 0;
@@ -382,8 +390,9 @@ void Fight::hurtBoone(Move m, float q) {
 
   // Who is to blame, for Lonnie
   if (!sure) {
-    const Miss why = stillFor > 0.6f ? MISS_MAILBOX : big ? MISS_SLIP : MISS_NO_JAB;
-    blame[why] += hurt; if (big && stats.jabs < 3 + int(stats.seconds / 20)) blame[MISS_NO_JAB] += hurt * 0.8f;
+    const bool jabs = stats.jabs >= 3 + int(stats.seconds / 12);                          // the small ones find a man who never sticks the jab out, or one who stays in front of him
+    const Miss why = stillFor > 0.6f ? MISS_MAILBOX : big ? MISS_SLIP : jabs ? MISS_MAILBOX : MISS_NO_JAB;
+    blame[why] += hurt; if (big && !jabs) blame[MISS_NO_JAB] += hurt * 0.8f;
     if (big && tellIsOut) { stats.tellsMissed++; missedInARow++; }
   }
   if (!sure) hurt *= lerpf(1, HANGING_ON, sat(b.head * 1.6f - 0.6f));
@@ -403,7 +412,8 @@ void Fight::hurtBoone(Move m, float q) {
 
 void Fight::hurtTruck(Move m, float q) {
   Fighter &b = f[BOONE], &t = f[TRUCK]; const Blow& w = BLOW[m];
-  const bool counter = m == MV_RIGHT && (open > 0 || t.state == S_WINDED || (t.state == S_ATTACK && t.move == MV_WIDE_RIGHT && t.frame > t.hitFrame && t.length > t.hitFrame + BLOW[MV_WIDE_RIGHT].afterHit));
+  const bool missedBig = t.state == S_ATTACK && t.move == MV_WIDE_RIGHT && t.frame > t.hitFrame && t.length > t.hitFrame + BLOW[MV_WIDE_RIGHT].afterHit;
+  const bool counter = m == MV_RIGHT && (open > 0 || t.state == S_WINDED || missedBig);
   const int side = m == MV_RIGHT ? -1 : 0;
   const vec3 away = normalize(flat(t.pos - b.pos)), at = t.pos + vec3{0, 1.74f, 0} - away * 0.14f;
   float hurt = w.damage * lerpf(0.6f, 1, q) * strength(BOONE) * (counter ? COUNTER : 1) * (m == MV_JAB && advice == C_JAB_AND_MOVE ? 1.35f : 1) * (t.stamina < 0.3f ? 1.2f : 1);

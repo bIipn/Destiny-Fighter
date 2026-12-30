@@ -9,7 +9,7 @@ import numpy as np
 from people import DEMO, J, NJ, man
 from solver import DEG, NV, WHO, Solver, exp, left_jac_inv, log, looseness
 from poses import Hold, Look, Put, Touch, sole
-from flesh import settle, wrap
+from flesh import settle
 from keypose import Pose
 from poses import shape
 import dfio
@@ -142,7 +142,7 @@ class Clip:
         done = []
         for h, w in out:
             h = copy.copy(h); h.w = w; at = [(a, h2) for a, p, _, _ in self.sorted for h2 in p.holds if (h2 is h or same(h2, h)) and w[a] > .99 and h.lasting]; vals = [(a, h.miss(k, self.S, a)) for a, _ in at]
-            if vals and vals[0][1] is not None: t, v = np.array([a for a, _ in vals], float), np.stack([m for _, m in vals]); h.off = np.stack([np.interp(f, t, v[:, c]) for c in range(v.shape[1])], 1)
+            if vals and vals[0][1] is not None: t, v = np.array([a for a, _ in vals], float), np.stack([m for _, m in vals]); h.off = h.between(f, t, v)
             done.append(h)
         return done
     def leeway(self, k):
@@ -159,8 +159,8 @@ class Clip:
         S = self.S = Solver(root, R); S.soft = {a: b for _, p, _, _ in self.sorted for a, b in p.soft.items()} | self.soft; k = S.kin(S.e); S.tasks = self.holds(k); self.leeway(k); S.w_ref[..., :3] = 1 / .10; S.w_ref[..., 3:] = np.repeat(1 / looseness(), 3); S.w_smooth[..., :3] = 1 / .0025; S.w_smooth[..., 3:] = 1 / .014
         S.w_ref[[0, F]] = 3e3; S.w_hit *= .8
         for i, f, r in [(i, f, 0) for i, f0, _, _ in self.thuds for f in range(max(f0 - 2, 1), min(f0 + 4, F))]: S.w_smooth[f, i] *= .35
-        S.run(steps, damp=1e-3, tol=2e-3, say=say); held = {(w, s): self.holding(w, s) for w in WHO for s in "LR"}; fit = lambda every: wrap(S, S.kin(S.e), self.hands, lambda w, s: held[w, s], every)
-        self.asked = self.hands; self.flesh = settle(S, fit(4), rounds=4, steps=3, every=2 if F < 200 else 3); self.hands = fit(2)
+        S.run(steps, damp=1e-3, tol=2e-3, say=say); held = {(w, s): self.holding(w, s) for w in WHO for s in "LR"}
+        self.hands = settle(S, self.hands, lambda w, s: held[w, s], rounds=4, steps=3, every=2 if F < 200 else 3)
         self.root, self.R, self.X, self.D = S.result(); self.root[[0, F]], self.R[[0, F]] = root[[0, F]], R[[0, F]]; return self
 
     def holding(self, who, side):
@@ -170,7 +170,15 @@ class Clip:
             if h.slot == f"{who} {side} hand" and h.lasting and h.w is not None and (isinstance(h, Touch) or h.name.endswith("hand")): out = np.maximum(out, h.w)
         return out
 
-    def pose_at(self, f): p = Pose(self.root[f], self.R[f]); return p
+    def contacts(self):
+        """Where skin should meet skin: (man, bone, other man, bone, frames), for every hand or limb that holds on to something."""
+        return [(h.a[0], h.a[1], h.b[0], h.b[1], set(np.nonzero(h.w > .99)[0].tolist())) for h in self.S.tasks if isinstance(h, Touch) and h.w is not None]
+
+    def past(self):
+        """The joint that is farthest outside what a body can do: (degrees, name)."""
+        k = self.S.kin(self.S.e); worst = (0.0, "")
+        for i, w in enumerate(WHO): js, over, _ = self.S.past(k, i); a = np.abs(over).max(2) / DEG; f, j = np.unravel_index(a.argmax(), a.shape); worst = max(worst, (float(a[f, j]), f"{w} {list(J)[js[j]]} at {f}"))
+        return worst
 
     def save(self, folder=OUT):
         """Writes both files whole: first under another name, then moved into place."""

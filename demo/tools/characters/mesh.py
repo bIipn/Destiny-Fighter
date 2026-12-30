@@ -25,6 +25,10 @@ SHAPES = ("AA_VI_00_Sil AA_VI_01_PP AA_VI_02_FF AA_VI_03_TH AA_VI_04_DD AA_VI_05
           "AK_48_MouthUpperUpLeft AK_49_MouthUpperUpRight AK_50_NoseSneerLeft AK_51_NoseSneerRight").split()
 
 
+def smooth(a, b, x):
+    """0 at a, 1 at b, with soft ends."""
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
 def avatar_dir(name): return os.path.join(WORK, "src/Assets/Avatars", "Adults" if "_Adult_" in name else "Professions", name)
 
 def load_avatar(name, faces=False):
@@ -134,17 +138,6 @@ def fit_neck(head, body, reach=0.075):
     f = np.clip(1 - d[:, 0] / reach, 0, 1); f = (f * f * (3 - 2 * f))[:, None]; low = np.nonzero(f[:, 0] > 0)[0]; neck = weights(head)
     move(head, p + np.einsum("nk,nkj->nj", k, (goal - hp)[near]) * f); w = neck * (1 - f) + np.einsum("nk,nkj->nj", k, gw[near]) * f; set_weights(head, w[low], low); return head
 
-def tuck_neck(m, name, depth=0.02, inward=0.008):
-    """Carry the open bottom edge of a neck down under the collar, so no gap can show when the head turns."""
-    r = open_edge(m, name); n = len(r); v = m.verts[r].copy(); c = v["pos"].mean(0); out = v["pos"] - c; out[:, 1] = 0; out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9); v["pos"] = v["pos"] - out * inward - np.array([0, depth, 0]); base = len(m.verts); m.verts = np.concatenate([m.verts, v]); q = []
-    for i in range(n): a, b = r[i], r[(i + 1) % n]; A, Bb = base + i, base + (i + 1) % n; q += [b, a, A, b, A, Bb]
-    f, cnt = part(m, name); t = np.array(q, "<u4"); at = f + cnt; m.indices = np.concatenate([m.indices[:at], t, m.indices[at:]])
-    for s in m.subs:
-        if s[0].endswith(name): s[2] += len(t)
-        elif s[1] >= at: s[1] += len(t)
-    return m
-
-
 def border(m, a, b=None, step=0.0015):
     """Points strung along the edges two sets of triangles share (a seam between shirt and arm), or along the open edges of one set (a collar, a hem)."""
     w = weld(m.verts["pos"]); first = np.unique(w, return_index=True)[1]
@@ -166,17 +159,20 @@ def read_shape(path):
             if f: S[B[" ".join(f[:-3])]] = [float(x) for x in f[-3:]]
     return S
 
+def ease_neck(m, w, soft=0.024):
+    """Weights for shaping only: chest, neck and head blend slowly up the neck, so a thin or heavy build leaves no step at the collar."""
+    p = m.verts["pos"].astype(float); k = smooth(1.44, 1.49, p[:, 1]) * smooth(1.66, 1.60, p[:, 1]) * (np.hypot(p[:, 0], p[:, 2]) < 0.20); near = np.nonzero(k > 0)[0]; ids = np.unique(np.concatenate([tris(m, "_body").ravel(), tris(m, "_head").ravel()]).astype(int)); ids = ids[(p[ids, 1] > 1.38) & (p[ids, 1] < 1.72)]
+    ids = ids[np.unique(np.round(p[ids] / 0.006).astype(int), axis=0, return_index=True)[1]]; d, i = cKDTree(p[ids]).query(p[near], k=60); g = np.exp(-0.5 * (d / soft) ** 2); g /= g.sum(1, keepdims=True); out = w.copy(); out[near] = w[near] * (1 - k[near, None]) + np.einsum("nk,nkj->nj", g, w[ids][i]) * k[near, None]; return out
+
 def apply_shape(m, shape=None, scale=1.0, frozen=None):
     """Stretch the person bone by bone (same maths as dfpack), stand them on the ground, and if given, copy a frozen skeleton exactly."""
     S = read_shape(shape) if isinstance(shape, (str, type(None))) else shape; P0, Q0 = (x[0] for x in m.bind_world()); bp = m.bind_pos.copy()
     for i, p in enumerate(m.parent): bp[i] = bp[i] * (S[p] if p >= 0 else 1) * scale
-    m.bind_pos = bp; P1, Q1 = (x[0] for x in m.bind_world()); R0, R1 = to_mat(Q0), to_mat(Q1); A = np.einsum("bij,bj,bkj->bik", R1, S * scale, R0); An = np.einsum("bij,bj,bkj->bik", R1, 1 / S, R0)
-    v = m.verts; p = v["pos"].astype(float); n = v["normal"].astype(float); q, nn, M = np.zeros_like(p), np.zeros_like(p), np.zeros((len(p), 3, 3))
-    for k in range(4):
-        j, w = v["joints"][:, k], v["weights"][:, k:k + 1] / 255.0; q += (np.einsum("nij,nj->ni", A[j], p - P0[j]) + P1[j]) * w; nn += np.einsum("nij,nj->ni", An[j], n) * w; M += A[j] * w[..., None]
-    v["pos"] = q; v["normal"] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
+    m.bind_pos = bp; P1, Q1 = (x[0] for x in m.bind_world()); A = np.einsum("bij,bj,bkj->bik", to_mat(Q1), S * scale, to_mat(Q0)); w = weights(m); w = w if frozen is not None else ease_neck(m, w); p = m.verts["pos"].astype(float); q, M = np.zeros_like(p), np.zeros((len(p), 3, 3))
+    for b in np.nonzero(w.max(0) > 0)[0]: k = w[:, b:b + 1]; q += ((p - P0[b]) @ A[b].T + P1[b]) * k; M += A[b] * k[..., None]
+    move(m, q)
     for d in m.morphs.values(): d["dpos"] = np.einsum("nij,nj->ni", M[d["vertex"]], d["dpos"].astype(float))
-    drop = float(v["pos"][:, 1].min()) if frozen is None else float(m.bind_pos[0][1] - frozen.bind_pos[0][1]); v["pos"][:, 1] -= drop; m.bind_pos[0][1] -= drop
+    drop = float(q[:, 1].min()) if frozen is None else float(m.bind_pos[0][1] - frozen.bind_pos[0][1]); m.verts["pos"][:, 1] -= drop; m.bind_pos[0][1] -= drop
     if frozen is not None:
         P2, _ = m.bind_world(); F, _ = frozen.bind_world(); off = np.linalg.norm(P2 - F, axis=-1).max()
         if off > 0.003: raise SystemExit(f"skeleton is {off * 1000:.1f} mm away from the frozen one")

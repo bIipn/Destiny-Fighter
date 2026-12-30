@@ -10,7 +10,7 @@
 #include <string.h>
 
 void ps5_driver_text(const char* text, size_t n);                          // ps5_log.cpp
-void ps5_file_opened(const char* path);                                    // ps5_log.cpp
+void ps5_file_opened(const char* path);                                    // ps5_entry.cpp
 _Noreturn void ps5_stopped(const char* how, int status);                   // ps5_entry.cpp
 
 // ---- printing. The linker sends these here (see build.sh); anything not meant for the terminal goes on to the real function.

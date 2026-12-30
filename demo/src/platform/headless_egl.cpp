@@ -3,10 +3,12 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include "gfx/gl.h"
+#include "gfx/gpu.h"
 #include "platform/platform.h"
 namespace plat {
 static void* eglProc(const char* n) { return reinterpret_cast<void*>(eglGetProcAddress(n)); }
 bool headlessContext(int, int) {
+  if (!gMostPixels) gMostPixels = 1024;      // the software renderer keeps every picture in ordinary memory: DF_PICTURES=0 brings back the full size, 512 is lighter still
   auto getDisplay = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
   EGLDisplay d = getDisplay ? getDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : eglGetDisplay(EGL_DEFAULT_DISPLAY);
   if (d == EGL_NO_DISPLAY || !eglInitialize(d, nullptr, nullptr) || !eglBindAPI(EGL_OPENGL_API)) { logf("EGL did not start"); return false; }

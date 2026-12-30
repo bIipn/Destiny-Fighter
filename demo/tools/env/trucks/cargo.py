@@ -188,6 +188,7 @@ def water_tank(b):
         *[tube([(0.42 + k, y + 0.03, z - 0.17), (0.42 + k, y + 0.34, z), (0.42 + k, y + 0.03, z + 0.17)], 0.012, 5) for k in (-0.19, 0.19)]
     )
     b.decal("door_water", 0.56)
+    work_lamp(b)
     m.add("truck_paint", box(0.26, 0.20, 0.24, 0.03, 1).at(-0.34, y + 0.24, z + 0.02))
     m.add(
         "truck_trim",
@@ -205,6 +206,27 @@ def water_tank(b):
         ),
         tube(curve([(-0.17, y + 0.27, z), (0.02, y + 0.40, z - 0.02), (0.20, y + 0.36, z), (0.30, y + 0.34, z)], 0.08, 4), 0.019, 6),
     )
+
+
+def cargo_light(b):
+    """The lamp over the back window that lights the bed."""
+    m, y = b.m, b.s.roof_edge - 0.030
+    z = float(b.back(0.0, y)[2])
+    m.add(T, box(0.32, 0.042, 0.030, 0.008, 1).at(0, y, z - 0.006))
+    m.add("lamp_warm", *[card(0.080, 0.024).turned("y", 180).at(k * 0.10, y, z - 0.0225) for k in (1, -1)])
+
+
+def work_lamp(b):
+    """A clamp lamp on the edge of the roof, turned down onto the hood: light enough to count money by."""
+    s, m = b.s, b.m
+    x, y, z = 0.52, s.roof_edge + 0.055, s.ws_top + 0.05
+    aim = lambda g: g.turned("x", 124).turned("y", -20).at(x, y, z)
+    m.add(C, aim(lathe([(0, -0.052), (0.030, -0.050), (0.052, -0.030), (0.078, 0.030)], 18, 60)), both=True)
+    m.add(T, aim(lathe([(0, -0.128), (0.022, -0.126), (0.026, -0.052), (0.020, -0.046)], 10, 50)))
+    m.add("lamp_warm", aim(lathe([(0, -0.045), (0.024, -0.030), (0.029, -0.008), (0.020, 0.012), (0, 0.019)], 10, 80)))
+    m.add(T, rod((x, y - 0.012, z - 0.045), (x + 0.03, y - 0.075, z - 0.10), 0.008, 6), box(0.05, 0.045, 0.06, 0.010, 1).at(x + 0.035, y - 0.070, z - 0.11))
+    cord = curve([(x, y + 0.04, z - 0.09), (x + 0.10, y + 0.02, z - 0.20), (x + 0.16, y - 0.12, z - 0.34), (x + 0.13, y - 0.26, z - 0.40)], 0.07, 4)
+    m.add(T, tube(cord, 0.0045, 5))
 
 
 def booster(b):

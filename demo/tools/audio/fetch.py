@@ -97,6 +97,12 @@ CLIPS = {                                                                       
     "engine_run": (CC + "engine_working_external/combustion/engine_working_external_combustion.ogg", "Frederik_Sunne", 324138, "CC BY"),
     "curtain1": (CC + "open_door/window/open_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
     "curtain2": (CC + "close_door/window/close_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
+    "crickets1": (ESC + "4-202749-A-13.wav", "rayjensen", 202749, "CC0"),
+    "crickets2": (ESC + "4-195707-A-13.wav", "adneonlux", 195707, "CC0"),
+    "idle1": (ESC + "4-186940-A-44.wav", "ReadeOnly", 186940, "CC0"),
+    "idle2": (ESC + "3-128160-A-44.wav", "ibirdfilm", 128160, "CC0"),
+    "horn2": (ESC + "2-125520-A-43.wav", "krissyeliot", 125520, "CC0"),
+    "horn3": (ESC + "4-175855-A-43.wav", "toiletrolltube", 175855, "CC0"),
     "horn": (CC + "vehicle/horn_medium/horn_medium.ogg", "Legnalegna55", 545015, "CC0"),
     "heart": (CC + "plmove/fatigue/fatigue_low.ogg", "klankbeeld", 181954, "CC BY 4.0"),
 }

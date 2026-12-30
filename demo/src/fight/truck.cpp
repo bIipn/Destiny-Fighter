@@ -33,7 +33,12 @@ void Fight::think() {
   if (leash == OFF_LEASH && due <= 0 && plan != T_LEAN && next != MV_WIDE_RIGHT) { next = MV_WIDE_RIGHT; wait = wait < 20 ? wait : 20; }
 
   switch (plan) {
-    case T_CHARGE: walkTo(1.20f, SPEED_CHARGE); if (d < 1.62f && facing) { plan = T_STALK; if (leash == OFF_LEASH) loadUp(); else swing(MV_PAW, BLOW[MV_PAW].hit); } return;
+    case T_CHARGE: {
+      const Move m = leash != OFF_LEASH ? MV_PAW : clock > ROUND_SECONDS - 7 ? MV_HOOK : MV_WIDE_RIGHT;       // straight from the bell he comes out swinging, but not the big one yet
+      walkTo(1.20f, SPEED_CHARGE); if (d > RANGE[m] + 0.12f || !facing) return;
+      plan = T_STALK; if (m == MV_WIDE_RIGHT) loadUp(); else swing(m, BLOW[m].hit);
+      return;
+    }
     case T_BREATHE: if (d > 1.7f || wait > 0) return; break;
     case T_LEAN:
       walkTo(0.80f, 1.25f);
@@ -63,7 +68,7 @@ void Fight::walkTo(float distance, float speed) {
 // What next? Paws to find the range, and later on the left hook, for men who only ever circle one way. The big right comes when it is due.
 void Fight::pickNext() {
   const Fighter &b = f[BOONE], &t = f[TRUCK]; const int r = round - 1; const float tired = 1 - smoothstepf(GASSED, 0.45f, t.stamina);
-  const float to = yawOf(t.pos - b.pos), right = -dot(b.vel, vec3{cosf(to), 0, -sinf(to)});               // how fast Boone is circling to his right
+  const float right = dot(b.vel, rightOf(yawOf(t.pos - b.pos)));        // how fast Boone is circling to his right
   next = leash == OFF_LEASH && rng.f() < HOOKS[r] + (r && right > 0.8f ? 0.2f : 0) ? MV_HOOK : MV_PAW;
   wait = int(HZ * rng.range(WAIT[r][0], WAIT[r][1]) * (1 + 0.3f * tired)); plan = T_STALK; planFor = 0;
   if (leash != OFF_LEASH) return;
@@ -83,8 +88,9 @@ void Fight::swing(Move m, int windup) {
 void Fight::loadUp() {
   const bool lessonRead = lesson == L_READ; const int k = lessonRead ? 0 : reads < 3 ? reads : 3; if (!lessonRead) reads++;
   float depth = lessonRead ? maxf(0.6f, 1 - 0.2f * float(lessonTries)) : READ_DEPTH[k]; const bool longer = advice == C_MAKE_HIM_MISS;
-  if (longer) depth = minf(1, depth + 0.2f);
-  tellPower = lessonRead ? 1.0f : TELL_POWER[k]; plant = (lessonRead ? 20 : 8) + (longer ? 6 : 0);
+  tellPower = lessonRead ? 1.0f : TELL_POWER[k]; plant = lessonRead ? 20 : 8;
+  if (longer) { depth = minf(1, depth + 0.2f); tellPower = minf(1, tellPower + 0.12f); plant += 6; }      // Boone knows what to listen for now
+  if (missedInARow >= 2) tellPower = minf(1, tellPower + 0.2f);
   readGoal = depth; emit(E_READ, TRUCK, depth);
 }
 
@@ -92,7 +98,8 @@ void Fight::loadUp() {
 void Fight::dig() {
   const Fighter& t = f[TRUCK]; const float tired = 1 - smoothstepf(GASSED, 0.45f, t.stamina);
   int windup = (lesson == L_READ ? 42 : WINDUP[round - 1]) + int(5 * tired);
-  if (advice == C_MAKE_HIM_MISS) windup += 8;
+  if (advice == C_MAKE_HIM_MISS) windup += A_BEAT_LONGER;
+  if (missedInARow >= 2) windup += GREEDY;
   if (setup.truckTired) windup += 3;
   swing(MV_WIDE_RIGHT, windup); tellIsOut = true; emit(E_TELL, TRUCK, tellPower, 0, MV_WIDE_RIGHT, t.pos - yawDir(t.yaw) * 0.35f);
 }

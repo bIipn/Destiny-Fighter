@@ -8,17 +8,17 @@ from people import J, man
 
 @cache
 def mount():
-    """Boone astride, knees pinching the ribs. One hand on the big chest, the other pins an arm by the biceps. Truck pushes at his side with a long arm and holds on to his forearm."""
+    """Boone astride, knees pinching the ribs, both palms on the big chest and his weight on them. Truck has one arm by the biceps and the other by the wrist, and pushes."""
     bodies = solve([
         *T_.hips(0, .19, -.09, turn=0, lean=-90, w=.6, w_turn=1), *T_.chest(0, -82), *T_.head(-4, -58),
-        *T_.foot("L", -.26, -.66, turn=8), *T_.foot("R", .29, -.74, turn=-10), *T_.knee("L", -.24, -.44, y=.52, w=.5), *T_.knee("R", .26, -.46, y=.51, w=.5), *T_.elbow("R", .52, .40, .36), *T_.elbow("L", -.50, .12, .35),
-        *B_.hips(0, .53, .12, turn=0, lean=16, w=.4, w_turn=1), *B_.chest(0, 34), *B_.look("truck face"), *B_.hand("L", .18, .50, .46), *B_.hand("R", -.40, .36, .42), *B_.elbow("L", .28, .70, .35), *B_.elbow("R", -.42, .64, .30),
+        *T_.foot("L", -.26, -.66, turn=8), *T_.foot("R", .29, -.74, turn=-10), *T_.knee("L", -.24, -.44, y=.52, w=.5), *T_.knee("R", .26, -.46, y=.51, w=.5), *T_.elbow("R", .52, .40, .36), *T_.elbow("L", -.52, .30, .40), *T_.hand("L", -.42, .50, .50),
+        *B_.hips(0, .53, .12, turn=0, lean=16, w=.4, w_turn=1), *B_.chest(0, 34), *B_.look("truck face"), *B_.hand("L", .18, .50, .46), *B_.hand("R", -.16, .50, .46), *B_.elbow("L", .28, .70, .35), *B_.elbow("R", -.32, .68, .38),
         *B_.knee("L", .345, .28, y=.24, w=.6), *B_.knee("R", -.35, .28, y=.25, w=.6), *B_.foot("L", .33, -.25, turn=-6, kind="laces", y=.015, w=.6), *B_.foot("R", -.33, -.24, turn=6, kind="laces", y=.015, w=.6),
     ], lying_mount())
     return bodies.but(
-        *T_.touch("R palm", "boone L side", .8, slip=.05), *T_.elbow("R", .52, .44, .34, w=.4), *T_.grab("L", "boone R forearm", .58, w=.8, slip=.04), *T_.elbow("L", -.50, .12, .35, w=.8),
-        *B_.touch("L palm", "truck R pec", .8, slip=.02, flat=1), *B_.hand("L", fingers=(-.3, .1, 1)), *B_.grab("R", "truck L arm", .6, w=.8, slip=.03), *B_.elbow("L", .28, .70, .35, w=.6), *B_.elbow("R", -.42, .64, .30, w=.5),
-        hands={"boone L": "flat", "boone R": "cup", "truck L": "grip", "truck R": "cup"})
+        *T_.grab("R", "boone L arm", .55, w=.8, slip=.05), *T_.elbow("R", .52, .44, .34, w=.3), *T_.grab("L", "boone R forearm", .4, w=.8, slip=.04), *T_.elbow("L", -.52, .30, .40, w=.6),
+        *B_.touch("L palm", "truck R pec", .8, slip=.02, flat=1), *B_.hand("L", fingers=(-.3, .1, 1)), *B_.touch("R palm", "truck L pec", .8, slip=.02, flat=1), *B_.hand("R", fingers=(.3, .1, 1)), *B_.elbow("L", .28, .70, .35, w=.6), *B_.elbow("R", -.32, .68, .38, w=.6),
+        hands={"boone L": "flat", "boone R": "flat", "truck L": "grip", "truck R": "grip"})
 
 
 @cache
@@ -40,7 +40,7 @@ def stances(zb, zt):
     return face_off(round(zt - zb, 4)).moved(z=zb)
 
 
-TRAP = {-1: .45, 1: .75}                                                             # where along Boone's forearm Truck holds on when he bridges
+TRAP = .75                                                                           # how far down Boone's forearm Truck holds on when he bridges
 
 
 @cache
@@ -49,10 +49,10 @@ def tipped(d):
     k = -d; s, o = ("L", "R") if d < 0 else ("R", "L"); ts, to = ("R", "L") if d < 0 else ("L", "R"); M = mount()
     return M.but(
         *T_.hips(.10 * k, .46, -.14, turn=0, lean=-72, roll=-34 * k), *T_.chest(0, -82, 0, -34 * k), *T_.head(-10 * k, -58), *T_.down(f"{ts} shoulder blade"),  *T_.foot(ts, .24 * k, -.46, turn=-6 * k), *T_.foot(to, -.20 * k, -.42, turn=6 * k, kind=.5),
-        *T_.grab(ts, f"boone {s} forearm", TRAP[d], w=.9, slip=.06), *T_.elbow(ts, .62 * k, .22, .30, w=.5), *T_.hand(to, -.30 * k, .74, .30, palm=(k, 0, 0), fingers=(0, .9, .2)),
+        *T_.grab(ts, f"boone {s} forearm", TRAP, w=.9, slip=.06), *T_.elbow(ts, .62 * k, .22, .30, w=.5), *T_.hand(to, -.30 * k, .74, .30, palm=(k, 0, 0), fingers=(0, .9, .2)),
         *B_.hips(.30 * k, .68, .16, turn=8 * d, lean=34, tip=48 * k), *B_.chest(6 * d, 40, 56 * k), *B_.head(-12 * k, 10, 18 * k), *B_.foot(s, .40 * k, -.24, turn=-14 * k, kind=1.6, w=.6), *B_.knee(s, .46 * k, .16, y=.12, w=.6), *B_.ankle(o, -.16 * k, .66, -.18, toe=(-.2 * k, -.2, -1)), *B_.knee(o, -.06 * k, .22, y=.80),
         *B_.hand(s, .76 * k, .50, .56, palm=(.3 * k, -.9, 0), fingers=(.7 * k, -.2, .6)), *B_.hand(o, .02 * k, .92, .66, palm=(.2 * k, -.8, .3), fingers=(.3 * k, 0, .9)),
-        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {ts}": "grip"}, loose=1.6, base=None if d < 0 else arms_free())
+        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {ts}": "grip"}, loose=1.6, base=arms_free())
 
 
 @cache
@@ -95,10 +95,10 @@ def choke():
 
 @cache
 def clinch():
-    """Truck hangs on the back of the neck with both forearms and leans. Boone's hands are on a biceps and the ribs, his back going."""
+    """Truck hangs on the back of the neck with both forearms and leans. Boone has one arm by the biceps, the other hand pushes against the side of the belly; his back is going."""
     return solve([
         *B_.hips(.0, .79, -.10, turn=-10, lean=20), *B_.chest(-4, 44), *B_.head(10, 34, w=.6), *B_.foot("L", .12, .14, turn=-4), *B_.foot("R", -.18, -.42, turn=-30, kind=.4),
-        *B_.grab("L", "truck R arm", .7, w=.7, slip=.05), *B_.touch("R palm", "truck L side", .7, slip=.05), *B_.elbow("L", .30, 1.00, .12, w=.5), *B_.elbow("R", -.28, .92, .10, w=.5),
+        *B_.grab("L", "truck R arm", .7, w=.7, slip=.05), *B_.touch("R palm", "truck L belly", .7, slip=.05), *B_.elbow("L", .30, 1.00, .12, w=.5), *B_.elbow("R", -.32, .84, .12, w=.6),
         *T_.hips(.02, .89, .62, turn=-6, lean=16), *T_.chest(0, 34), *T_.head(-16, 36, w=.7), *T_.foot("L", -.18, .36, turn=0), *T_.foot("R", .22, .94, turn=-26, kind=.3),
         *T_.touch("R palm", "boone nape", .7, slip=.04), *T_.touch("L palm", "boone R trap", .7, slip=.05), *T_.elbow("L", -.32, 1.22, .28), *T_.elbow("R", .32, 1.24, .30),
     ], standing(.62), hands={("boone", "L"): "grip", ("boone", "R"): "cup", ("truck", "L"): "cup", ("truck", "R"): "cup"}, loose=1.6)

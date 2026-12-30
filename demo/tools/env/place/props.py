@@ -19,7 +19,7 @@ def paint(g, name, tint=False):
 
 def label(g, name):
     """Wrap a label once around a lathed shape (which must carry its own 0..1 layout)."""
-    u0, v0, u1, v1 = cell(name, 0.0)
+    u0, v0, u1, v1 = cell(name, 0.012)
     return g.uv_to(u0, v0, u1, v1)
 
 
@@ -113,9 +113,9 @@ def phone_cup(name):
     m = Model(name)
     cup = lathe([(0.030, 0.0), (0.046, 0.115), (0.0485, 0.117), (0.0485, 0.121), (0.0455, 0.121), (0.029, 0.004), (0, 0.004)], 20, 35)
     m.add(P, paint(cup, "cup"))
-    body = box(0.074, 0.155, 0.009, 0.004, 1)
-    screen = card(0.068, 0.146).at(0, 0, 0.0052)
-    lean = lambda g: g.turned("x", -14).at(0, 0.092, 0.004)
+    body = box(0.066, 0.135, 0.0085, 0.004, 1)
+    screen = card(0.060, 0.126).uv_to(*cell("phone", 0.01)).at(0, 0, 0.0046)
+    lean = lambda g: g.turned("x", -28).at(0, 0.114, -0.021)  # wedged where the cup gets too narrow for it
     m.add(P, paint(lean(body), "black"))
     m.add("phone_screen", lean(screen))
     return finish(m, reach=0.12)
@@ -128,14 +128,14 @@ def folding_chair(name):
     r = 0.0105
     for s in (1, -1):
         x = 0.215 * s
-        m.add(P, paint(tube(curve([(x, 0.0, 0.215), (x, 0.43, 0.02), (x, 0.80, -0.155)], 0.12, 4), r, 7), "steel"))
-        m.add(P, paint(tube(curve([(x * 0.90, 0.0, -0.245), (x * 0.90, 0.435, 0.145)], 0, 1), r, 7), "steel"))
+        m.add(P, paint(tube(curve([(x, 0.0, 0.215), (x, 0.43, 0.02), (x, 0.80, -0.155)], 0.12, 4), r, 7), "enamel"))
+        m.add(P, paint(tube(curve([(x * 0.90, 0.0, -0.245), (x * 0.90, 0.435, 0.145)], 0, 1), r, 7), "enamel"))
         for z in (0.215, -0.245):
             m.add(P, paint(lathe([(0.016, 0), (0.016, 0.022), (0.011, 0.028)], 8).at(x * (1 if z > 0 else 0.90), 0, z), "black"))
     m.add(
         P,
-        paint(rod((0.20, 0.16, -0.10), (-0.20, 0.16, -0.10), 0.008, 6), "steel"),
-        paint(rod((0.215, 0.14, 0.152), (-0.215, 0.14, 0.152), 0.008, 6), "steel"),
+        paint(rod((0.20, 0.16, -0.10), (-0.20, 0.16, -0.10), 0.008, 6), "enamel"),
+        paint(rod((0.215, 0.14, 0.152), (-0.215, 0.14, 0.152), 0.008, 6), "enamel"),
     )
     seat = (
         plate(rect(0.40, 0.40, 0.045), 0.016, 0.006)
@@ -145,7 +145,7 @@ def folding_chair(name):
     back = plate(rect(0.415, 0.20, 0.045), 0.014, 0.005).bent(
         lambda p: p - np.stack([0 * p[:, 0], 0 * p[:, 0], 0.030 * (1 - (p[:, 0] / 0.21) ** 2)], -1)
     )
-    m.add(P, paint(seat.turned("x", 3).at(0, 0.44, 0.02), "steel"), paint(back.turned("x", -24).at(0, 0.715, -0.115), "steel"))
+    m.add(P, paint(seat.turned("x", 3).at(0, 0.44, 0.02), "enamel"), paint(back.turned("x", -24).at(0, 0.715, -0.115), "enamel"))
     return finish(m)
 
 
@@ -179,34 +179,43 @@ def plank_layout(size):
     return fn
 
 
-def hard_hat(name, colour="white"):
+def hard_hat(name):
+    """A full-brim hard hat with three ribs over the crown and a crew sticker on the front."""
     m = Model(name)
-    t = np.linspace(0, np.pi / 2, 7)
-    dome = lathe([(0.112 * np.cos(a), 0.018 + 0.128 * np.sin(a)) for a in t], 22, 60)
-    brim = lathe([(0.108, 0.012), (0.142, 0.004), (0.145, 0.007), (0.142, 0.010), (0.112, 0.020)], 22, 60).bent(
-        lambda p: p + np.stack([0 * p[:, 0], 0 * p[:, 0], 0.030 * np.clip(p[:, 2] / 0.14, 0, 1) ** 2], -1)
-    )
-    ridges = [
-        box(0.018, 0.012, 0.19, 0.005, 1).bent(lambda p: np.stack([p[:, 0], p[:, 1] + 0.146 - 6.0 * p[:, 2] ** 2, p[:, 2]], -1)).at(x)
-        for x in (-0.034, 0, 0.034)
-    ]
-    shell = [g.scaled(0.92, 1, 1.08) for g in [dome, brim] + ridges]
-    m.add(P, *[paint(g, colour) for g in shell])
-    return finish(m, tinted=())
+
+    def wide(p):  # the brim reaches further at the front, the crown is longer than it is broad
+        r = np.hypot(p[:, 0], p[:, 2])
+        front = smooth(0.112, 0.146, r) * np.clip(p[:, 2] / np.maximum(r, 1e-6), 0, 1) ** 2
+        rib = sum(np.exp(-(((p[:, 0] - x) / 0.007) ** 2)) for x in (-0.034, 0, 0.034)) * smooth(0.050, 0.095, p[:, 1]) * smooth(0.106, 0.090, r)
+        return np.stack([p[:, 0] * 0.93, p[:, 1] + 0.006 * rib - 0.010 * front, p[:, 2] * 1.09 + 0.026 * front], -1)
+
+    dome = [(0.112 * np.cos(a), 0.022 + 0.122 * np.sin(a)) for a in np.linspace(0.06, np.pi / 2, 14)]
+    shell = lathe([(0.104, 0.030), (0.106, 0.014), (0.143, 0.003), (0.146, 0.005), (0.145, 0.008), (0.120, 0.016), (0.1135, 0.021)] + dome, 44, 70)
+    m.add(P, paint(shell.bent(wide), "white"))
+    band = lathe([(0.095, 0.004), (0.095, 0.034)], 22, uv=(1, 1, 0)).scaled(0.93, 1, 1.09)
+    m.add(P, paint(band, "black"), both=True)
+    u0, v0, u1, v1 = cell("label_c", 0.04)
+    on_shell = lambda x, y: np.stack([x, y, 1.09 * np.sqrt(0.1135**2 * (1 - ((y - 0.022) / 0.1235) ** 2) - (x / 0.93) ** 2)], -1)
+    m.add(P, grid(on_shell, np.linspace(-0.024, 0.024, 7), np.linspace(0.036, 0.074, 6), uv=True).uv_to(u0, v1, u1, v0))
+    return finish(m, reach=0.1)
 
 
 def gloves(name):
-    """A pair of leather work gloves thrown over something."""
+    """A pair of leather work gloves hung over something narrow."""
     m = Model(name)
-    palm = box(0.105, 0.030, 0.13, 0.014, 2)
+    bar = lambda a, b, c, r: tube(curve([a, b, c], 0.03, 3), np.array([r, r, r * 1.02, r * 1.02, r, r * 0.8]), 10)
+    palm = box(0.096, 0.024, 0.115, 0.011, 2)
     fingers = [
-        tube(curve([(x, 0, 0.055), (x * 1.08, -0.004, 0.10), (x * 1.12, -0.030, 0.132)], 0.03, 2), 0.0118, 7) for x in (-0.038, -0.013, 0.013, 0.037)
+        bar((x, 0.001, 0.035), (x * 1.18, 0.006, 0.035 + 0.55 * L), (x * 1.30, -0.006, 0.035 + L), r)
+        for x, L, r in ((-0.037, 0.078, 0.0108), (-0.0125, 0.096, 0.0118), (0.0125, 0.104, 0.0120), (0.037, 0.094, 0.0118))
     ]
-    thumb = tube(curve([(0.045, 0, -0.01), (0.075, -0.004, 0.025), (0.082, -0.016, 0.055)], 0.02, 2), 0.0125, 7)
-    cuff = lathe([(0.052, 0), (0.060, 0.075), (0.058, 0.077), (0.050, 0.003)], 14).scaled(1, 1, 0.42).turned("x", -90).at(0, 0, -0.055)
-    one = join([palm, *fingers, thumb, cuff])
-    m.add(P, paint(one.at(0, 0.02, 0), "leather"), paint(one.mirrored().turned("y", 35).turned("x", 6).at(0.05, 0.042, -0.02), "leather"))
-    return finish(m, reach=0.12)
+    thumb = bar((0.030, 0, -0.030), (0.066, 0.002, 0.004), (0.076, -0.006, 0.044), 0.0130)
+    cuff = lathe([(0.0455, 0), (0.0475, 0.02), (0.058, 0.074), (0.0555, 0.075), (0.045, 0.02), (0.042, 0.0)], 20, 80)
+    one = melt(join([palm, *fingers, thumb]), 0.0032, 3, 760) + cuff.scaled(1, 1, 0.33).turned("x", -90).at(0, 0, -0.045)
+    hang = lambda p: np.stack([p[:, 0], p[:, 1] - 3.2 * p[:, 2] ** 2, p[:, 2] * (1 - 0.8 * np.abs(p[:, 2]))], -1)
+    for g, y in ((one, 0.013), (one.mirrored().turned("y", 24).at(0.022, 0, -0.012), 0.036)):
+        m.add(P, paint(g.bent(hang).at(0, y, 0), "leather"))
+    return finish(m, reach=0.10)
 
 
 def dumpster(name):
@@ -232,7 +241,7 @@ def dumpster(name):
             ),
         )
     m.add(S, box(w - 0.04, 0.02, d - 0.04, 0.004).at(0, 0.13, 0))
-    return m.build({S: box_layout(1.5)}, rays=40, reach=0.9, ground=0.6)
+    return m.build({S: box_layout(1.5)}, rays=40, reach=0.9, ground=0.6, tint=lambda p, n, mat: np.full(len(p), float(mat == S)))
 
 
 def number_plate(name):
@@ -253,7 +262,7 @@ def picnic_table(name):
         x = 0.68 * s
         m.add(W, box(0.038, 0.09, 1.62, 0.004).at(x, 0.375, 0), box(0.038, 0.09, 0.72, 0.004).at(x, 0.670, 0))
         for t in (1, -1):
-            m.add(W, box(0.038, 0.86, 0.09, 0.004).turned("x", 32 * t).at(x + 0.04 * s, 0.355, t * 0.43))
+            m.add(W, box(0.038, 0.82, 0.09, 0.004).turned("x", -32 * t).at(x + 0.04 * s, 0.358, t * 0.46))
     return m.build({W: plank_layout(0.9)}, rays=40, reach=0.6, ground=0.6)
 
 
@@ -307,8 +316,8 @@ def propane_cage(name):
         for y in np.linspace(0.18, h - 0.10, 11):
             m.add("steel", rod((-w / 2, y, z), (w / 2, y, z), 0.0032, 4))
     bottle = [
-        lathe([(0.10, 0.0), (0.105, 0.03), (0.150, 0.075), (0.153, 0.27), (0.120, 0.335), (0.03, 0.362), (0, 0.363)], 16, 50),
-        lathe([(0.093, 0.32), (0.105, 0.325), (0.105, 0.42), (0.098, 0.425)], 14, 40, 300),
+        lathe([(0.10, 0.0), (0.10, 0.030), (0.120, 0.036), (0.143, 0.055), (0.153, 0.085), (0.153, 0.255), (0.143, 0.295), (0.115, 0.330), (0.07, 0.350), (0, 0.358)], 20, 50),
+        lathe([(0.097, 0.32), (0.103, 0.325), (0.105, 0.42), (0.098, 0.425)], 16, 40, 300),
         rod((0, 0.36, 0), (0, 0.415, 0), 0.016, 7),
     ]
     rng = np.random.default_rng(2)
@@ -316,7 +325,7 @@ def propane_cage(name):
         for x in (-0.52, -0.18, 0.18, 0.52):
             if rng.random() < 0.85:
                 m.add("props", *[paint(g.turned("y", rng.uniform(0, 360)).at(x, y, 0), "white") for g in bottle])
-    m.add("signs", card(0.72, 0.36, sign("propane")).at(0, h - 0.27, d / 2 + 0.012))
+    m.add("signs", card(0.72, 0.36, sign("propane")).at(0, h - 0.27, d / 2 + 0.024))
     return m.build({"steel": box_layout(1.0)}, rays=32, reach=0.6, ground=0.5)
 
 

@@ -1,6 +1,6 @@
 // All of the program's ordinary memory (malloc, new) comes from here: from large pieces we ask the console for, each run by
 // the console's own allocator. Based on native-app/app_heap.c of PS5 OpenGL (Copyright (C) 2026 BlackBearReloaded,
-// GPL-3.0-or-later), which has one fixed piece of 128 MB. This version adds more pieces when that is full.
+// GPL-3.0-or-later), which has one piece of a fixed size. This version adds more pieces when that is full.
 // The linker sends every malloc, calloc, realloc, free, posix_memalign and malloc_usable_size here (see build.sh).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ps5_heap.h"
@@ -28,9 +28,10 @@ size_t sceLibcMspaceMallocUsableSize(const void* p);
 int64_t sceKernelGetDirectMemorySize(void);
 int32_t sceKernelAllocateDirectMemory(int64_t from, int64_t to, size_t size, size_t align, int type, int64_t* physical);
 int32_t sceKernelMapDirectMemory(void** address, size_t size, int protection, int flags, int64_t physical, size_t align);
+int32_t sceKernelReleaseDirectMemory(int64_t physical, size_t size);
 
 #define MB (1024u * 1024u)
-enum { MAX_ARENAS = 32, FIRST = 128, NEXT = 64 };                          // sizes in MB
+enum { MAX_ARENAS = 32, FIRST = 512, SMALL = 128, NEXT = 64 };             // sizes in MB. The game needs about 170, more while it loads
 
 typedef struct { uintptr_t base; size_t size; void* space; } Arena;
 static Arena arenas[MAX_ARENAS];
@@ -39,11 +40,13 @@ static pthread_mutex_t grow_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_size_t live, peak, reserved, failures;
 
 static void* pages(size_t size) {
-  void* p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); if (p != MAP_FAILED) return p;
-  // The ordinary kind has a limit well below what the console has. The rest is the same memory the graphics use, of the kind the processor caches.
-  int64_t physical = 0; p = NULL;
-  if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), size, 0x200000, 12, &physical) < 0) return NULL;
-  return sceKernelMapDirectMemory(&p, size, 0x33, 0, physical, 0x200000) < 0 ? NULL : p;
+  // The same memory the graphics use, of the kind the processor caches: there are gigabytes of it, and PS5 OpenGL's own test program takes its heap from there.
+  int64_t physical = 0; void* p = NULL; const size_t align = 2 * MB;
+  if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), size, align, 12, &physical) == 0) {
+    if (sceKernelMapDirectMemory(&p, size, PROT_READ | PROT_WRITE, 0, physical, align) == 0 && p) return p;
+    sceKernelReleaseDirectMemory(physical, size);
+  }
+  p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p;      // the ordinary kind: a few hundred MB in all
 }
 static int add_arena(size_t size) {                                        // returns its number, or -1. The caller holds grow_lock or is the only one here
   int n = atomic_load_explicit(&arena_count, memory_order_relaxed); if (n >= MAX_ARENAS) return -1;
@@ -55,7 +58,7 @@ static int add_arena(size_t size) {                                        // re
 static int ready(void) {
   int s = atomic_load_explicit(&started, memory_order_acquire); if (s == 2) return 1; if (s != 0) return 0;
   int zero = 0; if (!atomic_compare_exchange_strong(&started, &zero, 1)) return zero == 2;
-  int n = add_arena((size_t)FIRST * MB); if (n < 0) n = add_arena((size_t)NEXT * MB);
+  int n = add_arena((size_t)FIRST * MB); if (n < 0) n = add_arena((size_t)SMALL * MB); if (n < 0) n = add_arena((size_t)NEXT * MB);
   atomic_store_explicit(&started, n < 0 ? -1 : 2, memory_order_release); return n >= 0;
 }
 static Arena* owner(const void* p) {

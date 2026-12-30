@@ -1,4 +1,5 @@
-"""The instruments: strings that are really plucked, reeds that really breathe, and drums. No samples."""
+"""The instruments. The baritone guitar is a model of a plucked string, so it can slide and shake; accordion, bajo sexto, bass and drums are played from real recordings (FluidR3, MIT licence)."""
+import functools, os, struct
 from kit import *
 
 STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -7,6 +8,8 @@ def hz(note):
     if isinstance(note, str): m = STEPS[note[0]] + {"#": 1, "b": -1}.get(note[1], 0) + 12 * (int(note[-1]) + 1)
     else: m = note
     return 440.0 * 2 ** ((m - 69) / 12)
+
+def number(note): return round(69 + 12 * np.log2(hz(note) / 440)) if isinstance(note, str) else note
 
 @njit(cache=True)
 def _string(n, f, exc, t60, dull, stiff):
@@ -27,34 +30,46 @@ def pluck(seconds, f, r, t60=4.0, dull=0.25, where=0.18, pick=0.0006, pickup=0.0
     if pickup: d = int(pickup * SR / f0); x = x - 0.85 * np.concatenate([np.zeros(d), x[:-d]])
     return high(x, 0.55 * f0, 1)
 
-def box(x, r, modes, dry=0.6):
-    """The hollow body of the instrument answering."""
-    t = clock(0.18); ir = np.zeros(len(t)); ir[0] = dry
-    for f, q, a in modes: ir += a * np.sin(2 * np.pi * f * t) * np.exp(-np.pi * f / q * t) * 2 * np.pi * f / SR
-    return fold(x, ir)[:len(x)]
 
-BAJO = ((98, 14, 0.7), (187, 18, 0.9), (262, 20, 0.6), (391, 22, 0.5), (545, 25, 0.45), (820, 28, 0.35), (1240, 30, 0.25), (2100, 30, 0.2), (3100, 28, 0.15))
+# ---- Real instruments, one recorded note every few semitones
 
-@njit(cache=True)
-def _reeds(out, f, amps, env, phase, vib):
-    n = len(out)
-    for k in range(len(amps)):
-        w = 2 * np.pi * f * (k + 1) / SR; p = phase * (k + 1) * 1.7
-        if w > 2.6: break
-        for i in range(n): p += w * vib[i]; e = env[i]; out[i] += amps[k] * np.sin(p) * e * (1.0 if k < 3 else (0.35 + 0.65 * e) if k < 8 else e)
+ACCORDION = {60: "Accordian C5(L)", 66: "Accordian F#5(L)", 72: "Accordian C6(L)", 78: "Accordian F#6(L)", 84: "Accordian C7(L)", 90: "Accordian F#7(L)"}
+STEEL = {40: "Steel E3", 45: "Steel A3", 50: "Steel D4", 55: "Steel G4", 59: "Steel B4", 64: "Steel E5", 69: "Steel A5", 71: "Steel B6"}
+UPRIGHT = {28: "Acoustic Bass E2", 36: "Acoustic Bass C3", 41: "Acoustic Bass F3", 46: "Acoustic Bass A#3", 54: "Acoustic Bass F#4"}
 
-def reed(seconds, f, r, loud=1.0, wet=11.0, reeds=3, attack=0.016):
-    """One accordion button: two or three steel reeds, never quite in tune with each other, blown by a bellows. wet = cents between them."""
-    n = n_of(seconds); t = clock(seconds); x = np.zeros(n); rise = attack * r.uniform(0.8, 1.4); env = np.minimum(t / rise, 1) ** 1.3 * np.clip((seconds - t) / 0.022, 0, 1) * loud
-    for k in range(reeds):
-        cents = ((0, wet, -wet * 0.8)[k]) + r.normal(0, 0.7); a = np.array([m ** -0.72 for m in range(1, 34)]) * np.exp(r.normal(0, 0.16, 33)); a[1] *= 0.8; a[3] *= 0.75; a[5] *= 0.8
-        _reeds(x, f * 2 ** (cents / 1200), a, env, r.uniform(0, 6), 1 - 0.004 * np.exp(-t / 0.018) + 0.0004 * np.sin(2 * np.pi * 5 * t))
-    click = band(white(min(0.02, seconds), r), 900, 4200, 1) * np.exp(-clock(min(0.02, seconds)) / 0.003); x[:len(click)] += 0.2 * loud * click; x += 0.018 * loud * band(r.standard_normal(n), 1500, 7000, 1) * env; return x / (1.9 * reeds)
+@functools.lru_cache(None)
+def _font():
+    """Where every recording sits inside the instrument file: {name: (first, last, rate)}, and all the samples."""
+    path = next((p for p in (os.path.join(WORK, "open", "FluidR3_GM.sf2"), "/usr/share/sounds/sf2/FluidR3_GM.sf2") if os.path.exists(p)), None)
+    if not path: raise SystemExit("the sampled instruments are missing: see README.md")
+    data = np.memmap(path, np.uint8, "r"); names = {}; samples = None; at = 12
+    while at < len(data) - 8:
+        size = struct.unpack("<I", data[at + 4:at + 8].tobytes())[0]; inner = at + 12                      # a chunk: name, size, then more chunks inside
+        while bytes(data[at:at + 4]) == b"LIST" and inner < at + 8 + size:
+            kind = bytes(data[inner:inner + 4]); n = struct.unpack("<I", data[inner + 4:inner + 8].tobytes())[0]; body = data[inner + 8:inner + 8 + n]; inner += 8 + n + (n & 1)
+            if kind == b"smpl": samples = body.view("<i2")
+            if kind == b"shdr":
+                for row in struct.iter_unpack("<20sIIIIIBbHH", body.tobytes()): names[row[0].split(b"\0")[0].decode("latin1").strip()] = (row[1], row[2], row[5])
+        at += 8 + size + (size & 1)
+    return names, samples
 
-def kick(r, deep=52): return drop(0.3, 125, deep, 0.018, 0.2, 0.002) + 0.12 * band(white(0.3, r), 900, 3500, 1) * fall(0.3, 0.012)
-def snare(r, ring=0.13): return 0.5 * struck(0.25, ((188, 0.09, 1), (331, 0.06, 0.6), (472, 0.04, 0.3)), r, 0.03) + 0.5 * band(white(0.25, r), 1300, 9000, 1) * fall(0.25, ring) / 1.5
-def hat(r, ring=0.05):
-    t = clock(0.2); x = sum(np.sign(np.sin(2 * np.pi * f * t + r.uniform(0, 6))) for f in (2137, 3091, 4327, 5179, 6217, 7411)); return high(x, 6800, 3) * fall(0.2, ring) * 0.25
+@functools.lru_cache(None)
+def recorded(name):
+    """One recording, at our rate."""
+    names, samples = _font(); a, b, rate = names[name]; x = samples[a:b].astype(float) / 32768; return x if rate == SR else signal.resample_poly(x, 480, rate // 100)
+
+def real(kind, note, seconds, r, loud=1.0, damp=0.03, start=0.0, sag=None):
+    """One note of a recorded instrument, tuned from the nearest one there is, stopped by a hand after so many seconds. sag = a pitch curve in semitones, one value per sample."""
+    m = number(note); near = min(kind, key=lambda k: abs(k - m)); x = recorded(kind[near]); step = 2 ** ((m - near + r.normal(0, 0.03)) / 12); at = n_of(start) + (np.arange(n_of(seconds + damp)) * step if sag is None else np.cumsum(step * 2 ** (sag[:n_of(seconds + damp)] / 12))); at = at[at < len(x) - 2]; n = len(at); y = np.interp(at, np.arange(len(x)), x)
+    d = min(n_of(damp), n); y[n - d:] *= np.cos(np.linspace(0, np.pi / 2, d)) ** 2; return y * loud
+
+def squeeze(note, seconds, r, loud=1.0, soft=0.0):
+    """An accordion button. Two or three reeds, blown by a bellows that swells a little on every note. soft = seconds to come in."""
+    x = real(ACCORDION, note, seconds, r, 1.0, 0.02, 0.012 * r.random()); t = clock(len(x) / SR); t = t[:len(x)] if len(t) >= len(x) else np.pad(t, (0, len(x) - len(t)), "edge"); swell = (0.82 + 0.18 * np.sin(np.pi * np.clip(t / max(seconds, 0.05), 0, 1))) * np.minimum(t / max(soft, 0.006), 1); return high(x * swell, 180, 1) * loud
+
+def kick(r): return real({0: "Std Kick 2(L)"}, 0, 0.3, r, 0.9)
+def snare(r, ring=0.09): x = real({0: "Power Snare 1(L)"}, 1.5, 0.3, r, 0.8); return x * np.exp(-6.91 * np.arange(len(x)) / SR / ring / 2)
+def hat(r, ring=0.05): x = real({0: "Hi-Hat Closed(L)"}, 0, 0.2, r, 0.6); return x * np.exp(-6.91 * np.arange(len(x)) / SR / ring / 2)
 
 def bigsky(seconds, r, dark=2600, early=0.045, floor=150):
     """A very large, very empty outdoors: stereo, nothing for a moment, then a long soft tail that loses its highs as it goes."""
@@ -69,10 +84,6 @@ def bigsky(seconds, r, dark=2600, early=0.045, floor=150):
 def spread(x, pan):
     """Mono to a place between the speakers, -1 to 1."""
     a = (pan + 1) * np.pi / 4; return np.stack([np.cos(a) * x, np.sin(a) * x], 1)
-
-def lay(out, x, at, level=1.0):
-    i = n_of(at); m = min(len(x), len(out) - i)
-    if m > 0: out[i:i + m] += level * x[:m]
 
 def around(x, n):
     """Fold what rings on past the end back over the start, so the loop has no seam."""

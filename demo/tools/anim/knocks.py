@@ -8,6 +8,7 @@ from physics import Body
 HOME = {"boone": boone.home, "truck": truck.home}
 WEIGHT = {"boone": 77, "truck": 127}  # kilos
 HEFT = {"boone": 1.0, "truck": 1.35}  # how much harder he has to be hit for the same effect
+FAT = {"boone": 0.0, "truck": 0.06}  # how far his belly gives when he lands on it
 JAW = {1: (0.04, 0.07, 0.06), -1: (0.04, 0.07, -0.06), 0: (0.05, 0.11, 0.0)}  # up, forward and to his left of the top of his neck
 
 
@@ -42,7 +43,7 @@ def tree():
 
 
 def drop(who, muscle, head, chest, at, where=(0.09, 0.03, 0.06), length=0.08, goal=None, seconds=2.6):
-    return Body(HOME[who](), WEIGHT[who]).run(
+    return Body(HOME[who](), WEIGHT[who], fat=FAT[who]).run(
         seconds, muscle, [("head", 0.0, 0.03, head, where), ("chest", 0.015, length, chest, at)], goal
     )
 
@@ -62,7 +63,7 @@ def truck_ko_back():
 
 
 def truck_ko_front():
-    return drop("truck", locked(1.4, 0.7, 0.8, 0.7), (14, 2, 4), (0, 0, 36), (0, 0, 0), (0.10, 0.03, 0.05), 0.15, tree(), 3.2)
+    return drop("truck", locked(1.15, 0.7, 0.8, 0.7), (14, 2, 4), (0, 0, 36), (0, 0, 0), (0.10, 0.03, 0.05), 0.15, tree(), 3.2)
 
 
 # ---------------------------------------------------------------- still standing

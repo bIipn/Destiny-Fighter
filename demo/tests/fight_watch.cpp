@@ -1,5 +1,6 @@
 // Watch one fight in words:  fight_watch [bot] [seed] [--free] [--tired] [--round N] [--advice 1..3] [--quiet]
-// bots: idle masher beginner average good perfect boxer "only dances" and the tricks in fight_bots.h.  --free skips the lesson, --tired is the assist after three losses.
+// Bots: idle masher beginner average good perfect boxer careful "only dances", and the tricks in fight_bots.h.
+// --free skips the lesson, --tired is the assist after three losses, --quiet leaves out the misses and the blocks.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,14 +28,18 @@ int main(int argc, char** argv) {
     if (f.phase == PH_BREAK) { printf("            -- Lonnie, a sweating can and a minute of advice (%d) --\n", advice); f.nextRound(advice); }
     f.step(player.play(f));
     const Fighter &b = f.f[BOONE], &t = f.f[TRUCK]; const float d = length(flat(t.pos - b.pos)); const double real = player.now;
-    if (f.prompt != asked) { asked = f.prompt; if (asked != PR_NONE) { clockAt(f, real); printf("                                          [ %s%s ]\n", promptName(asked), asked == PR_LEAN ? (f.promptDir < 0 ? " left" : " right") : ""); } }
+    if (f.prompt != asked && f.prompt != PR_NONE) {
+      const char* side = f.prompt != PR_LEAN ? "" : f.promptDir < 0 ? " left" : " right";
+      clockAt(f, real); printf("%42s[ %s%s ]\n", "", promptName(f.prompt), side);
+    }
+    asked = f.prompt;
     for (int i = 0; i < f.numEv; i++) {
       const Event& e = f.ev[i]; const char *who = NAME[e.who], *other = NAME[1 - e.who];
       if (e.type == E_SWING || (quiet && (e.type == E_WHIFF || e.type == E_BLOCK || e.type == E_SQUEEZE))) continue;
       quietest = maxf(float(quietest), float(real - lastLine)); lastLine = real; clockAt(f, real);
       switch (e.type) {
-        case E_HIT: printf("%s's %s lands (%.2f, at %.2f m)%s   %s: head %.2f stamina %.2f", who, moveName(e.move), e.power, d, e.power >= 0.88f && e.who == BOONE ? " COUNTER" : "", other, f.f[1 - e.who].head, f.f[1 - e.who].stamina); break;
-        case E_BLOCK: printf("%s's %s thuds into his arms   %s: head %.2f stamina %.2f", who, moveName(e.move), other, f.f[1 - e.who].head, f.f[1 - e.who].stamina); break;
+        case E_HIT: printf("%s's %s lands (%.2f, at %.2f m)%s", who, moveName(e.move), e.power, d, e.power >= 0.88f && e.who == BOONE ? " COUNTER" : ""); break;
+        case E_BLOCK: printf("%s's %s thuds into his arms", who, moveName(e.move)); break;
         case E_WHIFF: printf("%s's %s hits nothing (%.2f m)", who, moveName(e.move), d); break;
         case E_TELL: printf("crunch: the back foot digs in (%.2f), %d frames, %.2f m", e.power, t.hitFrame, d); break;
         case E_READ: printf("... the lot goes quiet (%.2f)", e.power); break;
@@ -47,7 +52,7 @@ int main(int argc, char** argv) {
         case E_STUFFED: printf("stuffed: Truck lies on him"); break;
         case E_CHOKE: printf("he's got the neck (%.2f)", f.choke); break;
         case E_SQUEEZE: printf("  squeezes (%.2f)", f.choke); break;
-        case E_CHOKE_OUT: printf("Boone pops his head out"); break;
+        case E_CHOKE_OUT: printf(e.who == TRUCK ? "Truck lets go and shoves him off" : "Boone pops his head out"); break;
         case E_CLINCH: printf("%s", e.power > 0.5f ? "chest to chest, leaning" : "Truck grabs hold"); break;
         case E_CLINCH_OUT: printf("%s breaks it   Boone: stamina %.2f", who, b.stamina); break;
         case E_MOUNT: printf("on top. base %.2f, Truck: head %.2f stamina %.2f", f.base, t.head, t.stamina); break;
@@ -63,11 +68,12 @@ int main(int argc, char** argv) {
         case E_CHOKED: printf("Boone's arms drop. Asleep"); break;
         default: printf("%s", eventName(e.type)); break;
       }
+      if (e.type == E_HIT || e.type == E_BLOCK) printf("   %s: head %.2f stamina %.2f", other, f.f[1 - e.who].head, f.f[1 - e.who].stamina);
       printf("\n");
     }
   }
   const Stats& x = f.stats;
-  printf("\n%s%s%s after %.0f real seconds (%.0f of fighting), round %d", resultName(f.result), f.late ? ", late" : "", "", player.now, x.seconds, f.round);
+  printf("\n%s%s after %.0f real seconds (%.0f of fighting), round %d", resultName(f.result), f.late ? ", late" : "", player.now, x.seconds, f.round);
   if (f.result >= R_LOSE_KO) printf(". Lonnie: %s", missName(f.miss));
   printf("\njabs %d/%d  rights %d/%d  slips %d  tells heard %d missed %d  shots %d takedowns %d  elbows %d  thrown off %d  taken %d  longest quiet spell %.1fs\n",
          x.jabsLanded, x.jabs, x.rightsLanded, x.rights, x.slips, x.tellsHeard, x.tellsMissed, x.shots, x.takedowns, x.elbows, x.thrownOff, x.taken, quietest);

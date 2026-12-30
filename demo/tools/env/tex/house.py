@@ -95,17 +95,24 @@ def wood():
 
 
 def steel():
-    """Shop paint over steel: dark, scraped, rusting at every scrape. One picture covers a metre."""
+    """Shop paint over steel: scraped, rusting from every chip, and the rust has run down with the rain. One picture covers a metre."""
     n = 512
-    scrape = clamp(streaks(n, 120, 120, 0.5, 1, 20, 60) + specks(n, 0.003, 1.0, 2))
-    rust = clamp(step(0.62, 0.78, noise(n, 9, 3, 5, 0.8) + 0.25 * (noise(n, 3, 8, 2) - 0.5)) + 0.8 * step(0.2, 0.7, blur(scrape, 1.5)))
+    scrape = clamp(streaks(n, 60, 90, 0.5, 1, 20, 60) + specks(n, 0.003, 1.0, 2))
+    where = noise(n, 11, 3, 5, 0.78) + 0.45 * (noise(n, 3, 8, 2) - 0.5)
+    chip = clamp(step(0.735, 0.775, where) + 0.6 * step(0.3, 0.8, blur(scrape, 1.2)))
+    stain = step(0.60, 0.80, where)
+    run = np.zeros((n, n), np.float32)
+    for k in range(4, 90, 3):
+        run = np.maximum(run, np.roll(chip, k, 0) * (1 - k / 90) ** 1.5)
+    run = blur(run, 1.0) * step(0.35, 0.75, noise((n, n), (3, 90), 9, 3))
     c = np.full((n, n, 3), 1.0) * srgb(122, 122, 118) * (0.85 + 0.25 * noise(n, 6, 4, 4))[..., None]
     c = mix(c, STEEL, clamp(scrape * 0.5))
-    c = mix(c, RUST * (0.65 + 0.7 * noise(n, 70, 5, 3))[..., None], rust * 0.85)
+    c = mix(c, RUST * 1.15, clamp(0.32 * stain + 0.55 * run))
+    c = mix(c, RUST * (0.30 + 0.75 * noise(n, 80, 5, 3))[..., None], chip * 0.92)
     c = mix(c, MUD * 0.8, 0.25 * noise(n, 5, 6, 4))
     save_color("steel", c, 82)
-    save_normal("steel", normals(blur(0.35 * rust * (0.5 + noise(n, 90, 7, 2)) + 0.15 * scrape, 0.6), 2.0, 1.0, 1.2), 84)
-    save_orm("steel", 1 - 0.3 * rust, clamp(0.50 + 0.35 * rust), clamp(0.35 * scrape), 82)
+    save_normal("steel", normals(blur(0.30 * chip * (noise(n, 90, 7, 2) - 0.8) + 0.10 * scrape, 0.6), 2.0, 1.0, 1.2), 84)
+    save_orm("steel", 1 - 0.3 * chip, clamp(0.48 + 0.12 * stain + 0.30 * chip), clamp(0.35 * scrape), 82)
 
 
 STEEL = srgb(165, 163, 158)

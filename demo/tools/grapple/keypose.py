@@ -90,12 +90,13 @@ def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True):
     # First the big shapes with bodies free to pass through each other, then the same again as solid flesh.
     full = S.w_hit; S.use_hits = False; S.run(steps // 3, damp=1e-2); S.use_hits = hits
     for part in (.06, .25, 1.0): S.w_hit = full * part; S.run(steps // 2, damp=1e-2)
-    if hits: settle(S, {w: {s: one(held.get((w, s), "easy")) for s in "LR"} for w in WHO}, rounds=5, steps=10)      # and last with the real skin
+    if hits: settle(S, {w: {s: one(held.get((w, s), "easy")) for s in "LR"} for w in WHO}, lambda w, s: grips_on(words, w, s), rounds=5, steps=10)      # and last with the real skin
     root, R, _, _ = S.result(); out.root, out.R, out.cost = root[0], R[0], S.cost; out.notes = report(S, words)
     if keep: pickle.dump((out.root, out.R, out.cost, out.notes), open(keep + f".{os.getpid()}", "wb")); os.replace(keep + f".{os.getpid()}", keep)
     return out
 
 
+def grips_on(words, who, side): return np.array([float(any(h.slot == f"{who} {side} hand" and h.lasting for h in words))])      # 1 if this hand holds or leans on something
 def one(name): curl, swing = shape(name); return curl[None], np.array([swing])                                  # a hand shape for a single frame
 
 

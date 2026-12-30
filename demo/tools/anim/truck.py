@@ -377,4 +377,4 @@ def ko_back():
 
 
 def ko_front():
-    return out_cold("truck_ko_front", 1.3)
+    return out_cold("truck_ko_front", 1.05, belly=0.06)

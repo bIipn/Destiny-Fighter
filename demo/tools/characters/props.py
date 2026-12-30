@@ -3,6 +3,9 @@
 Everything is made at original avatar size, in the rest pose: Y up, the person looks along +Z.
 """
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 import mesh as mx
 import paint as pt
@@ -11,7 +14,8 @@ from dfio import make_verts
 
 # ---------------------------------------------------------------- building blocks
 def surface(rows, uv=None, closed=True, flip=False):
-    """A sheet of quads through a (rows, columns, 3) grid of points. closed: the last column joins the first (texture seam kept)."""
+    """A sheet of quads through a (rows, columns, 3) grid of points. closed: the last column joins the first (texture seam kept).
+    Its outside is the side from which rows run down and columns run to the right; flip: the other side."""
     P = np.asarray(rows, float)
     if closed: P = np.concatenate([P, P[:, :1]], 1)
     r, c = P.shape[:2]
@@ -26,7 +30,7 @@ def tube(path, radius, sides=8, closed=False, uv_scale=(1, 1), box=(0, 0, 1, 1))
     for i in range(1, n): a = A[-1] - d[i] * np.dot(A[-1], d[i]); A.append(a / max(np.linalg.norm(a), 1e-9))
     A = np.array(A); Bn = np.cross(d, A); t = np.arange(sides) * 2 * np.pi / sides; g = p[:, None] + r[:, None, None] * (A[:, None] * np.cos(t)[None, :, None] + Bn[:, None] * np.sin(t)[None, :, None])
     if closed: g = np.concatenate([g, g[:1]], 0)
-    u, v = np.meshgrid(np.linspace(0, 1, sides + 1) * uv_scale[0], np.linspace(0, 1, len(g)) * uv_scale[1]); uv = np.stack([box[0] + (u % 1.0001) * (box[2] - box[0]), box[1] + (v % 1.0001) * (box[3] - box[1])], -1); return surface(g, uv)
+    u, v = np.meshgrid(np.linspace(0, 1, sides + 1) * uv_scale[0], np.linspace(0, 1, len(g)) * uv_scale[1]); uv = np.stack([box[0] + (u % 1.0001) * (box[2] - box[0]), box[1] + (v % 1.0001) * (box[3] - box[1])], -1); return surface(g, uv, flip=True)
 
 def solid(m, sheets, material="part", bone=None):
     """Collect sheets into a small mesh that shares the person's skeleton, with smooth normals."""
@@ -56,37 +60,44 @@ def cowboy_hat(p, sit=1.742, lean=-5.0):
     for r, h in prof:
         q = np.stack([hw * r * s, np.full(cols, H * h), hl * r * c], 1); x, z = q[:, 0], q[:, 2]; top = np.clip((h - 0.25) / 0.6, 0, 1)
         q[:, 1] += top * (0.010 * (z / hl) ** 2 - 0.004 + 0.006 * z / hl)                                         # a little higher at the front and back
-        q[:, 1] -= 0.030 * np.exp(-(x / 0.0145) ** 2) * pt.smooth(-1.02, -0.62, z / hl) * pt.smooth(1.1, 0.75, z / hl) * top      # the long middle crease
+        q[:, 1] -= 0.024 * np.exp(-(x / 0.0185) ** 2) * pt.smooth(-1.02, -0.62, z / hl) * pt.smooth(1.02, 0.35, z / hl) * top      # the long middle crease
         for side in (-1, 1): d = np.exp(-(((x - side * 0.049) / 0.022) ** 2 + ((z - 0.030) / 0.046) ** 2)); q[:, 1] -= 0.021 * d * top; q[:, 0] -= side * 0.010 * d * top      # thumb and finger dents
         pinch = np.exp(-(((z - hl) / 0.05) ** 2)) * np.clip(h - 0.35, 0, 1) * 1.5; q[:, 0] *= 1 - 0.14 * pinch; q[:, 2] -= 0.004 * pinch; crown.append(q)
     # Brim: out from the band, sides curled up, front and back dipped.
     side = np.abs(s) ** 1.7; width = 0.094 + 0.006 * np.abs(c); fall = lambda t: 0.060 * side * t ** 2.1 - 0.016 * (1 - side) * t ** 1.4 - 0.002 * t
     def leaf(t, under=0.0): q = oval(width * t * (1 - 0.13 * side * t)); q[:, 1] = fall(t) - under; return q
-    felt = 0.0028; brim = [leaf(t) for t in np.linspace(0.04, 1, 11)]; below = [leaf(t, felt * min(1, (1 - t) * 12 + 0.35)) for t in np.linspace(1, 0, 9)]; lip = (brim[-1] + below[0]) / 2 + np.stack([s, 0 * s, c], 1) * 0.001
+    felt = 0.0028; out, back = np.append(np.linspace(0.04, 0.93, 10), [0.982, 1]), np.append([1, 0.982], np.linspace(0.93, 0, 8)); brim = [leaf(t) for t in out]; below = [leaf(t, felt * min(1, (1 - t) * 12 + 0.35)) for t in back]; lip = (brim[-1] + below[0]) / 2 + np.stack([s, 0 * s, c], 1) * 0.001
     inner = [oval(g) + [0, h - felt, 0] for h, g in ((0.0, -0.002), (0.004, -0.0035), (0.022, -0.0060), (0.027, -0.0050), (0.030, -0.0120))]; band = [oval(g) * [1 - 0.03 * h / 0.024, 1, 1] + [0, h, 0] for h, g in ((0.0246, -0.0012), (0.0240, 0.0018), (0.0016, 0.0030), (0.0012, 0.0004))]
     # Texture: crown and brim are laid out as discs by distance along the felt, so its nap is never stretched. Band and sweat band are strips.
     S1, C1 = np.append(s, 0), np.append(c, 1); disc = lambda r, at, k: np.stack([at[0] + np.asarray(r)[:, None] * k * S1, at[1] + np.asarray(r)[:, None] * k * C1], -1); strip = lambda n, y0, y1: np.stack(np.meshgrid(np.linspace(0, 1, cols + 1), np.linspace(y0, y1, n)), -1)
-    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(crown), axis=0), axis=-1).mean(1))]) + 0.002; crown_uv = disc(run / run[-1], (0.24, 0.24), 0.23); rr = (hl + np.linspace(0.04, 1, 11) * 0.098) / (hl + 0.098); ru = (hl + np.linspace(1, 0, 9) * 0.098) / (hl + 0.098)
-    sheets = [surface(crown, crown_uv, flip=True), surface(brim, disc(rr, (0.74, 0.24), 0.23), flip=True), surface([brim[-1], lip, below[0]], disc([1, 1, 1], (0.74, 0.24), 0.23), flip=True), surface(below, disc(ru, (0.24, 0.74), 0.23), flip=True), surface(inner, strip(5, 0.945, 0.995)), surface(band, strip(4, 0.51, 0.55) * [0.48, 1] + [0.51, 0], flip=True)]
-    b = np.array([hw + 0.0040, 0.0125, 0.004]); g = np.array([[b + [0.0, dy, dz] for dz in np.linspace(-0.010, 0.010, 3)] for dy in (-0.0085, 0.0085)]); sheets.append(surface(g, np.stack(np.meshgrid(np.linspace(0.56, 0.60, 3), np.linspace(0.60, 0.63, 2)), -1), closed=False, flip=True))
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(crown), axis=0), axis=-1).mean(1))]) + 0.002; crown_uv = disc(run / run[-1], (0.24, 0.24), 0.23); rr, ru = (hl + out * 0.098) / (hl + 0.098), (hl + back * 0.098) / (hl + 0.098)
+    sheets = [surface(crown, crown_uv), surface(brim, disc(rr, (0.74, 0.24), 0.23)), surface([brim[-1], lip, below[0]], disc([1, 1, 1], (0.74, 0.24), 0.23)), surface(below, disc(ru, (0.24, 0.74), 0.23)), surface(inner, strip(5, 0.945, 0.995)), surface(band, strip(4, 0.51, 0.55) * [0.48, 1] + [0.51, 0])]
+    b = np.array([hw + 0.0040, 0.0125, 0.004]); g = np.array([[b + [0.0, dy, dz] for dz in np.linspace(-0.010, 0.010, 3)] for dy in (-0.0085, 0.0085)]); sheets.append(surface(g, np.stack(np.meshgrid(np.linspace(0.56, 0.60, 3), np.linspace(0.60, 0.63, 2)), -1), closed=False))
     at = np.array([0, sit, mid]); sheets = [(turn(v + at, at, x=lean), t, i) for v, t, i in sheets]; return solid(p.m, sheets, bone="Head")
 
-def hat_pictures(size=1024, felt=(188, 178, 163), ribbon=(74, 62, 52), seed=3):
-    """Silverbelly felt: pale grey-tan, a nap of fine short hairs, a little handling dirt at the pinch and the brim edge."""
-    x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); away = lambda cx, cy: np.hypot(x - cx, y - cy) / 0.23; g = pt.grain(size, seed, 0.7, 2.2); soft = pt.noise(size, 60, seed, 4); c = np.ones((size, size, 3), np.float32) * np.array(felt) / 255
-    c *= (1 + 0.030 * g + 0.045 * soft)[..., None]; crown, brim, below = away(.24, .24), away(.74, .24), away(.24, .74); pinch = np.exp(-(((x - 0.24) / 0.04) ** 2 + ((y - 0.35) / 0.04) ** 2)); worn = pt.smooth(0.93, 1.0, np.where(x > 0.49, brim, np.where(y > 0.49, below, 0))) * 0.4 + pinch * 0.3 + (crown < 1) * pt.smooth(0.8, 1.0, crown) * 0.22
-    c = pt.mix(c, c * np.array([0.72, 0.66, 0.58]), np.clip(worn * (1 + soft), 0, 1)); rough = 0.93 + 0.03 * soft; h = g * 0.35 + pt.noise(size, 5, seed + 1, 2) * 0.5; ribs = np.sin(x * size * 0.9) * 0.5 + 0.5
+def hat_pictures(size=1024, felt=(212, 201, 184), ribbon=(92, 76, 62), seed=3):
+    """Silverbelly felt: pale grey-tan, brushed smooth, a little handling dirt at the pinch and the brim edge."""
+    x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); away = lambda cx, cy: np.hypot(x - cx, y - cy) / 0.23; g = pt.grain(size, seed, 0.6, 1.6); soft = pt.noise(size, 110, seed, 3); c = np.ones((size, size, 3), np.float32) * np.array(felt) / 255
+    c *= (1 + 0.016 * g + 0.030 * soft)[..., None]; crown, brim, below = away(.24, .24), away(.74, .24), away(.24, .74); pinch = np.exp(-(((x - 0.24) / 0.045) ** 2 + ((y - 0.35) / 0.045) ** 2)); worn = pt.smooth(0.95, 1.0, np.where(x > 0.49, brim, np.where(y > 0.49, below, 0))) * 0.35 + pinch * 0.22 + (crown < 1) * pt.smooth(0.86, 1.0, crown) * 0.20
+    c = pt.mix(c, c * np.array([0.74, 0.67, 0.58]), np.clip(worn * (1 + soft), 0, 1)); rough = 0.92 + 0.02 * soft; h = g * 0.10; ribs = np.sin(x * size * 0.9) * 0.5 + 0.5
     def paint(area, rgb, r, k=1.0): c[area] = (np.array(rgb) / 255 * (np.ones_like(x) * k)[..., None])[area]; rough[area] = r
     band, metal, sweat = (x > 0.5) & (y > 0.5) & (y < 0.56), (x > 0.55) & (x < 0.61) & (y > 0.58) & (y < 0.65), y >= 0.985 - 0.045
-    paint(band, ribbon, 0.62, 0.85 + 0.25 * ribs); h[band] = (ribs * 1.2)[band]; paint(metal, (176, 170, 158), 0.3); paint(sweat, (96, 62, 38), 0.5, 1 + 0.12 * pt.noise(size, 14, seed + 5, 4))
+    paint(band, ribbon, 0.62, 0.85 + 0.25 * ribs); h[band] = (ribs * 0.8)[band]; paint(metal, (176, 170, 158), 0.3); paint(sweat, (96, 62, 38), 0.5, 1 + 0.12 * pt.noise(size, 14, seed + 5, 4))
     return {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(h.astype(np.float32), 0.5), "rough": np.clip(rough, 0, 1).astype(np.float32), "skin": np.zeros((size, size), np.float32)}
 
 
-def clear_hair(p, sit, slope=0.0, keep_below=0.0):
-    """Take away hair cards that would stick out through a hat: everything above the line where it sits."""
-    m = p.m; h = mx.tris(m, "_hair")
-    if not len(h): return
-    q = m.verts["pos"][h.astype(int)]; high = (q[..., 1] - slope * q[..., 2]).max(1) > sit - keep_below; parts = {s[0]: mx.tris(m, s[0]) for s in m.subs}; parts[p.name + "_hair"] = h[~high]; p.m = mx.with_tris(m, {k: t for k, t in parts.items() if len(t)}); p.changed()
+def press(p, part, gap=0.004, slope=0.5):
+    """Some heads carry a thick shell of hair. Press it in under a cap; below the cap's edge it swells out again, as hair does."""
+    m = p.m; q = m.verts["pos"].astype(float); T = q[mx.tris(m, "_" + part).astype(int)]; w = np.array([[a, b, 6 - a - b] for a in range(7) for b in range(7 - a)]) / 6; cap = np.einsum("wk,nkj->nwj", w, T).reshape(-1, 3); ids = np.unique(mx.tris(m, "_head").astype(int)); c = np.array([0, 1.700, np.median(cap[:, 2])]); R = np.linalg.norm(cap - c, axis=1); cap, R = (cap - c) / R[:, None], R
+    d = q[ids] - c; r = np.linalg.norm(d, axis=1); d /= r[:, None]; off, k = cKDTree(cap).query(d, k=6); most = R[k].min(1) - gap + slope * np.clip(off[:, 0] - 0.05, 0, 9) * 0.1; go = (r > most) & (d[:, 1] > -0.2); q[ids[go]] = c + d[go] * most[go, None]; mx.move(m, q); p.changed()
+
+def tuck_hair(p, part, gap=0.002, clear=None, room=0.009):
+    """Take away hair cards that grow under a hat or cap (part), and those in the way of something behind the ear. clear: a line of points."""
+    m = p.m; h = mx.tris(m, "_hair").astype(int); q = m.verts["pos"].astype(float); hat = q[np.unique(mx.tris(m, "_" + part).astype(int))]; mid = np.median(hat[:, 2]); turned = lambda v: np.arctan2(v[:, 0], v[:, 2] - mid)
+    close = hat[np.hypot(hat[:, 0], hat[:, 2] - mid) < 0.125]; an = turned(close); th = np.radians(np.arange(-180, 181, 10)); rim = np.array([close[np.abs(np.angle(np.exp(1j * (an - a)))) < 0.16][:, 1].min() for a in th])
+    _, card = connected_components(coo_matrix((np.ones(len(h) * 2), (h[:, [0, 1]].ravel(), h[:, [1, 2]].ravel())), shape=(len(q),) * 2)); ids = np.unique(h); bad = q[ids, 1] > np.interp(turned(q[ids]), th, rim) - gap
+    if clear is not None: bad |= cKDTree(even(clear, 0.003)).query(q[ids])[0] < room
+    gone = np.zeros(card.max() + 1, bool); gone[card[ids[bad]]] = True; parts = {x[0]: mx.tris(m, x[0]) for x in m.subs}; parts[p.name + "_hair"] = h[~gone[card[h[:, 0]]]]; p.m = mx.with_tris(m, {k: t for k, t in parts.items() if len(t)}); p.changed()
 
 
 # ---------------------------------------------------------------- ball cap, borrowed from one avatar for others
@@ -121,52 +132,68 @@ def pin(p, sheets, part, pictures, near=6, under="_body"):
     m = p.m; ids = np.unique(mx.tris(m, under).astype(int)); q = m.verts["pos"][ids].astype(float); first = len(m.verts); p.add(solid(m, sheets, part), part, pictures); mx.follow(p.m, np.arange(first, len(p.m.verts)), q, ids, n=near)
 
 def beads(path, r, box):
-    """Small eight-sided beads strung along a path. box(i): the texture square of bead number i."""
-    out = []; o = np.array([[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, 1, 0], [0, -1, 0]], float); f = np.array([4, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 5, 0, 1, 5, 1, 2, 5, 2, 3, 5, 3, 0])
-    for i, q in enumerate(path): x0, y0, x1, y1 = box(i); out.append((q + o * r, np.tile([[(x0 + x1) / 2, (y0 + y1) / 2]], (6, 1)), f))
+    """Small round beads strung along a path. box(i): the texture square of bead number i."""
+    t, g = np.arange(5) * 2 * np.pi / 5, 0.447; o = np.array([[0, 1, 0]] + [[2 * g * np.cos(a), g, 2 * g * np.sin(a)] for a in t] + [[2 * g * np.cos(a), -g, 2 * g * np.sin(a)] for a in t + np.pi / 5] + [[0, -1, 0]]); f = []
+    for i in range(5): j = (i + 1) % 5; f += [0, 1 + j, 1 + i, 1 + i, 1 + j, 6 + i, 1 + j, 6 + j, 6 + i, 11, 6 + i, 6 + j]
+    out = []
+    for i, q in enumerate(path): x0, y0, x1, y1 = box(i); out.append((q + o * r, np.stack([x0 + (x1 - x0) * (0.5 + 0.3 * o[:, 0]), y0 + (y1 - y0) * (0.5 + 0.3 * o[:, 2])], 1), np.array(f)))
     return out
 
 def even(path, step):
     """Points at equal distances along a path."""
     p = np.asarray(path, float); d = np.append(0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))); t = np.arange(0, d[-1], step); return np.stack([np.interp(t, d, p[:, k]) for k in range(3)], 1)
 
+def skin_of(p, parts=("body", "head"), size=512):
+    """Points and directions all over the outside of the person, without the layers hidden inside the clothes."""
+    out = [(cv.pos[cv.on].astype(float), cv.nrm[cv.on].astype(float)) for cv in (p.canvas(k, size) for k in parts)]; q, n = (np.concatenate(v) for v in zip(*out)); f = mx.occlusion(p.m, q, n, 0.05, 24, skip=("_hair",)) > 0.45; return q[f], n[f]
+
+def taut(path, q, n, lift=0.002, rounds=500):
+    """Pull a string tight over the body: its ends stay, the rest shortens itself and slides on the surface points q (directions n)."""
+    x = even(path, 0.006); tree = cKDTree(q)
+    for i in range(rounds):
+        x[1:-1] += ((x[:-2] + x[2:]) / 2 - x[1:-1]) * 0.9; d, k = tree.query(x, k=5); deep = ((x[:, None] - q[k]) * n[k]).sum(-1); near = d < 0.022; push = np.where(near, np.maximum(lift - deep, 0), 0); j = push.argmax(1); r = np.arange(len(x)); step = n[k[r, j]] * push[r, j][:, None]; step[[0, -1]] = 0; x += step
+    return x
+
 def reading_glasses(p, y=1.235, frame=(112, 34, 30)):
     """Reading glasses hanging on the chest from a beaded chain round the neck."""
-    m = p.m; ring = m.verts["pos"][mx.open_edge(m, "_body")].astype(float); c = ring.mean(0); an = np.arctan2(ring[:, 0] - c[0], -(ring[:, 2] - c[2])); o = np.argsort(an); ring, an = ring[o], an[o]; back = ring[np.abs(an) < 1.75]; out = back - c; out[:, 1] = 0; out /= np.linalg.norm(out, axis=1, keepdims=True); back = back + out * 0.012 + [0, 0.004, 0]; at, n = p.front(0.0, y); sheets = []; fr, w, h = np.array([0, 0, 1.0]), 0.0235, 0.0165
-    side = {}
-    for k, e in ((-1, back[0]), (1, back[-1])):
-        end = np.array([k * 0.058, y + 0.012, 0]); t = np.linspace(0, 1, 26)[:, None]; line = e + (end - e) * t; line[:, 0] += k * 0.012 * np.sin(np.pi * t[:, 0]); line[:, 2] = [p.front(a, b)[0][2] for a, b in line[:, :2]]; line[:, 2] = np.maximum(line[:, 2], np.interp(t[:, 0], [0, 0.25], [e[2], -1])) + 0.0045
-        for _ in range(3): line[1:-1] = (line[:-2] + line[1:-1] * 2 + line[2:]) / 4
-        side[k] = line
-    chain = even(np.concatenate([side[-1][::-1], back, side[1]]), 0.0082); r = np.random.default_rng(4); pick = r.integers(0, 4, len(chain)); sheets += beads(chain, 0.0028, lambda i: (0.25 * pick[i] + 0.02, 0.52, 0.25 * pick[i] + 0.23, 0.98))
-    a = np.linspace(0, 2 * np.pi, 28, endpoint=False); sq = lambda v: np.sign(v) * np.abs(v) ** 0.72; z = max(at[2], p.front(0.03, y)[0][2], p.front(-0.03, y)[0][2]) + 0.006; tilt = lambda v: turn(v, np.array([0, y + 0.012, z]), x=-6)
+    m = p.m; ring = m.verts["pos"][mx.open_edge(m, "_body")].astype(float); c = ring.mean(0); q, nrm = skin_of(p); w, h = 0.0235, 0.0165; z = max(p.front(x, y)[0][2] for x in (0.0, 0.03, -0.03)) + 0.006; sheets = []
+    loop = [np.array([-0.0575, y + 0.009, z]), [-0.075, y + 0.10, z + 0.02], [-0.085, 1.46, 0.10]] + [c + [np.sin(a) * 0.105, 0.045, -np.cos(a) * 0.105] for a in np.radians(np.linspace(-100, 100, 9))] + [[0.085, 1.46, 0.10], [0.075, y + 0.10, z + 0.02], [0.0575, y + 0.009, z]]
+    chain = even(taut(np.array(loop), q, nrm, 0.0022), 0.0046); r = np.random.default_rng(4); pick = r.integers(0, 4, len(chain)); sheets += beads(chain, 0.0021, lambda i: (0.25 * pick[i] + 0.02, 0.52, 0.25 * pick[i] + 0.23, 0.98))
+    a = np.linspace(0, 2 * np.pi, 28, endpoint=False); sq = lambda v: np.sign(v) * np.abs(v) ** 0.72; tilt = lambda v: turn(v, np.array([0, y + 0.012, z]), x=-6); box = (0.02, 0.02, 0.98, 0.48)
     for k in (-1, 1):
-        lens = np.stack([k * 0.0325 + w * sq(np.cos(a)), y + h * sq(np.sin(a)) - 0.002, np.full(28, z)], 1); sheets.append(tube(tilt(lens), 0.0015, 6, closed=True, box=(0.02, 0.02, 0.98, 0.48)))
-        leg = np.array([[k * 0.0565, y + 0.008, z], [k * 0.0580, y + 0.007, z - 0.004], [k * 0.040, y + 0.004, z - 0.0065], [-k * 0.030, y - 0.002, z - 0.0060], [-k * 0.052, y - 0.010, z - 0.0060]]); sheets.append(tube(tilt(leg), 0.0014, 6, box=(0.02, 0.02, 0.98, 0.48)))
-    sheets.append(tube(tilt(np.array([[-0.0095, y + 0.004, z], [-0.004, y + 0.007, z + 0.001], [0.004, y + 0.007, z + 0.001], [0.0095, y + 0.004, z]])), 0.0015, 6, box=(0.02, 0.02, 0.98, 0.48)))
+        lens = np.stack([k * 0.0325 + w * sq(np.cos(a)), y + h * sq(np.sin(a)) - 0.002, np.full(28, z)], 1); sheets.append(tube(tilt(lens), 0.0015, 6, closed=True, box=box))
+        leg = np.array([[k * 0.0565, y + 0.008, z], [k * 0.0580, y + 0.007, z - 0.004], [k * 0.040, y + 0.004, z - 0.0065], [-k * 0.030, y - 0.002, z - 0.0060], [-k * 0.052, y - 0.010, z - 0.0060]]); sheets.append(tube(tilt(leg), 0.0014, 6, box=box))
+    sheets.append(tube(tilt(np.array([[-0.0095, y + 0.004, z], [-0.004, y + 0.007, z + 0.001], [0.004, y + 0.007, z + 0.001], [0.0095, y + 0.004, z]])), 0.0015, 6, box=box))
     size = 128; col = np.ones((size, size, 3), np.float32) * np.array(frame) / 255 * (1 + 0.35 * pt.noise(size, 14, 3, 2))[..., None]
-    for i, rgb in enumerate(((56, 150, 152), (196, 190, 178), (150, 62, 40), (38, 34, 36))): col[size // 2:, i * size // 4:(i + 1) * size // 4] = np.array(rgb) / 255
+    for i, rgb in enumerate(((64, 170, 172), (216, 210, 198), (186, 74, 48), (58, 50, 50))): col[size // 2:, i * size // 4:(i + 1) * size // 4] = np.array(rgb) / 255
     pin(p, sheets, "glasses", {"color": np.clip(col, 0, 1).astype(np.float32), "rough": np.full((size, size), 0.28, np.float32), "skin": np.zeros((size, size), np.float32)}, near=16)
 
-def apron(p, top=1.000, low=0.640, reach=74, rgb=(38, 38, 42)):
-    """A short bar apron with a pocket, tied behind. It follows the widest outline of hips and thighs, so nothing pokes through."""
-    q = p.m.verts["pos"][np.unique(mx.tris(p.m, "_body").astype(int))].astype(float); q = q[np.abs(q[:, 0]) < 0.24]; phi = np.radians(np.arange(0, 360, 5)); D = np.stack([np.sin(phi), np.cos(phi)], 1)
-    def hull(y, th): s = q[np.abs(q[:, 1] - y) < 0.02][:, [0, 2]]; c = np.array([0, (s[:, 1].max() + s[:, 1].min()) / 2]); h = ((s - c) @ D.T).max(0); d = np.angle(np.exp(1j * (th[:, None] - phi))); r = np.where(np.abs(d) < 1.3, h / np.maximum(np.cos(d), 0.2), 9).min(1); return np.stack([np.sin(th) * r, np.full(len(th), y), np.cos(th) * r + c[1]], 1), np.stack([np.sin(th), 0 * th, np.cos(th)], 1)
-    th = np.radians(np.linspace(-reach, reach, 25)); ys = np.linspace(top, low, 12); rows, far = [], np.zeros(25)
-    for y in ys: a, o = hull(y, th); d = np.linalg.norm(a[:, [0, 2]], axis=1); far = np.maximum(d, far - 0.002); rows.append(a + o * (far - d + 0.006 + 0.0025 * np.sin(th * 9) * (top - y) / (top - low))[:, None])
-    uv = np.stack(np.meshgrid(np.linspace(0.02, 0.98, 25), np.linspace(0.06, 0.98, 12)), -1); sheets = [surface(rows, uv, closed=False, flip=True), surface(np.array(rows) - np.array([0, 0, 0.002]), uv, closed=False)]; tb = np.radians(np.linspace(reach - 4, 364 - reach, 31)); band = []
-    for y, g in ((top + 0.004, 0.004), (top + 0.002, 0.007), (top - 0.020, 0.007), (top - 0.022, 0.004)): a, o = hull(y, tb); band.append(a + o * g)
-    sheets.append(surface(band, np.stack(np.meshgrid(np.linspace(0, 1, 31), np.linspace(0.005, 0.045, 4)), -1), closed=False, flip=True)); size = 512; g = pt.grain(size, 4, 0.6, 1.5); x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); edge = lambda v, at, w: np.exp(-((v - at) / w) ** 2); inside = (x > 0.24) & (x < 0.76) & (y > 0.22) & (y < 0.62); seam = np.maximum.reduce([edge(x, 0.24, 0.004) * (y > 0.22) * (y < 0.62), edge(x, 0.76, 0.004) * (y > 0.22) * (y < 0.62), edge(x, 0.5, 0.003) * (y > 0.22) * (y < 0.62), edge(y, 0.62, 0.006) * (x > 0.24) * (x < 0.76), edge(y, 0.94, 0.005), edge(x, 0.045, 0.003), edge(x, 0.955, 0.003)])
-    worn = np.clip(pt.noise(size, 70, 6, 4) * 0.5 + 0.2, 0, 1); c = np.array(rgb, np.float32) / 255 * (1 + 0.10 * g + 0.35 * worn - 0.35 * seam + 0.5 * edge(y, 0.222, 0.004) * inside)[..., None]; hgt = (g * 0.4 + inside * 1.2 - seam * 1.2).astype(np.float32); pin(p, sheets, "apron", {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(hgt, 0.8), "rough": np.full((size, size), 0.9, np.float32), "skin": np.zeros((size, size), np.float32)}, near=24)
+def apron(p, top=1.000, low=0.580, reach=70, rgb=(138, 122, 98)):
+    """A canvas bar apron with a pocket, tied behind. It follows the widest outline of hips and thighs, so nothing pokes through."""
+    cv = p.canvas("body", 1024); q = cv.pos[cv.on].astype(float); q = q[np.abs(q[:, 0]) < 0.24]; phi = np.radians(np.arange(0, 360, 5)); D = np.stack([np.sin(phi), np.cos(phi)], 1)
+    def outline(y, th, stretched=True):
+        """Around the body at one height: the shape of a cloth pulled round it, or of a band that lies in the hollows too."""
+        s = q[np.abs(q[:, 1] - y) < 0.008][:, [0, 2]]; c = np.array([0, (s[:, 1].max() + s[:, 1].min()) / 2]); d = np.angle(np.exp(1j * (th[:, None] - phi)))
+        if stretched: h = ((s - c) @ D.T).max(0); r = np.where(np.abs(d) < 1.3, h / np.maximum(np.cos(d), 0.2), 9).min(1)
+        else: a, R = np.arctan2(s[:, 0], s[:, 1] - c[1]), np.hypot(s[:, 0], s[:, 1] - c[1]); g = np.array([R[np.abs(np.angle(np.exp(1j * (a - t)))) < 0.07].max() for t in phi]); g = np.max([np.roll(g, k) for k in (-1, 0, 1)], 0); g = sum(np.roll(g, k) for k in (-2, -1, 0, 1, 2)) / 5; r = np.interp(th % (2 * np.pi), np.append(phi, 2 * np.pi), np.append(g, g[0]))
+        return np.stack([np.sin(th) * r, np.full(len(th), y), np.cos(th) * r + c[1]], 1), np.stack([np.sin(th), 0 * th, np.cos(th)], 1)
+    n, k = 25, 15; th = np.radians(np.linspace(-reach, reach, n)); rows, far = [], np.zeros(n)
+    for y in np.linspace(top, low, k): a, o = outline(y, th); d = np.linalg.norm(a[:, [0, 2]], axis=1); far = np.maximum(d, far - 0.002); rows.append(a + o * (far - d + 0.006 + 0.0030 * np.sin(th * 9) * (top - y) / (top - low))[:, None])
+    uv = np.stack(np.meshgrid(np.linspace(0.02, 0.98, n), np.linspace(0.06, 0.98, k)), -1); inner = np.array(rows) - np.stack([np.sin(th), 0 * th, np.cos(th)], 1) * 0.0015; sheets = [surface(rows, uv, closed=False), surface(inner, uv, closed=False, flip=True)]; tb = np.radians(np.linspace(reach - 4, 364 - reach, 37)); band = []
+    for y, g in ((top + 0.004, 0.002), (top + 0.002, 0.005), (top - 0.018, 0.005), (top - 0.020, 0.002)): a, o = outline(top - 0.008, tb, False); a[:, 1] = y; band.append(a + o * g)
+    sheets.append(surface(band, np.stack(np.meshgrid(np.linspace(0, 1, 37), np.linspace(0.005, 0.045, 4)), -1), closed=False)); size = 512; g = pt.grain(size, 4, 0.6, 1.5); x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); edge = lambda v, at, w: np.exp(-((v - at) / w) ** 2); inside = (x > 0.24) & (x < 0.76) & (y > 0.18) & (y < 0.50); tall, wide = (y > 0.18) & (y < 0.50), (x > 0.24) & (x < 0.76); seam = np.maximum.reduce([edge(x, 0.24, 0.004) * tall, edge(x, 0.76, 0.004) * tall, edge(x, 0.5, 0.003) * tall, edge(y, 0.50, 0.006) * wide, edge(y, 0.95, 0.005), edge(x, 0.045, 0.003), edge(x, 0.955, 0.003)])
+    used = np.clip(pt.noise(size, 90, 6, 4) * 0.9 + 0.1, 0, 1) * pt.smooth(0.1, 0.4, y); c = np.array(rgb, np.float32) / 255 * (1 + 0.06 * g - 0.22 * used - 0.35 * seam - 0.25 * edge(y, 0.186, 0.004) * inside)[..., None]; hgt = (g * 0.4 + inside * 1.2 - seam * 1.2).astype(np.float32); pin(p, sheets, "apron", {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(hgt, 0.8), "rough": np.full((size, size), 0.9, np.float32), "skin": np.zeros((size, size), np.float32)}, near=24)
 
 
 # ---------------------------------------------------------------- small things
+PENCIL = np.array([[0.0885, 1.7080, 0.106], [0.1005, 1.6880, -0.062]])
+
 def pencil(p, ear=1):
     """A carpenter-yellow pencil tucked behind the ear (1: his left, -1: his right), point forward."""
-    a, b = np.array([ear * 0.0905, 1.7165, 0.098]), np.array([ear * 0.0830, 1.6985, -0.062]); d = np.array([0, 0.09, 0.092, 0.3, 0.5, 0.7, 0.9, 1.0])[:, None]; r = np.full(8, 0.0036); r[0] = 0.0006; return solid(p.m, [tube(a + (b - a) * d, r, 6)], bone="Head")
+    a, b = PENCIL * [ear, 1, 1]; d = np.array([0, 0.09, 0.092, 0.3, 0.5, 0.7, 0.9, 1.0])[:, None]; r = np.full(8, 0.0036); r[0] = 0.0006; return solid(p.m, [tube(a + (b - a) * d, r, 6)], bone="Head")
 
 def pencil_pictures(size=128):
-    y = np.linspace(0, 1, size)[:, None]; c = np.zeros((size, size, 3), np.float32); c[:] = np.array([206, 148, 38]) / 255; c = np.where((y < 0.10)[..., None], np.array([196, 158, 112]) / 255, c); c = np.where((y < 0.02)[..., None], 0.10, c); c = np.where((y > 0.90)[..., None], np.array([150, 150, 145]) / 255, c); c = np.where((y > 0.95)[..., None], np.array([188, 98, 92]) / 255, c); c = c * (1 + 0.06 * pt.noise(size, 6, 4, 2))[..., None]
+    y = np.linspace(0, 1, size)[:, None]; c = np.zeros((size, size, 3), np.float32); c[:] = np.array([228, 168, 44]) / 255; c = np.where((y < 0.10)[..., None], np.array([196, 158, 112]) / 255, c); c = np.where((y < 0.02)[..., None], 0.10, c); c = np.where((y > 0.90)[..., None], np.array([150, 150, 145]) / 255, c); c = np.where((y > 0.95)[..., None], np.array([188, 98, 92]) / 255, c); c = c * (1 + 0.06 * pt.noise(size, 6, 4, 2))[..., None]
     return {"color": c.astype(np.float32), "rough": np.where(np.broadcast_to(y > 0.9, (size, size)), 0.4, 0.5).astype(np.float32), "skin": np.zeros((size, size), np.float32)}
 
 def hair_tie(p, side="R", along=-0.030, thick=0.0030, rgb=(158, 88, 214)):

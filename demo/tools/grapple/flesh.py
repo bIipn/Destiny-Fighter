@@ -13,6 +13,12 @@ GROUND = {"Foot": .003, "Toe0": .003, "Hand": .003}                             
 WIDE = {J[n] for n in ("Bip01", "Pelvis", "Spine", "Spine1", "Spine2", "L Thigh", "R Thigh")}   # parts that need more than one point to rest on
 
 
+def inside(dist, side):
+    """How deep points are inside a skin, from their 5 nearest skin points (distance, and how far out along that skin's own outward direction).
+    At least 4 of the 5 must agree, and the way out must lead straight back to the surface: a sleeve is open at the armpit and the cuff. Outside: minus the distance."""
+    ok = ((side < -.001) & (-side > .85 * dist - .012)).sum(1) >= 4; return np.where(ok, np.minimum(dist[:, 0], -np.median(side, 1)), -dist[:, 0])
+
+
 class Skin:
     """One man's skin with his fingers in the shape a clip gives them."""
     def __init__(self, who, hands):
@@ -23,7 +29,7 @@ class Skin:
             up[b] = up[k]
         self.node, self.w = up[m.joints], m.weights; self.off = m.skin; self.bp = m.bind_p[nodes]; self.nodes = nodes; self.main = m.main; self.hands = hands
         self.nrm = m.normal
-        top = m.joints[np.arange(len(m.skin)), m.weights.argmax(1)]; finger = np.isin(top, nodes[NJ:]); cell = np.floor(m.skin / .014).astype(int); _, first = np.unique(cell, axis=0, return_index=True); self.probe = np.array([v for v in first if not finger[v]])
+        top = m.joints[np.arange(len(m.skin)), m.weights.argmax(1)]; finger = np.isin(top, nodes[NJ:]); cell = np.floor(m.skin / .014).astype(int); _, first = np.unique(cell, axis=0, return_index=True); self.probe = {True: first, False: first[~finger[first]]}
         self.rel = {s: self._fingers(s, *hands[s]) for s in "LR"}
     def _fingers(self, s, curl, swing):
         """Finger bones as seen from the hand: turns (F,15,3,3) and places (F,15,3)."""
@@ -42,7 +48,8 @@ class Skin:
 
 
 class Flesh:
-    def __init__(self, S, hands, every=1): self.S, self.skins, self.every, self.w, self.set = S, [Skin(w, hands[w]) for w in WHO], every, 280.0, None
+    """fingers: whether they count as well. Not at first, because they are fitted to whatever the hand ends up on (see wrap)."""
+    def __init__(self, S, hands, every=1, fingers=False): self.S, self.skins, self.every, self.fingers, self.w, self.set = S, [Skin(w, hands[w]) for w in WHO], every, fingers, 280.0, None; self.owed = {}
     def find(self, k):
         """Lists every place that is too deep: which man and bone, where on it, against which man and bone (or the ground)."""
         S = self.S; out = []; worst = 0.0; soft = lambda j: SOFT.get(CORE[j].split()[-1], 0)
@@ -52,15 +59,23 @@ class Flesh:
                 y = skin[i][0][:, 1]; low = np.nonzero(y < .012)[0]; low = low[np.argsort(y[low])]
                 for v in self._spread(low, s.main[low], skin[i][0]): j = s.main[v]; out.append((f, i, j, D[i, j].T @ (skin[i][0][v] - X[i, j]), -1, 0, np.array([0, 1.0, 0]) * skin[i][0][v], np.array([0, 1.0, 0]), GROUND.get(CORE[j].split()[-1], .008)))
             for a, b in ((0, 1), (1, 0)):
-                A, C = self.skins[a], self.skins[b]; (Va, _), (Vb, Nb) = skin[a], skin[b]; p = A.probe; q = Va[p]; p = p[((q > Vb.min(0)) & (q < Vb.max(0))).all(1)]
+                A, C = self.skins[a], self.skins[b]; (Va, _), (Vb, Nb) = skin[a], skin[b]; p = A.probe[self.fingers]; q = Va[p]; p = p[((q > Vb.min(0)) & (q < Vb.max(0))).all(1)]
                 if not len(p): continue
-                d, near = cKDTree(Vb).query(Va[p], k=5, distance_upper_bound=.14); ok = np.isfinite(d[:, 4]); p, d, near = p[ok], d[ok], near[ok]; side = np.einsum("pkj,pkj->pk", Va[p][:, None] - Vb[near], Nb[near]); inside = (side < -.001).sum(1) >= 4; deep = np.where(inside, np.minimum(d[:, 0], -np.median(side, 1)), -d[:, 0]); r = np.nonzero(deep > -.006)[0]; r = r[np.argsort(-deep[r])]
+                d, near = cKDTree(Vb).query(Va[p], k=5, distance_upper_bound=.14); ok = np.isfinite(d[:, 4]); p, d, near = p[ok], d[ok], near[ok]; side = np.einsum("pkj,pkj->pk", Va[p][:, None] - Vb[near], Nb[near]); deep = inside(d, side); r = np.nonzero(deep > -.006)[0]; r = r[np.argsort(-deep[r])]
                 p, near, deep = p[r], near[r, 0], deep[r]; pick = self._spread(np.arange(len(p)), A.main[p] * NJ + C.main[near], Va[p], A.main[p])
                 for n in pick:
                     v, c = p[n], near[n]; j, l = A.main[v], C.main[c]; allowed = BASE + soft(j) + soft(l); worst = max(worst, deep[n] - allowed); out.append((f, a, j, D[a, j].T @ (Va[v] - X[a, j]), b, l, D[b, l].T @ (Vb[c] - X[b, l]), D[b, l].T @ Nb[c], allowed))
         self.worst = worst; self.set = [np.array(x) for x in zip(*out)] if out else None
         if out and S.F > 12: self._ease(k)
+        if out: self._insist(k)
         return self
+    def _insist(self, k):
+        """A grip that pulls the other way would keep half of a cut open for ever: whatever is still too deep now is pushed that much harder from the next round on."""
+        f, i, j, o, b, l, p, n, allowed = self.set; F = self.S.F; over = np.maximum(-self.gaps(k)[0], 0); keys = list(zip(i.tolist(), j.tolist(), b.tolist(), l.tolist())); more = {}
+        for q, key in enumerate(keys):
+            if over[q] > 0 and (F == 1 or 0 < f[q] < F - 1): a = more.setdefault(key, np.zeros(F)); a[f[q]:f[q] + self.every] = np.maximum(a[f[q]:f[q] + self.every], over[q])
+        for key, a in more.items(): self.owed[key] = np.minimum(self.owed.get(key, 0) + .7 * a, .03)
+        for q, key in enumerate(keys): allowed[q] -= self.owed[key][f[q]] if key in self.owed else 0
     def _ease(self, k, frames=9):
         """The first and last frame are fixed (another clip joins on there). Whatever is still pressed too deep in them may be so close by as well, a little less in every frame."""
         S = self.S; f, i, j, o, b, l, p, n, allowed = self.set; gap = self.gaps(k)[0]; left = {}
@@ -94,11 +109,15 @@ class Flesh:
         S._scatter(add, f[on], self.w * gap[on], Jf)
 
 
-def settle(S, hands, rounds=4, steps=4, every=1):
-    """A few rounds of: find what cuts, push it apart. The simple shapes step back a little and only guard against big mistakes."""
-    fl = Flesh(S, hands, every); S.skin_rows = fl.rows; A, C = S.pairs; S.room = (S.allow() if S.room is None else S.room) + np.where(A[:, 0] != C[:, 0], .014, 0)
-    for _ in range(rounds): fl.find(S.kin(S.e)); S.run(steps, damp=1e-3, tol=1e-3)
-    return fl
+def settle(S, hands, holding, rounds=4, steps=4, every=1, fit=4):
+    """A few rounds of: find what cuts, push it apart. The simple shapes step back a little and only guard against big mistakes.
+    Then the fingers are fitted, and whatever a finger cannot get out of moves the whole hand. Returns the fitted fingers."""
+    A, C = S.pairs; S.room = (S.allow() if S.room is None else S.room) + np.where(A[:, 0] != C[:, 0], .014, 0); now = wrap(S, S.kin(S.e), hands, holding, fit)
+    for fingers, times in ((False, rounds), (True, max(rounds // 2, 1))):
+        fl = Flesh(S, now, every, fingers); S.skin_rows = fl.rows
+        for _ in range(times): fl.find(S.kin(S.e)); S.run(steps, damp=1e-3, tol=1e-3)
+        now = wrap(S, S.kin(S.e), hands, holding, fit if not fingers else min(fit, 2))
+    return now
 
 
 # ---------------------------------------------------------------- fingers close until they touch

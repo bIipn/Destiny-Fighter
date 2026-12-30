@@ -2,7 +2,7 @@
 in vec2 vUv; in vec3 vRay; layout(location=0) out vec4 o;
 uniform sampler2D uG0, uG1, uG2, uDepth, uHalf, uAo, uBeams; uniform vec2 uNearFar; uniform vec3 uEye; uniform float uFrame, uTime; uniform int uTaps;
 uniform int uNumGlows; uniform vec4 uGlowPos[16]; uniform vec4 uGlowCol[16];      // position and radius; colour
-uniform vec3 uSky, uBounce, uFlareDir, uFlareCol; uniform float uStars;
+uniform vec3 uSky, uBounce, uFlareDir, uFlareCol, uMoon, uMoonDir; uniform float uStars;
 #include "common.glsl"
 #include "lights.glsl"
 
@@ -13,6 +13,7 @@ vec3 sky(vec3 d) {
   float up = d.y; vec3 c = mix(vec3(0.0070, 0.0078, 0.0115), vec3(0.0016, 0.0020, 0.0042), smoothstep(-0.02, 0.5, up)); c += vec3(0.020, 0.012, 0.006) * exp(-max(up, 0.0) * 14.0);                    // towns and rigs over the horizon
   float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0); c += uFlareCol * (0.030 * pow(fl, 90.0) + 0.010 * pow(fl, 14.0)) * exp(-max(up, 0.0) * 5.0);
   float az = atan(d.x, d.z), veil = fbm(vec2(az * 2.6 + uTime * 0.004, up * 7.0 - uTime * 0.002)); c += (uBounce * 0.075 + uFlareCol * 0.0060 * (0.35 + 0.65 * fl)) * exp(-max(up, 0.0) * 3.4) * (0.25 + 1.5 * veil * veil);   // dust over the lot, lit from below by the ring and from the side by the flare
+  c += uMoon * (0.06 + 0.30 * exp(-max(up, 0.0) * 4.5));
   if (up > 0.02 && uStars > 0.0) { vec2 g = vec2(atan(d.x, d.z), asin(up)) * 95.0; g.x *= cos(asin(up)); vec2 id = floor(g); float h = hash12(id); if (h > 0.90) { vec2 f = fract(g) - 0.5 - (vec2(hash12(id + 7.0), hash12(id + 13.0)) - 0.5) * 0.7; float m = pow((h - 0.90) * 10.0, 5.0); c += vec3(0.9, 0.95, 1.1) * exp(-dot(f, f) * 260.0) * (0.03 + 0.55 * m) * smoothstep(0.02, 0.25, up) * uStars * (0.85 + 0.15 * sin(uTime * (2.0 + h * 5.0) + h * 90.0)); } }
   return c;
 }
@@ -39,7 +40,7 @@ void main() {
     for (int k = 0; k < uTaps; k++) { float f = sqrt((float(k) + 0.5) / float(uTaps)), th = float(k) * 2.39996; vec2 c = vec2(cos(th), sin(th)) * f; c = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs); sh += shadowTap(i, qs, c * vec2(spread * 1.9, spread * 2.0), 0.02); }
     sh /= float(uTaps); if (sh <= 0.001 && id != ID_SKIN) continue;
     float micro = sat(abs(nl) + 2.0 * ao * ao - 1.0); vec3 C = uL3[i].rgb * E; float lit = sh * mix(1.0, micro, 0.85);
-    if (id == ID_SKIN) { vec3 wrap = vec3(0.30, 0.10, 0.05); vec3 dw = sat3((vec3(nl) + wrap) / ((1.0 + wrap) * (1.0 + wrap))); sumD += C * dw * mix(sh, lit, 0.5); sumD += C * vec3(0.75, 0.16, 0.06) * thin * pow(sat(dot(V, -L)), 3.0) * 0.9 * sh; }
+    if (id == ID_SKIN) { vec3 wrap = vec3(0.30, 0.10, 0.05); vec3 dw = sat3((vec3(nl) + wrap) / ((1.0 + wrap) * (1.0 + wrap))); sumD += C * dw * mix(sh, lit, 0.82); sumD += C * vec3(0.75, 0.16, 0.06) * thin * pow(sat(dot(V, -L)), 3.0) * 0.9 * sh; }
     else if (id == ID_CLOTH) sumD += C * sat((nl + 0.18) / 1.39) * lit;
     else sumD += C * max(nl, 0.0) * lit;
     sumS += C * fuzz * edge * sat(nl + 0.45) * 0.55 * al * sh;                                        // light caught in cloth fibres and fine hair at the edges
@@ -54,9 +55,12 @@ void main() {
     float w = 1.0 - r2 / (R * R), dist = sqrt(r2), nl = dot(N, d) / dist; vec3 C = uGlowCol[i].rgb * w * w / (r2 + 0.25); sumD += C * sat((nl + 0.25) / 1.25) * ao; vec3 H = normalize(d / dist + V); sumS += C * (F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * ggxD(max(dot(N, H), 0.0), max(a, 0.05)) * 0.2 * sat(nl);
   }
   { float nl = sat(dot(N, uFlareDir) * 0.8 + 0.2); sumD += uFlareCol * nl * 0.05; sumS += uFlareCol * edge * 0.035 * nl; }
+  { // the moon stands opposite the flare: too weak to notice in the ring, but it gives roofs, bonnets and hats an edge out in the dark
+    float nl = dot(N, uMoonDir), w = sat(nl * 0.8 + 0.2), n2 = max(nl, 0.0), am = max(a, 0.06); vec3 H = normalize(uMoonDir + V); sumD += uMoon * w * w * mix(ao, 1.0, 0.25);
+    sumS += uMoon * ((F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * ggxD(max(dot(N, H), 0.0), am) * smithV(n2, nv, am) * n2 * PI + edge * fuzz * 0.5 * sat(nl + 0.3)); }
   // everything else: dark sky above, light thrown up by the bright gravel below, strongest inside the ring
   float ring = exp(-dot(P.xz, P.xz) * 0.012); vec3 up = uBounce * ring * exp(-max(P.y, 0.0) * 0.35), amb = mix(up, uSky, sat(N.y * 0.5 + 0.5)) + up * 0.16; vec3 aoC = id == ID_SKIN ? pow(vec3(ao), vec3(0.75, 1.0, 1.1)) : vec3(ao);
-  vec3 R = reflect(-V, N); vec3 env = mix(up * 1.1, uSky * 1.5, smoothstep(-0.25, 0.35, R.y)); env += uBounce * ring * 0.5 * exp(-R.y * R.y * 30.0) * (1.0 - rough); vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - nv, 5.0);
+  vec3 R = reflect(-V, N); vec3 env = mix(up * 1.1, uSky * 1.5 + uMoon * 0.35, smoothstep(-0.25, 0.35, R.y)); env += uBounce * ring * 0.5 * exp(-R.y * R.y * 30.0) * (1.0 - rough); vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - nv, 5.0);
   vec3 c = diff * (sumD + amb * aoC) + sumS + env * Fe * ao * mix(1.0, 1.6, wet); if (glow > 0.01) c += al * glow;
-  float haze = 1.0 - exp(-z * 0.0035); c = mix(c, vec3(0.006, 0.0065, 0.009) + uFlareCol * 0.004, haze); o = vec4(c + beams, 1.0);
+  float haze = 1.0 - exp(-z * 0.0035); c = mix(c, vec3(0.006, 0.0065, 0.009) + uFlareCol * 0.004 + uMoon * 0.18, haze); o = vec4(c + beams, 1.0);
 }
