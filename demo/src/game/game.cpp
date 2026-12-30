@@ -139,9 +139,12 @@ void Game::people(float dt) {
 void Game::stepSounds() { if (!duelOn_) return; for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) if (duel_.a[i].landed[k]) { vec3 f = duel_.a[i].footPos(k); f.y = 0; float s = length(duel_.a[i].vel); aud::play(i ? "step_heavy" : "step", f, 0.30f + 0.25f * minf(s, 2)); if (s > 0.5f && (rng_.f() < 0.6f || gfx::puddle(f.x, f.z, fx_.wet) > 0.35f)) fx_.dust(f, duel_.a[i].vel * 0.2f, i ? 0.55f : 0.38f, 1); } }
 
 void Game::ambience(float dt) {
-  bool fightOn = mode == Mode::Fight; read_ = fightOn ? fight.read : 0; hurt_ = maxf(hurt_ - dt * (fightOn && fight.phase == PH_OVER ? 0 : 0.9f), 0); aud::focus(maxf(read_, fightOn && fight.result == R_LOSE_KO ? 0.8f : 0)); aud::crowd(world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.16f : energy_ * (1 - 0.75f * still_), mood_);
+  bool fightOn = mode == Mode::Fight; read_ = fightOn ? fight.read : 0; hurt_ = maxf(hurt_ - dt * (fightOn && fight.phase == PH_OVER ? 0 : 0.9f), 0); aud::focus(maxf(maxf(read_, 0.35f * low_), fightOn && fight.result == R_LOSE_KO ? 0.8f : 0)); aud::crowd(world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.16f : energy_ * (1 - 0.75f * still_), mood_);
   vec3 f = normalize(rig.cam.at - rig.cam.eye); aud::listener(rig.cam.eye, f, {0, 1, 0}); for (int h : hIdle_) aud::gain(h, world_.later ? 0 : 0.5f, 1.5f); aud::gain(hTitle_, mode == Mode::Title ? 0.75f : mode == Mode::Card ? 0.6f : 0, 1.2f); aud::gain(hMusic_, world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.0f : fightOn ? 0.35f : 0.8f, 0.8f);
-  float b = duelOn_ ? duel_.strain[0] : 0, t = duelOn_ ? duel_.strain[1] : 0; aud::gain(hBreath_, duelOn_ ? 0.10f + 0.55f * b + 0.45f * read_ : 0, 0.25f); aud::pitch(hBreath_, 0.88f + 0.28f * b); aud::move(hTruck_, duel_.a[1].headCenter()); aud::gain(hTruck_, duelOn_ ? 0.25f + 0.6f * t + 0.8f * read_ : 0, 0.25f); aud::pitch(hTruck_, 0.85f + 0.25f * t); aud::gain(hHeart_, duelOn_ ? 0.75f * read_ + 0.5f * hurt_ : 0, 0.2f);
+  float b = duelOn_ ? duel_.strain[0] : 0, t = duelOn_ ? duel_.strain[1] : 0; aud::gain(hBreath_, duelOn_ ? 0.10f + 0.55f * b + 0.45f * read_ : 0, 0.25f); aud::pitch(hBreath_, 0.88f + 0.28f * b); aud::move(hTruck_, duel_.a[1].headCenter()); aud::gain(hTruck_, duelOn_ ? 0.25f + 0.6f * t + 0.8f * read_ : 0, 0.25f); aud::pitch(hTruck_, 0.85f + 0.25f * t); aud::gain(hHeart_, duelOn_ ? minf(0.75f * read_ + 0.5f * hurt_ + 0.6f * low_, 1) : 0, 0.2f); aud::pitch(hHeart_, 1 + 0.25f * low_);
+  // How he feels. Every blow flashes red round the picture; when he is nearly done it stays there and beats with his heart, and the colour goes out of the world.
+  const bool sore = fightOn && fight.phase != PH_BREAK; low_ += ((sore ? smoothstepf(0.46f, 0.12f, fight.health(BOONE)) : 0) - low_) * damp(sore ? 3.0f : 6.0f, dt); const float beat = beat_; beat_ += dt * lerpf(1.15f, 2.0f, low_);
+  if (low_ > 0.25f && rumble_ && !hud_.touch && floorf(beat) != floorf(beat_)) plat::rumble(0.16f * low_, 0, 70);
   float h = duelOn_ ? maxf(fight.f[0].head, 0) : 0; plat::lightbar(lerpf(1.0f, 0.9f, h), lerpf(0.72f, 0.05f, h), lerpf(0.35f, 0.02f, h));
 }
 
@@ -157,10 +160,21 @@ void Game::settings(bool save) {
   if (!save) gfx::setExtras(effects_);
 }
 
+int Game::thumbs() const {
+  if (paused || mode == Mode::Title || mode == Mode::Failed || mode == Mode::Card || (mode == Mode::Corner && cornerPick_)) return 0;
+  if (mode != Mode::Fight || fight.phase != PH_FIGHT) return 1;
+  switch (fight.f[BOONE].state) {
+    case P_STUFF: case P_CHOKE: case P_CLINCH_IN: case P_CLINCH: return 4;
+    case P_SHOT: case P_MOUNT: case P_REST: case P_ELBOW: case P_BUCK: case P_SAVE: case P_TAP: return 3;
+    case P_RELEASE: case P_LATE: case P_KO_GROUND: case P_CHOKE_FINISH: return 1;
+    default: return 2;
+  }
+}
+
 // ---------------------------------------------------------------- one frame
 void Game::frame(const PadState& pad, float dt) {
   dt_ = dt;
-  u32 pressed = pad.buttons & ~was_; was_ = pad.buttons; latched_ |= pressed; hud_.pad = pad.kind; hud_.update(dt); pause_.items[2] = hud_.subtitles ? "Subtitles: on" : "Subtitles: off"; pause_.items[3] = rumble_ ? "Vibration: on" : "Vibration: off"; static const char* const hours[3] = {"Light: night", "Light: sunset", "Light: day"}; pause_.items[4] = hours[world_.hour]; pause_.items[5] = effects_ ? "Effects: full" : "Effects: light, for speed";
+  u32 pressed = (pad.buttons & ~was_) | pad.tapped; was_ = pad.buttons; latched_ |= pressed; hud_.pad = pad.kind; hud_.touch = pad.touch; hud_.update(dt); if (pad.tapX >= 0 && !paused && (mode == Mode::Title || mode == Mode::Intro || mode == Mode::Won)) pressed |= BTN_CROSS; pause_.items[2] = hud_.subtitles ? "Subtitles: on" : "Subtitles: off"; pause_.items[3] = rumble_ ? "Vibration: on" : "Vibration: off"; static const char* const hours[3] = {"Light: night", "Light: sunset", "Light: day"}; pause_.items[4] = hours[world_.hour]; pause_.items[5] = effects_ ? "Effects: full" : "Effects: light, for speed";
   fx_.wet = world_.wet; if (paused) { pauseMenu(pad, dt); aud::update(dt); return; }
   const bool gone = there_ && !pad.connected; there_ = pad.connected;      // the controller went away, or the console's own menu or another page is in front: wait for the player
   if (((pressed & BTN_OPTIONS) || gone) && mode != Mode::Title && mode != Mode::Card && mode != Mode::Failed) { paused = true; pause_.at = 0; latched_ = 0; aud::master(0.25f); aud::play2d("ui_back"); return; }
@@ -188,10 +202,10 @@ void Game::draw(int w, int h, GLuint target) {
   gfx::Frame& f = frame_; f.people.clear(); f.props.clear(); f.sprites.clear(); f.time = time_; f.cam = rig.cam; f.cut = rig.cut; rig.cut = false; float asp = float(w) / h; if (asp < 1.6f) f.cam.fov = 2 * atanf(tanf(f.cam.fov * 0.5f) * 1.6f / asp);
   if (mode != Mode::Card) { world_.submit(f); duel_.submit(f); int k = 10; for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) a->submit(f, k++); for (auto& h : held_) if (!h.who->bones.empty()) f.props.push_back(inHand(h.who->bones, h.hand, h.model, h.off, h.turn, h.who->scale)); crowd_.submit(f, f.cam.eye, mode == Mode::Fight ? (duel_.a[0].chest() + duel_.a[1].chest()) * 0.5f : f.cam.at); fx_.submit(f); }
   float key = 0; if (mode == Mode::Intro || mode == Mode::Won || mode == Mode::Corner || mode == Mode::Failed) for (auto& p : f.people) key = maxf(key, 1 - smoothstepf(0.7f, 1.3f, length(p.bones[B_HEAD].p - f.cam.at)));      // the soft light is for faces: none on a truck door
-  world_.light(f, time_, key); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = world_.hour == 2 ? 0.66f : world_.hour == 1 ? 0.92f : 1.0f; L.wet = world_.wet * (world_.hour == 2 ? 0.8f : 1.0f); L.bloom = world_.hour == 2 ? 0.018f : 0.05f; L.read = read_ * 0.85f; L.hurt = hurt_ * 0.8f; L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; if (world_.later && !world_.hour) { L.moon = 7.0f; L.exposure = 1.25f; } L.shutter = 0.45f + 0.5f * rig.punched(); L.blur = rig.punched(); gfx::draw(f, w, h, target);
+  world_.light(f, time_, key); gfx::Look& L = f.look; L = gfx::Look(); L.exposure = world_.hour == 2 ? 0.66f : world_.hour == 1 ? 0.92f : 1.0f; L.wet = world_.wet * (world_.hour == 2 ? 0.8f : 1.0f); L.bloom = world_.hour == 2 ? 0.018f : 0.05f; L.read = read_ * 0.85f; { auto knock = [](float d) { return expf(-d * d); }; const float p = beat_ - floorf(beat_), thump = minf(knock((p - 0.10f) / 0.07f) + 0.7f * knock((p - 0.34f) / 0.10f), 1), neck = mode == Mode::Fight && (fight.f[0].state == P_CHOKE || fight.f[0].state == P_STUFF) ? 0.55f * fight.choke : 0; L.hurt = sat(maxf(maxf(hurt_, neck), low_ * (0.62f + 0.38f * thump))); L.saturation = 1 - 0.45f * low_; } L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.dust = world_.later ? 0.5f : 1; if (world_.later && !world_.hour) { L.moon = 7.0f; L.exposure = 1.25f; } L.shutter = 0.45f + 0.5f * rig.punched(); L.blur = rig.punched(); gfx::draw(f, w, h, target);
   ui::begin(w, h); bool sceneOn = mode == Mode::Intro || mode == Mode::Won;
   if (tape_ >= 0) hud_.phone(tape_);
-  if (mode == Mode::Title) hud_.title(modeT, director.dark()); if (mode == Mode::Fight) hud_.fight(fight, rig, director.dark(), dt_); if (mode == Mode::Intro && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", world_.hour == 2 ? "US 285, Sorrel County. Payday Friday, 2:40 p.m." : world_.hour == 1 ? "US 285, Sorrel County. Payday Friday, 7:50 p.m." : "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_) hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);
+  if (mode == Mode::Title) hud_.title(modeT, director.dark()); if (mode == Mode::Fight) hud_.fight(fight, rig, director.dark(), dt_); if (mode == Mode::Intro && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", world_.hour == 2 ? "US 285, Sorrel County. Payday Friday, 2:40 p.m." : world_.hour == 1 ? "US 285, Sorrel County. Payday Friday, 7:50 p.m." : "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_) { hud_.bars(fight, smooth01(pickT_ * 3), dt_); hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); } if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);
   if (mode != Mode::Card && mode != Mode::Title) hud_.talk(voice_, sceneOn); if (paused) hud_.pause(pause_, speed.c_str(), 1); ui::end(target);
 }
 }  // namespace game

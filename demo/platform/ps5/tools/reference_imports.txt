@@ -383,5 +383,6 @@ libkernel unlink
 libkernel usleep
 libkernel write
 #
-# Not used by Quake II, but by the demo app of ps5-native-app-boilerplate, which its author ran on 6.02 and 12.70.
+# Not used by Quake II, but by the apps that come with ps5-native-app-boilerplate, which its author ran on 6.02 and 12.70.
+libScePad scePadRead what the controller did since the last look; Quake II only asks for its present state, the boilerplate's self-update example uses this one
 libkernel sceKernelSendNotificationRequest shows our messages in the corner of the TV; Quake II does not use it, the boilerplate's demo app does

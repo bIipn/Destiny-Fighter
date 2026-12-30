@@ -59,6 +59,7 @@ int scePadInit(void);
 int scePadOpen(int user, int type, int index, void* params);
 int scePadGetHandle(int user, int type, int index);
 int scePadClose(int handle);
+int scePadRead(int handle, ScePadData* data, int most);
 int scePadReadState(int handle, ScePadData* data);
 int scePadSetVibrationMode(int handle, int mode);
 int scePadSetVibration(int handle, const ScePadVibration* v);

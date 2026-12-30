@@ -5,6 +5,10 @@ from kit import *
 import fetch
 
 
+def piece(name, start=0, stop=99, lo=60):
+    """A stretch of a recording, in seconds, with its rumble gone and soft ends."""
+    return edges(high(load(fetch.path(name)), lo, 2)[n_of(start):n_of(stop)], 0.001, 0.01)
+
 def _peaks(x, gap, over, look=0.004):
     """Moments where something hits: louder than its surroundings by this many dB."""
     e = np.sqrt(np.convolve(x ** 2, np.ones(24) / 24, "same")); w = n_of(look); around = np.sqrt(np.convolve(x ** 2, np.ones(8 * w) / (8 * w), "same")); g = n_of(gap); out = []; i = w

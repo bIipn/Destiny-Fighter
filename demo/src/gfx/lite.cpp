@@ -74,7 +74,7 @@ bool init() {
   bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; if (!ok) return false;
   gClouds = noisePicture(); gBlack = solidTexture(0, 0, 0, 255); GLuint* vao[2] = {&gDots, &gStars}; GLuint* buf[2] = {&gDotBuf, &gStarBuf};
   for (int i = 0; i < 2; i++) { glGenVertexArrays(1, vao[i]); glGenBuffers(1, buf[i]); glBindVertexArray(*vao[i]); glBindBuffer(GL_ARRAY_BUFFER, gQuad); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glBindBuffer(GL_ARRAY_BUFFER, *buf[i]); glBufferData(GL_ARRAY_BUFFER, 64, nullptr, GL_STREAM_DRAW); instanceAttribs(*buf[i], i ? 2 : 3, i ? 32 : 48); }
-  glBindVertexArray(0); logf("phone renderer ready in %.2f s", plat::seconds() - t0); return glCheck("phone renderer start");
+  glBindVertexArray(0); gWater = false; logf("phone renderer ready in %.2f s", plat::seconds() - t0); return glCheck("phone renderer start");
 }
 
 int addModel(const char* path, const Defs& defs) {

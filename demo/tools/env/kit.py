@@ -787,7 +787,10 @@ class Model:
             g = SHARED[mat][1](g) if mat in SHARED else g
             v = dfio.make_verts(g.p, g.n, g.uv)
             v, t = _weld(v, g.t)
-            sh = _shade(bvh, v["pos"], v["normal"], rays, reach, ground) ** gamma if rays and not any(c in mat for c in CLEAR) else np.ones(len(v))
+            sh = np.ones(len(v))
+            if rays and not any(c in mat for c in CLEAR):
+                sh, buried = _shade(bvh, v["pos"], v["normal"], rays, reach, ground)
+                sh = _spread(t, sh, buried) ** gamma
             sh = sh if shade is None else shade(v["pos"], v["normal"], sh)
             du = np.zeros(len(v)) if dust is None else np.clip(dust(v["pos"], v["normal"], sh, mat), 0, 1)
             v["color"][:, 0] = np.round(np.clip(sh, 0.03, 1) * 255)
@@ -957,6 +960,7 @@ def _dirs(n):
 
 
 def _shade(bvh, p, n, rays, reach, ground):
+    """How open to the sky and to the lot each point is, 0 to 1, and which points are buried inside another part."""
     d = _dirs(rays)
     key = np.round(np.concatenate([p, n], 1), 3)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
@@ -964,6 +968,7 @@ def _shade(bvh, p, n, rays, reach, ground):
     a = unit(np.cross(N, np.where(np.abs(N[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]])))
     b = np.cross(N, a)
     out = np.ones(len(P))
+    buried = np.zeros(len(P), bool)
     cast = bvh.ray_cast
     rng = np.random.default_rng(1)
     spin = rng.random(len(P)) * 2 * np.pi
@@ -983,4 +988,21 @@ def _shade(bvh, p, n, rays, reach, ground):
                 w = max(w, ground * (1 - g / reach) ** 2) if g < reach else w
             tot += w
         out[i] = 1 - tot / rays
-    return out[inv.ravel()]
+        over = cast(o, N[i].tolist(), 0.06)[1]
+        buried[i] = over is not None and over.dot(N[i].tolist()) > 0  # what lies over it is seen from behind
+    return out[inv.ravel()], buried[inv.ravel()]
+
+
+def _spread(t, sh, buried):
+    """Points under a strip or a lamp would be black, and pull a dark smear into the open metal around them: they take their neighbours' shade."""
+    sh, open_ = sh.copy(), ~buried
+    a, b = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]], t[:, [1, 0]], t[:, [2, 1]], t[:, [0, 2]]]).T
+    for _ in range(6):
+        k = ~open_[a] & open_[b]
+        if not k.any():
+            break
+        total, count = np.bincount(a[k], sh[b[k]], len(sh)), np.bincount(a[k], minlength=len(sh))
+        new = count > 0
+        sh[new] = np.maximum(sh[new], total[new] / count[new])
+        open_ = open_ | new
+    return sh

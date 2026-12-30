@@ -10,7 +10,8 @@ uniform vec4 uShadowProj;          // tan half width, tan half height, depth A, 
 
 // The sun, when it is up (uDay 1). Its shadows then use the same big picture: a sharp square around the fighters on the left, one for the whole lot on the right.
 uniform int uDay; uniform vec3 uSunDir, uSunCol, uTop, uHorizon, uSoil; uniform float uFill; uniform mat4 uSunVP[2];
-float sunTap(vec3 P, vec2 off, int k) { vec3 u = (uSunVP[k] * vec4(P, 1.0)).xyz * 0.5 + 0.5; return texture(uShadow, vec3(u.xy + off, min(u.z, 1.0))); }
+float sunTap(vec3 P, vec2 off, int k) { vec3 u = (uSunVP[k] * vec4(P, 1.0)).xyz * 0.5 + 0.5; u.xy += off; if (k == 1 && (u.x < 0.5 || u.x > 1.0 || u.y < 0.0 || u.y > 0.6667)) return 1.0;      // beyond the wide square: nothing in the way
+  return texture(uShadow, vec3(u.xy, min(u.z, 1.0))); }
 int sunSquare(vec3 P) { vec2 l = abs(((uSunVP[0] * vec4(P, 1.0)).xy + vec2(0.5, 0.333333)) / vec2(0.5, 0.666667)); return max(l.x, l.y) < 0.97 ? 0 : 1; }
 vec2 spanOf(int i) { return uL2[i].w < 0.0 ? vec2(-uL2[i].w * 1.2) : uShadowProj.xy; }        // how far a lamp's shadow picture reaches to each side: a spotlight's is narrow, so it is sharp
 

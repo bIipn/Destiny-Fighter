@@ -56,11 +56,32 @@ Result work(bool oneCall) {
   r.depth.resize(size_t(W * H)); glBindFramebuffer(GL_READ_FRAMEBUFFER, to.fbo); glReadPixels(0, 0, W, H, GL_DEPTH_COMPONENT, GL_FLOAT, r.depth.data()); glDisable(GL_CULL_FACE); glDisable(GL_POLYGON_OFFSET_FILL); glActiveTexture(GL_TEXTURE0); expect(glCheck("the check"), "no OpenGL error");
   g.destroy(); from.destroy(); to.destroy(); glDeleteProgram(fill.id); return r;
 }
+// The same for a picture with several samples per pixel: all of it or a corner, with or without its colours, and every setting in a mess.
+Result samples(GLbitfield what, bool corner) {
+  const int W = 200, H = 160; Result r; GLuint b[4], f[2]; glGenRenderbuffers(4, b); glGenFramebuffers(2, f);
+  for (int i = 0; i < 4; i++) {
+    const GLenum format = i % 2 ? GL_DEPTH_COMPONENT24 : GL_RGBA8; glBindRenderbuffer(GL_RENDERBUFFER, b[i]); if (i < 2) glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, format, W, H); else glRenderbufferStorage(GL_RENDERBUFFER, format, W, H);
+    glBindFramebuffer(GL_FRAMEBUFFER, f[i / 2]); glFramebufferRenderbuffer(GL_FRAMEBUFFER, i % 2 ? GL_DEPTH_ATTACHMENT : GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, b[i]);
+  }
+  Shader fill; fill.source("pattern", "void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }", "out vec4 a; void main() { vec2 p = gl_FragCoord.xy / 200.0; a = vec4(p, 0.5, 1.0); gl_FragDepth = fract(p.x * 7.0 + p.y * 3.1); }");
+  glBindFramebuffer(GL_FRAMEBUFFER, f[0]); glViewport(0, 0, W, H); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_ALWAYS); glDepthMask(GL_TRUE); fill.use(); drawFullscreen();
+  const GLenum on[] = {GL_CULL_FACE, GL_BLEND, GL_POLYGON_OFFSET_FILL, GL_SAMPLE_ALPHA_TO_COVERAGE}; for (GLenum e : on) glEnable(e);
+  glBlendFunc(GL_ZERO, GL_ONE); glPolygonOffset(4, 1000); glDisable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glViewport(3, 4, 5, 6); glColorMask(GL_TRUE, GL_FALSE, GL_TRUE, GL_TRUE); glClearColor(0.5f, 0.25f, 0.125f, 0); if (corner) { glEnable(GL_SCISSOR_TEST); glScissor(20, 30, 50, 60); }
+  auto state = [&](GLint* s) { int n = 0; for (GLenum e : {GL_CURRENT_PROGRAM, GL_VERTEX_ARRAY_BINDING, GL_DEPTH_FUNC, GL_DEPTH_WRITEMASK, GL_DEPTH_TEST, GL_CULL_FACE, GL_BLEND, GL_POLYGON_OFFSET_FILL, GL_SAMPLE_ALPHA_TO_COVERAGE, GL_SCISSOR_TEST, GL_RENDERBUFFER_BINDING, GL_DRAW_FRAMEBUFFER_BINDING}) s[n++] = get(e); glGetIntegerv(GL_VIEWPORT, s + n); glGetIntegerv(GL_COLOR_WRITEMASK, s + n + 4); };
+  GLint before[20] = {}, after[20] = {}; state(before); glClear(what); state(after); expect(!memcmp(before, after, sizeof before), "clearing many samples leaves every setting as it was");
+  for (GLenum e : on) glDisable(e); glDisable(GL_SCISSOR_TEST); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glBlendFunc(GL_ONE, GL_ZERO); glPolygonOffset(0, 0);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, f[0]); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, f[1]); glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST); glBindFramebuffer(GL_FRAMEBUFFER, f[1]);
+  r.color[0].resize(size_t(W * H * 4)); r.depth.resize(size_t(W * H)); glReadPixels(0, 0, W, H, GL_RGBA, GL_FLOAT, r.color[0].data()); glReadPixels(0, 0, W, H, GL_DEPTH_COMPONENT, GL_FLOAT, r.depth.data()); expect(glCheck("the check"), "no OpenGL error");
+  glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(2, f); glDeleteRenderbuffers(4, b); glDeleteProgram(fill.id); return r;
+}
 int calls() {
   for (bool oneCall : {false, true}) {
     loadGL(plat::eglProc); Result a = work(oneCall); loadGL(quick); Result b = work(oneCall);
     for (int i = 0; i < 4; i++) { char t[80]; snprintf(t, sizeof t, "%s, colour picture %d is the same", oneCall ? "cleared in one go" : "cleared one by one", i); expect(a.color[i] == b.color[i] && !a.color[i].empty(), t); }
     float lo = 1, hi = 0; for (float d : b.depth) { lo = std::min(lo, d); hi = std::max(hi, d); } expect(a.depth == b.depth && hi > 0.9f && lo < 0.1f, "the copied depth is the same, bit for bit");
+  }
+  for (GLbitfield what : {GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_DEPTH_BUFFER_BIT}) for (bool corner : {false, true}) {
+    loadGL(plat::eglProc); Result a = samples(what, corner); loadGL(quick); Result b = samples(what, corner); char t[100]; snprintf(t, sizeof t, "clearing %s of many samples%s is the same", what & GL_COLOR_BUFFER_BIT ? "colour and depth" : "only the depth", corner ? ", one corner" : ""); expect(a.color[0] == b.color[0] && a.depth == b.depth && a.depth[size_t(200 * 50 + 40)] == 1, t);
   }
   Target t; t.create(64, 32, {GL_RGBA32F}); GLint format = 0; auto level = reinterpret_cast<PFNGLGETTEXLEVELPARAMETERIVPROC>(plat::eglProc("glGetTexLevelParameteriv")); glBindTexture(GL_TEXTURE_2D, t.color[0]); level(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format); expect(format == GL_RGBA16F, "a 32-bit picture that is drawn into became 16-bit"); expect(glCheck("the check"), "no OpenGL error");
   printf(gBad ? "%d BAD\n" : "all the same\n", gBad); return gBad != 0;

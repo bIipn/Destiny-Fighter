@@ -6,7 +6,7 @@
 
 namespace ps5 {
 namespace {
-struct Slot { int user = -1, handle = -1; bool connected = false; u32 quiet = 0; };        // one per signed-in person
+struct Slot { int user = -1, handle = -1; bool connected = false; u32 quiet = 0; ScePadData now = {}; u32 held = 0, tapped = 0; double heard = -1; };        // one per signed-in person. held and tapped: buttons of the game
 Slot gSlots[4]; int gActive = 0; bool gStarted = false; double gNextLook = 0;
 ScePadColor gLight = {64, 40, 16, 255}; bool gLightSent = false; double gLightNext = 0;
 ScePadVibration gShake = {0, 0}; bool gShakeSent = true; double gShakeEnd = 0;
@@ -39,9 +39,23 @@ void stick(u8 x, u8 y, float& ox, float& oy) {
   if (l < 0.18f) { ox = oy = 0; return; }                                                   // the same dead zone as on the PC
   float k = minf(1, (l - 0.18f) / 0.78f) / l; ox = fx * k; oy = fy * k;
 }
-bool busy(const ScePadData& d) {
-  auto far = [](u8 v) { return v < 78 || v > 178; };
-  return (d.buttons & ~u32(PAD_TAKEN)) || far(d.left.x) || far(d.left.y) || far(d.right.x) || far(d.right.y);
+bool busy(const Slot& s) {
+  auto far = [](u8 v) { return v < 78 || v > 178; }; const ScePadData& d = s.now;
+  return (d.buttons & ~u32(PAD_TAKEN)) || s.tapped || far(d.left.x) || far(d.left.y) || far(d.right.x) || far(d.right.y);
+}
+u32 buttonsOf(const ScePadData& d) {
+  if (!d.connected || (d.buttons & PAD_TAKEN)) return ~0u;                                  // as if all were held: what is still down when the controller is ours again is no new press
+  u32 b = 0; for (const Map& m : kButtons) if (d.buttons & m.pad) b |= m.btn;
+  return b | (d.trigger.l2 > 127 ? u32(BTN_L2) : 0) | (d.trigger.r2 > 127 ? u32(BTN_R2) : 0);
+}
+// Everything a controller did since the last look, so that a quick press between two slow pictures still counts. This way of reading was tried on consoles by the makers of our app template;
+// the other one, which only knows the present, by those of Quake II. They get in each other's way, so that one is only asked when the first has nothing to say.
+bool look(Slot& s, double now) {
+  static ScePadData past[64]; const int n = scePadRead(s.handle, past, 64); s.tapped = 0;
+  auto take = [&](const ScePadData& d) { const u32 b = buttonsOf(d); if (b != ~0u) s.tapped |= b & ~s.held; s.held = b; s.now = d; };
+  if (n > 0) { const bool backwards = past[0].timestamp > past[n - 1].timestamp; s.heard = now; for (int i = 0; i < n; i++) take(past[backwards ? n - 1 - i : i]); }
+  else if (n < 0 || now - s.heard > 0.25) { ScePadData d = {}; if (scePadReadState(s.handle, &d) != 0) d.connected = 0; take(d); }      // silent for a quarter of a second: ask the other way
+  return s.now.connected;
 }
 void sendExtras(double now) {
   int h = gSlots[gActive].handle; if (h < 0) return;
@@ -61,21 +75,18 @@ bool padStart() {
 void padRead(PadState& out) {
   out = PadState(); out.kind = PadKind::PlayStation; if (!gStarted) return;
   double now = seconds(); if (now >= gNextLook) { gNextLook = now + 0.5; lookForPeople(); }
-  ScePadData data[4]; bool have[4] = {};
+  bool have[4] = {};
   for (int i = 0; i < 4; i++) {
     Slot& s = gSlots[i]; if (s.handle < 0) continue;
-    memset(&data[i], 0, sizeof data[i]); have[i] = scePadReadState(s.handle, &data[i]) == 0 && data[i].connected;
+    have[i] = look(s, now);
     if (have[i] != s.connected) { s.connected = have[i]; logf("controller: %s (user %x)", have[i] ? "connected" : "lost", unsigned(s.user)); if (have[i]) { scePadSetVibrationMode(s.handle, 2); gLightSent = gShakeSent = false; } }
   }
   // The person who last pressed something plays.
-  if (!have[gActive] || !busy(data[gActive])) for (int i = 0; i < 4; i++) if (i != gActive && have[i] && (!have[gActive] || busy(data[i]))) { gActive = i; gLightSent = gShakeSent = false; break; }
+  if (!have[gActive] || !busy(gSlots[gActive])) for (int i = 0; i < 4; i++) if (i != gActive && have[i] && (!have[gActive] || busy(gSlots[i]))) { gActive = i; gLightSent = gShakeSent = false; break; }
   if (!have[gActive]) return;
-  const ScePadData& d = data[gActive]; if (d.buttons & PAD_TAKEN) { sendExtras(now); return; }      // the system menu is open: hands off, and "not connected", so that the game can pause
-  out.connected = true;
+  const Slot& s = gSlots[gActive]; const ScePadData& d = s.now; if (d.buttons & PAD_TAKEN) { sendExtras(now); return; }      // the system menu is open: hands off, and "not connected", so that the game can pause
+  out.connected = true; out.buttons = s.held; out.tapped = s.tapped;
   stick(d.left.x, d.left.y, out.lx, out.ly); stick(d.right.x, d.right.y, out.rx, out.ry); out.l2 = d.trigger.l2 / 255.0f; out.r2 = d.trigger.r2 / 255.0f;
-  for (const Map& m : kButtons) if (d.buttons & m.pad) out.buttons |= m.btn;
-  if (out.l2 > 0.5f) out.buttons |= BTN_L2;
-  if (out.r2 > 0.5f) out.buttons |= BTN_R2;
   sendExtras(now);
 }
 

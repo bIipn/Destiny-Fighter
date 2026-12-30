@@ -23,6 +23,13 @@ def heard(x):
 
 def understood(x): return " ".join(w for w, _ in heard(x))
 
+@functools.lru_cache(None)
+def _lot(): x = high(load(fetch.path("room_talk")), 150, 2); return x / np.std(x)
+
+def through(x):
+    """The words that still come through when a crowd is talking behind them, nearly as loud."""
+    y = np.pad(x, (n_of(0.3), n_of(0.3))) / np.std(x); return understood(y + 0.7 * np.resize(_lot(), len(y)))
+
 SAME = {"boonhard panescalante": "boone hard pan escalante", "boonhard": "boone hard", "a scalante": "escalante", "scalante": "escalante", "escalanti": "escalante", "boon": "boone", "rignine": "rig nine", "strouther": "strother", "struther": "strother", "strothers": "strother", "strauther": "strother", "stroller": "strother", "ophelia": "ofelia", "ovilia": "ofelia", "ahs": "eyes", "ah": "i", "mah": "my", "ahm": "i'm", "im": "i'm", "raht": "right", "em": "him", "goin": "going", "gonna": "going to", "oughta": "ought to", "ok": "okay", "yall": "y'all", "hard pan": "hardpan", "9": "nine", "24": "twenty four", "4th": "fourth", "80": "eighty", "100": "a hundred", "140": "a hundred and forty", "500": "five hundred", "$500": "five hundred dollars", "40": "forty", "3": "three", "10": "ten"}
 
 def _plain(t):

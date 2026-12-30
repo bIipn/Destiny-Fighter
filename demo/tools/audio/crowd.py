@@ -124,7 +124,7 @@ def crowd_boo(r): return together(r, ("boo", "boo", "aw"), 11, 2.4, 0.22, 0.9)
 def crowd_gasp(r): return together(r, ("gasp", "gasp", "ooh"), 9, 1.0, 0.06, 0.45)
 
 RIG = (("righand", "Come on, Boone!"), ("righand2", "Take him down!"), ("righand", "Stay on him!"), ("righand2", "Boone! Boone!"), ("righand", "Watch the right!"), ("righand2", "Move your feet!"), ("woman1", "There you go!"))
-FRAC = (("frachand", "Let's go, Truck!"), ("frachand2", "Put him down, Truck!"), ("frachand", "Finish it!"), ("frachand2", "Hit him!"), ("frachand", "He's tired!"), ("frachand2", "All day, baby!"))
+FRAC = (("frachand", "Let's go, Truck!"), ("frachand2", "Put him down, big man!"), ("frachand", "Finish it!"), ("frachand2", "Hit him!"), ("frachand", "He's gassed!"), ("frachand2", "All day long!"))
 
 def shout(side):
     """One person you can pick out of the crowd, performed by the same people who have lines in voice.txt."""

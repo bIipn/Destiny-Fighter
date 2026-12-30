@@ -14,6 +14,7 @@ bool showPage(const char* title, const char* message, const char* log, const cha
 void watchMemory();                                // says so on the TV when the console has no memory left for pictures; otherwise returns at once
 void gameIsLoaded();                               // the game says so; from here on its own first pictures are what we wait for
 void stillAlive();                                 // "I am waiting on purpose": keeps the watchdog quiet
+bool lightPicture();                               // does the game use the phone's renderer?
 [[noreturn]] void quit(const char* why);           // saves the log and closes the app properly
 void catchCrashes();                               // a crash writes itself into the log before the console closes the app
 void knowStack();                                  // each long-lived thread calls this first, so a crash report can show how it got there

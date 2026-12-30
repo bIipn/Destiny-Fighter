@@ -5,7 +5,7 @@
 namespace game {
 using namespace fight; using namespace ui;
 namespace {
-const vec4 PAPER{0.95f, 0.93f, 0.88f, 1}, AMBER{0.98f, 0.76f, 0.36f, 1}, RED{0.86f, 0.20f, 0.13f, 1}, DIM{0.66f, 0.65f, 0.62f, 1};
+const vec4 PAPER{0.95f, 0.93f, 0.88f, 1}, AMBER{0.98f, 0.76f, 0.36f, 1}, RED{0.86f, 0.20f, 0.13f, 1}, GREEN{0.30f, 0.66f, 0.28f, 1}, DIM{0.66f, 0.65f, 0.62f, 1};
 vec4 A(vec4 c, float a) { c.w *= a; return c; }
 vec4 mix4(vec4 a, vec4 b, float t) { return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t), lerpf(a.w, b.w, t)}; }
 float ease(float t) { return smooth01(t); }
@@ -13,23 +13,42 @@ struct Row { Prompt p; const char* head; const char* sub; };
 const Row kRows[] = {{PR_CIRCLE, "CIRCLE", "Stay off his right hand"}, {PR_JAB, "JAB", "Stick him when he steps in"}, {PR_GUARD, "HANDS UP", ""}, {PR_LISTEN, "LISTEN", ""}, {PR_SLIP, "SLIP", ""}, {PR_SHOOT, "GO UNDER HIM", ""}, {PR_CLIMB, "CLIMB", "Get up on top of him"}, {PR_LEAN, "LEAN", "Don't let him roll you"}, {PR_ELBOW, "SHORT ELBOWS", ""}, {PR_LET_GO, "LET GO", ""}, {PR_PEEL, "PEEL HIS HANDS", ""}, {PR_BREAK, "BREAK IT", ""}};
 }
 
+// Where an item is, in the units of the page, kept for fingers.
+static void spot(const Menu& m, size_t i, float x0, float y0, float x1, float y1) { if (m.box.size() != m.items.size()) m.box.assign(m.items.size(), {}); if (i < m.box.size()) { float l = left(), w = right() - left(); m.box[i] = {(x0 - l) / w, y0 / H, (x1 - l) / w, y1 / H}; } }
+
 int Menu::update(const PadState& p, u32 pressed, float dt, bool side) {
+  if (p.tapX >= 0) for (size_t i = 0; i < box.size() && i < items.size(); i++) if (p.tapX > box[i].x && p.tapX < box[i].z && p.tapY > box[i].y && p.tapY < box[i].w) { at = int(i); aud::play2d("ui_pick"); return at; }
   int d = side ? (pressed & BTN_RIGHT ? 1 : pressed & BTN_LEFT ? -1 : 0) : (pressed & BTN_DOWN ? 1 : pressed & BTN_UP ? -1 : 0); float v = side ? p.lx : -p.ly; int s = v > 0.55f ? 1 : v < -0.55f ? -1 : 0;
   if (s && s == lastDir) { held += dt; if (held > 0.38f) { held -= 0.16f; d = s; } } else { if (s) d = s; held = 0; } lastDir = s;
   if (d && !items.empty()) { int n = int(items.size()); at = (at + d + n) % n; aud::play2d("ui_move"); }
   if (pressed & BTN_CROSS) { aud::play2d("ui_pick"); return at; } return -1;
 }
 
-void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
-  barK_ += ((f.read > 0.35f || f.phase != PH_FIGHT ? 0.0f : 1.0f) - barK_) * damp(5, dt); float a = barK_ * show;
-  // ---- Lonnie's phone, and how much wind each of them has left
-  char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, 24, cx, 130, s, A(DIM, a), CENTER, 5);
+// Who is winning, at a glance: how much each man has left before he goes down, with what the last blow took still showing for a moment, and under it his wind.
+void Hud::bars(const Fight& f, float a, float dt) {
+  const float cx = W / 2, gap = 124, w = touch ? 500.0f : 450.0f, h = touch ? 27.0f : 21.0f, thin = touch ? 10.0f : 7.0f, y = 70, say = f.round == 1 ? sat(9 - float(f.tick) / 60) : 0;
   for (int i = 0; i < 2; i++) {
-    const Fighter& m = f.f[i]; stam_[i] += (m.stamina - stam_[i]) * damp(7, dt); float w = 420, x = i ? cx + 130 : cx - 130 - w, y = 84, hurt = sat(maxf(m.head, m.body * 0.8f)); vec4 c = hurt < 0.5f ? mix4({0.93f, 0.91f, 0.86f, 1}, AMBER, hurt * 2) : mix4(AMBER, RED, hurt * 2 - 1); if (stam_[i] < 0.22f) c.w *= 0.7f + 0.3f * sinf(t_ * 11);
-    panel(x - 2, y - 2, w + 4, 12, {0, 0, 0, 0.45f * a}, 5); float fill = w * sat(stam_[i]); panel(i ? x : x + w - fill, y, fill, 8, A(c, a), 4); text(BOLD, 28, i ? x + w : x, y - 12, i ? "TRUCK" : "BOONE", A(PAPER, 0.92f * a), i ? RIGHT : LEFT, 3);
+    Bar& b = bar_[i]; const float hp = f.health(Who(i)), wind = f.f[i].stamina; if (a < 0.02f) { b = {hp, hp, wind, 0, 0}; continue; }
+    if (hp < b.hp) { if (hp < b.hp - 0.0015f) { b.jolt = minf(b.jolt + 0.30f + (b.hp - hp) * 6, 1); b.hold = 0.55f; } b.hp = hp; } else b.hp = minf(hp, b.hp + dt * 0.07f);        // it drops at once and creeps back
+    if ((b.hold -= dt) < 0 || still) b.was += (b.hp - b.was) * (still ? 1 : damp(5, dt)); b.was = maxf(b.was, b.hp); b.jolt = maxf(b.jolt - dt * 3, 0); b.wind += (wind - b.wind) * damp(7, dt);
+    const float x = (i ? cx + gap : cx - gap - w) + sinf(t_ * 75) * 5 * b.jolt * b.jolt, low = smoothstepf(0.32f, 0.16f, b.hp), beat = 0.5f + 0.5f * sinf(t_ * 9);
+    vec4 c = b.hp > 0.42f ? mix4(AMBER, GREEN, sat((b.hp - 0.42f) / 0.22f)) : mix4(RED, AMBER, sat((b.hp - 0.16f) / 0.24f)); c = mix4(c, {1, 0.42f, 0.30f, 1}, low * beat * 0.7f); c = mix4(c, {1, 1, 1, 1}, b.jolt * 0.45f);
+    auto fill = [&](float from, float to, float top, float tall, vec4 col, float r) { const float l = w * (to - from); if (l < 1) return; panel(i ? x + w * from : x + w * (1 - to), top, l, tall, col, minf(r, l / 2)); };                 // both run out toward the clock
+    glow(x, y, w, h + thin + 8, {0, 0, 0, 0.30f * a}, 34); panel(x - 3, y - 3, w + 6, h + 6, {0.02f, 0.02f, 0.025f, 0.66f * a}, 7); outline(x - 3, y - 3, w + 6, h + 6, mix4({1, 1, 1, 0.26f * a}, {1, 0.30f, 0.20f, a}, maxf(low * beat, b.jolt * 0.6f)), 7);
+    fill(0, b.was, y, h, A({0.98f, 0.95f, 0.88f, 1}, 0.90f * a), 4); fill(0, b.hp, y, h, A(c, a), 4); fill(0, b.hp, y + 2, h * 0.34f, {1, 1, 1, 0.13f * a}, 3); for (int k = 1; k < 4; k++) panel(x + w * 0.25f * float(k) - 1, y, 2, h, {0, 0, 0, 0.34f * a});
+    const float y2 = y + h + 8; float gasp = b.wind < 0.22f ? 0.55f + 0.45f * sinf(t_ * 11) : 1; panel(x - 1, y2 - 1, w + 2, thin + 2, {0.02f, 0.02f, 0.025f, 0.55f * a}, 4); fill(0, sat(b.wind), y2, thin, A(PAPER, 0.80f * gasp * a), 3);
+    text(BOLD, touch ? 34.0f : 30.0f, i ? x + w : x, y - 13, i ? "TRUCK" : "BOONE", A(PAPER, 0.95f * a), i ? RIGHT : LEFT, 3);
+    if (say > 0) { text(BOLD, touch ? 26.0f : 22.0f, i ? x : x + w, y - 13, "HEALTH", A(PAPER, 0.62f * a * say), i ? LEFT : RIGHT, 3); text(BOLD, touch ? 26.0f : 22.0f, i ? x : x + w, y2 + thin + 26, "STAMINA", A(PAPER, 0.62f * a * say), i ? LEFT : RIGHT, 3); }
   }
+}
+
+void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
+  const bool falling = f.f[0].state == S_KO || f.f[1].state == S_KO; barK_ += ((f.phase == PH_BREAK || (f.phase == PH_OVER && !falling) ? 0.0f : f.read > 0.35f ? 0.30f : 1.0f) - barK_) * (still ? 1 : damp(5, dt)); float a = barK_ * show;
+  // ---- Lonnie's phone, and what each of them has left
+  char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, 24, cx, 130, s, A(DIM, a), CENTER, 5);
+  bars(f, a, dt);
   // ---- one instruction at a time
-  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * damp(on ? 24 : 11, dt); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
+  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * (still ? 1 : damp(on ? 24 : 11, dt)); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
   const Row* row = nullptr; for (auto& r : kRows) if (r.p == last_) row = &r; if (!row) return;
   float y = 806, in = (1 - promptK_) * 26;
   if (last_ == PR_LISTEN) { float tr = 26 + 14 * promptK_; text(HEAD, 104, cx + tr / 2, 872, row->head, A(PAPER, k * (0.84f + 0.12f * sinf(t_ * 5))), CENTER, tr, 0.9f); float w = 64 + width(BOLD, 34, "when his back foot digs in"); button(BTN_CIRCLE, pad, cx - w / 2 + 24, 926, 50, k); text(BOLD, 34, cx - w / 2 + 64, 938, "when his back foot digs in", A(PAPER, 0.9f * k)); return; }
@@ -62,28 +81,28 @@ void Hud::talk(const Voice& v, bool film) {
 
 void Hud::title(float t, float a) {
   float k = ease((t - 0.6f) / 1.6f) * a, x = left() + 150; text(BOLD, 32, x + 6, 560, "DESTINY FIGHTER", A(AMBER, k), LEFT, 9); glow(x + 40, 610, 760, 90, {1.0f, 0.86f, 0.62f, 0.10f * k * (0.85f + 0.15f * noise1(t * 3, 5))}, 120); text(HEAD, 214, x - 6, 740, "HEADLIGHTS", A(PAPER, k), LEFT, 2, 0.8f); text(TEXT, 32, x + 6, 800, "Payday Friday. West Texas. Five hundred dollars, winner take all.", A(DIM, ease((t - 1.6f) / 1.2f) * a));
-  float p = ease((t - 2.6f) / 0.8f) * a * (0.72f + 0.28f * sinf(t * 2.6f)); button(BTN_CROSS, pad, x + 34 + (pad == PadKind::Keyboard ? 34 : 0), 900, 56, p); text(BOLD, 40, x + 78 + (pad == PadKind::Keyboard ? 60 : 0), 914, "START", A(PAPER, p), LEFT, 4);
+  float p = ease((t - 2.6f) / 0.8f) * a * (0.72f + 0.28f * sinf(t * 2.6f)); if (touch) { text(BOLD, 46, x + 6, 914, "TAP TO START", A(PAPER, p), LEFT, 4); return; } button(BTN_CROSS, pad, x + 34 + (pad == PadKind::Keyboard ? 34 : 0), 900, 56, p); text(BOLD, 40, x + 78 + (pad == PadKind::Keyboard ? 60 : 0), 914, "START", A(PAPER, p), LEFT, 4);
 }
 void Hud::place(const char* a, const char* b, float t) { float k = ease(t / 0.8f) * ease((4.6f - t) / 0.8f), x = left() + 150; text(BOLD, 46, x, 850, a, A(PAPER, k), LEFT, 4); text(TEXT, 30, x, 896, b, A(DIM, k)); }
-void Hud::skipHint(float a) { if (a < 0.02f) return; float x = right() - 96 - width(BOLD, 28, "SKIP"); button(BTN_CROSS, pad, x - 34 - (pad == PadKind::Keyboard ? 20 : 0), 60, 42, a * 0.85f); text(BOLD, 28, x, 70, "SKIP", A(PAPER, 0.85f * a), LEFT, 2); }
+void Hud::skipHint(float a) { if (a < 0.02f) return; if (touch) { text(BOLD, 34, right() - 190, 76, "TAP AGAIN TO SKIP", A(PAPER, 0.9f * a), RIGHT, 2); return; } float x = right() - 96 - width(BOLD, 28, "SKIP"); button(BTN_CROSS, pad, x - 34 - (pad == PadKind::Keyboard ? 20 : 0), 60, 42, a * 0.85f); text(BOLD, 28, x, 70, "SKIP", A(PAPER, 0.85f * a), LEFT, 2); }
 void Hud::hint(const char* s, float a) { text(BOLD, 40, W / 2, 890, s, A(PAPER, a), CENTER, 1); }
 
 void Hud::pause(const Menu& m, const char* speed, float a) {
-  fade({0.01f, 0.011f, 0.014f, 0.72f * a}); float x = left() + 200; text(HEAD, 110, x, 300, "HOLD UP", A(PAPER, a), LEFT, 2); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 420 + float(i) * 74; std::string s = m.items[i]; if (on) panel(x - 34, y - 40, 7, 50, A(AMBER, a), 3); text(BOLD, 50, x, y, s.c_str(), A(on ? PAPER : DIM, a), LEFT, 1); }
+  fade({0.01f, 0.011f, 0.014f, 0.72f * a}); float x = left() + 200, step = touch ? 100.0f : 74.0f, y0 = touch ? 320.0f : 420.0f; text(HEAD, 110, x, touch ? 205.0f : 300.0f, "HOLD UP", A(PAPER, a), LEFT, 2); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at || touch; float y = y0 + float(i) * step; std::string s = m.items[i]; if (int(i) == m.at && !touch) panel(x - 34, y - 40, 7, 50, A(AMBER, a), 3); if (touch) panel(x - 4, y + 26, 640, 2, {1, 1, 1, 0.13f * a}, 1); text(BOLD, 50, x, y, s.c_str(), A(on ? PAPER : DIM, a), LEFT, 1); spot(m, i, x - 70, y - 66, x + 660, y + 32); }
   struct Line { Btn b; const char* up; const char* down; }; const Line keys[] = {{BTN_SQUARE, "Jab", "Left elbow"}, {BTN_TRIANGLE, "Right hand", "Right elbow"}, {BTN_CIRCLE, "Slip", ""}, {BTN_CROSS, "Shoot the double-leg", "Stay heavy and rest"}, {BTN_R2, "Guard (hold)", ""}}; float cx = 1010; text(BOLD, 26, cx + 110, 290, "ON YOUR FEET", A(AMBER, a), LEFT, 3); text(BOLD, 26, cx + 470, 290, "ON TOP OF HIM", A(AMBER, a), LEFT, 3); stick(pad, cx, 352, 58, {}, a); text(TEXT, 32, cx + 110, 364, "Move and circle", A(PAPER, a)); text(TEXT, 32, cx + 470, 364, "Lean against his bucks", A(PAPER, a));
   for (int i = 0; i < 5; i++) { float y = 440 + float(i) * 76; button(keys[i].b, pad, cx, y - 12, 54, a); text(TEXT, 32, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, 32, cx + 470, y, keys[i].down, A(PAPER, a)); } text(TEXT, 30, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a)); text(TEXT, 24, cx, 938, speed, A(DIM, a * 0.8f));
 }
 
 void Hud::corner(const Menu& m, float a, float leftS) {
-  if (a < 0.01f) return; struct Card { const char *head, *quote, *does; }; const Card c[3] = {{"STICK HIM AND MOVE", "Arms like a cattle gate. Stick the gate in his beard.", "Sharper jab, quicker feet"}, {"MAKE HIM MISS, THEN SHOOT", "He's got to be swinging when you go.", "The Read lasts longer"}, {"GET ON TOP AND STAY THERE", "Man that big can't breathe on his back.", "Takedowns cost less wind"}};
+  if (a < 0.01f) return; struct Card { const char *head, *quote, *does; }; const Card c[3] = {{"STICK HIM AND MOVE", "Arms like a cattle gate. Stick the gate in his beard.", "Sharper jab, quicker feet"}, {"MAKE HIM MISS, THEN SHOOT", "He's got to be swinging when you go.", "The Read lasts longer"}, {"GET ON TOP AND STAY THERE", "Man that big can't breathe on his back.", "Takedowns cost less stamina"}};
   float w = 500, g = 34, x0 = W / 2 - (w * 3 + g * 2) / 2, y = 700 + (1 - a) * 50; text(BOLD, 30, W / 2, y - 34, "WHAT'S THE PLAN?", A(AMBER, a), CENTER, 6);
-  for (int i = 0; i < 3; i++) { bool on = i == m.at; float x = x0 + float(i) * (w + g), l = on ? -12.0f : 0; panel(x, y + l, w, 226, {0.035f, 0.036f, 0.042f, (on ? 0.94f : 0.74f) * a}, 10); if (on) { outline(x, y + l, w, 226, A(AMBER, a), 10); } text(HEAD, 40, x + 30, y + l + 58, c[i].head, A(on ? PAPER : DIM, a), LEFT, 0, 0); paragraph(TEXT, 27, x + 30, y + l + 104, w - 60, c[i].quote, A(on ? PAPER : DIM, 0.9f * a), LEFT, 1.26f, 0); text(BOLD, 27, x + 30, y + l + 198, c[i].does, A(on ? AMBER : DIM, a), LEFT, 0, 0); }
+  for (int i = 0; i < 3; i++) { const bool on = i == m.at && !touch, lit = on || touch; float x = x0 + float(i) * (w + g), l = on ? -12.0f : 0; spot(m, size_t(i), x, y - 16, x + w, y + 240); panel(x, y + l, w, 226, {0.035f, 0.036f, 0.042f, (lit ? 0.94f : 0.74f) * a}, 10); if (lit) outline(x, y + l, w, 226, A(on ? AMBER : DIM, on ? a : 0.55f * a), 10); text(HEAD, 40, x + 30, y + l + 58, c[i].head, A(lit ? PAPER : DIM, a), LEFT, 0, 0); paragraph(TEXT, 27, x + 30, y + l + 104, w - 60, c[i].quote, A(lit ? PAPER : DIM, 0.9f * a), LEFT, 1.26f, 0); text(BOLD, 27, x + 30, y + l + 198, c[i].does, A(lit ? AMBER : DIM, a), LEFT, 0, 0); }
   float bw = 420; panel(W / 2 - bw / 2, y + 258, bw, 5, {1, 1, 1, 0.16f * a}, 2); panel(W / 2 - bw / 2 * sat(leftS), y + 258, bw * sat(leftS), 5, A(AMBER, a), 2);
 }
 
 void Hud::failed(const Menu& m, const char* why, const char* tip, float t) {
   fade({0.012f, 0.004f, 0.004f, 0.80f * ease(t / 0.8f)}); float k = ease((t - 0.3f) / 0.6f), x = W / 2; text(HEAD, 190, x + 4, 430, "MISSION FAILED", A(RED, k), CENTER, 8 + 10 * (1 - k), 0.8f); text(BOLD, 40, x, 500, why, A(PAPER, ease((t - 0.8f) / 0.6f)), CENTER, 1); if (tip[0]) paragraph(TEXT, 32, x, 566, 1100, tip, A(AMBER, ease((t - 1.4f) / 0.6f)), CENTER);
-  float a = ease((t - 1.2f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 720 + float(i) * 68; if (on) { float w = width(BOLD, 46, m.items[i].c_str(), 1); panel(x - w / 2 - 34, y - 34, 7, 44, A(AMBER, a), 3); } text(BOLD, 46, x, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), CENTER, 1); }
+  float a = ease((t - 1.2f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at || touch; float step = touch ? 94.0f : 68.0f, y = (touch ? 690.0f : 720.0f) + float(i) * step; spot(m, i, x - 420, y - step * 0.64f, x + 420, y + step * 0.34f); if (on && !touch) { float w = width(BOLD, 46, m.items[i].c_str(), 1); panel(x - w / 2 - 34, y - 34, 7, 44, A(AMBER, a), 3); } text(BOLD, 46, x, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), CENTER, 1); }
 }
 
 void Hud::phone(float t) {   // somebody's phone video of an earlier fight
@@ -96,6 +115,6 @@ void Hud::ending(const Fight& f, int losses, const Menu& m, float t) {
   for (int i = 0; i < 7; i++) { float a = ease((t - 1.4f - float(i) * 0.16f) / 0.5f), y = 560 + float(i) * 52; text(TEXT, 32, x + 6, y, n[i], A(DIM, a)); text(BOLD, 36, x + 400, y, v[i], A(PAPER, a)); }
   struct Goal { bool done; const char* what; }; const Goal goals[3] = {{f.round == 1 && f.result != R_WIN_DECISION, "Finish him in round one"}, {s.shots > 0 && s.takedowns == s.shots, "Never get stuffed"}, {f.result == R_WIN_TAP && !f.late, "Let go when he taps"}}; float gx = right() - 150;
   text(BOLD, 28, gx, 510, "SIDE BETS", A(AMBER, ease((t - 2.2f) / 0.5f)), RIGHT, 5); for (int i = 0; i < 3; i++) { float a = ease((t - 2.4f - float(i) * 0.22f) / 0.4f), y = 566 + float(i) * 54; vec4 c = goals[i].done ? PAPER : DIM; text(BOLD, 34, gx - 44, y, goals[i].what, A(c, a), RIGHT); outline(gx - 26, y - 24, 24, 24, A(goals[i].done ? AMBER : DIM, a), 12); if (goals[i].done) panel(gx - 21, y - 19, 14, 14, A(AMBER, a), 7); }
-  float a = ease((t - 2.9f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 860 + float(i) * 66 - (m.items.size() > 2 ? 66 : 0), rx = right() - 150; text(BOLD, 48, rx, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), RIGHT, 1); if (on) panel(rx + 18, y - 36, 7, 46, A(AMBER, a), 3); }
+  float a = ease((t - 2.9f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at || touch; float step = touch ? 90.0f : 66.0f, y = (touch ? 968.0f : 926.0f) + (float(i) - float(m.items.size()) + 1) * step, rx = right() - 150; spot(m, i, rx - 620, y - step * 0.64f, rx + 60, y + step * 0.34f); text(BOLD, 48, rx, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), RIGHT, 1); if (on && !touch) panel(rx + 18, y - 36, 7, 46, A(AMBER, a), 3); }
 }
 }  // namespace game

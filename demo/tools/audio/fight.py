@@ -123,10 +123,7 @@ def slap_gravel(r):
     """An open hand hits the ground: three taps mean stop."""
     t = clock(0.3); dirt = respeed(footsteps()[int(r.integers(9))], r.uniform(1.05, 1.25)); return drive(layers(0.32, (low(slap(r, r.uniform(0.62, 0.76)), 3600), 0, 0.9), (low(hit(r, "smack", 0.75, 0.9), 4000), 0.0006, 0.4), (low(dirt, 5000, 1), 0.002, 0.42), (gravel(0.3, r, 260 * np.exp(-t / 0.05), 1.2, 0.4, (0.1, 0.7), 1.6), 0.004, 0.16), (meat(r, 0.16, 190, 98, 0.014, 0.07), 0, 0.7)), 1.4)
 
-def spit(r):
-    """Lips, a little air, and where it lands."""
-    n = n_of(0.05); t = clock(0.05); puffed = band(white(0.05, r), 700, 5200, 1) * np.minimum(t / 0.004, 1) * np.exp(-t / 0.011); lips = low(puffed * (0.35 + 0.65 * np.maximum(0, np.sin(2 * np.pi * r.uniform(95, 130) * t))), 4200, 1)
-    return layers(0.75, (lips, 0, 1), (low(wet(r, 0.03, 260), 4500, 1), 0.006, 0.3), (low(stones()[int(r.integers(20, 200))], 1500), r.uniform(0.42, 0.5), 0.12), (low(wet(r, 0.02, 200), 2200), 0.47, 0.06))
+def spit(r, k=iter((1, 2, 3))): return piece(f"spit{next(k)}", lo=200)
 
 def hood_dent(r):
     """Three hundred pounds of argument lands on a pickup's hood."""
@@ -139,7 +136,7 @@ def hood_dent(r):
 TABLE = {                                  # picks: the takes that sounded best out of two dozen
     "punch_light": (punch_light, 7, -16, dict(picks=(9, 10, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -13, dict(picks=(10, 6, 8, 2, 22, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(8, 7, 19, 14, 3, 2))),
     "swing_light": (swing_light, 5, -24), "swing_heavy": (swing_heavy, 4, -22), "crunch": (crunch, 5, -16, dict(picks=(19, 12, 13, 6, 7), quality=6)), "step": (step, 9, -22, dict(picks=(12, 10, 0, 8, 9, 19, 16, 22, 14))), "step_heavy": (step_heavy, 6, -18, dict(picks=(8, 10, 16, 12, 9, 3))), "scuff": (scuff, 6, -23, dict(picks=(2, 0, 10, 23, 9, 14))),
-    "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 12))), "spit": (spit, 2, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
+    "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 12))), "spit": (spit, 3, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
 }
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])

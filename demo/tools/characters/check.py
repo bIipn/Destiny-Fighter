@@ -1,10 +1,11 @@
-"""Check the finished people: frozen skeletons, face shapes, weights, textures, folder size.  Run:  python check.py [folder with characters/ and materials/]"""
+"""Check the finished people: frozen skeletons, face shapes, teeth, eyelids, weights, textures, folder size.  Run:  python check.py [folder with characters/ and materials/]"""
 import os
 import sys
 
 import numpy as np
 from PIL import Image
 
+import faces
 import mesh as mx
 
 HERE = os.path.dirname(os.path.abspath(__file__)); NAMED = ["boone", "truck", "lonnie", "strother", "wyatt", "ofelia"]; CAST = NAMED + [f"crowd{n:02d}" for n in range(1, 15)]; bad = []
@@ -22,7 +23,7 @@ def person(name, root, mats):
     m = mx.Mesh.load(f"{root}/characters/{name}.dfm"); v = m.verts; tri = len(m.indices) // 3; notes = [f"{len(v)} points, {tri} triangles, {v['pos'][:, 1].max() - v['pos'][:, 1].min():.2f} m"]
     test(np.isfinite(v["pos"]).all() and np.isfinite(v["normal"]).all(), f"{name}: broken numbers"); test(np.abs(np.linalg.norm(v["normal"], axis=1) - 1).max() < 0.02, f"{name}: normals not unit length"); test((v["weights"].astype(int).sum(1) == 255).all(), f"{name}: weights do not add up"); test(v["joints"].max() < 81, f"{name}: unknown bone"); test(abs(v["pos"][:, 1].min()) < 0.02, f"{name}: feet not on the ground ({v['pos'][:, 1].min():.3f})")
     if name in ("boone", "truck"): notes.append(frozen(name, m))
-    if name in NAMED: test(set(m.morphs) == set(mx.SHAPES), f"{name}: face shapes missing: {sorted(set(mx.SHAPES) - set(m.morphs))[:5]}"); notes.append(f"{len(m.morphs)} face shapes")
+    if name in NAMED: test(set(m.morphs) == set(mx.SHAPES), f"{name}: face shapes missing: {sorted(set(mx.SHAPES) - set(m.morphs))[:5]}"); [test(False, f"{name}: {f}") for f in faces.faults(m)]; notes.append(f"{len(m.morphs)} face shapes")
     for s in m.subs:
         test(s[0] in mats, f"{name}: no material {s[0]}")
         for key, f in mats.get(s[0], {}).items():

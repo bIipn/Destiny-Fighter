@@ -19,14 +19,14 @@
 
 using namespace game;
 namespace {
-struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false; int quality = 1; std::vector<float> eye; };
+struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false, touch = false; int quality = 1; std::vector<float> eye, hurt; };
 
 bool gLite = false;                                              // --lite: the phone renderer, see gfx/lite.h
 Args parse(int argc, char** argv) {
   Args a; for (int i = 1; i < argc; i++) {
     std::string s = argv[i]; auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
-    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--hour") a.hour = atoi(next()); else if (s == "--eye") { const char* p = next(); while (*p) { char* e; a.eye.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } } else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
-    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--lite") gLite = true; else if (s == "--quality") a.quality = atoi(next()); else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
+    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--hour") a.hour = atoi(next()); else if (s == "--eye" || s == "--hurt") { std::vector<float>& to = s == "--eye" ? a.eye : a.hurt; const char* p = next(); while (*p) { char* e; to.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } } else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
+    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--touch") a.touch = true; else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--lite") gLite = true; else if (s == "--quality") a.quality = atoi(next()); else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
   } return a;
 }
 gfx::Quality quality(int q) { gfx::Quality x; if (gLite) {} else if (q <= -1) x = {0.66f, 512, 3, 2, 4, false}; else if (q == 0) x = {0.80f, 1024, 4, 3, 5, true}; else if (q == 2) x = {1, 2048, 8, 6, 12, true, 4320}; 
@@ -45,11 +45,12 @@ struct Wav { FILE* f = nullptr; u32 n = 0; bool open(const char* p) { f = fopen(
 int record(const Args& a) {
   int W = a.w ? a.w : 960, H = a.h ? a.h : 540; if (!plat::headlessContext(W, H)) { printf("no graphics here\n"); return 1; }
   bool pics = !a.stills.empty(); if (!gfx::init(quality(a.quality)) || !ui::init()) return 1; bool sound = aud::init(plat::assetRoot()); if (!sound) printf("no sound tables: recording without sound\n");
-  Game g; g.seed = a.seed; g.botCorner = true; if (!g.create(a.crowd)) return 1; if (!jump(g, a.from)) return 1; if (a.hour >= 0) g.setHour(a.hour); Bot bot(a.bot.c_str(), a.seed); bot.skipScenes = a.skip; Target pic; pic.create(W, H, {GL_RGBA8}); std::vector<u8> px(size_t(W) * size_t(H) * 4); std::vector<float> snd(1600); Wav wav; std::string wp = a.capture + ".wav"; FILE* ff = nullptr;
+  Game g; g.seed = a.seed; g.botCorner = true; if (pics) g.forStills(); if (!g.create(a.crowd)) return 1; if (!jump(g, a.from)) return 1; for (size_t i = 0; i < 2 && i < a.hurt.size(); i++) g.fight.f[i].head = a.hurt[i]; if (a.hour >= 0) g.setHour(a.hour);      // --hurt 0.8,0.5: how beaten up Boone and Truck start
+  Bot bot(a.bot.c_str(), a.seed); bot.skipScenes = a.skip; Target pic; pic.create(W, H, {GL_RGBA8}); std::vector<u8> px(size_t(W) * size_t(H) * 4); std::vector<float> snd(1600); Wav wav; std::string wp = a.capture + ".wav"; FILE* ff = nullptr;
   if (!pics) { if (!wav.open(wp.c_str())) return 1; char cmd[1024]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p '%s.tmp.mp4'", W, H, a.fps, a.capture.c_str()); ff = popen(cmd, "w"); if (!ff) return 1; }
   float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0, mostDraws = 0, mostTris = 0; Mode last = g.mode; int lastState = -1;
   for (int fr = 0; fr <= total && !g.quit; fr++) {
-    PadState p = bot.play(g, 1 / 60.0f); g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
+    PadState p = bot.play(g, 1 / 60.0f); p.touch = a.touch; g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
     if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } static int lastTick = -1; bool fresh = g.fight.tick != lastTick; lastTick = g.fight.tick; for (int e = 0; fresh && e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f apart %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power, length(flat(g.fight.f[1].pos - g.fight.f[0].pos))); } }
     bool draw = pics ? false : fr % every == 0; int shot = -1; if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
     if (a.eye.size() >= 6) { g.rig.cam.eye = {a.eye[0], a.eye[1], a.eye[2]}; g.rig.cam.at = {a.eye[3], a.eye[4], a.eye[5]}; if (a.eye.size() > 6) g.rig.cam.fov = a.eye[6] * DEG; } double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++; mostDraws = std::max(mostDraws, gfx::timing().draws); mostTris = std::max(mostTris, gfx::timing().tris);
@@ -62,7 +63,7 @@ int record(const Args& a) {
 
 // The game as people play it.
 struct Live {
-  Args a; Game g; PadState pad; Sharpness sharp; int q = 1; double last = 0; float slow = 0, warm = 4, rate = 60, told = 0;
+  Args a; Game g; PadState pad; Sharpness sharp; int q = 1; double last = 0; float slow = 0, warm = 4, rate = 60, told = 0; int thumbs = -1;
   bool start() {
     double t0 = plat::seconds(); PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return false;
     q = a.quality; if (!gfx::init(quality(q)) || !ui::init()) { plat::fatal("The graphics did not start. See headlights.log."); return false; }
@@ -79,6 +80,9 @@ struct Live {
   bool frame() {                                               // false when it is time to go home
     if (g.quit || !plat::pump(pad)) return false;
     double now = plat::seconds(); float dt = clampf(float(now - last), 1 / 240.0f, 1 / 8.0f); last = now; g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
+#ifdef __EMSCRIPTEN__
+    if (int n = g.thumbs(); n != thumbs) { thumbs = n; EM_ASM({ if (Module.onThumbs) Module.onThumbs($0); }, n); }      // the page draws the buttons
+#endif
     // For the pause screen: how fast it really runs, and at what size.
     if (!g.paused) { rate += (1 / dt - rate) * minf(dt * 0.7f, 1); if ((told -= dt) < 0) { told = 0.5f; char b[96]; const gfx::Timing& t = gfx::timing(); snprintf(b, sizeof b, "%.0f pictures a second at %d x %d", rate, t.w, t.h); g.speed = b; } }
     if (gLite) { // a phone: the picture gets a little softer or sharper as it goes along

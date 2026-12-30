@@ -48,11 +48,12 @@ vec2 CameraRig::toScreen(vec3 d) const { vec3 f = normalize(flat(cam.at - cam.ey
 // How far to follow this time, given how far it would go in a sixtieth of a second: the same drift at any number of pictures a second.
 static float follow(float& last, float t, float k) { float dt = clampf(t - last, 0, 0.25f); last = t; return 1 - powf(1 - k, dt * 60); }
 
+constexpr float UP = 0.24f;      // faces sit above the middle, by this much of half the picture's height
 Shot closeUp(const Actor& a, float ang, float dist, float high, float fov, float drift) {
   const Actor* p = &a; vec3 h0; float az = 0, last = 0; bool set = false;
   return [=](gfx::Camera& c, float t) mutable {
     vec3 h = p->headCenter(); if (!set) { h0 = h; set = true; vec3 f = p->faceDir(); float off = length(flat(f)) > 0.35f ? wrapPi(yawOf(f) - p->yaw) : 0; az = p->yaw + ang + (fabsf(off) > 1.0f ? off : 0.4f * off); }      // some moves turn a man right round: go by his face, not by where he stands
-    h0 = lerp(h0, h, follow(last, t, 0.06f)); c.at = h0 + vec3{0, -0.03f, 0}; c.eye = c.at + yawDir(az) * (dist - drift * t) + vec3{0, high, 0}; c.fov = fov * DEG; c.focus = length(h - c.eye) - 0.06f; c.aperture = 0.011f;
+    h0 = lerp(h0, h, follow(last, t, 0.06f)); const float d = dist - drift * t; c.at = h0 + vec3{0, -0.03f - UP * tanf(fov * DEG * 0.5f) * d, 0}; c.eye = h0 + yawDir(az) * d + vec3{0, high - 0.03f, 0}; c.fov = fov * DEG; c.focus = length(h - c.eye) - 0.06f; c.aperture = 0.011f;
   };
 }
 Shot both(const Actor& a, const Actor& b, float ang, float fov, float room, float high) {
@@ -61,12 +62,12 @@ Shot both(const Actor& a, const Actor& b, float ang, float fov, float room, floa
     vec3 x = p->headCenter(), y = q->headCenter(); if (!set) { ha = x; hb = y; vec3 l = flat(y - x); l = length(l) > 0.08f ? normalize(l) : yawDir(p->yaw); dir = rotate(yawQuat(ang), cross(l, {0, 1, 0})); }
     const float k = follow(last, t, 0.07f); ha = lerp(ha, x, k); hb = lerp(hb, y, k); vec3 mid = (ha + hb) * 0.5f, d = hb - ha; float th = tanf(fov * DEG * 0.5f), side = fabsf(dot(d, cross(dir, {0, 1, 0}))) * 0.5f + room, up = fabsf(d.y) * 0.5f + room * 0.8f;
     float need = maxf(side / (th * 1.70f), up / (th * 0.72f)) + fabsf(dot(d, dir)) * 0.5f; dist = set ? lerpf(dist, need, k * 0.7f) : need; set = true;                  // the black bars leave about three quarters of the height
-    c.at = mid + vec3{0, -0.05f, 0}; c.eye = mid + dir * dist + vec3{0, high, 0}; c.eye.y = maxf(c.eye.y, 0.30f); c.fov = fov * DEG; c.focus = minf(length(x - c.eye), length(y - c.eye)); c.aperture = 0.007f;
+    c.at = mid + vec3{0, -0.05f - 0.5f * UP * th * dist, 0}; c.eye = mid + dir * dist + vec3{0, high, 0}; c.eye.y = maxf(c.eye.y, 0.30f); c.fov = fov * DEG; c.focus = minf(length(x - c.eye), length(y - c.eye)); c.aperture = 0.007f;
   };
 }
 Shot over(const Actor& from, const Actor& to, float side, float fov, float back) {
   const Actor *a = &from, *b = &to; vec3 ha, hb; float last = 0; bool set = false;
-  return [=](gfx::Camera& c, float t) mutable { vec3 x = a->headCenter(), y = b->headCenter(); if (!set) { ha = x; hb = y; set = true; } const float k = follow(last, t, 0.05f); ha = lerp(ha, x, k); hb = lerp(hb, y, k); vec3 d = normalize(flat(hb - ha)), r = cross(d, {0, 1, 0}); c.eye = ha - d * back + r * (0.42f * side) + vec3{0, 0.05f, 0}; c.at = hb + vec3{0, -0.06f, 0} + r * (-0.05f * side); c.fov = fov * DEG; c.focus = length(y - c.eye) - 0.06f; c.aperture = 0.010f; };
+  return [=](gfx::Camera& c, float t) mutable { vec3 x = a->headCenter(), y = b->headCenter(); if (!set) { ha = x; hb = y; set = true; } const float k = follow(last, t, 0.05f); ha = lerp(ha, x, k); hb = lerp(hb, y, k); vec3 d = normalize(flat(hb - ha)), r = cross(d, {0, 1, 0}); c.eye = ha - d * back + r * (0.42f * side) + vec3{0, 0.05f, 0}; c.at = hb + vec3{0, -0.06f - UP * tanf(fov * DEG * 0.5f) * (back + length(flat(hb - ha))), 0} + r * (-0.05f * side); c.fov = fov * DEG; c.focus = length(y - c.eye) - 0.06f; c.aperture = 0.010f; };
 }
 Shot fixed(vec3 eye, vec3 at, float fov, vec3 em, vec3 am, float ap) { return [=](gfx::Camera& c, float t) { c.eye = eye + em * t; c.at = at + am * t; c.fov = fov * DEG; c.focus = length(c.at - c.eye); c.aperture = ap; }; }
 }  // namespace game

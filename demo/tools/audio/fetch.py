@@ -11,6 +11,7 @@ MT = "https://raw.githubusercontent.com/luanti-org/minetest_game/master/mods/def
 CC = "https://raw.githubusercontent.com/Fris0uman/CDDA-Soundpacks/02b65460a808624b500013d4b9aa71dccd968817/sound/CC-Sounds/"      # the same, a credits file in every folder
 BL = "https://raw.githubusercontent.com/rafaelmardojai/blanket/master/data/resources/sounds/"      # a listening app that lists the source and licence of each of its recordings
 SP = "https://raw.githubusercontent.com/sonic-pi-net/sonic-pi/dev/etc/samples/"            # the recordings that come with a music program, all CC0, each with its page on Freesound
+CO = "https://raw.githubusercontent.com/lavenderdotpet/CC0-Public-Domain-Sounds/f2b6264f9ab89fabc266914c3654685d68c5a39b/"      # packs of small everyday noises, all CC0; the packs say so themselves
 KO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 SH = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 OPEN = os.path.join(WORK, "open"); SPEECH = os.path.join(WORK, "speech")
@@ -40,9 +41,7 @@ CLIPS = {                                                                       
     "can2": (ESC + "5-236299-A-34.wav", "beansqueso31", 236299, "CC0"),
     "rooster": (ESC + "1-34119-A-1.wav", "Charliefarley", 34119, "CC0"),
     "throat1": (ESC + "4-157296-A-24.wav", "husky70", 157296, "CC0"),
-    "throat2": (ESC + "4-154443-A-24.wav", "ecfike", 154443, "CC0"),
     "throat3": (ESC + "5-184871-A-24.wav", "Eelke", 184871, "CC0"),
-    "throat4": (ESC + "2-123896-A-24.wav", "Sempoo", 123896, "CC0"),
     "throat5": (ESC + "5-204604-A-24.wav", "pikachu09", 204604, "CC0"),
     "laugh1": (ESC + "5-263775-A-26.wav", "scottemoil", 263775, "CC0"),
     "laugh2": (ESC + "5-263775-B-26.wav", "scottemoil", 263775, "CC0"),
@@ -100,6 +99,21 @@ CLIPS = {                                                                       
     "curtain2": (CC + "close_door/window/close_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
     "snap1": (SP + "perc_snap.flac", "SoundCollectah", 109400, "CC0"),
     "snap2": (SP + "perc_snap2.flac", "Peram", 158615, "CC0"),
+    "tape": (CO + "bb%20-%20Toolbox%20Rummaging%20(Sept%202021)/Pull%20Tape%203.wav", "Ben Burnes", "https://abstractionmusic.com", "CC0"),
+    "peel1": (CO + "Micro%20Pack%20-%20CaptSubtle%20-%20Melon/Peel%20Sticker%201.wav", "Ben Burnes and CaptSubtle", "https://abstractionmusic.com", "CC0"),
+    "peel2": (CO + "Micro%20Pack%20-%20CaptSubtle%20-%20Melon/Peel%20Sticker%202.wav", "Ben Burnes and CaptSubtle", "https://abstractionmusic.com", "CC0"),
+    "cracks1": (CO + "BB_Retail%20Therapy%20Sample%20Pack/Crinkle%20Plastic%2010.wav", "Ben Burnes", "https://abstractionmusic.com", "CC0"),
+    "cracks2": (CO + "BB_Retail%20Therapy%20Sample%20Pack/Crinkle%20Plastic%2011.wav", "Ben Burnes", "https://abstractionmusic.com", "CC0"),
+    "bite": (CO + "80-CC0-creature-SFX/eat_03.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "spit1": (CO + "80-CC0-creature-SFX/spit_01.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "spit2": (CO + "80-CC0-creature-SFX/spit_02.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "spit3": (CO + "80-CC0-creature-SFX/spit_03.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "clack1": (CO + "100-cc0-sfx-2/sfx100v2_stones_01.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "clack2": (CO + "100-cc0-sfx-2/sfx100v2_stones_02.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "clack3": (CO + "100-cc0-sfx-2/sfx100v2_stones_03.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "tick1": (CO + "75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_01.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "tick2": (CO + "75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_02.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
+    "tick3": (CO + "75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_05.ogg", "rubberduck", "https://opengameart.org/users/rubberduck", "CC0"),
     "crickets1": (ESC + "4-202749-A-13.wav", "rayjensen", 202749, "CC0"),
     "crickets2": (ESC + "4-195707-A-13.wav", "adneonlux", 195707, "CC0"),
     "idle1": (ESC + "4-186940-A-44.wav", "ReadeOnly", 186940, "CC0"),

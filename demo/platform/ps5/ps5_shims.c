@@ -3,6 +3,7 @@
 // ps5-yamagi-quake2 (Copyright (C) 2026 BlackBearReloaded, GPL-3.0-or-later).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <errno.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -45,6 +46,14 @@ _Noreturn void __wrap__Exit(int status) { ps5_stopped("_Exit", status); }
 _Noreturn void __wrap_abort(void) { ps5_stopped("abort", 0); }
 _Noreturn void catchReturnFromMain(int status) { ps5_stopped("the end of main", status); }
 _Noreturn void __assert(const char* function, const char* file, int line, const char* what) { __wrap_fprintf(stderr, "check failed: %s (%s:%d, %s)\n", what, file, line, function); ps5_stopped("a failed check", 0); }
+
+// ---- ordinary functions the game uses, but no program that is known to run has ever asked the console for. A single one that the
+// console does not have would keep the app from starting, so we bring our own (tools/check_app.py finds them).
+float tanhf(float x) { const float e = expf(-2 * fabsf(x)), v = (1 - e) / (1 + e); return x < 0 ? -v : v; }
+int fscanf(FILE* f, const char* fmt, ...) {                                // reads one line at a time, which is how our settings are written
+  char line[512]; if (!fgets(line, sizeof line, f)) return EOF;
+  va_list a; va_start(a, fmt); int n = vsscanf(line, fmt, a); va_end(a); return n;
+}
 
 // ---- things that make no sense on a console, answered politely
 void glapi_context_init(void) __asm__("_ZTH23_mesa_glapi_tls_Context");

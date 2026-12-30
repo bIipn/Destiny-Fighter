@@ -10,7 +10,7 @@ enum Btn : u32 {
   BTN_L2 = 32768, BTN_R2 = 65536              // also set when the trigger is pulled past halfway
 };
 enum class PadKind { Keyboard, PlayStation, Xbox, Other };
-struct PadState { float lx = 0, ly = 0, rx = 0, ry = 0, l2 = 0, r2 = 0; u32 buttons = 0; bool connected = false; PadKind kind = PadKind::Keyboard; };   // sticks: right and up are positive
+struct PadState { float lx = 0, ly = 0, rx = 0, ry = 0, l2 = 0, r2 = 0; u32 buttons = 0, tapped = 0; bool connected = false; PadKind kind = PadKind::Keyboard; bool touch = false; float tapX = -1, tapY = -1; };   // sticks: right and up are positive. tapped: buttons that went down since the last look, even if they are up again. touch: thumbs on glass; tap: where a finger just came down beside the buttons, 0 to 1 from the top left, or -1
 
 struct PlatformConfig { const char* title = "Headlights"; int width = 1920, height = 1080; bool fullscreen = false, headless = false, vsync = true; };
 

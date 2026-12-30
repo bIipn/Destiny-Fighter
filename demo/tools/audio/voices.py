@@ -3,7 +3,7 @@ Every phrase is performed several times; what a listener understands, how alive 
 import functools, hashlib, json, os, re, sys
 from throat import *
 from accent import texan, drawl
-from listen import heard, understood, missed, alive
+from listen import heard, understood, through, missed, alive
 import fetch, mouths
 
 TAKES = os.path.join(WORK, "takes"); os.makedirs(TAKES, exist_ok=True)
@@ -144,15 +144,15 @@ def dressed(m, who, feel):
     k = PEOPLE[who].get("deeper", 1.0); x = load(m["path"]); x = respeed(x, k) if k != 1.0 else x; x = brisk(edges(trim(x, -40, 0.012), 0.004, 0.03), dict(far=0.26, talk=0.34, close=0.5)[feel]); return x / np.sqrt(np.mean(x ** 2)) * 0.1
 
 def take(who, feel, words, count=6):
-    """The performance that still stands up once it is out in the lot. If none of the first ones do, a few more are tried."""
+    """The performance that still stands up once it is out in the lot, with a crowd around it. If none of the first ones do, a few more are tried."""
     for more in (0, 6, 12):
         best = ranked(who, feel, words, voice_of(who, feel), "whole", count, more)[:6]
         for m in best:
             kept = f"{m['path'][:-4]}.{feel}.json"
-            if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), alive=alive(x)), open(kept, "w"))
-            out = json.load(open(kept)); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]); m.update(out, missed=missed(words, out["got"]))
+            if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), crowd=through(x), alive=alive(x)), open(kept, "w"))
+            out = json.load(open(kept)); lost = missed(words, out["crowd"]); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]) - lost; m.update(out, missed=missed(words, out["got"]), lost=lost)
         top = max(best, key=lambda m: m["score"])
-        if top["missed"] == 0 and top["alive"] > 0.5: break
+        if top["missed"] == 0 and top["lost"] < 0.3 and top["alive"] > 0.5: break
     return top
 
 
@@ -179,7 +179,7 @@ def line(name, who, how, text):
         for wait, f, words, gasp in phrases(name, text, how):
             m = take(who, f, words); s = dressed(m, who, f)
             if gasp: b = breath(r); s = np.concatenate([edges(b / np.abs(b).max() * 0.16, 0.05, 0.1), np.zeros(n_of(0.05)), s])
-            print(f"   {who} {f:5} missed {m['missed']:.2f} alive {m['alive']:.2f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
+            print(f"   {who} {f:5} missed {m['missed']:.2f} in the crowd {m['lost']:.2f} alive {m['alive']:.2f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
             x = np.concatenate([x, np.zeros(n_of(wait)), s])
     return finish(x, feel)
 

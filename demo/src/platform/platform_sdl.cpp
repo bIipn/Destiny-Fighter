@@ -8,8 +8,9 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
-static PadState gThumbs;                                      // thumbs on the glass: the page draws the buttons and calls this
-extern "C" EMSCRIPTEN_KEEPALIVE void webPad(float lx, float ly, int buttons, int on) { gThumbs = PadState(); gThumbs.lx = lx; gThumbs.ly = ly; gThumbs.buttons = u32(buttons); gThumbs.connected = on != 0; }
+static PadState gThumbs; static u32 gTapped = 0; static float gTapX = -1, gTapY = -1; static bool gTouchLast = true;       // thumbs on the glass: the page draws the buttons and calls these
+extern "C" EMSCRIPTEN_KEEPALIVE void webPad(float lx, float ly, int buttons, int on) { gTapped |= u32(buttons) & ~gThumbs.buttons; gThumbs = PadState(); gThumbs.lx = lx; gThumbs.ly = ly; gThumbs.buttons = u32(buttons); gThumbs.connected = on != 0; gTouchLast = true; }
+extern "C" EMSCRIPTEN_KEEPALIVE void webTap(float x, float y) { gTapX = x; gTapY = y; gTouchLast = true; gThumbs.connected = true; }
 #endif
 
 static FILE* gLog = nullptr;
@@ -89,6 +90,9 @@ bool pump(PadState& p) {
     if (e.type == SDL_QUIT) run = false;
     if (e.type == SDL_KEYDOWN) { gKeyboardLast = true; if ((e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) || e.key.keysym.sym == SDLK_F11) { bool fs = SDL_GetWindowFlags(gWin) & SDL_WINDOW_FULLSCREEN_DESKTOP; SDL_SetWindowFullscreen(gWin, fs ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); } }
     if (e.type == SDL_CONTROLLERBUTTONDOWN) gKeyboardLast = false;
+#ifdef __EMSCRIPTEN__
+    if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_KEYDOWN) gTouchLast = false;
+#endif
     if (e.type == SDL_CONTROLLERAXISMOTION && abs(e.caxis.value) > 12000) gKeyboardLast = false;
     if (e.type == SDL_CONTROLLERDEVICEADDED) openPad();
     if (e.type == SDL_CONTROLLERDEVICEREMOVED && gPad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gPad))) { SDL_GameControllerClose(gPad); gPad = nullptr; gKeyboardLast = true; openPad(); }
@@ -118,7 +122,7 @@ bool pump(PadState& p) {
   }
   if (gKeyboardLast) p.kind = PadKind::Keyboard;
 #ifdef __EMSCRIPTEN__
-  if (gThumbs.connected) { if (gThumbs.lx != 0 || gThumbs.ly != 0) { p.lx = gThumbs.lx; p.ly = gThumbs.ly; } p.buttons |= gThumbs.buttons; if (p.buttons & BTN_R2) p.r2 = 1; if (gKeyboardLast) p.kind = PadKind::PlayStation; }
+  if (gThumbs.connected) { p.connected = true; p.touch = gTouchLast; p.tapX = gTapX; p.tapY = gTapY; gTapX = gTapY = -1; if (gThumbs.lx != 0 || gThumbs.ly != 0) { p.lx = gThumbs.lx; p.ly = gThumbs.ly; } p.buttons |= gThumbs.buttons; p.tapped = gTapped; gTapped = 0; if (p.buttons & BTN_R2) p.r2 = 1; if (gKeyboardLast) p.kind = PadKind::PlayStation; }
 #endif
   return run;
 }
@@ -139,7 +143,11 @@ bool startAudio(void (*mix)(float*, int, void*), void* user) {
   SDL_PauseAudioDevice(gAudio, 0); return true;
 }
 void stopAudio() { if (gAudio) SDL_CloseAudioDevice(gAudio); gAudio = 0; gMix = nullptr; }
-void rumble(float lo, float hi, int ms) { if (gPad) SDL_GameControllerRumble(gPad, u16(sat(lo) * 65535), u16(sat(hi) * 65535), u32(ms)); }
+void rumble(float lo, float hi, int ms) { if (gPad) SDL_GameControllerRumble(gPad, u16(sat(lo) * 65535), u16(sat(hi) * 65535), u32(ms));
+#ifdef __EMSCRIPTEN__
+  else if (gThumbs.connected) EM_ASM({ if (navigator.vibrate) navigator.vibrate($0); }, minf(float(ms), 200) * minf(maxf(lo, hi) + 0.2f, 1));      // Android phones; iPhones have no such thing
+#endif
+}
 void lightbar(float r, float g, float b) { if (gPad) SDL_GameControllerSetLED(gPad, u8(sat(r) * 255), u8(sat(g) * 255), u8(sat(b) * 255)); }
 void fatal(const char* m) { logf("FATAL: %s", m); if (!gHeadless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Headlights", m, gWin); }
 }

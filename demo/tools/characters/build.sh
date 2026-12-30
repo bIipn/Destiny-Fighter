@@ -1,6 +1,6 @@
 #!/bin/bash
 # build.sh [name...] : from the Microsoft Rocketbox avatars to the finished cast in assets/characters and assets/materials/characters.txt.
-# Without names it makes all twenty people (about twenty minutes on two cores). Set these first if the defaults do not fit:
+# Without names it makes all twenty people (about fifteen minutes on two cores). Set these first if the defaults do not fit:
 #   DF_EXT     the folder that holds a clone of https://github.com/microsoft/Microsoft-Rocketbox named rocketbox, normally ext beside this
 #              repository (a clone made with --filter=blob:none is enough: git fetches what is missing)
 #   CHAR_WORK  a folder for the original avatars and half-finished files, about 4 GB, normally assets_raw/characters (git leaves it alone)

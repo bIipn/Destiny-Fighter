@@ -36,9 +36,9 @@ def release():
 def late():
     """The elbow he should not have thrown (10). Then the quiet."""
     P = tapping(); c = Clip("late", 42)
-    hit = P.but(*B_.hips(-.02, .52, .14, turn=12, lean=36, tip=-6, w=.4, w_turn=1), *B_.chest(30, 62, -14), *B_.touch("R elbow", "truck L jaw", 1.0, slip=.02, flat=0), *B_.hand("R", .22, .56, .42, palm=(.2, -.9, 0), fingers=(1, 0, .1), w=.7), *T_.hand("L", -.02, .40, .72, palm=(0, .6, -.8), fingers=(.6, .3, .6)), *T_.head(-34, -76), drop=("boone R elbow",))
+    hit = P.but(*B_.hips(-.02, .55, .12, turn=12, lean=36, tip=-6, w=.4, w_turn=1), *B_.knee("L", .37, .28, y=.27, w=1.2), *B_.chest(30, 62, -14), *B_.touch("R elbow", "truck L jaw", 1.0, slip=.02, flat=0), *B_.hand("R", .22, .56, .42, palm=(.2, -.9, 0), fingers=(1, 0, .1), w=.7), *T_.hand("L", -.02, .40, .72, palm=(0, .6, -.8), fingers=(.6, .3, .6)), *T_.head(-34, -76), drop=("boone R elbow",))
     dead = hit.but(*B_.hips(0, .53, .12, turn=6, lean=30, w=.4, w_turn=1), *B_.chest(20, 54, -8), *B_.head(6, 44), *B_.hand("R", .10, .62, .40, palm=(0, -.9, .2), fingers=(.8, .1, .5)), *T_.head(-48, -84), *T_.hand("L", -.50, .05, .74, palm=(0, .9, .2), fingers=(-.6, 0, .8)), *T_.hand("R", .80, .03, .40, palm=(0, -.9, 0), fingers=(.9, 0, .2)), hands={"truck R": "easy", "truck L": "easy", "boone R": "easy"})
-    see = dead.but(*B_.hips(0, .54, .08, turn=2, lean=12, w=.4, w_turn=1), *B_.chest(8, 26), *B_.look("truck face"), *B_.hand("R", -.18, .74, .40, palm=(.2, -.9, .2), fingers=(.2, .2, 1)), *B_.hand("L", .22, .74, .40, palm=(-.2, -.9, .2), fingers=(-.2, .2, 1)), hands={"boone L": "open", "boone R": "open"})
+    see = dead.but(*B_.hips(0, .55, .06, turn=2, lean=12, w=.4, w_turn=1), *B_.knee("L", .37, .28, y=.27, w=1.2), *B_.chest(8, 26), *B_.look("truck face"), *B_.hand("R", -.18, .74, .40, palm=(.2, -.9, .2), fingers=(.2, .2, 1)), *B_.hand("L", .22, .74, .40, palm=(-.2, -.9, .2), fingers=(-.2, .2, 1)), hands={"boone L": "open", "boone R": "open"})
     c.key(0, P).key(10, hit, (1.9, .3), only="boone").key(10, P, only=("truck R arm", "truck legs", "truck hips", "truck trunk")).key(13, hit, (1.5, .4), only=("truck head", "truck L arm")).key(22, dead).key(42, see, (1, .5)); return c.event("hit", 10).breathe("boone", .7, .8)
 
 

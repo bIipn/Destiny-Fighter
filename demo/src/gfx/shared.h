@@ -23,6 +23,7 @@ extern std::deque<Model> gModels;
 extern std::vector<Mat> gMats;
 extern GLuint gWhite, gFlat, gBones, gQuad;                     // plain white, a flat normal map, the bones of everyone in the picture, a square
 extern GLuint gPuddles;                                         // how low the ground lies, one channel, PUDDLE_SPAN metres across around the middle: water stands where it is above mix(1, 0.56, wet), see prop.frag
+extern bool gWater;                                             // the renderer in use draws puddles; if not, nothing splashes either
 extern Target gWounds, gGround;                                 // painted on skin and clothes; painted on the ground
 extern std::vector<Prop> gStatic; extern int gStaticVersion;    // what never moves, and a number that goes up when that list or the scattered stones change
 extern std::vector<Scatter> gScatter;                           // pebbles and the like

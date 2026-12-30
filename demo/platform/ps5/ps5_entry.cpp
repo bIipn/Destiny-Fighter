@@ -26,8 +26,8 @@ int gameMain(int argc, char** argv);                                       // sr
 
 namespace ps5 {
 namespace {
-std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0};
-constexpr u32 TEST_PAGE = BTN_L1 | BTN_R1;                                 // held while the app starts
+std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0}; bool gTight = false;                      // gTight: there is not even memory for small pictures
+constexpr u32 TEST_PAGE = BTN_L1 | BTN_R1, PLAIN_PAGE = BTN_L2 | BTN_R2;    // held while the app starts
 
 // Pictures need by far the most memory, and the driver silently leaves out what does not fit. So the console is asked how much there is,
 // and the pictures are made smaller to suit before the first one is read. What each size needs was measured with test/real_driver.c.
@@ -39,23 +39,40 @@ void checkMemory() {
   if (l.sameBuild && (l.ranOut || l.heldBack)) { int j = l.pictures > 512 ? 1 : l.pictures ? 2 : 0; if (l.ranOut && j < 2) j++; if (j > i) { i = j; before = true; } }
   logf("  the console has %.1f GB for pictures in all, %.1f GB or more are free", double(sceKernelGetDirectMemorySize()) / GB, left);
   gMostPixels = sizes[i].size; if (gMostPixels) logf("pictures no larger than %d%s", gMostPixels, before ? ", because an earlier start ran out of memory" : "");
-  stepEnd(S_MEMORY, h.arenas && !i ? GOOD : WARNING, "%.0f MB for the game, %.1f GB%s for pictures: %s", double(h.reserved) / MB, left, left >= 6 ? " or more" : "", sizes[i].name);
+  gTight = left > 0 && left < sizes[2].needs; stepEnd(S_MEMORY, h.arenas && !i ? GOOD : WARNING, "%.0f MB for the game, %.1f GB%s for pictures: %s", double(h.reserved) / MB, left, left >= 6 ? " or more" : "", sizes[i].name);
+}
+
+// How good the game should look. The test page offers all of these, and what is chosen there stays. "light" is the phone's renderer: the same night,
+// drawn with far less work. It is the second chance when the full picture was too slow, did not fit, or did not get through its first seconds.
+const char* const kQuality[] = {"light", "low", "normal", "high", nullptr}; enum { LIGHT, LOW, NORMAL, HIGH }; int gQuality = NORMAL;
+void chooseQuality() {
+  const LastRun& l = lastRun(); const char* why = nullptr;
+  if (l.sameBuild) {
+    for (int i = 0; kQuality[i]; i++) if (!strcmp(l.quality, kQuality[i])) gQuality = i;
+    if (l.badPicture) why = "did not work last time"; else if (gQuality != LIGHT) why = l.slow ? "was too slow last time" : l.ranOut && l.pictures && l.pictures <= 512 ? "did not fit into the memory last time" : nullptr;
+  }
+  if (!why && gTight && gQuality != LIGHT) why = "does not fit into the free memory";
+  if (why) { const bool full = gQuality != LIGHT; gQuality = full ? LIGHT : NORMAL; notify("Headlights uses its %s picture this time, because the %s one %s.", full ? "light" : "full", full ? "full" : "light", why); }
+  logf("picture quality: %s", kQuality[gQuality]);
 }
 
 // build.sh writes a list of every file with its size. Copying over a network often leaves files out or half done, and this finds them.
-double gAllBytes = 0; const char* gFilesHelp = "Some of the game's files are missing or damaged. Please copy the whole folder to the console again. The list is below.";
+double gFullBytes = 0, gLightBytes = 0;                                    // what the game reads while it loads: the full picture has its own meshes, and so has the light one
+const char* gFilesHelp = "Some of the game's files are missing or damaged. Please copy the whole folder to the console again. The list is below.";
 void checkFiles() {
   stepBegin(S_FILES); FILE* f = fopen(PS5_APP0 "/assets/files.list", "rb"); if (!f) { stepEnd(S_FILES, FAILED, "the list of files is missing: was the whole folder copied?"); return; }
   char row[400], first[200] = ""; int all = 0, bad = 0, textFiles = 0; double bytes = 0;
   while (fgets(row, sizeof row, f)) {
     char* name = nullptr; long long want = strtoll(row, &name, 10); if (!name || *name != ' ') continue;
-    name++; name[strcspn(name, "\r\n")] = 0; char path[500]; snprintf(path, sizeof path, PS5_APP0 "/%s", name); all++; bytes += double(want);
+    name++; name[strcspn(name, "\r\n")] = 0; char path[500]; snprintf(path, sizeof path, PS5_APP0 "/%s", name); all++; bytes += double(want); const size_t n = strlen(name);
+    if (!strstr(name, "/lite/")) gFullBytes += double(want);
+    if (n < 4 || strcmp(name + n - 4, ".dfm")) gLightBytes += double(want);
     int fd = open(path, O_RDONLY, 0); struct stat st; long long have = fd >= 0 && fstat(fd, &st) == 0 ? (long long)st.st_size : -1; if (fd >= 0) close(fd); if (have == want) continue;
     if (++bad <= 20) { if (have < 0) logf("  missing: %s", name); else logf("  %s: %s, %lld bytes instead of %lld", have < want ? "incomplete" : "changed on the way", name, have, want); }
     if (bad == 1) snprintf(first, sizeof first, "%s", name);
-    if (size_t n = strlen(name); n > 4 && !strcmp(name + n - 4, ".txt")) textFiles++;
+    if (n > 4 && !strcmp(name + n - 4, ".txt")) textFiles++;
   }
-  fclose(f); gAllBytes = bytes; if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
+  fclose(f); if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
   // nexHEN's network server refuses everything that is sent "as text", which FileZilla does by itself with files called .txt.
   if (textFiles == bad) gFilesHelp = "Only .txt files are missing or damaged, so the copying program sent them in text mode. In FileZilla choose Transfer > Transfer type > Binary, then copy the whole folder again.";
   stepEnd(S_FILES, FAILED, "%d of %d missing or damaged, first: %.50s", bad, all, first);
@@ -82,6 +99,14 @@ void tellLastStory() {
   showPage(l.finished ? "HEADLIGHTS crashed last time" : l.testPage ? "The test page crashed last time" : "HEADLIGHTS did not get a picture last time", text, l.tail, "headlights-before.log", l.finished ? "to play. It also goes on by itself after a minute" : "to try again. It also goes on by itself after a minute", 60);
 }
 
+// A TV that stays black although the log says that all is well is something the game cannot notice. The person can: L2 and R2 bring a page
+// that does not need the graphics library, and after that the game tries its other picture.
+void askedForPlainPage() {
+  logf("plain page asked for with L2 and R2"); gQuality = gQuality == LIGHT ? NORMAL : LIGHT; logf("picture quality: %s, because nothing was to be seen", kQuality[gQuality]);
+  showPage("HEADLIGHTS without its graphics library", "You can read this, so the game itself runs on your console, and only its pictures do not reach the TV. Please take a photo of this page. Below is the end of the last start's log.",
+           lastRun().tail, "headlights-before.log", gQuality == LIGHT ? "to try the game with its light picture" : "to try the game with its full picture", 120);
+}
+
 bool systemLine(int i, char* out, size_t room) {
   HeapInfo h; ps5_heap_info(&h); SoundStats s = soundStats(); double mb = 1024.0 * 1024.0; char pads[80];
   switch (i) {
@@ -98,37 +123,35 @@ bool stepLine(int i, char* out, size_t room) {
 }
 bool copyLog(char* where, size_t room) { logSave(); return logCopyToUsb(where, room); }
 
-// The test page lets the person choose how good the game should look, for this one start.
-const char* const kQuality[] = {"low", "normal", "high", nullptr}; int gQuality = 1;
 #ifdef DF_NO_GAME
 constexpr bool TEST_ONLY = true; int playGame() { return 0; }
 #else
 constexpr bool TEST_ONLY = false;
 int playGame() {                                                           // the game gets its options from us, never from whatever started the app
-  static char name[] = "headlights", low[] = "--low", high[] = "--high"; char* args[] = {name, gQuality == 0 ? low : gQuality == 2 ? high : nullptr, nullptr};
-  if (args[1]) logf("picture quality chosen on the test page: %s", kQuality[gQuality]);
-  graphicsLoading(true, gAllBytes); return gameMain(args[1] ? 2 : 1, args);
+  static char name[] = "headlights", lite[] = "--lite", low[] = "--low", high[] = "--high"; char* const option[] = {lite, low, nullptr, high}; char* args[] = {name, option[gQuality], nullptr};
+  graphicsLoading(true, gQuality == LIGHT ? gLightBytes : gFullBytes); return gameMain(args[1] ? 2 : 1, args);
 }
 #endif
 
 void testPage(const char* why) {
   DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.lastLog = lastRun().tail; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive;
-  logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
+  const int before = gQuality; logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
+  if (gQuality != before) logf("picture quality: %s, chosen on the test page", kQuality[gQuality]);
 }
 
 void* gameThread(void*) {
   // What went wrong last time matters only if it was this very program: a new build deserves a fresh start.
   setGameThread(); knowStack(); const LastRun& last = lastRun(); const bool crashed = last.sameBuild && last.crashed, stuck = last.sameBuild && last.failed && !last.finished;      // stuck: it never got as far as the game
   const bool dark = stuck && last.step <= S_PICTURE && (last.step > S_SOUND || (last.step == S_SOUND && last.ended));                                                            // dark: nor to a picture on the TV
-  checkMemory(); checkFiles(); startPad(); bool held = padHolding(TEST_PAGE); startSound(); held = held || padHolding(TEST_PAGE);
-  if (dark || (crashed && last.testPage)) tellLastStory();
+  checkMemory(); chooseQuality(); checkFiles(); startPad(); bool held = padHolding(TEST_PAGE), plain = padHolding(PLAIN_PAGE); startSound(); held = held || padHolding(TEST_PAGE); plain = plain || padHolding(PLAIN_PAGE);
+  if (plain) askedForPlainPage(); else if (dark || (crashed && last.testPage)) tellLastStory();
   const bool picture = graphicsStart(1920, 1080), files = steps()[S_FILES].state != FAILED; held = held || padHolding(TEST_PAGE);
+  if (!picture) { char text[600]; snprintf(text, sizeof text, "The graphics did not start, so there is no picture. The last lines below say at which step.%s%s", files ? "" : " ", files ? "" : gFilesHelp); plat::fatal(text); gDone = true; return nullptr; }
   if (!files) plat::fatal(gFilesHelp);
-  if (!picture) { plat::fatal("The graphics did not start, so there is no picture. The last lines below say at which step."); gDone = true; return nullptr; }
   if (crashed && last.finished && !last.testPage) tellLastStory();
   if (TEST_ONLY || held || (stuck && !last.testPage)) {
     char why[200]; if (TEST_ONLY) snprintf(why, sizeof why, "This build has no game inside, only this page."); else if (held) snprintf(why, sizeof why, "Opened because L1 and R1 were held.");
-    else snprintf(why, sizeof why, "Opened because the last start stopped %s step %d: %s.", last.ended ? "after" : "at", last.step + 1, last.where);
+    else snprintf(why, sizeof why, "Opened because the last start stopped %s step %d: %s.%s", last.ended ? "after" : "at", last.step + 1, last.where, last.badPicture ? " Another picture quality is chosen now." : "");
     testPage(why);
   }
   if (int result = playGame(); result != 0) { logf("the game ended with %d", result); if (!fatalWasShown()) plat::fatal("The game stopped by itself."); }
@@ -163,6 +186,7 @@ bool startGame() {
 }
 
 void stillAlive() { gAlive = seconds(); }
+bool lightPicture() { return gQuality == LIGHT; }
 
 void quit(const char* why) {
   soundMixer(nullptr, nullptr); logf("%s", why); logf("closed normally"); logSave();

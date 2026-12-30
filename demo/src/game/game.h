@@ -24,9 +24,11 @@ class Game {
   bool quit = false; Mode mode = Mode::Title; bool paused = false; bool canQuit = true; std::string speed;      // speed: how fast it runs, in words, for the pause screen
   fight::Fight fight, before; int losses = 0;
   Director director; CameraRig rig; float modeT = 0;
+  void forStills() { hud_.still = true; }
   void setHour(int h) { world_.hour = h; }                     // tools
   bool botCorner = false;                                      // tools: pick for the player
   int seed = 1; void forceResult(fight::Result r, bool late);  // tools: jump to an ending
+  int thumbs() const;                                          // which buttons a phone shows on the glass: 0 none (menus take taps), 1 only pause, 2 on his feet, 3 on top of Truck, 4 held: pull
 
  private:
   // game.cpp
@@ -38,7 +40,7 @@ class Game {
   Duel duel_; Cast cast_; Crowd crowd_; Fx fx_; World world_; Voice voice_; Hud hud_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};
   fight::Fight bell_; bool haveBell_ = false, assist_ = false, learned_ = false, duelOn_ = false, tapped_ = false, rumble_ = true, effects_ = true, cornerPick_ = false; fight::Corner advice_ = fight::C_NONE;
   int bled_[2][8]{};                                          // how often each cut on each fighter has opened
-  Pace pace_; float dt_ = 1 / 60.0f, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, noiseT_ = 1, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, tape_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; bool there_ = false; std::string why_, tip_;
+  Pace pace_; float dt_ = 1 / 60.0f, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, low_ = 0, beat_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, noiseT_ = 1, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, tape_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; bool there_ = false; std::string why_, tip_;
   struct Walk { Actor* a; vec3 from, to; float t, dur; }; std::vector<Walk> walks_; int hTruck2_ = 0, hNight_ = 0, hFlare_ = 0, hNeon_ = 0, hMusic_ = 0, hBreath_ = 0, hTruck_ = 0, hHeart_ = 0, hTitle_ = 0; std::vector<int> hIdle_;
 };
 }

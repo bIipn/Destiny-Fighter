@@ -79,15 +79,21 @@ void saveFile(File& f, bool mayLock) {
   close(fd); f.fresh = true; f.works = ok; if (ok) f.error = 0;
 }
 
+bool gFailedBefore = false;                              // the start before the last one had not finished either
 bool starts(const char* s, const char* with) { return strncmp(s, with, strlen(with)) == 0; }
 void readLine(const char* s) {                           // one line of the last log, without its time
-  LastRun& l = gLast; int k = 0; char name[80] = "";
+  LastRun& l = gLast; int k = 0; char name[80] = ""; const bool early = l.step >= S_GAME && !l.finished;      // early: while the game loads or shows its first pictures
   if (sscanf(s, "step %d of %*d: %79[^\n]", &k, name) == 2 && k > 0 && k <= S_COUNT) { l.step = k - 1; l.ended = false; snprintf(l.where, sizeof l.where, "%s", name); }
   else if (l.step >= 0 && !l.ended && (starts(s, "  ok after") || starts(s, "  NOT GREAT after"))) { l.ended = true; if (strstr(s, "left out, because")) l.leftOut |= 1u << l.step; }
   else if (starts(s, "Headlights for PS5")) l.sameBuild = strstr(s, "build " PS5_BUILD_NAME ",") != nullptr;
   else if (starts(s, "start-up finished")) l.finished = true;
   else if (starts(s, "closed normally")) l.closed = true;
-  else if (starts(s, "*** CRASH")) l.crashed = true;
+  else if (starts(s, "*** CRASH")) { l.crashed = true; l.badPicture |= early || strstr(s, "stopped from inside"); }
+  else if (starts(s, "FATAL")) l.badPicture |= early || strstr(s, "completely black");
+  else if (starts(s, "message on the TV") && strstr(s, "is taking very long")) l.badPicture |= early;
+  else if (starts(s, "picture quality: ")) sscanf(s, "picture quality: %11[a-z]", l.quality);
+  else if (starts(s, "too slow")) l.slow = true;
+  else if (starts(s, "the start before this one: did NOT")) gFailedBefore = !strstr(s, "on the test page");
   else if (starts(s, "test page opened")) l.testPage = true;
   else if (starts(s, "test page closed")) l.testPage = false;
   else if (starts(s, "plain page opened") || starts(s, "plain page left out")) l.plainPage = true;
@@ -107,6 +113,8 @@ void readLast(const char* path) {
   snprintf(gLast.tail, sizeof gLast.tail, "%s", from);
   for (char *line = text, *next; line && *line; line = next) { next = strchr(line, '\n'); if (next) *next++ = 0; const char* at = *line == '[' ? strstr(line, "] ") : nullptr; if (at) readLine(at + 2); }
   gLast.failed = gLast.crashed || (!gLast.finished && !gLast.testPage && !gLast.closed); free(text);
+  // It ended without a word: during the first pictures, which take no time, that is the picture's fault. While the game loads, it may be somebody who did not want to wait, unless it happens twice.
+  if (gLast.failed && (gLast.step == S_FIRST || (gLast.step == S_GAME && gFailedBefore)) && !gLast.finished) gLast.badPicture = true;
 }
 }
 

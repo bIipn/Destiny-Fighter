@@ -32,6 +32,12 @@ void Fight::nextRound(Corner c) {
   toTheMarks();
 }
 
+// A man is finished standing up when his head has had enough, and Truck on his back when it hurts too much: the bar runs out for whichever comes first.
+float Fight::health(Who who) const {
+  const float standing = 1 - sat(f[who].head); if (who == BOONE) return standing;
+  return f[TRUCK].state == P_TAP || f[TRUCK].state == P_RELEASE || f[TRUCK].state == P_LATE || f[TRUCK].state == P_KO_GROUND ? 0 : standing * (1 - sat(pain / quits()));
+}
+
 // Both men on their marks, facing each other, with a clean slate for the round.
 void Fight::toTheMarks() {
   phase = PH_FIGHT; clock = ROUND_SECONDS; rung = false;
@@ -429,8 +435,8 @@ void Fight::hurtTruck(Move m, float q) {
   const bool staggered = t.balance <= 0.02f && m == MV_RIGHT;
   freeze = m == MV_JAB ? FREEZE_JAB : counter || staggered ? FREEZE_HEAVY : FREEZE_RIGHT;
   shove(TRUCK, away, m == MV_JAB ? KNOCK_JAB : staggered ? KNOCK_STAGGER : counter ? KNOCK_COUNTER : KNOCK_RIGHT * q);
-  if (t.head >= 1) {                                                                      // a chin that has survived a hundred parking lots: only a right hand, and only late
-    if (m == MV_RIGHT && (round == 3 || (round == 2 && (counter || t.stamina < 0.25f)))) {
+  if (t.head >= 1) {                                                                      // a chin that has survived a hundred parking lots: only a right hand puts it out, never a jab
+    if (m == MV_RIGHT) {
       emit(E_HIT, BOONE, 1, side, m, at);
       t.head = 1; enter(TRUCK, S_KO, 0, side); t.hurt = HURT_HEAVY; t.vel = away * 0.5f; freeze = FREEZE_KO; plant = 0; emit(E_KO, TRUCK, 1, side, m, at); finish(R_WIN_KO); return;
     }

@@ -108,9 +108,7 @@ def lamps():
     glass = frame((64, 64), 8, 5, 56, 59) * (1 - frame((64, 64), 8, 30, 56, 34)) * (1 - frame((64, 64), 30, 5, 34, 59))
     curtain = 0.45 + 0.55 * step(0.25, 0.75, np.abs(x)) * (0.75 + 0.25 * np.sin(x * 60))
     c[128:192, 192:256] = (glass * curtain)[..., None] * (4.2, 2.4, 0.9)
-    there = c.max(-1) > 0.20  # the faint rims of the pools are cut away: by day they would be black cards
-    there[:128] = True
-    save_color("lamps", c / LAMP_FULL, alpha=there.astype(float))
+    save_color("lamps", c / LAMP_FULL)
 
 
 # ---------------------------------------------------------------- everything that shines on the icehouse

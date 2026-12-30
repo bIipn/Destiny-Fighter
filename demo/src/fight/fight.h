@@ -129,6 +129,7 @@ struct Fight {
   void begin(const Setup& s);
   void step(const Input& in);
   void nextRound(Corner advice);                                  // from PH_BREAK
+  float health(Who who) const;                                    // what the bar shows: 1 fresh, 0 finished, and never 0 before he is
   // Copying a Fight copies everything: that is how "retry from the last round break" works.
 
   // ---- private to the rules (fight.cpp, truck.cpp, lesson.cpp)

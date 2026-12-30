@@ -6,7 +6,7 @@
 //   FAKE_OUT      where pictures and the sound recording go
 //   FAKE_SHOTS    "1,2.5"             save the TV picture at these seconds
 //   FAKE_BUTTONS  "0-3:L1+R1,8-8.2:CROSS"   what is held, and when
-//   FAKE_BREAK    any of: egl window context crash latecrash plaincrash hang swap pictures black sound port pad video notify memory    what goes wrong
+//   FAKE_BREAK    any of: egl window context crash latecrash plaincrash hang swap pictures black sound port pad history video notify memory    what goes wrong
 //   FAKE_RAM      gigabytes of memory for pictures (12)
 //   FAKE_PAD_AT, FAKE_DATA_AT         the controller, or the /data folder, turns up this many seconds late
 //   FAKE_ASLEEP   "5-9"               the console goes to sleep in between: the whole program stands still, the clock does not
@@ -16,6 +16,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include "khronos/GL/glcorearb.h"
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <csignal>
@@ -113,16 +115,23 @@ int scePadClose(int) { return 0; }
 int scePadSetVibrationMode(int, int) { return 0; }
 int scePadSetVibration(int, const ScePadVibration* v) { SAY("[fake %.1f] rumble %d %d\n", now(), v->large, v->small); return 0; }
 int scePadSetLightBar(int, const ScePadColor* c) { static int said = 0; if (said++ < 5) SAY("[fake %.1f] light bar %d %d %d\n", now(), c->r, c->g, c->b); return 0; }
-int scePadReadState(int, ScePadData* d) {
-  houseKeeping(); memset(d, 0, sizeof *d); d->left = d->right = {128, 128}; double t = now(); d->connected = t >= atof(env("FAKE_PAD_AT", "0"));
+static void padAt(double t, ScePadData* d) {
+  memset(d, 0, sizeof *d); d->left = d->right = {128, 128}; d->connected = t >= atof(env("FAKE_PAD_AT", "0")); d->timestamp = u64(t * 1e6);
   static const struct { const char* name; u32 bit; } names[] = {{"CROSS", PAD_CROSS}, {"CIRCLE", PAD_CIRCLE}, {"SQUARE", PAD_SQUARE}, {"TRIANGLE", PAD_TRIANGLE}, {"L1", PAD_L1}, {"R1", PAD_R1}, {"OPTIONS", PAD_OPTIONS}, {"TOUCH", PAD_TOUCH}, {"UP", PAD_UP}, {"DOWN", PAD_DOWN}, {"LEFT", PAD_LEFT}, {"RIGHT", PAD_RIGHT}};
   for (const char* s = env("FAKE_BUTTONS"); *s;) {
     char* e; double from = strtod(s, &e), to = *e == '-' ? strtod(e + 1, &e) : from + 0.15; const char* end = strchr(e, ','); std::string held = end ? std::string(static_cast<const char*>(e), end) : std::string(e); s = end ? end + 1 : e + strlen(e);
     if (t < from || t > to) continue;
     for (const auto& n : names) if (held.find(n.name) != std::string::npos) d->buttons |= n.bit;
     if (held.find("STICK") != std::string::npos) { d->left = {255, 0}; d->trigger.l2 = 90; d->trigger.r2 = 255; }
+    if (held.find("L2") != std::string::npos) d->trigger.l2 = 255;
+    if (held.find("R2") != std::string::npos) d->trigger.r2 = 255;
   }
-  return 0;
+}
+int scePadReadState(int, ScePadData* d) { houseKeeping(); padAt(now(), d); return 0; }
+int scePadRead(int, ScePadData* d, int most) {        // the controller speaks 250 times a second, and the last 64 are kept
+  static double last = 0; houseKeeping(); if (broken("history")) return int(0x80920003); const double t = now(); const int n = std::min({most, 64, int((t - last) * 250)}); if (n <= 0) return 0;
+  for (int i = 0; i < n; i++) padAt(t - (n - 1 - i) * 0.004, d + i);
+  last = t; return n;
 }
 
 // ---------------------------------------------------------------- sound: recorded to a file, at the speed of the real thing
@@ -170,7 +179,9 @@ EGLBoolean __wrap_eglSwapBuffers(EGLDisplay d, EGLSurface s) {
 static EGLBoolean setMode(EGLDisplay, EGLint w, EGLint h) { SAY("[fake %.1f] picture size %dx%d\n", now(), w, h); return EGL_TRUE; }
 static EGLBoolean setRate(EGLDisplay, EGLint r) { SAY("[fake %.1f] %d pictures a second\n", now(), r); return EGL_TRUE; }
 static EGLBoolean getMode(EGLDisplay, EGLint* w, EGLint* h, EGLint* r) { *w = gWide; *h = gHigh; *r = 60; return EGL_TRUE; }
-static void readsBlack(GLint, GLint, GLsizei w, GLsizei h, GLenum, GLenum, void* px) { memset(px, 0, size_t(w) * size_t(h) * 4); }
+static void readsBlack(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, void* px) {      // after the two readings of the shader test
+  static int n = 0; static auto real = reinterpret_cast<PFNGLREADPIXELSPROC>(__real_eglGetProcAddress("glReadPixels")); real(x, y, w, h, format, type, px); if (++n > 2) memset(px, 0, size_t(w) * size_t(h) * 4);
+}
 __eglMustCastToProperFunctionPointerType __wrap_eglGetProcAddress(const char* name) {
   using P = __eglMustCastToProperFunctionPointerType; if (!strcmp(name, "eglSetDisplayModePS5")) return P(setMode); if (!strcmp(name, "eglSetDisplayRefreshPS5")) return P(setRate); if (!strcmp(name, "eglGetDisplayModePS5")) return P(getMode); if (!strcmp(name, "glReadPixels") && broken("black")) return P(readsBlack); return __real_eglGetProcAddress(name);
 }

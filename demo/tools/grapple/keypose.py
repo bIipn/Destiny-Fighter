@@ -22,6 +22,9 @@ class Pose:
         p = Pose(self.root, self.R.copy(), self.hands, self.holds); p.soft = self.soft
         for i, j in pick(limbs): p.R[i, j] = other.R[i, j]
         return p
+    def mirror(self):
+        """The same two bodies seen in a mirror (left and right change places), without holds. Also meant as a start, so that both sides of a move look alike."""
+        flip = np.array([-1.0, 1, 1]); other = [J[n.replace("L ", "R ") if n[:2] == "L " else n.replace("R ", "L ") if n[:2] == "R " else n] for n in J]; return Pose(self.root * flip, self.R[:, other] * flip[:, None] * flip, {(w, "R" if s == "L" else "L"): h for (w, s), h in self.hands.items()})
     def moved(self, x=0, z=0):
         """The same pose seen from an anchor that has moved."""
         d = np.array([x, 0, z], float); p = Pose(self.root + d, self.R, self.hands, [shift(h, d) for h in self.holds]); p.soft = self.soft; return p
@@ -84,18 +87,19 @@ def lying_mount():
     return p
 
 
+WRIST = 6                                                                             # how much stiffer wrists are when only one limb may move
 def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True, free=None):
     """words: list of holds for both men. base: the pose to start from and stay near. free: the only limbs that may move ("boone L arm"). Returns a Pose."""
     words = flat(words); held = {**base.hands, **grips(hands)}; out = Pose(base.root, base.R, held, words); out.soft = dict(soft or {})
     for h in words: h.w = None; h.off = None
-    keep = remembered(words, base, held, soft, loose, steps, hits, *([free] if free else []))
+    keep = remembered(words, base, held, soft, loose, steps, hits, *([free, WRIST] if free else []))
     if keep and os.path.exists(keep): out.root, out.R, out.cost, out.notes = pickle.load(open(keep, "rb")); return out
     S = Solver(base.root[None], base.R[None]); S.w_ref[..., :3] = 1 / (.25 * loose); S.w_ref[..., 3:] = np.repeat(1 / (looseness() * loose), 3); S.w_comfort[:] = 0; S.soft = out.soft; S.tasks = words; S.w_limit = 45.0
     if free:
         from clip import pick
         stay = np.ones((2, NV), bool)
         for i, j in pick(free): stay[i, 3 + 3 * j:6 + 3 * j] = False
-        S.w_ref[:, stay] = 3e3
+        S.w_ref[:, stay] = 3e3; hands = [3 * J[f"{s} Hand"] + d for s in "LR" for d in (3, 4, 5)]; S.w_ref[:, :, hands] *= WRIST          # and a wrist should not bend only to reach a spot
     for i, w in enumerate(WHO):
         for s in "LR": S.sink[i][:, man(w).gp_tip[s]] = .004 + closed(held.get((w, s), "easy"))
     # First the big shapes with bodies free to pass through each other, then the same again as solid flesh.

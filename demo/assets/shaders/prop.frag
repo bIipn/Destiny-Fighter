@@ -8,7 +8,7 @@ void main() {
   vec3 orm = texture(uOrm, uv).rgb, tn = texture(uNrm, uv).xyz * 2.0 - 1.0; vec3 paint = mix(vec3(1.0), vTint.rgb, vCol.b), al = t.rgb * uTint * paint; float rough = orm.g * uRough, metal = orm.b * uMetal, ao = orm.r * vCol.r, wet = 0.0, pool = 0.0; int id = ID_PLAIN; float glow = 0.0;
   if (uKind == 1) {
     // Ground: the same stones laid twice at different sizes and turns so no pattern repeats, then ruts, scuffs and blood.
-    vec2 uv2 = mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.63 + 0.37; float m = smoothstep(0.42, 0.58, vnoise(vP.xz * 0.9) * 0.65 + orm.r * 0.35); vec3 a2 = texture(uAlb, uv2).rgb * uTint * vTint.rgb, o2_ = texture(uOrm, uv2).rgb, n2 = texture(uNrm, uv2).xyz * 2.0 - 1.0; n2.xy = mat2(0.788, -0.616, 0.616, 0.788) * n2.xy;
+    vec2 uv2 = mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.63 + 0.37; float m = smoothstep(0.42, 0.58, vnoise(vP.xz * 0.9) * 0.65 + orm.r * 0.35); vec3 a2 = texture(uAlb, uv2).rgb * uTint * paint, o2_ = texture(uOrm, uv2).rgb, n2 = texture(uNrm, uv2).xyz * 2.0 - 1.0; n2.xy = mat2(0.788, -0.616, 0.616, 0.788) * n2.xy;
     al = mix(al, a2, m); rough = mix(rough, o2_.g * uRough, m); ao = mix(orm.r, o2_.r, m) * vCol.r; tn = normalize(mix(tn, n2, m));
     float big = fbm(vP.xz * 0.22 + 3.0); al *= mix(0.72, 1.12, big); vec2 g = vP.xz / 10.0 + 0.5;
     if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) {
@@ -25,6 +25,6 @@ void main() {
   vec3 n = bumpNormal(vN, vT, tn, uBump); if (dot(vN, uEye - vP) < 0.0) n = -n;
   if (pool > 0.0) { vec2 w = vP.xz * 5.0 + uTime * vec2(0.22, 0.15), w2 = vP.xz * 13.0 - uTime * vec2(0.3, 0.42); vec2 rip = vec2(vnoise(w) - vnoise(w + vec2(0.35, 0.0)), vnoise(w) - vnoise(w + vec2(0.0, 0.35))) * 0.030 + vec2(vnoise(w2) - 0.5, vnoise(w2 + 9.0) - 0.5) * 0.006; n = normalize(mix(n, vec3(rip.x, 1.0, rip.y), pool)); }
   if (uKind == 2) { rough = 0.06; al *= 0.25; }
-  if (uKind == 3) { id = ID_GLOW; al = uGlow * vTint.rgb; float mx = max(max(al.r, al.g), max(al.b, 1e-3)); al /= mx; glow = uGlowK * mx * vMisc.x; if (glow < 0.05) { id = ID_PLAIN; al = t.rgb * 0.5; rough = 0.15; } else al *= t.rgb; }
+  if (uKind == 3) { id = ID_GLOW; al = uGlow * paint; float mx = max(max(al.r, al.g), max(al.b, 1e-3)); al /= mx; glow = uGlowK * mx * vMisc.x; if (glow < 0.05) { id = ID_PLAIN; al = t.rgb * 0.5; rough = 0.15; } else al *= t.rgb; }
   writeSurface(al, ao, n, rough, id, metal, wet, 0.0, glow, vNow, vPrev);
 }

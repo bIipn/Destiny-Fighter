@@ -37,6 +37,7 @@ struct LastRun {
   int step = -1; bool ended = false; char where[80] = "";       // the last start-up step it began, and whether it got to the end of it
   u32 leftOut = 0;                                              // one bit for every step it left out because of a crash
   bool plainPage = false;                                       // the page without OpenGL stopped it, or was left out for that reason
+  char quality[12] = ""; bool slow = false, badPicture = false; // how good the game was asked to look, and like that it was far too slow, or did not get through its first pictures, or the graphics driver gave up, or all was black
   int pictures = 0; bool ranOut = false, heldBack = false;      // no picture was larger than this (0: as they come), the memory for pictures ran out, and: they were made smaller because it had run out before
   char tail[6000] = "";                                         // the end of its log
 };

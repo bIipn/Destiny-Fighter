@@ -9,7 +9,7 @@
 
 namespace gfx {
 // ---- shared with the phone renderer, see shared.h
-Quality gQ; std::deque<Model> gModels; std::vector<Mat> gMats; GLuint gWhite, gFlat, gBones, gQuad, gPuddles; Target gWounds, gGround; std::vector<Prop> gStatic; int gStaticVersion = 0; std::vector<Scatter> gScatter; std::vector<float> gBoneData; Timing gTime;
+Quality gQ; std::deque<Model> gModels; std::vector<Mat> gMats; GLuint gWhite, gFlat, gBones, gQuad, gPuddles; bool gWater = true; Target gWounds, gGround; std::vector<Prop> gStatic; int gStaticVersion = 0; std::vector<Scatter> gScatter; std::vector<float> gBoneData; Timing gTime;
 void vertexAttribs(bool person) {
   const int st = sizeof(Vertex); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, pos)); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, normal)); glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, tangent));
   glEnableVertexAttribArray(3); glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, uv)); glEnableVertexAttribArray(6); glVertexAttribPointer(6, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, (void*)offsetof(Vertex, color));
@@ -111,7 +111,7 @@ void screenPass(Shader& s, const Target& t) { t.bind(); s.use(); }
 // Where the ground lies low, and so where water stands. Kept on this side too: feet splash in the same puddles.
 namespace { constexpr int LOW_N = 512; std::vector<u8> gLow; }
 static float lowAt(float x, float z) { float u = clampf((x / PUDDLE_SPAN + 0.5f) * LOW_N - 0.5f, 0, LOW_N - 1.001f), v = clampf((z / PUDDLE_SPAN + 0.5f) * LOW_N - 0.5f, 0, LOW_N - 1.001f); int i = int(u), j = int(v); float a = u - float(i), b = v - float(j); auto g = [&](int p, int q) { return float(gLow[size_t(q) * LOW_N + size_t(p)]) / 255.0f; }; return lerpf(lerpf(g(i, j), g(i + 1, j), a), lerpf(g(i, j + 1), g(i + 1, j + 1), a), b); }
-float puddle(float x, float z, float wet) { if (wet <= 0 || gLow.empty() || fabsf(x) > PUDDLE_SPAN * 0.5f || fabsf(z) > PUDDLE_SPAN * 0.5f) return 0; float level = lerpf(1.0f, 0.56f, wet); return smoothstepf(level, level + 0.035f, lowAt(x, z)); }
+float puddle(float x, float z, float wet) { if (wet <= 0 || !gWater || gLow.empty() || fabsf(x) > PUDDLE_SPAN * 0.5f || fabsf(z) > PUDDLE_SPAN * 0.5f) return 0; float level = lerpf(1.0f, 0.56f, wet); return smoothstepf(level, level + 0.035f, lowAt(x, z)); }
 static void makePuddles() {
   gLow.resize(size_t(LOW_N) * LOW_N); auto h = [](int x, int y) { return hash1(x * 127 + y * 7919 + 5) * 0.5f + 0.5f; }; auto n2 = [&](float x, float y) { float X = floorf(x), Y = floorf(y), a = smooth01(x - X), b = smooth01(y - Y); int i = int(X), j = int(Y); return lerpf(lerpf(h(i, j), h(i + 1, j), a), lerpf(h(i, j + 1), h(i + 1, j + 1), a), b); };
   // a few that the picture wants: around the two men, where the cameras look past them, and in front of the trucks

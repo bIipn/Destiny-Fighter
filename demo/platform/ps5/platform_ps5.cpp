@@ -27,12 +27,18 @@ void measure(double work, double wait) {                                   // se
   if (!s.pictures) s.from = now - gap;
   s.pictures++; s.work += work; s.wait += wait; s.worst = std::max(s.worst, gap); s.mostWork = std::max(s.mostWork, work); s.late += gap > 0.025; if (now - s.from < 30) return;
   ps5::SoundStats a = ps5::soundStats(true); double n = s.pictures;
-  logf("speed: %.1f pictures a second, %d of %d late, slowest %.0f ms; our own work %.1f ms (most %.1f), then waiting %.1f ms; sound: slowest block %.1f of 5.3 ms, %u late", n / (now - s.from), s.late, s.pictures, s.worst * 1000, s.work / n * 1000, s.mostWork * 1000, s.wait / n * 1000, double(a.worstMs), a.late); s = {};
+  logf("speed: %.1f pictures a second, %d of %d late, slowest %.0f ms; our own work %.1f ms (most %.1f), then waiting %.1f ms; sound: slowest block %.1f of 5.3 ms, %u late", n / (now - s.from), s.late, s.pictures, s.worst * 1000, s.work / n * 1000, s.mostWork * 1000, s.wait / n * 1000, double(a.worstMs), a.late);
+  // The game has turned its quality down long before this. If it still crawls after a whole minute, the next start uses the light picture. If it is only not smooth, the player decides.
+  static int crawls = 0, jerks = 0; const double rate = n / (now - s.from); s = {}; crawls = rate < 26 ? crawls + 1 : 0; jerks = rate < 45 ? jerks + 1 : 0;
+  if (crawls == 2) logf("too slow: only %.0f pictures a second", rate);
+  if (ps5::lightPicture()) return;
+  if (crawls == 2) ps5::notify("Headlights runs at only %.0f pictures a second. Close it and start it again: it then uses its light picture.", rate);
+  else if (jerks == 2) ps5::notify("Headlights runs at %.0f pictures a second. For a smoother fight: close it, hold L1 and R1 as it starts, and choose the light picture with LEFT.", rate);
 }
 
 void showFatal(const char* message, const char* cross = "to go on") {
   static char log[12000]; gInFatal = gToldFatal = true; ps5::soundMixer(nullptr, nullptr); ps5::logSave(); ps5::notify("Headlights: %.300s", message); ps5::logTail(log, sizeof log);
-  const bool had = ps5::graphicsRunning(); ps5::showPage("HEADLIGHTS ran into a problem", message, log, "headlights.log", cross, 600);
+  const bool had = ps5::graphicsRunning(); ps5::showPage("HEADLIGHTS ran into a problem", message, log, "headlights.log", had ? cross : "to close the game", 600);
   gInFatal = false; if (had && !ps5::graphicsRunning()) ps5::quit("the game cannot go on without a picture");
 }
 
@@ -60,7 +66,7 @@ bool showPage(const char* title, const char* message, const char* log, const cha
   }
   PadState pad; bool released = false; int round = 0;                       // a button still held from the game does not count
   for (double t0 = seconds(); seconds() - t0 < most; round++) {
-    padRead(pad); if (!(pad.buttons & BTN_CROSS)) released = true; else if (released) break;
+    padRead(pad); if (!((pad.buttons | pad.tapped) & BTN_CROSS)) released = true; else if (released) break;
     if (round % 60 == 59 && graphicsRunning()) graphicsShow(page);
     stillAlive(); sceKernelUsleep(16000);
   }
@@ -71,7 +77,7 @@ bool showPage(const char* title, const char* message, const char* log, const cha
 void watchMemory() {
   static bool told = false; if (told || gInFatal || !outOfPictureMemory()) return; told = true; logf("out of picture memory");
   if (gMostPixels && gMostPixels <= 512) { showFatal("The PS5 does not have enough free memory, not even for small pictures, so parts of the screen may stay black. Please close everything else that is running, restart the console, and try once more."); return; }
-  showFatal("The PS5 does not have enough free memory for all of the game's pictures, so parts of the screen would stay black. Press CROSS to close the game, then start it again. It will use smaller pictures by itself from then on.", "to close the game");
+  showFatal("The PS5 does not have enough free memory for all of the game's pictures, so parts of the screen would stay black. Press CROSS to close the game, then start it again: it will use smaller pictures by itself.", "to close the game");
   quit("closed, so that it can start again with smaller pictures");
 }
 void gameIsLoaded() { loadingFinished(); if (onGameThread()) graphicsPage(); }      // the page stays until the game draws, so it has to say what we are waiting for

@@ -4,7 +4,7 @@ import numpy as np
 from scipy import ndimage
 
 import mesh as mx
-import mouth
+import faces
 import paint as pt
 import skin
 
@@ -116,8 +116,8 @@ class Person:
     def finish(self, shape=None, scale=1.0, frozen=None, quality=(88, 92, 85, 1)):
         """Stretch to size, bake shade, write the mesh, the pictures and the material lines. quality: colour, normals, surface picture, and how much smaller the surface picture is."""
         m = self.m; os.makedirs(OUT, exist_ok=True)
-        if m.morphs: mouth.close_lips(m); mouth.bring_teeth(m)
-        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); mouth.light(m, self.inside_mouth()); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
+        if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m)
+        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); faces.light_mouth(m, self.inside_mouth()); faces.light_lids(m); faces.turn_normals(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
         for k in ("body", "head"): self.pictures(k, quality)
         if "hair" in self.t: self.cutout("hair", self.t["hair"])
         for k, mat in self.extra.items():

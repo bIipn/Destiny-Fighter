@@ -49,17 +49,17 @@ crowd09_body albedo=characters/crowd09_body.jpg normal=characters/crowd09_body_n
 crowd09_hair albedo=characters/crowd09_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
 crowd09_hat albedo=characters/crowd09_hat.jpg normal=characters/crowd09_hat_n.jpg orm=characters/crowd09_hat_orm.jpg metal=0 flags=char
 crowd09_head albedo=characters/crowd09_head.jpg normal=characters/crowd09_head_n.jpg orm=characters/crowd09_head_orm.jpg metal=0 flags=char
-crowd10_body albedo=characters/crowd10_body.jpg normal=characters/crowd10_body_n.jpg orm=characters/crowd10_body_orm.jpg metal=0 flags=char
-crowd10_hair albedo=characters/crowd10_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
-crowd10_head albedo=characters/crowd10_head.jpg normal=characters/crowd10_head_n.jpg orm=characters/crowd10_head_orm.jpg metal=0 flags=char
-crowd11_body albedo=characters/crowd11_body.jpg normal=characters/crowd11_body_n.jpg orm=characters/crowd11_body_orm.jpg metal=0 flags=char
-crowd11_hair albedo=characters/crowd11_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
-crowd11_head albedo=characters/crowd11_head.jpg normal=characters/crowd11_head_n.jpg orm=characters/crowd11_head_orm.jpg metal=0 flags=char
-crowd12_body albedo=characters/crowd12_body.jpg normal=characters/crowd12_body_n.jpg orm=characters/crowd12_body_orm.jpg metal=0 flags=char
-crowd12_hair albedo=characters/crowd12_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
-crowd12_head albedo=characters/crowd12_head.jpg normal=characters/crowd12_head_n.jpg orm=characters/crowd12_head_orm.jpg metal=0 flags=char
-crowd13_body albedo=characters/crowd13_body.jpg normal=characters/crowd13_body_n.jpg orm=characters/crowd13_body_orm.jpg metal=0 flags=char
-crowd13_hair albedo=characters/crowd13_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
-crowd13_head albedo=characters/crowd13_head.jpg normal=characters/crowd13_head_n.jpg orm=characters/crowd13_head_orm.jpg metal=0 flags=char
+crowd10_f_body albedo=characters/crowd10_body.jpg normal=characters/crowd10_body_n.jpg orm=characters/crowd10_body_orm.jpg metal=0 flags=char
+crowd10_f_hair albedo=characters/crowd10_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd10_f_head albedo=characters/crowd10_head.jpg normal=characters/crowd10_head_n.jpg orm=characters/crowd10_head_orm.jpg metal=0 flags=char
+crowd11_f_body albedo=characters/crowd11_body.jpg normal=characters/crowd11_body_n.jpg orm=characters/crowd11_body_orm.jpg metal=0 flags=char
+crowd11_f_hair albedo=characters/crowd11_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd11_f_head albedo=characters/crowd11_head.jpg normal=characters/crowd11_head_n.jpg orm=characters/crowd11_head_orm.jpg metal=0 flags=char
+crowd12_f_body albedo=characters/crowd12_body.jpg normal=characters/crowd12_body_n.jpg orm=characters/crowd12_body_orm.jpg metal=0 flags=char
+crowd12_f_hair albedo=characters/crowd12_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd12_f_head albedo=characters/crowd12_head.jpg normal=characters/crowd12_head_n.jpg orm=characters/crowd12_head_orm.jpg metal=0 flags=char
+crowd13_f_body albedo=characters/crowd13_body.jpg normal=characters/crowd13_body_n.jpg orm=characters/crowd13_body_orm.jpg metal=0 flags=char
+crowd13_f_hair albedo=characters/crowd13_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd13_f_head albedo=characters/crowd13_head.jpg normal=characters/crowd13_head_n.jpg orm=characters/crowd13_head_orm.jpg metal=0 flags=char
 crowd14_body albedo=characters/crowd14_body.jpg normal=characters/crowd14_body_n.jpg orm=characters/crowd14_body_orm.jpg metal=0 flags=char
 crowd14_head albedo=characters/crowd14_head.jpg normal=characters/crowd14_head_n.jpg orm=characters/crowd14_head_orm.jpg metal=0 flags=char

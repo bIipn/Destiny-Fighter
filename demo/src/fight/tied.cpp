@@ -144,6 +144,9 @@ void Fight::inTheClinch(const Input& in) {
 }
 
 // ---------------------------------------------------------------- on top
+// How much of this he takes before he slaps the ground.
+float Fight::quits() const { return QUITS - QUITS_HURT * smoothstepf(0.35f, 0.95f, f[TRUCK].head) - QUITS_SPENT * (1 - fresh()); }
+
 void Fight::onTop(const Input& in) {
   Fighter &b = f[BOONE], &t = f[TRUCK]; const int n = b.frame; drift(-GETUP_DIST, GETUP_DIST, 0.4f);
   if (sinceSave < NEVER) sinceSave++;
@@ -153,8 +156,7 @@ void Fight::onTop(const Input& in) {
   if (b.state == P_ELBOW) {
     if (n == F_ELBOW_HIT) landElbow();
     if (n < F_ELBOW) return;
-    const float quits = QUITS - QUITS_HURT * smoothstepf(0.35f, 0.95f, t.head) - QUITS_SPENT * (1 - fresh());
-    if (pain >= quits) {
+    if (pain >= quits()) {
       if (t.head > 0.85f && rng.f() < 0.6f) { tie(P_KO_GROUND, F_KO_GROUND, b.dir); emit(E_KO, TRUCK, 0.8f, 0, MV_NONE, anchor + yawDir(anchorYaw) * 0.6f); finish(R_WIN_KO); return; }
       tie(P_TAP, 0); held = 0; prompt = PR_NONE; return;
     }

@@ -13,6 +13,7 @@ ROAD = 46.0  # how far off the highway passes, behind the icehouse
 PUMPS = [(262.0, 105.0, 330), (222.0, 190.0, 40)]  # azimuth, distance, turn
 TANKS = (283.0, 120.0)
 GLARE = 1.8  # how much larger than life every lamp is drawn
+RIM = 0.55  # how much of a pool of light is bright enough to be worth drawing
 D, L = "far_dark", "far_lights"
 SWATCHES = ["sodium", "mercury", "white", "white_dim", "red", "amber_dim", "head", "black"]  # the top half of env/lamps.jpg, 4 across
 POOL_WARM, POOL_COOL, FLAME, WINDOW = (0, 0.5, 0.25, 0.75), (0.25, 0.5, 0.5, 0.75), (0.5, 0.5, 0.75, 1.0), (0.75, 0.5, 1.0, 0.75)
@@ -35,6 +36,20 @@ def lamp(x, y, z, size, colour):
     """A lit ball with few sides."""
     r = size * GLARE / 2
     return swatch(lathe([(0, -r), (r * 0.87, -r / 2), (r * 0.87, r / 2), (0, r)], 6, 60).at(x, y, z), colour)
+
+
+def pool(w, h, colour):
+    """The light a lamp throws on a wall or on the ground, facing +Z. Only as far out as it can be seen: its rim would be a black card by day."""
+    u0, v0, u1, v1 = colour
+    u, v, du, dv = (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2 * RIM, (v1 - v0) / 2 * RIM
+    return disc(0.5, 10, (u - du, v - dv, u + du, v + dv)).scaled(w * RIM, h * RIM)
+
+
+def wall(w, h, colour):
+    """A wall or a pipe with a lamp on it: the bright middle of such a pool, cut off where the wall ends."""
+    u0, v0, u1, v1 = colour
+    du, dv = (u1 - u0) * 0.30, (v1 - v0) * 0.30
+    return card(w, h, (u0 + du, v0 + dv, u1 - du, v1 - dv))
 
 
 def toward(g, az, r, turn=0):
@@ -131,7 +146,7 @@ def rig(tall=46.0):
         w = np.interp(y, (8, tall), (3.2, 1.3)) + 0.25
         lit += [lamp(-w, y, w, 0.42, "white"), lamp(w, y + 1.6, w, 0.42, "white_dim")]
     lit += [lamp(-6, 11.4, 5.6, 0.6, "white"), lamp(5.2, 12.2, 5.6, 0.7, "sodium"), lamp(-17, 4.4, 5.4, 0.5, "sodium"), lamp(14, 6.2, 6.4, 0.5, "white_dim")]
-    lit += [card(12, 3.0, POOL_WARM).at(0.5, 10.0, 5.4), card(12, 3.2, POOL_COOL).at(-17, 1.8, 5.1), card(9, 4.4, POOL_WARM).at(15, 2.4, 6.1)]
+    lit += [wall(12, 2.6, POOL_WARM).at(0.5, 9.7, 5.4), wall(14, 3.3, POOL_COOL).at(-17, 1.65, 5.1), wall(9, 4.9, POOL_WARM).at(15, 2.45, 6.1)]
     return dark, lit
 
 
@@ -146,8 +161,8 @@ def farm():
     for x, z, r in ((-9.5, -3, 2.7), (10.5, 3.5, 2.1), (24, -8, 2.4)):
         crown = [(0, -0.75), (0.7, -0.5), (1.0, 0.0), (0.75, 0.5), (0.3, 0.72), (0, 0.75)]
         dark += [lathe([(r * a, r * b) for a, b in crown], 9, 80).at(x, r * 1.25, z), rod((x, 0, z), (x, r, z), 0.16, 4)]
-    lit = [card(1.3, 1.5, WINDOW).at(-2.3, 1.75, 3.78), lamp(1.3, 2.6, 4.1, 0.34, "amber_dim"), card(4.4, 3.0, POOL_WARM).at(1.3, 1.55, 3.77)]
-    lit += [lamp(-12.5, 8.35, 2.6, 0.55, "mercury"), card(7, 5, POOL_COOL).turned("x", -90).at(-12.5, 0.35, 3.5)]
+    lit = [card(1.3, 1.5, WINDOW).at(-2.3, 1.75, 3.78), lamp(1.3, 2.6, 4.1, 0.34, "amber_dim"), pool(4.4, 3.0, POOL_WARM).at(1.3, 1.55, 3.77)]
+    lit += [lamp(-12.5, 8.35, 2.6, 0.55, "mercury"), pool(7, 5, POOL_COOL).turned("x", -90).at(-12.5, 0.35, 3.5)]
     return dark, lit
 
 
@@ -159,14 +174,17 @@ def plant():
         for k, y in enumerate(np.arange(4.5, h, 6.5)):
             dark.append(box(2 * r + 1.7, 0.18, 2 * r + 1.7, 0).at(x, y - 1.1, 0))
             lit.append(lamp(x + (1 if k % 2 else -1) * (r + 0.6), y, r + 0.8, 0.70, "white" if k % 3 else "sodium"))
+        lit.append(wall(1.6 * r, h * 0.55, POOL_COOL).at(x, h * 0.4, r + 0.1))
     for x in np.arange(10, 40, 5.0):
         dark.append(rod((x, 0, 0), (x, 6.5, 0), 0.18, 4))
         if x % 10 == 0:
             lit.append(lamp(x, 7.3, 1.0, 0.62, "sodium"))
     dark += [box(30, 0.7, 2.4, 0).at(24, 6.0, 0), box(30, 0.5, 2.0, 0).at(24, 4.2, 0)]
+    lit += [wall(28, 0.7, POOL_WARM).at(24, 6.0, 1.3), wall(28, 0.5, POOL_WARM).at(24, 4.2, 1.1)]
     for x in (-15, -21, -27):
         dark.append(lathe([(2.6, 0), (2.6, 6.8), (0.3, 7.6), (0, 7.7)], 14, 40).at(x, 0, -2))
-    lit += [lamp(-18, 8.6, 1, 0.62, "white_dim"), card(26, 5.5, POOL_WARM).at(20, 2.6, 1.6), card(18, 7, POOL_COOL).at(-19, 3.0, 1.2), card(9, 12, POOL_COOL).at(-4, 6, 1.8)]
+        lit.append(wall(3.6, 6.6, POOL_COOL).at(x, 3.4, 0.7))
+    lit.append(lamp(-18, 8.6, 1, 0.62, "white_dim"))
     return dark, lit
 
 
@@ -196,8 +214,8 @@ def town(rng):
 def yard_lamp(h, colour, size):
     """A lamp on a pole and the light it throws on the ground, which from here is only a thin bright line."""
     dark = [rod((0, -0.8, 0), (0, h, 0), 0.10, 6), rod((0, h - 0.1, 0), (0, h + 0.15, 1.1), 0.04, 4)]
-    pool = card(15, 15, POOL_COOL if colour == "mercury" else POOL_WARM).turned("x", -90).at(0, 0.42, 1.0)
-    return dark, [lamp(0, h + 0.05, 1.15, size, colour), pool]
+    ground = pool(15, 15, POOL_COOL if colour == "mercury" else POOL_WARM).turned("x", -90).at(0, 0.42, 1.0)
+    return dark, [lamp(0, h + 0.05, 1.15, size, colour), ground]
 
 
 def phone_mast(h=58.0):
@@ -265,5 +283,5 @@ def car(name):
     m.add(L, *[swatch(g, "black") for g in body])
     for s in (1, -1):
         m.add(L, lamp(s * 0.70, 0.72, 2.33, 0.34, "head"), lamp(s * 0.74, 0.82, -2.33, 0.26, "red"))
-    m.add(L, card(3.4, 7.0, POOL_WARM).turned("x", -90).at(0, 0.02, 6.6))
+    m.add(L, pool(3.4, 7.0, POOL_WARM).turned("x", -90).at(0, 0.02, 6.6))
     return m.build({}, rays=0)

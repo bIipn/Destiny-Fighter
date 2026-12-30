@@ -17,7 +17,7 @@
 void logf(const char* f, ...);
 namespace {
 using namespace gfx::lite;
-struct Plan { std::vector<int> levels; int shadow; float hair = 1; };                           // triangles for each level, and for the shadow; hair: how many of the hair cards stay
+struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = false; };      // triangles for each level, and for the shadow; hair: how many of the hair cards stay; loose: many separate things in one model
 
 Plan planFor(const std::string& n) {
   auto is = [&](const char* s) { return n.find(s) != std::string::npos; };
@@ -35,8 +35,8 @@ Plan planFor(const std::string& n) {
   if (is("env/mesquite")) return {{1000}, 120};
   if (is("env/tumbleweed")) return {{1100}, 60};
   if (is("env/rock") || is("env/pebble") || is("env/plate") || is("env/grass")) return {{100000}, 0};
-  if (is("env/left_behind")) return {{8000}, 900};
-  if (is("env/gone_later")) return {{2600}, 300};
+  if (is("env/left_behind")) return {{8000}, 900, 1, true};
+  if (is("env/gone_later")) return {{2600}, 300, 1, true};
   if (is("env/worn") || is("env/wet")) return {{1300}, 0};
   if (is("env/cargo_spotlight") || is("env/cooler")) return {{900}, 120};
   if (is("env/seed_shells")) return {{1200}, 0};
@@ -78,6 +78,27 @@ void prepare(Work& w, const std::string& root) {
 }
 
 bool isHair(const std::string& mat) { return mat.find("_hair") != std::string::npos || mat.find("_beard") != std::string::npos; }
+bool isLamp(const std::string& mat) { return mat == "lit" || mat == "far_lights" || mat == "truck_lamps" || mat == "cab_light" || mat.compare(0, 6, "phone_") == 0; }      // small, but what the eye looks for at night: none of them may disappear
+
+// The separate things in a list of triangles (chairs, bottles, ...): corners at the same place belong together.
+std::vector<std::vector<u32>> pieces(const Mesh& m, const std::vector<u32>& in) {
+  std::map<std::tuple<i32, i32, i32>, u32> at; std::vector<u32> root(m.verts.size()); for (size_t i = 0; i < root.size(); i++) root[i] = u32(i);
+  auto find = [&](u32 x) { while (root[x] != x) x = root[x] = root[root[x]]; return x; };
+  for (u32 i : in) { const float* p = m.verts[i].pos; root[find(i)] = find(at.emplace(std::make_tuple(i32(floorf(p[0] * 2000 + 0.5f)), i32(floorf(p[1] * 2000 + 0.5f)), i32(floorf(p[2] * 2000 + 0.5f))), i).first->second); }
+  for (size_t i = 0; i < in.size(); i += 3) { root[find(in[i + 1])] = find(in[i]); root[find(in[i + 2])] = find(in[i]); }
+  std::map<u32, std::vector<u32>> by; for (size_t i = 0; i < in.size(); i += 3) { auto& s = by[find(in[i])]; s.insert(s.end(), &in[i], &in[i] + 3); } std::vector<std::vector<u32>> out; for (auto& [k, s] : by) out.push_back(std::move(s)); return out;
+}
+// A coarse body for shadows out of many separate things: each one is made coarse by itself, what is too small to throw a shadow worth seeing is left out.
+std::vector<u32> coarse(const Mesh& m, const std::vector<float>& pos, const std::vector<u32>& in, size_t want) {
+  struct Piece { std::vector<u32> idx; float area = 0; }; std::vector<Piece> all; float total = 0; auto P = [&](u32 i) { const float* p = m.verts[i].pos; return vec3{p[0], p[1], p[2]}; };
+  for (auto& p : pieces(m, in)) { vec3 lo = P(p[0]), hi = lo; float a = 0; for (size_t i = 0; i < p.size(); i += 3) { a += length(cross(P(p[i + 1]) - P(p[i]), P(p[i + 2]) - P(p[i]))) * 0.5f; for (int k = 0; k < 3; k++) { lo = vmin(lo, P(p[i + size_t(k)])); hi = vmax(hi, P(p[i + size_t(k)])); } } if (length(hi - lo) < 0.12f) continue; total += a; all.push_back({std::move(p), a}); }
+  std::vector<u32> out; for (auto& p : all) {
+    size_t mine = size_t(float(want) * p.area / total) / 3 * 3; if (mine < 36) mine = 36; std::vector<u32> o(p.idx.size()); size_t n = p.idx.size() <= mine ? 0 : meshopt_simplify(o.data(), p.idx.data(), p.idx.size(), pos.data(), m.verts.size(), 12, mine, 1.0f, meshopt_SimplifySparse, nullptr);
+    if (n > mine * 3 / 2) { std::vector<u32> q(p.idx.size()); size_t g = meshopt_simplifySloppy(q.data(), p.idx.data(), p.idx.size(), pos.data(), m.verts.size(), 12, nullptr, mine, 1.0f, nullptr); if (g >= 24) { o = q; n = g; } }
+    if (!n) { o = p.idx; n = o.size(); } out.insert(out.end(), o.begin(), o.begin() + long(n));
+  }
+  return out;
+}
 
 // Hair is many separate little strips. Some are left out and the others made wider.
 std::vector<u32> thinHair(Mesh& m, const std::vector<u32>& in, float keep) {
@@ -99,7 +120,7 @@ std::vector<u32> thinHair(Mesh& m, const std::vector<u32>& in, float keep) {
   return out;
 }
 
-std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>>& from, int target, bool shadow) {
+std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>>& from, int target, bool shadow, bool loose) {
   const Mesh& m = w.m; size_t total = 0, fixed = 0; auto keep = [&](size_t i) { return isHair(m.subs[i].material) && !shadow; };
   for (size_t i = 0; i < from.size(); i++) (keep(i) ? fixed : total) += from[i].size() / 3;
   float share = total ? sat((float(target) - float(fixed)) / float(total)) : 1; std::vector<std::vector<u32>> out;
@@ -107,14 +128,20 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
     const auto& in = from[i]; if (in.empty() || keep(i) || share >= 1) { out.push_back(in); continue; }
     float mine = share; const std::string& mat = m.subs[i].material; bool head = mat.find("_head") != std::string::npos;
     if (m.skinned() && !shadow) mine *= head ? 1.25f : 0.92f;                                       // faces keep more than trousers
+    bool lamp = !shadow && isLamp(mat); if (lamp && mine < 0.4f) mine = 0.4f;
+    if (!shadow && mat == "far_lights") {                                                           // balls a few pixels wide: eight triangles each are plenty
+      std::vector<u32> o; for (auto& p : pieces(m, in)) { std::vector<u32> q(p.size()); size_t n = p.size() > 24 && p.size() < 100 ? meshopt_simplify(q.data(), p.data(), p.size(), w.pos.data(), m.verts.size(), 12, 24, 1.0f, meshopt_SimplifySparse | meshopt_SimplifyPermissive, nullptr) : 0; if (n < 12) { q = p; n = p.size(); } o.insert(o.end(), q.begin(), q.begin() + long(n)); }
+      out.push_back(o); continue;
+    }
     size_t want = size_t(float(in.size()) * sat(mine)) / 3 * 3; if (want < 12) want = in.size() < 12 ? in.size() : 12;
-    std::vector<u32> o(in.size()); unsigned opt = meshopt_SimplifySparse | (m.skinned() ? 0u : unsigned(meshopt_SimplifyPrune)); std::vector<float> wt = w.weight; if (shadow) for (size_t k = 0; k < 8; k++) wt[k] = 0.02f;
+    std::vector<u32> o(in.size()); unsigned opt = meshopt_SimplifySparse | (m.skinned() || lamp ? 0u : unsigned(meshopt_SimplifyPrune)); std::vector<float> wt = w.weight; if (shadow) for (size_t k = 0; k < 8; k++) wt[k] = 0.02f;
     size_t got = meshopt_simplifyWithAttributes(o.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, w.lock.data(), want, 1.0f, opt, nullptr); o.resize(got);
-    if (got > want * 5 / 4) {                                                                       // seams in the way: allow it to close them
+    if (got > want * 5 / 4 && !lamp) {                                                                       // seams in the way: allow it to close them
       std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, shadow ? nullptr : w.lock.data(), want, 1.0f, opt | meshopt_SimplifyPermissive | meshopt_SimplifyPrune, nullptr);
       if (g2 < got) { p.resize(g2); o = p; }
     }
-    if (shadow && o.size() > want * 5 / 4) { std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifySloppy(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, nullptr, want, 1.0f, nullptr); if (g2 && g2 < o.size()) { p.resize(g2); o = p; } }
+    if (shadow && loose) o = coarse(m, w.pos, in, want);
+    else if (shadow && o.size() > want * 5 / 4) { std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifySloppy(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, nullptr, want, 1.0f, nullptr); if (g2 && g2 < o.size()) { p.resize(g2); o = p; } }
     std::vector<u32> c(o.size()); if (!o.empty()) meshopt_optimizeVertexCache(c.data(), o.data(), o.size(), m.verts.size()); out.push_back(c);
   }
   return out;
@@ -128,8 +155,8 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
   Plan plan = planFor(name); SmallMesh s; startSmall(m, s); s.stamp = stamp;
   std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
   Work w{m}; prepare(w, root); std::vector<std::vector<u32>> now = all; bool first = true;
-  for (int t : plan.levels) { now = reduce(w, now, t, false); std::vector<u32> order; s.levels.push_back(makeLevel(m, s, now, &order)); if (first) addMorphs(m, order, s); first = false; }
-  std::vector<std::vector<u32>> sh; if (plan.shadow) { sh = reduce(w, all, plan.shadow, true); } else sh.resize(m.subs.size());
+  for (int t : plan.levels) { now = reduce(w, now, t, false, false); std::vector<u32> order; s.levels.push_back(makeLevel(m, s, now, &order)); if (first) addMorphs(m, order, s); first = false; }
+  std::vector<std::vector<u32>> sh; if (plan.shadow) { sh = reduce(w, all, plan.shadow, true, plan.loose); } else sh.resize(m.subs.size());
   s.shadow = makeLevel(m, s, sh);
   std::string tmp = to + ".new"; if (!saveSmall(tmp.c_str(), s)) { printf("could not write %s\n", tmp.c_str()); return false; } rename(tmp.c_str(), to.c_str());
   std::vector<u8> d; readFile(to.c_str(), d); printf("%-28s %6zu ->", name.c_str(), m.indices.size() / 3); for (auto& l : s.levels) printf(" %5zu (%5u corners)", l.indices.size() / 3, l.numVerts); printf(", shadow %4zu, %4zu K\n", s.shadow.indices.size() / 3, d.size() / 1024);

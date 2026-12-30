@@ -106,7 +106,7 @@ def check_imports(ours):
     modules = sorted({m for m, _ in ours}); ok(f"asks for {len(ours)} functions from {len(modules)} system modules: " + ", ".join(modules))
     for module, function in sorted(ours):
         if function.startswith("unknown"): fail(f"{module}: a function without a known name ({function[8:]})")
-        elif (module, function) not in proven: fail(f"{module} {function}: no program we know to run uses this one")
+        elif (module, function) not in proven: fail(f"{module} {function}: no program we know to run uses this one. Do without it, or write it into ps5_shims.c")
         elif (module, function) in extra: note(f"{module} {function}: {extra[(module, function)]}")
     if ours <= proven: ok("every one of them is also used by a program that runs on real consoles")
 

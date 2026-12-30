@@ -79,7 +79,7 @@ void tug(const Input& in, float worth); void inTheChoke(const Input& in); void i
 void bucking(const Input& in); void tapping(const Input& in);
 // truck.cpp
 void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed);
-float fresh() const; int nextBuck(); int leanWindow() const;
+float fresh() const; float quits() const; int nextBuck(); int leanWindow() const;
 // lesson.cpp
 void teach(); void learned(Lesson next); void schoolsOut(); void laugh(); void catchHim(); void prompts(); Prompt askOnTheFeet();
 // crowd.cpp
