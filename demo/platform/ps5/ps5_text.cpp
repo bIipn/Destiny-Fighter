@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "ps5_text.h"
+#include <cstdarg>
+#include <cstdio>
+#include "ps5_font.h"
+#include "ps5_log.h"
+
+namespace ps5 {
+bool Canvas::ready() { if (px.empty()) { px.reserve(size_t(W) * H); if (px.capacity() < size_t(W) * H) return false; px.resize(size_t(W) * H, BLACK); } return true; }
+void Canvas::clear(u32 color) { if (ready()) for (u32& p : px) p = color; }
+void Canvas::rect(int x, int y, int w, int h, u32 color) {
+  int x1 = x + w > W ? W : x + w, y1 = y + h > H ? H : y + h; if (x < 0) x = 0; if (y < 0) y = 0;
+  for (int j = y; j < y1; j++) for (int i = x; i < x1; i++) px[size_t(j) * W + size_t(i)] = color;
+}
+int Canvas::text(int x, int y, const char* s, u32 color, bool big) {
+  const int gw = big ? 16 : 12, gh = big ? 32 : 24;
+  for (; *s && *s != '\n'; s++, x += gw) {
+    int k = u8(*s) < 32 || u8(*s) > 126 ? '?' - 32 : *s - 32; const uint16_t* rows = big ? kFont16x32[k] : kFont12x24[k];
+    if (x < 0 || y < 0 || x + gw > W || y + gh > H) continue;
+    for (int j = 0; j < gh; j++) for (int i = 0; i < gw; i++) if (rows[j] & (0x8000 >> i)) px[size_t(y + j) * W + size_t(x + i)] = color;
+  }
+  return x;
+}
+int Canvas::textf(int x, int y, u32 color, bool big, const char* fmt, ...) { char s[256]; va_list a; va_start(a, fmt); vsnprintf(s, sizeof s, fmt, a); va_end(a); return text(x, y, s, color, big); }
+
+int Canvas::paragraph(int x, int y, int right, int bottom, const char* s, u32 color, bool big) {
+  const int gw = big ? 16 : 12, gh = big ? 36 : 27, room = (right - x) / gw; char line[200];
+  while (*s && y + gh <= bottom) {
+    int n = 0, space = -1; while (s[n] && s[n] != '\n' && n < room && n < int(sizeof line) - 1) { if (s[n] == ' ') space = n; n++; }
+    if (s[n] && s[n] != '\n' && space > 0) n = space;                      // break at a space when the line is too long
+    memcpy(line, s, size_t(n)); line[n] = 0; text(x, y, line, color, big); y += gh; s += n; while (*s == ' ') s++; if (*s == '\n') s++;
+  }
+  return y;
+}
+
+void drawChecklist(Canvas& c, const char* title, const char* footer) {
+  if (!c.ready()) return;
+  c.clear(); int y = c.TOP; c.text(c.LEFT, y, title, WHITE, true); y += 52;
+  const Step* s = steps(); static const char* const mark[] = {"[    ]", "[ .. ]", "[ ok ]", "[ !! ]", "[FAIL]"}; static const u32 color[] = {DIM, AMBER, GREEN, AMBER, RED};
+  for (int i = 0; i < S_COUNT; i++, y += 30) {
+    c.text(c.LEFT, y, mark[s[i].state], color[s[i].state]); c.textf(c.LEFT + 96, y, s[i].state == WAITING ? DIM : GREY, false, "%2d %s", i + 1, s[i].name);
+    if (s[i].state > RUNNING) c.textf(c.LEFT + 480, y, DIM, false, "%8.1f ms", double(s[i].ms));
+    c.text(c.LEFT + 640, y, s[i].note, s[i].state == FAILED ? RED : s[i].state == WARNING ? AMBER : GREY);
+  }
+  if (footer) c.paragraph(c.LEFT, y + 24, c.W - c.LEFT, c.H - c.TOP, footer, GREY);
+}
+
+void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer) {
+  if (!c.ready()) return;
+  c.clear(); int y = c.TOP; c.text(c.LEFT, y, title, AMBER, true); y += 48; y = c.paragraph(c.LEFT, y, c.W - c.LEFT, c.H / 2, message, WHITE, true) + 16;
+  const int bottom = c.H - c.TOP - 40; c.rect(c.LEFT, y, c.W - 2 * c.LEFT, 2, DIM); y += 14;
+  // Only the last lines that fit, newest at the bottom, long lines cut: easy to read in a photo.
+  int room = (bottom - y) / 26, lines = 0; const char* end = log + strlen(log); while (end > log && end[-1] == '\n') end--;
+  const char* p = end; while (p > log && lines < room) { p--; if (*p == '\n' && ++lines == room) { p++; break; } }
+  for (; p < end && y + 24 <= bottom; y += 26) {
+    const char* e = static_cast<const char*>(memchr(p, '\n', size_t(end - p))); if (!e) e = end; char line[145]; size_t n = size_t(e - p) < sizeof line - 1 ? size_t(e - p) : sizeof line - 1;
+    memcpy(line, p, n); line[n] = 0; bool bad = strstr(line, "FAILED") || strstr(line, "FATAL") || strstr(line, "CRASH") || strstr(line, "error"); c.text(c.LEFT, y, line, bad ? RED : GREY); p = e + 1;
+  }
+  if (footer) c.text(c.LEFT, c.H - c.TOP - 28, footer, AMBER);
+}
+}

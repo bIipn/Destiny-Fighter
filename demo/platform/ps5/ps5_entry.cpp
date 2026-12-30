@@ -1,0 +1,170 @@
+// Where the PS5 app begins. The first thread starts the game on a thread of its own, with a stack whose size we know,
+// and then keeps house: it writes the log, notices when a step hangs, and never draws.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
+#include <pthread.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "diagnostics.h"
+#include "platform/platform.h"
+#include "ps5_app.h"
+#include "ps5_console.h"
+#include "ps5_graphics.h"
+#include "ps5_heap.h"
+#include "ps5_log.h"
+#include "ps5_pad.h"
+#include "ps5_screen.h"
+#include "ps5_sound.h"
+
+#ifndef DF_NO_GAME
+int gameMain(int argc, char** argv);                                       // src/game/main.cpp
+#endif
+
+namespace ps5 {
+namespace {
+std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0}; int gArgc = 0; char** gArgv = nullptr;
+constexpr u32 TEST_PAGE = BTN_L1 | BTN_R1;                                 // held while the app starts
+
+// If the last start died in one of these steps, leave that step out this time: a silent game is better than none.
+bool diedAt(StepId id) { const LastRun& l = lastRun(); return l.failed && !l.finished && l.step == id; }
+
+void checkMemory() {
+  stepBegin(S_MEMORY); HeapInfo h; ps5_heap_info(&h); double mb = 1024.0 * 1024.0;
+  stepEnd(S_MEMORY, h.arenas ? GOOD : WARNING, "%.0f MB for the game, %.1f GB for pictures", double(h.reserved) / mb, double(sceKernelGetDirectMemorySize()) / (mb * 1024));
+}
+
+// build.sh writes a list of every file with its size. Copying over a network often leaves files out or half done, and this finds them.
+void checkFiles() {
+  stepBegin(S_FILES); const char* list = PS5_APP0 "/assets/files.txt"; FILE* f = fopen(list, "rb"); if (!f) { stepEnd(S_FILES, WARNING, "the list of files is missing: was the whole folder copied?"); return; }
+  char row[400], first[200] = ""; int all = 0, bad = 0; double bytes = 0;
+  while (fgets(row, sizeof row, f)) {
+    char* name = nullptr; long long want = strtoll(row, &name, 10); if (!name || *name != ' ') continue;
+    name++; name[strcspn(name, "\r\n")] = 0; char path[500]; snprintf(path, sizeof path, PS5_APP0 "/%s", name); all++; bytes += double(want);
+    int fd = open(path, O_RDONLY, 0); struct stat st; long long have = fd >= 0 && fstat(fd, &st) == 0 ? (long long)st.st_size : -1; if (fd >= 0) close(fd);
+    if (have != want) { if (++bad <= 20) logf("  %s: %s, expected %lld bytes, found %lld", have < 0 ? "missing" : "incomplete", name, want, have); if (bad == 1) snprintf(first, sizeof first, "%s", name); }
+  }
+  fclose(f);
+  if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
+  stepEnd(S_FILES, FAILED, "%d of %d missing or half copied, first: %.50s", bad, all, first);
+}
+
+void startPad() {
+  stepBegin(S_PAD); if (diedAt(S_PAD)) { stepEnd(S_PAD, WARNING, "left out, because the last start stopped here"); return; }
+  if (!padStart()) { stepEnd(S_PAD, FAILED, "the controller service did not start"); return; }
+  PadState p; for (int i = 0; i < 40 && !p.connected; i++) { padRead(p); if (!p.connected) sceKernelUsleep(15000); }
+  char note[80]; padStatus(note, sizeof note); stepEnd(S_PAD, p.connected ? GOOD : WARNING, "%s%s", note, p.connected ? "" : ": switch the controller on, it can join late");
+}
+void startSound() {
+  stepBegin(S_SOUND); if (diedAt(S_SOUND)) { stepEnd(S_SOUND, WARNING, "left out, because the last start stopped here"); return; }
+  char note[100]; bool ok = soundStart(note, sizeof note); stepEnd(S_SOUND, ok ? GOOD : WARNING, "%s", note);
+}
+
+void waitForCross(double most) {
+  PadState p; bool released = false; double t0 = seconds();
+  while (seconds() - t0 < most) { padRead(p); if (!(p.buttons & BTN_CROSS)) released = true; else if (released) return; stillAlive(); sceKernelUsleep(16000); }
+}
+// The last start never got a picture on the TV, so tell its story without OpenGL before trying OpenGL again.
+void tellLastStory() {
+  const LastRun& l = lastRun(); char text[400]; static Canvas page; if (!screenOpen()) return;
+  snprintf(text, sizeof text, "The last start stopped at step %d of %d: %s. Below is the end of its log. Please take a photo of this page and send it.", l.step + 1, S_COUNT, l.where);
+  drawReport(page, "HEADLIGHTS did not get a picture last time", text, l.tail, "Press CROSS to try again. It also goes on by itself after a minute."); screenShow(page); waitForCross(60); screenClose();
+}
+
+bool systemLine(int i, char* out, size_t room) {
+  HeapInfo h; ps5_heap_info(&h); SoundStats s = soundStats(); double mb = 1024.0 * 1024.0; char pads[80];
+  switch (i) {
+    case 0: snprintf(out, room, "game memory   %.0f MB in use, %.0f MB at most, %.0f MB reserved, %llu refused", double(h.live) / mb, double(h.peak) / mb, double(h.reserved) / mb, (unsigned long long)h.failures); return true;
+    case 1: snprintf(out, room, "sound         %s, %llu blocks, slowest %.2f ms, %u late", s.open ? "playing" : "!! no output", (unsigned long long)s.blocks, double(s.worstMs), s.late); return true;
+    case 2: padStatus(pads, sizeof pads); snprintf(out, room, "controllers   %s", pads); return true;
+    case 3: snprintf(out, room, "log           %s", logWhere()); return true;
+    default: return false;
+  }
+}
+bool stepLine(int i, char* out, size_t room) {
+  if (i >= S_COUNT) return false;
+  const Step& s = steps()[i]; static const char* const mood[] = {"-", "...", "ok", "!!", "FAILED"}; snprintf(out, room, "%2d %-27s %-7s %8.1f ms  %.70s", i + 1, s.name, mood[s.state], double(s.ms), s.note); return true;
+}
+bool copyLog(char* where, size_t room) { logSave(); return logCopyToUsb(where, room); }
+
+#ifdef DF_NO_GAME
+constexpr bool TEST_ONLY = true; int playGame() { return 0; }
+#else
+constexpr bool TEST_ONLY = false; int playGame() { return gameMain(gArgc, gArgv); }
+#endif
+
+void testPage(const char* why) {
+  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.mayPlay = !TEST_ONLY; host.tick = stillAlive;
+  logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
+}
+
+void* gameThread(void*) {
+  setGameThread(); knowStack(); const LastRun& last = lastRun(); const char* noPicture = "The graphics did not start, so there is no picture. The last lines below say at which step.";
+  checkMemory(); checkFiles(); startPad(); bool held = padHolding(TEST_PAGE); startSound(); held = held || padHolding(TEST_PAGE);
+  if (steps()[S_FILES].state == FAILED) plat::fatal("Some of the game's files are missing or were only half copied. Please copy the whole folder to the console again. The list is below.");
+  const bool stuck = last.failed && !last.finished;                         // the last start never got as far as the game
+  if ((stuck && last.step >= S_EGL && last.step <= S_PICTURE) || (last.crashed && last.testPage)) tellLastStory();
+  else if (last.crashed && last.finished) notify("Headlights crashed last time. That log is kept as headlights-before.log.");
+  bool picture = graphicsStart(1920, 1080); held = held || padHolding(TEST_PAGE);
+  if (picture && (TEST_ONLY || held || (stuck && !last.testPage))) {
+    char why[200]; if (TEST_ONLY) snprintf(why, sizeof why, "This build has no game inside, only this page."); else if (held) snprintf(why, sizeof why, "Opened because L1 and R1 were held.");
+    else snprintf(why, sizeof why, "Opened because the last start stopped at step %d: %s.", last.step + 1, last.where);
+    testPage(why);
+  }
+  if (!picture) plat::fatal(noPicture);
+  else if (int result = playGame(); result != 0) { logf("the game ended with %d", result); if (!fatalWasShown()) plat::fatal("The game stopped by itself."); }
+  gDone = true; return nullptr;
+}
+
+bool startGame() {
+  for (size_t mb : {8, 4, 2}) {
+    pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, mb * 1024 * 1024); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    pthread_t t; int rc = pthread_create(&t, &a, gameThread, nullptr); pthread_attr_destroy(&a); if (rc == 0) { logf("game thread: started with a %d MB stack", int(mb)); return true; }
+    logf("game thread: a %d MB stack was refused (error %d)", int(mb), rc);
+  }
+  return false;
+}
+
+// Everything that must not hold up the game.
+[[noreturn]] void keepHouse() {
+  double last = seconds(), saved = last, moved = last, nextTry = 15; u64 swaps = 0; int toldStep = -1; bool toldStuck = false, savedFinish = false;
+  for (;;) {
+    sceKernelUsleep(100000); double now = seconds(); if (now - last > 2.5) { logf("the app was asleep for %.0f seconds", now - last); moved = now; stillAlive(); } last = now;
+    if (gDone) quit("the game is over");
+    double since = 0; int step = runningStep(&since); const bool loading = step == S_GAME; const double patience = loading ? 60 : 15;
+    if (u64 n = swapCount(); n != swaps) { swaps = n; moved = now; toldStuck = false; }
+    if (step >= 0 && step != toldStep && now - since > patience && now - gAlive > patience && now - moved > patience) {
+      toldStep = step; notify("Headlights: \"%s\" is taking very long. If nothing happens, close the app and start it again: it will then show what went wrong.", steps()[step].name); logSave();
+    }
+    if (startupIsFinished() && swaps && !toldStuck && now - moved > 10 && now - gAlive > 10) { toldStuck = true; logf("the picture has not changed for 10 seconds"); logSave(); }
+    if (startupIsFinished() && !savedFinish) { savedFinish = true; HeapInfo h; ps5_heap_info(&h); logf("memory after loading: %llu MB in use, %llu MB at most", (unsigned long long)(h.live >> 20), (unsigned long long)(h.peak >> 20)); logSave(); saved = now; }
+    if ((logUnsaved() && now - saved > 5) || now > nextTry) { if (now > nextTry) nextTry = now + 30; logSave(); saved = now; }
+  }
+}
+}
+
+void stillAlive() { gAlive = seconds(); }
+
+void quit(const char* why) {
+  soundMixer(nullptr, nullptr); logf("%s", why); logf("closed normally"); logSave();
+  int rc = sceSystemServiceLoadExec("exit", nullptr); logf("the console did not close the app (0x%08x)", unsigned(rc)); logSave();
+  for (;;) sceKernelUsleep(1000000);
+}
+
+// The graphics driver ends the program like this when the graphics chip stops answering. Say so before going.
+extern "C" [[noreturn]] void ps5_stopped(const char* how, int status) {
+  char line[160]; snprintf(line, sizeof line, "*** CRASH: the program was stopped from inside by %s (%d); the lines above say why", how, status); crashText(line); crashSave();
+  notify("Headlights had to stop. The log is %s.", logWhere()); crashSave(); sceKernelUsleep(1500000); sceSystemServiceLoadExec("exit", nullptr);
+  for (;;) sceKernelUsleep(1000000);
+}
+}
+
+int main(int argc, char** argv) {
+  using namespace ps5;
+  gArgc = argc; gArgv = argv; logOpen(); knowStack(); catchCrashes(); stepBegin(S_LOG);
+  char where[80]; snprintf(where, sizeof where, "%s", logWhere()); stepEnd(S_LOG, where[0] == 'n' ? WARNING : GOOD, "%s", where);
+  if (!startGame()) { logf("no thread could be made, so the game runs on the first one"); gameThread(nullptr); quit("the game is over"); }
+  keepHouse();
+}

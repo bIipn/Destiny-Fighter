@@ -10,7 +10,7 @@ static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }
 void Fight::tie(State s, int frames, int dir) {
   const bool fresh = !together(f[BOONE].state); vec3 were[2] = {f[BOONE].pos, f[TRUCK].pos};
   for (int i = 0; i < 2; i++) { enter(Who(i), s, frames, dir); f[i].vel = {}; f[i].guard = false; }
-  lunge = guardFor = 0; stillFor = 0; far = 0; sure = tellIsOut = false;
+  lunge = guardFor = 0; stillFor = 0; lull = 0; sure = tellIsOut = false;
   if (!fresh) return;
   if (const float r = length(anchor); r > ROOM) anchor *= ROOM / r;
   anchorVel = {}; carry[BOONE] = carry[TRUCK] = {};
@@ -21,7 +21,7 @@ void Fight::tie(State s, int frames, int dir) {
 void Fight::untie() {
   place();
   for (int i = 0; i < 2; i++) { enter(Who(i), S_IDLE); f[i].vel = {}; f[i].balance = maxf(f[i].balance, 0.6f); }
-  held = 0; open = plant = shrug = sinceWide = 0; sure = tellIsOut = false; plan = T_STALK; planFor = 0;
+  held = 0; open = plant = shrug = 0; due = maxf(due, DUE_AFTER); sure = tellIsOut = false; plan = T_STALK; planFor = 0;
   f[BOONE].yaw = anchorYaw; f[TRUCK].yaw = wrapPi(anchorYaw + PI);
 }
 
@@ -68,20 +68,20 @@ void Fight::tiedUp(const Input& in) {
     case P_SHOT:
       drift(SHOT_DRIVE - GETUP_DIST, SHOT_DRIVE + GETUP_DIST, 1.8f);
       if (n == F_SHOT_LAND) {
-        stats.takedowns++; spend(TRUCK, 0.09f); t.body = minf(1, t.body + 0.12f); t.head = minf(0.98f, t.head + 0.03f); scored[BOONE] += 0.12f; hitStop = 2; climbed = false;
+        stats.takedowns++; spend(TRUCK, DOWN_COST); t.body = minf(1, t.body + 0.12f); t.head = minf(0.98f, t.head + 0.03f); scored[BOONE] += 0.12f; hitStop = 2; climbed = false;
         emit(E_LAND, TRUCK, 1, 0, MV_NONE, anchor + yawDir(anchorYaw) * SHOT_DRIVE);
       }
-      if (n >= F_SHOT_LAND - 20 && in.press & PRESS_SHOOT) climbed = true;
+      if (n >= F_SHOT_LAND - 20 && (in.press & PRESS_SHOOT || dot(in.move, yawDir(anchorYaw)) > 0.5f)) climbed = true;       // stick toward his head, or X
       if (ends) {
         anchor += yawDir(anchorYaw) * SHOT_DRIVE; tie(P_MOUNT, 0); base = (climbed ? 1.0f : 0.8f) * lerpf(0.6f, 1, (strength(BOONE) - 0.6f) / 0.4f); bucks = failedBucks = 0; elbowSide = sameSide = 0; sinceElbow = sinceSave = NEVER; idleOnTop = 0; held = 0;
-        buckWait = lesson != L_OFF ? 66 : nextBuck(); emit(E_MOUNT, BOONE, 1, 0, MV_NONE, anchor);
+        buckWait = lesson != L_OFF ? 66 : nextBuck() + 30; emit(E_MOUNT, BOONE, 1, 0, MV_NONE, anchor);
       }
       break;
     case P_STUFF:
       drift(-0.35f, 1.25f, 0.5f);
       if (n == 14) emit(E_STUFFED, TRUCK, 0.8f, 0, MV_NONE, anchor + vec3{0, 1.0f, 0});
       if (in.press & PRESS_SHOOT && n > 10) chokeRate += 1;                              // a quick man is already fighting the hands
-      if (ends) { choke = clampf(CHOKE_START + 0.04f * minf(3, float(chokes)) - 0.015f * minf(chokeRate, 6), 0.15f, 0.45f); chokes++; chokeRate = CHOKE_RISE; stickSide = 0; tie(P_CHOKE, 0); emit(E_CHOKE, TRUCK, 0.8f); }
+      if (ends) { const float before = float(chokes++); choke = clampf(rng.range(CHOKE_START[0], CHOKE_START[1]) + CHOKE_AGAIN[0] * before - 0.015f * minf(chokeRate, 6), 0.12f, 0.65f); chokeRate = CHOKE_RISE * (1 + CHOKE_AGAIN[1] * before); stickSide = 0; tie(P_CHOKE, 0); emit(E_CHOKE, TRUCK, 0.8f); }
       break;
     case P_CHOKE: inTheChoke(in); break;
     case P_CHOKE_OUT: drift(-0.35f, 1.25f, 0.5f); choke = maxf(0, choke - DT * 0.5f); if (ends) { untie(); wait = 55; choke = 0; } break;
@@ -108,12 +108,12 @@ void Fight::inTheChoke(const Input& in) {
   float pull = in.press & PRESS_SHOOT ? 1.0f : in.press ? 0.5f : 0;
   const float x = dot(in.move, rightOf(anchorYaw)); const int side = x > 0.5f ? 1 : x < -0.5f ? -1 : 0;
   if (side && side != stickSide) { if (stickSide) pull += 0.8f; stickSide = side; }
-  const bool easy = lesson != L_OFF && lesson < L_READ && chokes < 2;                    // the first one, before he's been taught better, is a warning
   chokeRate += (n > CHOKE_LONG ? 0.25f : CHOKE_TIGHTEN) * DT;
-  choke += chokeRate * (easy ? 0.6f : 1) * DT - pull * CHOKE_PEEL * lerpf(0.75f, 1, strength(BOONE));
-  spend(BOONE, 0.045f * DT); spend(TRUCK, 0.030f * DT); scored[TRUCK] += 0.02f * DT;
+  choke += chokeRate * SQUEEZE[round - 1] * lerpf(CHOKE_TIRED, 1, fresh()) * DT - pull * CHOKE_PEEL * lerpf(0.75f, 1, strength(BOONE));
+  spend(BOONE, SQUEEZED_COST * DT); spend(TRUCK, SQUEEZING_COST * DT); scored[TRUCK] += 0.02f * DT;
   if (n % 45 == 20) emit(E_SQUEEZE, TRUCK, sat(0.4f + choke * 0.6f));
   if (n < 36) choke = maxf(choke, 0.03f);
+  if (choke >= 0.88f && lesson != L_OFF && lesson < L_READ && chokes <= WARNINGS) { spend(BOONE, 0.10f); tie(P_CHOKE_OUT, F_CHOKE_OUT); emit(E_CHOKE_OUT, TRUCK, 1); return; }        // he lets him feel it, and shoves him off
   if (choke >= 1) { choke = 1; tie(P_CHOKE_FINISH, F_CHOKE_FINISH); emit(E_CHOKED, BOONE, 1); finish(R_LOSE_CHOKE); return; }
   if (choke <= 0) { choke = 0; tie(P_CHOKE_OUT, F_CHOKE_OUT); emit(E_CHOKE_OUT, BOONE, 1); }
 }
@@ -138,18 +138,18 @@ void Fight::onTop(const Input& in) {
   if (b.state == P_ELBOW) {
     if (n == F_ELBOW_HIT) landElbow();
     if (n < F_ELBOW) return;
-    const float quits = clampf(1.5f - 0.8f * t.head - 0.35f * (1 - t.stamina), 0.45f, 1.5f);        // a chin that has survived a hundred parking lots
+    const float quits = QUITS - QUITS_HURT * smoothstepf(0.35f, 0.95f, t.head) - QUITS_SPENT * (1 - fresh());
     if (pain >= quits) {
       if (t.head > 0.85f && rng.f() < 0.6f) { tie(P_KO_GROUND, F_KO_GROUND, b.dir); emit(E_KO, TRUCK, 0.8f, 0, MV_NONE, anchor + yawDir(anchorYaw) * 0.6f); finish(R_WIN_KO); return; }
       tie(P_TAP, 0); held = 0; prompt = PR_NONE; return;
     }
   }
   const bool resting = b.state == P_REST;
-  base = minf(1, base + DT * (resting ? BASE_RESTING : BASE_SITTING)); b.stamina = minf(1, b.stamina + DT * (resting ? 0.075f : 0.012f));
-  t.stamina = maxf(0, t.stamina - DT * (resting ? 0.020f : 0.010f) * (advice == C_STAY_ON_TOP ? 1.7f : 1)); pain = maxf(0, pain - DT * 0.012f);
+  base = minf(1, base + DT * (resting ? BASE_RESTING : BASE_SITTING)); b.stamina = minf(1, b.stamina + DT * (resting ? BREATHE_RESTING : BREATHE_ON_TOP));
+  t.stamina = maxf(0, t.stamina - DT * (resting ? UNDER_REST_COST : UNDER_COST) * (advice == C_STAY_ON_TOP ? 1.7f : 1)); pain = maxf(0, pain - DT * 0.012f);
   if (buckWait <= 0) {
-    const int dir = rng.i(2) ? 1 : -1; bucks++; leaned = 0;
-    spend(TRUCK, 0.030f); tie(P_BUCK, F_BUCK, dir); emit(E_BUCK, TRUCK, lerpf(0.6f, 1, strength(TRUCK)), dir, MV_NONE, anchor); return;
+    const int dir = rng.i(2) ? 1 : -1; bucks++; leaned = 0; heavy = resting;
+    spend(TRUCK, BUCK_COST); tie(P_BUCK, F_BUCK, dir); emit(E_BUCK, TRUCK, lerpf(0.6f, 1, strength(TRUCK)), dir, MV_NONE, anchor); return;
   }
   if (pressed(PRESS_JAB)) { elbow(-1); return; }
   if (pressed(PRESS_RIGHT)) { elbow(1); return; }
@@ -160,12 +160,12 @@ void Fight::onTop(const Input& in) {
 void Fight::elbow(int side) { sameSide = side == elbowSide ? sameSide + 1 : 0; elbowSide = side; tie(P_ELBOW, F_ELBOW, side); spend(BOONE, ELBOW_COST); base = maxf(0.05f, base - BASE_ELBOW); idleOnTop = 0; }
 
 void Fight::landElbow() {
-  // He covers up under a flurry, and covers the side he has just been hit on: take your time and change hands. Right after a save he is wide open.
+  // He covers up under a flurry, and covers the side he has just been hit on: take your time and change hands. The first one after a save finds him wide open.
   float q = lerpf(0.45f, 1, sat(float(sinceElbow - F_ELBOW) / float(ELBOW_AIM - F_ELBOW))) * (sameSide >= 2 ? 0.55f : sameSide == 1 ? 0.8f : 1.0f) * lerpf(0.5f, 1, strength(BOONE));
-  if (sinceSave < 80) q = minf(1.2f, q * 1.35f);
+  if (sinceSave < 80 && sinceElbow > sinceSave) q *= AFTER_SAVE;
   sinceElbow = 0;
   Fighter& t = f[TRUCK]; stats.elbows++;
-  pain += ELBOW_PAIN * q * q; t.head = minf(0.98f, t.head + ELBOW_HEAD * q); scored[BOONE] += ELBOW_HEAD * q; spend(TRUCK, 0.006f); hitStop = q > 0.7f ? 1 : 0;
+  pain += ELBOW_PAIN * q; t.head = minf(0.98f, t.head + ELBOW_HEAD * q); scored[BOONE] += ELBOW_HEAD * q; spend(TRUCK, ELBOWED_COST); hitStop = q > 0.7f ? 1 : 0;
   emit(E_ELBOW, BOONE, sat(0.4f + 0.55f * q), f[BOONE].dir, MV_NONE, anchor + yawDir(anchorYaw) * 0.62f + vec3{0, 0.22f, 0});
 }
 
@@ -178,10 +178,10 @@ void Fight::bucking(const Input& in) {
   held = 0;
   if (b.frame < F_BUCK) return;
   const int dir = b.dir; const bool saved = leaned >= 3;
-  if (saved) { failedBucks = 0; base = maxf(0.05f, base - lerpf(BASE_SAVED_TIRED, BASE_SAVED, strength(TRUCK))); }
-  else { base -= gentle ? 0.25f : lerpf(BASE_LOST_TIRED, BASE_LOST, strength(TRUCK)); if (!gentle) failedBucks++; }
+  if (saved) { failedBucks = 0; base = maxf(0.05f, base - lerpf(SAVED_SPENT, SAVED_FRESH, fresh())); }
+  else { base -= gentle ? 0.25f : lerpf(LOST_SPENT, LOST_FRESH, fresh()) * (heavy ? HEAVY : 1); if (!gentle) failedBucks++; }
   if (failedBucks >= 2 || base <= 0) {
-    base = 0; stats.thrownOff++; blame[MISS_MOUNT] += 0.45f; pain *= 0.4f; tie(P_THROWN, F_THROWN, dir); emit(E_THROWN, TRUCK, 1, dir, MV_NONE, anchor); return;
+    base = 0; stats.thrownOff++; blame[MISS_MOUNT] += 0.30f; pain *= PAIN_KEPT; tie(P_THROWN, F_THROWN, dir); emit(E_THROWN, TRUCK, 1, dir, MV_NONE, anchor); return;
   }
   tie(P_SAVE, F_SAVE, dir); emit(E_SAVE, BOONE, saved ? 1.0f : 0.4f, dir, MV_NONE, anchor);
 }

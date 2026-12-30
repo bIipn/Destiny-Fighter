@@ -1,14 +1,17 @@
 // Plays a scripted 40-second night at the Flare through the mixer without a sound device, writes it to a .wav and checks it.
 //   audio_test [out.wav]          needs DF_ASSETS, or run it from the demo folder
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <vector>
 #include "audio/audio.h"
 
 static int gFailed = 0;
 static void check(bool ok, const char* what, double value = 0) { printf("%s  %s (%.4g)\n", ok ? "ok  " : "FAIL", what, value); if (!ok) gFailed++; }
+
+// Milliseconds of work this thread has really done, so a busy machine does not spoil the timing.
+static double worked() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return double(t.tv_sec) * 1e3 + double(t.tv_nsec) * 1e-6; }
 
 static void writeWav(const char* path, const std::vector<float>& s) {
   FILE* f = fopen(path, "wb"); if (!f) { printf("cannot write %s\n", path); return; }
@@ -53,8 +56,8 @@ static int countClicks(const std::vector<float>& s, std::vector<float>& where) {
 }
 
 int main(int argc, char** argv) {
-  const char* env = getenv("DF_ASSETS"); auto clock = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
-  double t0 = clock(); bool ok = aud::init(env ? env : "assets/"); check(ok, "tables found, loaded in this many ms", clock() - t0); if (!ok) return 1;
+  const char* env = getenv("DF_ASSETS");
+  double t0 = worked(); bool ok = aud::init(env ? env : "assets/"); check(ok, "tables found, loaded in this many ms", worked() - t0); if (!ok) return 1;
 
   constexpr int CHUNK = 512; const int chunks = 40 * 48000 / CHUNK; std::vector<float> all; float buffer[CHUNK * 2]; std::vector<double> cost; size_t next = 0; const size_t moments = sizeof kScript / sizeof *kScript;
   float mouthMost = 0;
@@ -63,7 +66,7 @@ int main(int argc, char** argv) {
     for (; next < moments && kScript[next].t <= t; next++) kScript[next].go();
     aud::listener({3.6f * cosf(turn), 1.7f, 3.6f * sinf(turn)}, {-cosf(turn), 0, -sinf(turn)}, {0, 1, 0}); aud::crowd(gCrowd, gMoodNow); aud::update(float(CHUNK) / 48000);
     float w[15]; aud::mouth(gLine, w); for (int k = 1; k < 15; k++) mouthMost = maxf(mouthMost, w[k]);
-    double a = clock(); aud::mix(buffer, CHUNK, nullptr); cost.push_back(clock() - a); all.insert(all.end(), buffer, buffer + CHUNK * 2);
+    double a = worked(); aud::mix(buffer, CHUNK, nullptr); cost.push_back(worked() - a); all.insert(all.end(), buffer, buffer + CHUNK * 2);
   }
   writeWav(argc > 1 ? argv[1] : "audio_test.wav", all);
 
@@ -78,7 +81,7 @@ int main(int argc, char** argv) {
 
   // Flood it: far more sounds than there are voices, with nobody listening to the result.
   for (int i = 0; i < 400; i++) aud::play("punch_light", {float(i % 7) - 3, 1, float(i % 5) - 2});
-  double worst = 0; for (int i = 0; i < 20; i++) { double t = clock(); aud::mix(buffer, CHUNK, nullptr); worst = std::max(worst, clock() - t); } check(worst < 4, "worst mix with every voice busy, ms", worst);
+  double worst = 0; for (int i = 0; i < 20; i++) { double t = worked(); aud::mix(buffer, CHUNK, nullptr); worst = std::max(worst, worked() - t); } check(worst < 4, "worst mix with every voice busy, ms", worst);
   // No sound device: time still passes.
   int h = aud::say("in_03", {}, 1, false); check(aud::playing(h), "a line plays"); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); check(!aud::playing(h), "and ends even if nobody ever calls mix()");
   aud::shutdown(); check(!aud::playing(h) && aud::play("step", {}) == 0, "after shutdown everything is quiet"); aud::mix(buffer, CHUNK, nullptr); check(buffer[0] == 0 && buffer[1023] == 0, "and mix() gives silence");

@@ -1,0 +1,450 @@
+"""The two shared sheets: everything with words on it (signs.jpg) and the swatches and labels of small things (props.jpg).
+Where each piece sits is written in place/atlas.py. Every name, brand and phone number is made up.
+"""
+
+from place.atlas import CELLS, GRID, SIGNS
+from tex.canvas import *
+
+RUST, MUD = srgb(112, 62, 34), srgb(176, 156, 126)
+WHITE, BLACK, RED, CREAM = srgb(226, 222, 210), srgb(26, 25, 24), srgb(168, 34, 26), srgb(222, 206, 166)
+
+
+class Board:
+    """One sign while it is being painted. Sizes in pixels."""
+
+    def __init__(self, name, back, seed):
+        x0, y0, x1, y1 = SIGNS[name]
+        self.w, self.h, self.size, self.seed = x1 - x0, y1 - y0, (y1 - y0, x1 - x0), seed
+        self.at = (slice(y0, y1), slice(x0, x1))
+        self.c = np.ones(self.size + (3,), np.float32) * back
+        self.rough = np.full(self.size, 0.55, np.float32)
+
+    def put(self, mask, colour, k=1.0):
+        self.c = mix(self.c, colour, clamp(mask * k))
+        return self
+
+    def words(self, t, font, px, x, y, colour, **o):
+        return self.put(text(self.size, t, font, px, x, y, **{"fit": 2 * min(x, self.w - x) * 0.84, **o}), colour)
+
+    def border(self, colour, inset, line, r=0):
+        return self.put(frame(self.size, inset, inset, self.w - inset, self.h - inset, r, line), colour)
+
+    def worn(self, dirt=0.35, chips=0.0, under=RUST, fade=0.0, runs=0.3):
+        """Sun, dust, water and time."""
+        s, n = self.seed * 11, self.size
+        big = max(1, self.w // 90), max(1, self.h // 90)
+        cloud = noise(n, (big[1], big[0]), s, 5, 0.65)
+        if fade:
+            l = np.mean(self.c, -1, keepdims=True)
+            self.c = mix(self.c, l * 0.5 + self.c * 0.5 + 0.06, fade * (0.5 + 0.7 * cloud))
+        water = clamp(noise(n, (2, max(4, self.w // 9)), s + 1, 3) * 2 - 0.9)
+        self.c = self.c * (1 - 0.5 * runs * water)[..., None]
+        if chips:
+            edge = 1 - frame(n, 9, 9, self.w - 9, self.h - 9, 6)
+            gone = step(
+                0.86 - 0.10 * chips,
+                0.91 - 0.10 * chips,
+                noise(n, (max(2, self.h // 26), max(2, self.w // 26)), s + 2, 5, 0.75) + 0.30 * (cloud - 0.5) + 0.12 * blur(edge, 5),
+            )
+            self.c = mix(self.c, under * (0.7 + 0.6 * cloud)[..., None], gone)
+            self.rough = np.maximum(self.rough, 0.85 * gone)
+        dust = clamp(dirt * (0.35 + 0.9 * cloud) + 0.6 * dirt * specks(n, 0.004, 1.1, s + 3))
+        self.c = mix(self.c, MUD * 0.9, dust * 0.55)
+        self.rough = clamp(self.rough + 0.4 * dust)
+        return self
+
+
+# ---------------------------------------------------------------- number plates
+NAVY, INK, OXBLOOD = srgb(22, 32, 74), srgb(24, 24, 26), srgb(82, 20, 18)
+PLATES = (  # number, what it is for, colour, how dirty
+    ("TKR 4091", "ROCK AND OIL", NAVY, 0.35),
+    ("HB9 2716", "WORK TRUCK", INK, 0.75),
+    ("WLP 7753", "ROCK AND OIL", NAVY, 0.20),
+    ("DR4 1938", "FARM TRUCK", OXBLOOD, 0.60),
+    ("KMV 3305", "ROCK AND OIL", NAVY, 0.50),
+    ("RBT 6142", "WORK TRUCK", INK, 0.30),
+    ("GNK 8870", "ROCK AND OIL", NAVY, 0.85),
+    ("PDL 1526", "FARM TRUCK", OXBLOOD, 0.40),
+    ("JSW 4417", "ROCK AND OIL", NAVY, 0.25),
+    ("FYH 9083", "WORK TRUCK", INK, 0.65),
+    ("CXR 2269", "ROCK AND OIL", NAVY, 0.45),
+    ("MVT 5734", "FARM TRUCK", OXBLOOD, 0.90),
+)
+
+
+def number_plate(i):
+    code, note, ink, dirt = PLATES[i]
+    b = Board("plate_%d" % i, srgb(214, 214, 206), 60 + i)
+    b.border(ink, 5, 3.5, 11).words("SORREL COUNTY", "slab", 11.5, 128, 20, ink, wide=1.15, spacing=1.5)
+    b.words(code, "narrow", 48, 128, 70, ink, spacing=3).words(note, "narrow", 10, 128, 113, ink, spacing=1.5)
+    for x in (39, 217):  # the bolt holes
+        b.put(frame(b.size, x - 7, 9, x + 7, 15, 3), INK)
+    return b.worn(dirt, 0.10 * dirt, RUST, 0.1, 0.25)
+
+
+# ---------------------------------------------------------------- the signs
+def flame(size, x, y, h):
+    """The house mark: a flame leaning in the wind on a thin pipe."""
+    p = np.array(
+        [
+            (0.00, 0.00),
+            (-0.20, 0.16),
+            (-0.24, 0.36),
+            (-0.10, 0.62),
+            (0.06, 0.76),
+            (0.10, 1.00),
+            (0.24, 0.80),
+            (0.30, 0.62),
+            (0.44, 0.70),
+            (0.38, 0.44),
+            (0.30, 0.18),
+            (0.12, 0.02),
+        ]
+    )
+    t = np.linspace(0, len(p), 90, endpoint=False)
+    k = lambda i: p[np.asarray(i).astype(int) % len(p)]
+    f = (t % 1)[:, None]
+    a, b, c, d = (k(np.floor(t) + i) for i in (-1, 0, 1, 2))
+    q = 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f**2 + (3 * b - a - 3 * c + d) * f**3)
+    return shape(size, [(x + u * h, y - v * h) for u, v in q])
+
+
+def signs():
+    n = 2048
+    boards = []
+
+    b = Board("flare_stack", CREAM, 1)  # painted by hand on boards, long ago
+    red, navy = srgb(176, 44, 24), srgb(32, 44, 70)
+    b.border(navy, 14, 9, 10).border(red, 32, 5, 6)
+    for dx, col in ((7, navy), (0, red)):
+        b.words("FLARE STACK", "west", 176, 1030 + dx, 158 + dx, col, spacing=4, fit=1390)
+    b.words("ICEHOUSE", "west", 82, 1030, 318, navy, spacing=26)
+    for x in (480, 1580):
+        b.put(frame(b.size, x - 150, 313, x + 150, 322, 3), red)
+    b.put(frame(b.size, 192, 268, 208, 372, 2), navy)
+    b.put(flame(b.size, 190, 270, 215), red).put(flame(b.size, 194, 262, 140), srgb(236, 146, 34)).put(
+        flame(b.size, 198, 256, 74), srgb(248, 214, 120)
+    )
+    b.words("BEER", "slab", 54, 1892, 120, navy, fit=200).words("ICE", "slab", 54, 1892, 200, red, fit=200).words(
+        "GRUB", "slab", 54, 1892, 280, navy, fit=200
+    )
+    seams = sum(np.exp(-(((np.arange(b.h) - y) / 1.6) ** 2)) for y in (100, 200, 300))[:, None] * np.ones((1, b.w))
+    boards.append(b.worn(0.30, 0.55, srgb(132, 118, 100), 0.45, 0.45).put(seams, BLACK, 0.7))
+
+    b = Board("ice_front", WHITE, 2)
+    blue = srgb(28, 78, 150)
+    b.put(frame(b.size, 0, 0, 640, 640), srgb(208, 222, 232)).words("ICE", "slab", 250, 320, 290, blue)
+    b.words("10 LB BAG", "narrow", 62, 320, 500, RED, wide=1.1, spacing=3).words("PAY INSIDE", "narrow", 40, 320, 575, blue, spacing=4)
+    boards.append(b.worn(0.35, 0.10, RUST, 0.25, 0.4))
+
+    b = Board("ice_head", blue, 3)
+    b.words("ICE", "slab", 150, 512, 123, WHITE, spacing=30)
+    for x in (190, 834):
+        for a in range(6):  # a snowflake
+            q = np.radians(a * 60)
+            d, e = np.array([np.cos(q), np.sin(q)]), np.array([-np.sin(q), np.cos(q)])
+            c0 = np.array([x, 123.0])
+            b.put(shape(b.size, [c0 + e * 5, c0 + d * 80 + e * 5, c0 + d * 80 - e * 5, c0 - e * 5]), WHITE)
+            for s in (1, -1):
+                f = d * 0.6 + e * 0.8 * s
+                g = np.array([-f[1], f[0]])
+                p = c0 + d * 46
+                b.put(shape(b.size, [p + g * 4, p + f * 30 + g * 4, p + f * 30 - g * 4, p - g * 4]), WHITE)
+    boards.append(b.worn(0.30, 0.15, RUST, 0.35, 0.3))
+
+    b = Board("propane", WHITE, 4)
+    b.border(RED, 8, 8, 10).words("PROPANE", "slab", 74, 256, 78, RED).words("EXCHANGE ONLY", "narrow", 44, 256, 146, BLACK, spacing=4).words(
+        "NO SMOKING WITHIN 25 FEET", "narrow", 30, 256, 204, BLACK, spacing=2
+    )
+    boards.append(b.worn(0.35, 0.25, RUST, 0.2))
+
+    b = Board("road_name", srgb(12, 84, 58), 5)
+    b.border(WHITE, 12, 9, 30)
+    for y, name, miles in ((128, "Saltcedar", "4"), (262, "Caliche Flats", "11")):
+        b.words(name, "road", 78, 60, y, WHITE, anchor="lm", weight=700, fit=720).words(
+            miles, "road", 78, 836, y, WHITE, anchor="rm", weight=700, fit=200
+        )
+    boards.append(b.worn(0.30, 0.05, srgb(150, 150, 145), 0.2, 0.2))
+
+    b = Board("route", BLACK, 6)
+    y, x = (np.mgrid[0 : b.h, 0 : b.w] + 0.5) / b.w
+    half = 0.40 + 0.045 * np.sin((y - 0.12) * 6.2) - 0.55 * np.maximum(y - 0.62, 0) ** 1.25 * 2.0  # a plain shield
+    top = 0.10 + 0.05 * np.abs(np.cos((x - 0.5) * 9))
+    shield = step(0.004, -0.004, np.abs(x - 0.5) - half) * step(-0.004, 0.004, y - top) * step(0.95, 0.94, y)
+    b.put(shield, WHITE).words("285", "road", 104, 160, 172, BLACK, weight=700)
+    boards.append(b.worn(0.35, 0.10, srgb(150, 150, 145), 0.1, 0.2))
+
+    b = Board("beer_banner", srgb(20, 52, 128), 7)
+    b.put(frame(b.size, 0, 118, 512, 192), RED).words("Lone Mesa", "script", 84, 256, 62, WHITE).words(
+        "$2 TALLBOYS", "slab", 40, 256, 156, WHITE, spacing=2
+    )
+    boards.append(b.worn(0.30, 0.0, RUST, 0.35, 0.3))
+
+    b = Board("no_parking", WHITE, 8)
+    b.border(RED, 8, 7, 8)
+    for i, t in enumerate(("NO GLASS", "NO TABS", "NO WHINING")):
+        b.words(t, "narrow", 48, 128, 62 + i * 66, (RED, BLACK, RED)[i], wide=1.0, spacing=2)
+    b.words("- the management", "marker", 19, 128, 270, BLACK)
+    boards.append(b.worn(0.30, 0.30, RUST, 0.2))
+
+    b = Board("cash_only", srgb(226, 190, 70), 9)
+    b.words("CASH", "slab", 62, 128, 66, BLACK).words("ONLY", "slab", 52, 128, 134, BLACK)
+    boards.append(b.worn(0.25, 0.10, srgb(190, 180, 160), 0.2))
+
+    b = Board("menu", srgb(24, 26, 25), 10)
+    b.border(srgb(120, 84, 52), 0, 18, 0).words("GRUB", "west", 44, 192, 58, CREAM)
+    for i, (what, cost) in enumerate(
+        (("brisket plate", "12"), ("sausage wrap", "6"), ("chili pie", "5"), ("burger", "8"), ("jalapenos", "1"), ("pickled egg", "1"))
+    ):
+        b.words(what, "marker", 25, 38, 130 + i * 50, WHITE, anchor="lm", fit=260).words(
+            cost, "marker", 25, 346, 130 + i * 50, srgb(236, 180, 60), anchor="rm", fit=80
+        )
+    b.words("ask Ofelia", "marker", 22, 192, 458, srgb(220, 120, 100))
+    boards.append(b.worn(0.25, 0.0, RUST, 0.15, 0.1))
+
+    for name, back, ink, lines, seed in (
+        (
+            "door_strother",
+            srgb(18, 19, 22),
+            srgb(196, 178, 128),
+            (("STROTHER", "slab", 58, 62), ("WELL SERVICES", "narrow", 44, 118), ("SORREL COUNTY, TEXAS   432-555-0142", "narrow", 21, 164)),
+            11,
+        ),
+        (
+            "door_roustabout",
+            srgb(224, 222, 212),
+            srgb(150, 30, 24),
+            (("TRES PIEDRAS", "slab", 48, 58), ("ROUSTABOUT CREWS", "narrow", 42, 114), ("24 HOURS   432-555-0168", "narrow", 24, 162)),
+            12,
+        ),
+        (
+            "door_water",
+            srgb(218, 220, 214),
+            srgb(24, 74, 122),
+            (("PRUITT WATER", "west", 44, 62), ("WE HAUL IT", "marker", 38, 116), ("432-555-0117", "narrow", 30, 163)),
+            13,
+        ),
+    ):
+        b = Board(name, back, seed)
+        b.border(ink, 8, 4, 12)
+        for t, font, px, y in lines:
+            b.words(t, font, px, 256, y, ink, spacing=2)
+        clean = name == "door_strother"
+        boards.append(b.worn(0.05 if clean else 0.45, 0.0 if clean else 0.10, srgb(170, 170, 165), 0.0 if clean else 0.25, 0.0 if clean else 0.3))
+
+    for name, back, ring, word, small, seed in (
+        ("beer_red", srgb(150, 26, 20), srgb(232, 190, 84), "Rio Polvo", "CERVEZA DEL DESIERTO", 14),
+        ("beer_blue", srgb(20, 50, 118), srgb(226, 226, 220), "Lone Mesa", "WEST TEXAS LAGER", 15),
+    ):
+        b = Board(name, BLACK, seed)
+        y, x = (np.mgrid[0 : b.h, 0 : b.w] + 0.5) / b.w * 2 - 1
+        r = np.hypot(x, y)
+        b.put(step(0.985, 0.970, r), back).put(step(0.02, 0.012, np.abs(r - 0.90)), ring).put(step(0.012, 0.006, np.abs(r - 0.60)), ring)
+        if name == "beer_blue":  # the flat-topped hill
+            b.put(shape(b.size, [(82, 176), (110, 140), (124, 98), (196, 98), (208, 138), (240, 176)]) * step(0.6, 0.59, r), srgb(206, 110, 60))
+        else:
+            sun = np.hypot(x, y + 0.24)
+            b.put(step(0.20, 0.19, sun), ring)
+        b.words(word, "script", 66, 160, 196, WHITE, fit=236)
+        for i, ch in enumerate(small):  # words round the rim
+            a = np.radians(-90 + (i - (len(small) - 1) / 2) * (170 / len(small)))
+            b.words(ch, "narrow", 24, 160 + 0.75 * 160 * np.cos(a), 160 + 0.75 * 160 * np.sin(a), WHITE, turn=-np.degrees(a) - 90)
+        b.rough[:] = 0.35
+        boards.append(b.worn(0.25, 0.30, RUST, 0.15, 0.2))
+
+    b = Board("clock", srgb(230, 226, 210), 16)
+    y, x = (np.mgrid[0 : b.h, 0 : b.w] + 0.5) / b.w * 2 - 1
+    r, a = np.hypot(x, y), np.degrees(np.arctan2(x, -y)) % 360
+    b.put(step(0.90, 0.92, r), BLACK).put(step(0.012, 0.004, np.abs((a + 15) % 30 - 15) * r / 57) * step(0.76, 0.78, r) * step(0.88, 0.86, r), BLACK)
+    for angle, length, w in ((348, 0.50, 0.040), (240, 0.72, 0.025)):  # twenty to midnight
+        q = np.radians(angle)
+        along, off = x * np.sin(q) - y * np.cos(q), np.abs(x * np.cos(q) + y * np.sin(q))
+        b.put(step(w, w * 0.7, off) * (along > -0.08) * (along < length), BLACK)
+    b.words("LONE MESA", "narrow", 26, 128, 168, RED, spacing=2)
+    boards.append(b.worn(0.15, 0.0, RUST, 0.0, 0.0))
+
+    b = Board("gas_meter", srgb(196, 198, 194), 17)
+    for x in (34, 64, 94):
+        y0, x0 = np.mgrid[0:128, 0:128] + 0.5
+        d = np.hypot(x0 - x, y0 - 44)
+        b.put(step(14, 13, d), WHITE).put(step(1.6, 0.8, np.abs(d - 13)), BLACK)
+        b.put(shape(b.size, [(x - 1.5, 44), (x + 1.5, 44), (x + 8 - x % 7, 34)]), BLACK)
+    b.words("CU FT", "narrow", 16, 64, 88, BLACK)
+    boards.append(b.worn(0.4, 0.1))
+
+    b = Board("high_voltage", srgb(228, 196, 40), 18)
+    b.put(frame(b.size, 0, 0, 128, 40), RED).words("DANGER", "slab", 20, 64, 20, WHITE).words("HIGH", "narrow", 27, 64, 64, BLACK, spacing=2).words(
+        "VOLTAGE", "narrow", 27, 64, 98, BLACK, spacing=1
+    )
+    boards.append(b.worn(0.4, 0.2, RUST, 0.3))
+
+    b = Board("tank", WHITE, 19)
+    b.border(BLACK, 6, 5).words("CUTTER STATE 14 No. 9", "narrow", 46, 256, 42, BLACK, spacing=2).words(
+        "SORREL COUNTY, TEXAS", "narrow", 28, 256, 88, BLACK, spacing=3
+    ).words("DANGER  POISON GAS  NO SMOKING", "narrow", 30, 256, 142, RED, spacing=2)
+    boards.append(b.worn(0.40, 0.30, RUST, 0.2))
+
+    boards += [number_plate(i) for i in range(len(PLATES))]
+    c, rough = np.full((n, n, 3), 0.05, np.float32), np.full((n, n), 0.7, np.float32)
+    for b in boards:
+        c[b.at], rough[b.at] = b.c, b.rough
+    save_color("signs", c, 90)
+    save_orm("signs", 1.0, rough, 0.0, 78)
+
+
+# ---------------------------------------------------------------- swatches and labels
+def swatch(colour, seed, kind):
+    """A square of one material, 256 pixels: scuffed plastic, metal, wood, leather."""
+    s = 256
+    c = np.ones((s, s, 3), np.float32) * colour
+    rough, metal = np.full((s, s), 0.5, np.float32), np.zeros((s, s), np.float32)
+    cloud = noise(s, 4, seed, 5, 0.6)
+    if kind == "plastic":
+        scratch = clamp(streaks(s, 240, 60, 0.0, seed + 1, 0, 70) * 0.7 + streaks(s, 24, 110, 0.4, seed + 2, 10, 40))
+        c = mix(c * (0.92 + 0.12 * cloud)[..., None], np.mean(c, -1, keepdims=True) * 0.6 + 0.30, scratch * 0.45)
+        rough = 0.42 + 0.25 * cloud + 0.3 * scratch
+    elif kind == "metal":
+        rust = step(0.70, 0.84, noise(s, 9, seed + 1, 5, 0.75))
+        c = mix(c * (0.85 + 0.25 * cloud)[..., None], RUST, rust * 0.8)
+        c = c * (1 - 0.25 * streaks(s, 200, 60, 0.0, seed + 2, 0, 60))[..., None]
+        rough, metal = 0.34 + 0.2 * cloud + 0.45 * rust, 1 - rust
+    elif kind == "bright":
+        rough, metal = 0.16 + 0.14 * cloud + 0.2 * streaks(s, 160, 60, 0.0, seed, 0, 60), np.ones((s, s))
+    elif kind == "glass":
+        c = c * (0.7 + 0.6 * cloud)[..., None]
+        rough = 0.10 + 0.25 * step(0.5, 0.8, cloud)
+    elif kind == "wood":
+        g = noise((s, s), (90, 4), seed, 3, 0.7)
+        c = c * (0.6 + 0.8 * g)[..., None]
+        rough[:] = 0.85
+    elif kind == "leather":
+        crease = step(2.0, 0.3, cells(s, 300, seed)[0])
+        c = c * (0.75 + 0.45 * cloud)[..., None]
+        c = mix(c, c * 0.45, crease * 0.5)
+        rough = 0.65 + 0.2 * cloud
+    elif kind == "cloth":
+        w = 0.5 + 0.25 * np.sin(np.arange(s) * np.pi / 3)[None, :] + 0.25 * np.sin(np.arange(s) * np.pi / 3)[:, None]
+        c = c * (0.7 + 0.35 * w + 0.2 * (cloud - 0.5))[..., None]
+        rough[:] = 0.92
+    return c, rough, metal
+
+
+SWATCHES = {
+    "red": ((156, 24, 20), "plastic"),
+    "blue": ((26, 72, 140), "plastic"),
+    "white": ((206, 204, 194), "plastic"),
+    "green": ((40, 92, 60), "plastic"),
+    "yellow": ((214, 168, 36), "plastic"),
+    "orange": ((214, 96, 28), "plastic"),
+    "black": ((34, 34, 36), "plastic"),
+    "grey": ((128, 130, 128), "plastic"),
+    "rust": ((120, 70, 42), "metal"),
+    "galv": ((160, 162, 160), "metal"),
+    "steel": ((150, 146, 136), "metal"),
+    "chrome": ((214, 214, 214), "bright"),
+    "alu": ((206, 208, 210), "bright"),
+    "brown_glass": ((74, 34, 8), "glass"),
+    "green_glass": ((26, 66, 28), "glass"),
+    "cap": ((180, 170, 120), "bright"),
+    "wood_new": ((180, 140, 94), "wood"),
+    "wood_old": ((130, 116, 98), "wood"),
+    "leather": ((166, 128, 84), "leather"),
+    "denim": ((62, 78, 104), "cloth"),
+    "canvas": ((150, 136, 104), "cloth"),
+    "rope": ((170, 146, 102), "cloth"),
+    "rubber": ((38, 37, 36), "plastic"),
+    "foam": ((196, 188, 164), "plastic"),
+    "ice": ((190, 208, 216), "glass"),
+    "phone": ((24, 24, 26), "glass"),
+    "cup": ((166, 22, 20), "plastic"),
+    "cork": ((176, 134, 90), "leather"),
+    "tin_red": ((146, 32, 24), "metal"),
+    "tin_blue": ((36, 70, 116), "metal"),
+    "insulator": ((92, 60, 44), "glass"),
+    "tape": ((206, 200, 184), "cloth"),
+    "bone": ((206, 194, 164), "leather"),
+}
+
+
+def can_art(which):
+    size = (256, 512)
+    a = Art(size, srgb(196, 199, 202) if which == "can_a" else srgb(214, 178, 82))
+    if which == "can_a":  # Lone Mesa: blue hills on silver
+        a.put(
+            shape(
+                size,
+                [
+                    (0, 256),
+                    (0, 170),
+                    (40, 164),
+                    (58, 124),
+                    (130, 124),
+                    (148, 160),
+                    (250, 172),
+                    (268, 140),
+                    (330, 140),
+                    (344, 170),
+                    (430, 160),
+                    (512, 170),
+                    (512, 256),
+                ],
+            ),
+            srgb(24, 58, 130),
+        )
+        for x in (128, 384):
+            a.words("Lone Mesa", "script", 58, x, 76, srgb(24, 58, 130)).words("LAGER", "narrow", 24, x, 214, WHITE, spacing=5)
+    else:  # Rio Polvo: a red river of dust on gold
+        yy, xx = np.mgrid[0:256, 0:512]
+        a.put(step(26, 22, np.abs(yy - 190 - 16 * np.sin(xx * 2 * np.pi / 256))), srgb(160, 34, 22))
+        for x in (128, 384):
+            a.words("Rio Polvo", "script", 60, x, 84, srgb(150, 28, 20)).words("CERVEZA", "narrow", 22, x, 134, srgb(80, 40, 20), spacing=5)
+    return a.c
+
+
+class Art(Board):
+    def __init__(self, size, back):
+        self.size, (self.h, self.w), self.c = size, size, np.ones(size + (3,), np.float32) * back
+
+
+def label_art(which):
+    size = (256, 256)
+    if which == "label_a":
+        a = Art(size, srgb(226, 220, 200))
+        a.put(frame(size, 0, 18, 256, 26) + frame(size, 0, 230, 256, 238), srgb(24, 58, 130)).put(
+            shape(size, [(40, 214), (70, 190), (84, 158), (170, 158), (182, 188), (216, 214)]), srgb(190, 96, 52)
+        ).words("Lone Mesa", "script", 58, 128, 92, srgb(24, 58, 130))
+    elif which == "label_b":
+        a = Art(size, srgb(176, 34, 22))
+        a.put(frame(size, 0, 60, 256, 196), srgb(230, 204, 130)).words("Rio Polvo", "script", 60, 128, 122, srgb(150, 28, 20)).words(
+            "DEL DESIERTO", "narrow", 20, 128, 174, srgb(80, 40, 20), spacing=3
+        )
+    else:
+        a = Art(size, srgb(30, 30, 30))
+        a.words("RIG 9", "slab", 60, 128, 128, srgb(220, 190, 90))
+    return a.c
+
+
+def props():
+    s = 256
+    n = GRID * s
+    c, rough, metal = np.zeros((n, n, 3), np.float32), np.full((n, n), 0.4, np.float32), np.zeros((n, n), np.float32)
+    done = set()
+    for i, name in enumerate(CELLS):
+        if name in done:
+            continue
+        done.add(name)
+        wide = CELLS.count(name)
+        y, x = (i // GRID) * s, (i % GRID) * s
+        at = (slice(y, y + s), slice(x, x + wide * s))
+        if name.startswith("can_"):
+            c[at], rough[at], metal[at] = can_art(name), 0.24, 0.75
+        elif name.startswith("label_"):
+            c[at], rough[at] = label_art(name), 0.45
+        else:
+            col, kind = SWATCHES[name]
+            c[at], rough[at], metal[at] = swatch(srgb(*col), i * 7, kind)
+    save_color("props", c, 88)
+    save_orm("props", 1.0, clamp(rough), clamp(metal), 80)
+
+
+PICTURES = [signs, props]

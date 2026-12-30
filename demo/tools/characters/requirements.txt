@@ -1,0 +1,6 @@
+numpy<2.6
+scipy
+numba
+pillow
+opencv-python-headless
+embreex

@@ -1,0 +1,55 @@
+# People. Written by tools/characters/people.py. ORM: red occlusion, green roughness, blue bare skin.
+boone_body albedo=characters/boone_body.jpg normal=characters/boone_body_n.jpg orm=characters/boone_body_orm.jpg metal=0 flags=char
+boone_hair albedo=characters/boone_hair.png normal=characters/boone_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+boone_head albedo=characters/boone_head.jpg normal=characters/boone_head_n.jpg orm=characters/boone_head_orm.jpg metal=0 flags=char
+truck_beard albedo=characters/truck_beard.png normal=characters/truck_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+truck_body albedo=characters/truck_body.jpg normal=characters/truck_body_n.jpg orm=characters/truck_body_orm.jpg metal=0 flags=char
+truck_head albedo=characters/truck_head.jpg normal=characters/truck_head_n.jpg orm=characters/truck_head_orm.jpg metal=0 flags=char
+truck_tie albedo=characters/truck_tie.jpg normal=characters/truck_tie_n.jpg orm=characters/truck_tie_orm.jpg metal=0 flags=char
+lonnie_body albedo=characters/lonnie_body.jpg normal=characters/lonnie_body_n.jpg orm=characters/lonnie_body_orm.jpg metal=0 flags=char
+lonnie_cap albedo=characters/lonnie_cap.jpg normal=characters/lonnie_cap_n.jpg orm=characters/lonnie_cap_orm.jpg metal=0 flags=char
+lonnie_hair albedo=characters/lonnie_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+lonnie_head albedo=characters/lonnie_head.jpg normal=characters/lonnie_head_n.jpg orm=characters/lonnie_head_orm.jpg metal=0 flags=char
+lonnie_pencil albedo=characters/lonnie_pencil.jpg orm=characters/lonnie_pencil_orm.jpg metal=0 flags=char
+strother_body albedo=characters/strother_body.jpg normal=characters/strother_body_n.jpg orm=characters/strother_body_orm.jpg metal=0 flags=char
+strother_hair albedo=characters/strother_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+strother_hat albedo=characters/strother_hat.jpg normal=characters/strother_hat_n.jpg orm=characters/strother_hat_orm.jpg metal=0 flags=char
+strother_head albedo=characters/strother_head.jpg normal=characters/strother_head_n.jpg orm=characters/strother_head_orm.jpg metal=0 flags=char
+wyatt_body albedo=characters/wyatt_body.jpg normal=characters/wyatt_body_n.jpg orm=characters/wyatt_body_orm.jpg metal=0 flags=char
+wyatt_head albedo=characters/wyatt_head.jpg normal=characters/wyatt_head_n.jpg orm=characters/wyatt_head_orm.jpg metal=0 flags=char
+ofelia_body albedo=characters/ofelia_body.jpg normal=characters/ofelia_body_n.jpg orm=characters/ofelia_body_orm.jpg metal=0 flags=char
+ofelia_hair albedo=characters/ofelia_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+ofelia_head albedo=characters/ofelia_head.jpg normal=characters/ofelia_head_n.jpg orm=characters/ofelia_head_orm.jpg metal=0 flags=char
+crowd01_body albedo=characters/crowd01_body.jpg normal=characters/crowd01_body_n.jpg orm=characters/crowd01_body_orm.jpg metal=0 flags=char
+crowd01_head albedo=characters/crowd01_head.jpg normal=characters/crowd01_head_n.jpg orm=characters/crowd01_head_orm.jpg metal=0 flags=char
+crowd02_body albedo=characters/crowd02_body.jpg normal=characters/crowd02_body_n.jpg orm=characters/crowd02_body_orm.jpg metal=0 flags=char
+crowd02_head albedo=characters/crowd02_head.jpg normal=characters/crowd02_head_n.jpg orm=characters/crowd02_head_orm.jpg metal=0 flags=char
+crowd03_body albedo=characters/crowd03_body.jpg normal=characters/crowd03_body_n.jpg orm=characters/crowd03_body_orm.jpg metal=0 flags=char
+crowd03_head albedo=characters/crowd03_head.jpg normal=characters/crowd03_head_n.jpg orm=characters/crowd03_head_orm.jpg metal=0 flags=char
+crowd04_body albedo=characters/crowd04_body.jpg normal=characters/crowd04_body_n.jpg orm=characters/crowd04_body_orm.jpg metal=0 flags=char
+crowd04_head albedo=characters/crowd04_head.jpg normal=characters/crowd04_head_n.jpg orm=characters/crowd04_head_orm.jpg metal=0 flags=char
+crowd05_body albedo=characters/crowd05_body.jpg normal=characters/crowd05_body_n.jpg orm=characters/crowd05_body_orm.jpg metal=0 flags=char
+crowd05_head albedo=characters/crowd05_head.jpg normal=characters/crowd05_head_n.jpg orm=characters/crowd05_head_orm.jpg metal=0 flags=char
+crowd06_body albedo=characters/crowd06_body.jpg normal=characters/crowd06_body_n.jpg orm=characters/crowd06_body_orm.jpg metal=0 flags=char
+crowd06_head albedo=characters/crowd06_head.jpg normal=characters/crowd06_head_n.jpg orm=characters/crowd06_head_orm.jpg metal=0 flags=char
+crowd07_body albedo=characters/crowd07_body.jpg normal=characters/crowd07_body_n.jpg orm=characters/crowd07_body_orm.jpg metal=0 flags=char
+crowd07_head albedo=characters/crowd07_head.jpg normal=characters/crowd07_head_n.jpg orm=characters/crowd07_head_orm.jpg metal=0 flags=char
+crowd08_body albedo=characters/crowd08_body.jpg normal=characters/crowd08_body_n.jpg orm=characters/crowd08_body_orm.jpg metal=0 flags=char
+crowd08_head albedo=characters/crowd08_head.jpg normal=characters/crowd08_head_n.jpg orm=characters/crowd08_head_orm.jpg metal=0 flags=char
+crowd09_body albedo=characters/crowd09_body.jpg normal=characters/crowd09_body_n.jpg orm=characters/crowd09_body_orm.jpg metal=0 flags=char
+crowd09_hair albedo=characters/crowd09_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd09_head albedo=characters/crowd09_head.jpg normal=characters/crowd09_head_n.jpg orm=characters/crowd09_head_orm.jpg metal=0 flags=char
+crowd10_body albedo=characters/crowd10_body.jpg normal=characters/crowd10_body_n.jpg orm=characters/crowd10_body_orm.jpg metal=0 flags=char
+crowd10_hair albedo=characters/crowd10_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd10_head albedo=characters/crowd10_head.jpg normal=characters/crowd10_head_n.jpg orm=characters/crowd10_head_orm.jpg metal=0 flags=char
+crowd11_body albedo=characters/crowd11_body.jpg normal=characters/crowd11_body_n.jpg orm=characters/crowd11_body_orm.jpg metal=0 flags=char
+crowd11_hair albedo=characters/crowd11_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd11_head albedo=characters/crowd11_head.jpg normal=characters/crowd11_head_n.jpg orm=characters/crowd11_head_orm.jpg metal=0 flags=char
+crowd12_body albedo=characters/crowd12_body.jpg normal=characters/crowd12_body_n.jpg orm=characters/crowd12_body_orm.jpg metal=0 flags=char
+crowd12_hair albedo=characters/crowd12_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd12_head albedo=characters/crowd12_head.jpg normal=characters/crowd12_head_n.jpg orm=characters/crowd12_head_orm.jpg metal=0 flags=char
+crowd13_body albedo=characters/crowd13_body.jpg normal=characters/crowd13_body_n.jpg orm=characters/crowd13_body_orm.jpg metal=0 flags=char
+crowd13_hair albedo=characters/crowd13_hair.png rough=0.6 metal=0 flags=char,alpha,twoside
+crowd13_head albedo=characters/crowd13_head.jpg normal=characters/crowd13_head_n.jpg orm=characters/crowd13_head_orm.jpg metal=0 flags=char
+crowd14_body albedo=characters/crowd14_body.jpg normal=characters/crowd14_body_n.jpg orm=characters/crowd14_body_orm.jpg metal=0 flags=char
+crowd14_head albedo=characters/crowd14_head.jpg normal=characters/crowd14_head_n.jpg orm=characters/crowd14_head_orm.jpg metal=0 flags=char

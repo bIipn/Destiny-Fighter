@@ -32,11 +32,10 @@ int plant = 0;                           // frames until the back foot digs in
 float tellPower = 1;                     // and how loud that will be
 int open = 0;                            // frames he is still off balance after missing
 int shrug = 0;                           // frames in which he walks through jabs without a flinch
-int far = 0;                             // frames Boone has stayed out of range
-int widesInARow = 0, pawsInARow = 0;
-int sinceWide = 0;                       // frames on his feet since the last big one
+int lull = 0; bool dared = false;        // frames since either of them did anything; he has already laughed about it
+float due = 9;                           // seconds until he wants to throw the big one
 float anger = 0;                         // jabs in the beard, and a man who just stands there, both bring the big one sooner
-int windedWait = 0, laughWait = 0;       // frames before he may do that again
+int windedWait = 0;                      // frames before he may be winded again
 bool sure = false;                       // this punch lands whatever Boone does: once, in the lesson
 bool tellIsOut = false;                  // a tell has sounded and the punch behind it hasn't arrived yet
 vec3 walk;                               // where he wants to go, metres per second
@@ -49,7 +48,7 @@ int chokes = 0;                          // how many times he has had the neck
 int buckWait = 0, bucks = 0, leaned = 0, failedBucks = 0;
 int elbowSide = 0, sameSide = 0, sinceElbow = 0, sinceSave = 0, idleOnTop = 0;
 float pain = 0;                          // elbows add up until he taps
-bool climbed = false;
+bool climbed = false, heavy = false;     // he pressed X on the way down; he was lying on him when the buck came
 
 // The lesson
 Lesson lesson = L_OFF; int lessonFor = 0, lessonTries = 0;
@@ -71,15 +70,15 @@ void remember(const Input& in); bool pressed(u32 buttons);
 int cutIn(u32 button) const; int incoming() const; int freeIn() const; bool truckOpen() const;
 void onTheFeet(const Input& in); void control(const Input& in); void punch(Move m); void slip(u32 how, const Input& in); void shoot();
 void footwork(const Input& in); void stepIn(Who who); void turn(Who who, float fastest, float gain); void keepApart(); void theFence(Who who);
-float reachOf(Who who) const; void contact(Who who); void hurtBoone(Move m, float q); void hurtTruck(Move m, float q);
+float reachOf(Who who) const; float picksOff(Move m) const; void contact(Who who); void hurtBoone(Move m, float q); void hurtTruck(Move m, float q);
 // tied.cpp
 void tie(State s, int frames, int dir = 0); void untie();
 void tiedUp(const Input& in); void place(); void drift(float from, float to, float fastest);
 void inTheChoke(const Input& in); void inTheClinch(const Input& in); void onTop(const Input& in); void elbow(int side); void landElbow(); void bucking(const Input& in); void tapping(const Input& in);
 // truck.cpp
-void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed); int nextBuck(); int leanWindow() const;
+void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed); float fresh() const; int nextBuck(); int leanWindow() const;
 // lesson.cpp
-void teach(); void learned(Lesson next); void laugh(); void catchHim(); void prompts(); Prompt askOnTheFeet();
+void teach(); void learned(Lesson next); void schoolsOut(); void laugh(); void catchHim(); void prompts(); Prompt askOnTheFeet();
 // crowd.cpp
 void lot(); void judge(); Miss whatWentWrong() const;
 // Call this on a copy of a Fight that is in PH_BREAK, before nextRound(), so a retry isn't the same fight again and can carry the assists.

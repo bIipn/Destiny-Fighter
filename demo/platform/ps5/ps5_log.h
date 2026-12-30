@@ -1,0 +1,51 @@
+// The log lives in memory and goes to files only at safe moments: every start-up step, when loading is done,
+// on errors and on the way out. So a crash still leaves a useful file, and the game never waits for a disk.
+//
+// Files: /download0/headlights.log always, /data/headlights.log when the console lets us (that one can be
+// fetched over the network). The log of the start before this one is kept next to it as headlights-before.log.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <cstddef>
+#include "core/math.h"
+
+namespace ps5 {
+// ---- the log
+double seconds();                                        // since the program started
+void logOpen();
+void logText(const char* text, size_t n, const char* tag = nullptr);     // any thread; adds the time and a line end
+void logSave();                                          // write what is new to the files (any thread, a few milliseconds)
+bool logUnsaved();                                       // is there anything new?
+size_t logTail(char* out, size_t room);                  // the last lines, for showing on screen
+const char* logWhere();                                  // where the person can find the log, in words
+bool logCopyToUsb(char* where, size_t room);             // the whole log onto the first USB stick we can see
+void notify(const char* fmt, ...) __attribute__((format(printf, 1, 2)));  // a message in the corner of the TV; works without any picture of ours
+const char* lastFile();                                  // the file the program opened last, for crash reports
+const char* lastShader();                                // and the last shader file, so the log can say which one is being built
+
+// ---- the start before this one
+struct LastRun {
+  bool known = false, finished = false, crashed = false;        // finished: the game had loaded
+  bool failed = false;                                          // it crashed, or it stopped before the game had loaded
+  bool testPage = false;                                        // it ended while the test page was open
+  int step = -1; char where[80] = "", tail[6000] = "";          // the last start-up step it began, and the end of its log
+};
+const LastRun& lastRun();
+
+// ---- the start-up checklist
+enum StepId { S_LOG, S_MEMORY, S_FILES, S_PAD, S_SOUND, S_EGL, S_WINDOW, S_CONTEXT, S_FUNCTIONS, S_VERSION, S_PICTURE, S_SHADER, S_GAME, S_COUNT };
+enum StepState : u8 { WAITING, RUNNING, GOOD, WARNING, FAILED };
+struct Step { const char* name; StepState state; float ms; char note[100]; };
+const Step* steps();
+void stepBegin(StepId id);                               // saved to the file before the work starts, so the file shows where it stopped
+void stepEnd(StepId id, StepState state, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
+int runningStep(double* since);                          // -1 when nothing is being waited for
+void startupFinished();                                  // loading is done: the next start will not open the test page
+void testPageOpen(bool open);                            // closing the app from the test page is not a failed start either
+bool startupIsFinished();
+
+// ---- for the crash handler: the same without waiting for anybody
+void crashText(const char* text);
+void crashSave();
+}
+extern "C" void ps5_driver_text(const char* text, size_t n);   // what the graphics driver prints, a piece at a time (from ps5_shims.c)
+extern "C" void ps5_file_opened(const char* path);             // every file the program opens (from ps5_shims.c)

@@ -1,0 +1,52 @@
+"""Truck bridges. d is the way Boone is being thrown: -1 his left (+X), +1 his right (-X)."""
+from clip import Clip
+from moves import move
+from moves.shared import TRAP, mount, scattered, stances, tipped
+from poses import B_, T_
+
+sides = lambda d: (-d, *(("L", "R", "R", "L") if d < 0 else ("R", "L", "L", "R")))      # sign of x, Boone's near and far side, Truck's near and far side
+tag = lambda d: "l" if d < 0 else "r"
+
+
+def buck(d):
+    """Heels in, hips up, then the whole trunk rolls. It ends at the moment nobody could hold for long."""
+    k, s, o, ts, to = sides(d); M = mount(); c = Clip("buck_" + tag(d), 45)
+    load = M.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(0, -50), *T_.foot("L", -.24, -.46, turn=6), *T_.foot("R", .24, -.46, turn=-6), *T_.grab(ts, f"boone {s} forearm", TRAP[d], w=.8, slip=.06), *B_.hips(0, .52, .10, turn=0, lean=12, w=.3, w_turn=1), *B_.chest(0, 30), hands={f"truck {ts}": "grip"})
+    up = load.but(*T_.hips(.02 * k, .50, -.13, turn=0, lean=-66, roll=-6 * k), *T_.chest(0, -84, 0, -6 * k), *T_.head(0, -62), *T_.down("upper back", w=.7), *B_.hips(.05 * k, .82, .14, turn=0, lean=40, tip=10 * k), *B_.chest(0, 52, 12 * k), *B_.head(0, 26), *B_.hand(o, -.20 * k, .74, .74, palm=(0, -.9, .3), fingers=(0, 0, 1)), *B_.ankle("L", .32, .30, -.30, toe=(.1, -.5, -1)), *B_.ankle("R", -.32, .30, -.30, toe=(-.1, -.5, -1)), *T_.hand(to, -.36 * k, .64, .34, palm=(k, 0, -.3), fingers=(0, .9, .2)), hands={f"boone {o}": "open", f"truck {to}": "open"}, loose=1.4)
+    T = tipped(d); c.key(0, M).key(11, load, .6).key(27, up, .9).key(45, T, (.5, 0))
+    return c.shake("truck", "all", 10, 44, .35, 9).event("step", 9)
+
+
+def save(d):
+    """The free hand slaps the gravel, the hips ride back over the middle, the weight drops back in."""
+    k, s, o, ts, to = sides(d); M = mount(); T = tipped(d); c = Clip("save_" + tag(d), 30)
+    post = T.but(*B_.hips(.26 * k, .62, .14, turn=4 * d, lean=40, tip=40 * k), *B_.chest(0, 48, 44 * k), *B_.head(0, 20, 6 * k), *B_.post(s, .82 * k, .42, fingers=(.9 * k, 0, .4)), *B_.ankle(o, -.26 * k, .50, -.22, toe=(0, -.4, -1)), *B_.knee(o, -.22 * k, .20, y=.62), *T_.hips(.08 * k, .38, -.14, turn=0, lean=-76, roll=-26 * k), *T_.chest(0, -84, 0, -24 * k), hands={f"boone {s}": "flat", f"boone {o}": "open"})
+    ride = M.but(*B_.hips(.06 * k, .56, .12, turn=2 * d, lean=30, tip=10 * k, w=.5, w_turn=1), *B_.chest(0, 44, 12 * k), *B_.post(s, .66 * k, .46, fingers=(.8 * k, 0, .5), w=.5), *T_.hips(.02 * k, .22, -.12, turn=0, lean=-88, roll=-8 * k, w=.7, w_turn=1), *T_.head(0, -76), hands={f"boone {s}": "flat"})
+    c.key(0, T).key(6, post, (1.3, .8)).key(18, ride).key(30, M); return c.event("slap", 6).thud("boone", 6, (3, 0, -4 * k), ("trunk", "head")).thud("truck", 17, (-4, 0, 0), ("trunk", "head"))
+
+
+def thrown(d):
+    """Over he goes: shoulder, back, hip, and up to all fours a body length away. Truck rolls through after him."""
+    k, s, o, ts, to = sides(d); T = tipped(d); S = scattered(d); c = Clip("thrown_" + tag(d), 54)
+    over = T.but(*B_.hips(.56 * k, .52, .16, turn=14 * d, lean=40, tip=84 * k), *B_.chest(0, 62, 84 * k), *B_.head(0, 80, 40 * k, w=.7), *B_.down(f"{s} side of shoulder", .86 * k, .56, w=.8, y=.02), *B_.hand(s, .98 * k, .10, .86, palm=(0, -1, 0), fingers=(.6 * k, 0, .8)), *B_.ankle(s, .40 * k, .30, -.30), *B_.ankle(o, .06 * k, .94, -.16), *B_.hand(o, .50 * k, .70, .74, palm=(.4 * k, -.8, 0), fingers=(.8 * k, 0, .4)),
+                 *T_.hips(.16 * k, .32, -.10, turn=0, lean=-78, roll=-62 * k), *T_.chest(0, -84, 0, -66 * k), *T_.foot(to, .06 * k, -.44, turn=0, kind=.8), *T_.hand(to, .20 * k, .66, .42, palm=(.8 * k, -.3, 0), fingers=(.4 * k, .3, .8)), *T_.down(f"{ts} side of shoulder", w=.6), drop=(f"boone {s} knee", f"boone {o} knee", f"truck {ts} shoulder blade"), hands={"boone L": "open", "boone R": "open", "truck L": "open", "truck R": "open"}, loose=2)
+    roll = over.but(*B_.hips(1.02 * k, .24, .10, turn=30 * d, lean=-20, tip=0, roll=-120 * d * 0, w_turn=.0), *B_.chest(20 * d, -84, 60 * k, w=.6), *B_.head(0, -50, w=.4), *B_.ankle(s, .90 * k, .62, -.42), *B_.ankle(o, .66 * k, .78, -.30), *B_.hand(s, 1.50 * k, .06, .40, palm=(0, -1, 0), fingers=(k, 0, .2)), *B_.hand(o, .96 * k, .66, .40, palm=(k, 0, 0), fingers=(0, .3, 1)),
+                    *T_.hips(.16 * k, .34, .06, turn=0, lean=-86, roll=-118 * k), *T_.chest(0, -88, 0, -118 * k), *T_.head(0, -80, 0, -90 * k), *T_.hand(to, .44 * k, .06, .50, palm=(0, -1, 0), fingers=(.3 * k, 0, 1)), *T_.hand(ts, .10 * k, .08, .70, palm=(0, -1, 0), fingers=(.2 * k, 0, 1)), *T_.foot(ts, .14 * k, -.48, turn=0, kind=1.2), *T_.foot(to, .30 * k, -.36, turn=0, kind=1.0), drop=(f"boone {s} side of shoulder", f"truck {ts} side of shoulder"), loose=2)
+    c.key(0, T).key(13, over).key(26, roll).key(54, S)
+    return c.fall("boone", 2, 13).event("land", 14).thud("boone", 14, (8, 0, 6 * k)).thud("truck", 26, (-4, 0, 0), ("trunk", "head"))
+
+
+def getup(d):
+    """Hands, one foot, and a stumble back to where the fight starts again. Truck comes up slowly, a hand on his thigh, and has to turn round to find him."""
+    k, s, o, ts, to = sides(d); S = scattered(d); E = stances(-1.05, 1.05); c = Clip("getup_" + tag(d), 66); near, far = ("L", "R") if k > 0 else ("R", "L")
+    b = B_.frame(.80 * k, -.66, -24 * k); t = T_.frame(-.12 * k, .62, -56 * k)
+    plant = S.but(*B_.hips(.84 * k, .60, -.68, turn=-26 * k, lean=60), *B_.chest(-26 * k, 58), *B_.foot(o, *b(-.12 * k, 0, .30)[::2], turn=-24 * k), *T_.hips(-.10 * k, .60, .64, turn=-58 * k, lean=58), *T_.chest(-42 * k, 54), *T_.foot(near, *t(.24 * k, 0, .20)[::2], turn=-34 * k), loose=1.5)
+    b2 = B_.frame(.56 * k, -.86, -18 * k); t2 = T_.frame(-.05 * k, .86, -24 * k)
+    rise = plant.but(*B_.hips(.56 * k, .74, -.86, turn=-24 * k - 10, lean=30), *B_.chest(-22 * k - 6, 34), *B_.look("truck chest"), *B_.foot("L", *b2(.14, 0, .22)[::2], turn=-18 * k), *B_.foot("R", *b2(-.16, 0, -.20)[::2], turn=-18 * k - 30, kind=.6), *B_.hand("L", *b2(.22, .98, .40), palm=b2.way(-.6, -.6, .3), fingers=b2.way(-.2, .4, .9)), *B_.hand("R", *b2(-.22, .92, .30), palm=b2.way(.6, -.6, .3), fingers=b2.way(.2, .4, .9)),
+                       *T_.hips(-.05 * k, .74, .88, turn=-26 * k, lean=40), *T_.chest(-20 * k, 46), *T_.look("boone face"), *T_.foot("L", *t2(.20, 0, .16)[::2], turn=-22 * k + 4), *T_.foot("R", *t2(-.22, 0, -.14)[::2], turn=-22 * k - 18, kind=.3), *T_.touch(f"{near} palm", f"truck {near} thigh", .6, slip=.05), *T_.hand(far, *t2(-.32 * k, .66, .30), palm=t2.way(.3 * k, -.9, 0), fingers=t2.way(0, -.3, 1)), hands={"boone L": "open", "boone R": "open", f"truck {near}": "cup", f"truck {far}": "open"}, loose=2)
+    c.key(0, S).key(17, plant).key(40, rise).key(66, E); return c.breathe("truck", .55, .8).breathe("boone", .5, .5).event("step", 14).event("step", 52)
+
+
+for d in (-1, 1):
+    for f in (buck, save, thrown, getup):
+        g = (lambda f, d: lambda: f(d))(f, d); g.__name__ = f"{f.__name__}_{tag(d)}"; g.__doc__ = f.__doc__; move(g)

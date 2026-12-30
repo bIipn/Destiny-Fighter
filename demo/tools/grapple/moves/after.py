@@ -1,0 +1,49 @@
+"""When it is over: the hand held out, taken or knocked away."""
+from clip import Clip
+from moves import move
+from moves.shared import risen
+from poses import B_, T_
+
+
+def offer(c, beat=0):
+    """Both endings begin the same way: Boone walks round to Truck's feet, bends and holds out his right hand. Truck uncovers his eyes and looks at it."""
+    R = risen(); f = B_.frame(-.52, -1.00, 28); g = B_.frame(-.20, -1.14, 8)
+    walk = R.but(*B_.hips(-.60, .87, -.84, turn=30, lean=4), *B_.chest(32, 9), *B_.look("truck face"), *B_.foot("R", *f(-.12, 0, -.06)[::2], turn=26), *B_.foot("L", *f(.14, 0, .02)[::2], turn=30, kind=.7), *B_.hand("L", *f(.27, .86, .16), palm=f.way(-.8, 0, -.3), fingers=f.way(0, -1, .3)), *B_.hand("R", *f(-.27, .84, .10), palm=f.way(.8, 0, -.3), fingers=f.way(0, -1, .25)))
+    out = walk.but(*B_.hips(-.19, .78, -1.12, turn=6, lean=26), *B_.chest(12, 42), *B_.look("truck face"), *B_.foot("L", *g(.12, 0, .14)[::2], turn=8), *B_.foot("R", *g(-.16, 0, -.14)[::2], turn=-10), *B_.hand("R", -.08, .74, -.54, palm=(.8, .55, 0), fingers=(.1, -.1, 1)), *B_.touch("L palm", "boone L thigh", .6, slip=.05),
+                   *T_.chest(0, -78), *T_.head(-6, -58), *T_.hand("L", -.40, .34, .62, palm=(.4, -.8, .2), fingers=(.5, .4, .4)), *T_.elbow("L", -.48, .10, .42), hands={"boone R": "open", "boone L": "cup", "truck L": "easy"}, drop=("truck L forearm",))
+    c.key(0, R).key(26, walk).key(66, out); return out
+
+
+def look_at_it(): return [*T_.hips(0, .19, -.12, turn=0, lean=-78, w=.7, w_turn=1), *T_.chest(4, -52), *T_.look("boone R palm"), *T_.elbow("L", -.42, .05, .36, w=1.6), *T_.hand("L", -.50, .03, .08, palm=(0, -1, 0), fingers=(-.2, 0, -1))]      # up on his left elbow, eyes on the hand
+
+
+@move
+def help_up():
+    """Wrist to wrist. Boone sits back and hauls, Truck comes up in stages: elbow, seat, squat, feet. He nearly takes Boone with him. Eye to chest, hands still clasped."""
+    c = Clip("help_up", 330); O = offer(c); grip = [*T_.touch("R palm", "boone R wrist", 1.0, slip=.01, flat=.3), *B_.touch("R palm", "truck R wrist", 1.0, slip=.01, flat=.3)]
+    think = O.but(*look_at_it(), *B_.hips(-.19, .78, -1.11, turn=6, lean=27), loose=1.5)
+    take = think.but(*grip, *B_.hips(-.19, .74, -1.12, turn=6, lean=36), *B_.chest(10, 50), *B_.look("truck face"), *T_.hips(0, .19, -.12, turn=2, lean=-66), *T_.chest(-6, -36), *T_.look("boone face"), *T_.elbow("L", -.52, .14, .30), *T_.hand("L", -.52, .02, .10, palm=(0, -1, 0), fingers=(-.6, 0, -.8), lasting=True), hands={"boone R": "clamp", "truck R": "clamp", "truck L": "flat"}, loose=1.6)
+    haul = take.but(*B_.hips(-.19, .62, -1.34, turn=6, lean=10), *B_.chest(8, 18), *B_.head(6, 12), *B_.grab("L", "truck R forearm", .35, w=.8, slip=.04), *B_.elbow("L", .10, .74, -1.00, w=.9), *T_.hips(0, .18, -.16, turn=0, lean=-14), *T_.chest(-4, 8), *T_.look("boone R wrist"), *T_.foot("L", -.24, -.60, turn=8), *T_.foot("R", .26, -.62, turn=-10), *T_.post("L", -.48, .02, fingers=(-.7, 0, -.7)), hands={"boone L": "clamp"}, loose=1.6)
+    squat = haul.but(*B_.hips(-.19, .60, -1.48, turn=6, lean=0), *B_.chest(8, 6), *B_.elbow("L", .10, .84, -1.12, w=.9), *T_.hips(0, .40, -.42, turn=0, lean=36), *T_.chest(-4, 50), *T_.look("boone belt"), *T_.touch("L palm", "truck L knee", .7, slip=.06), hands={"truck L": "cup"}, loose=1.6)
+    half = squat.but(*B_.hips(-.18, .70, -1.52, turn=4, lean=2), *B_.chest(6, 10), *B_.elbow("L", .10, 1.00, -1.18, w=.9), *T_.hips(.02, .66, -.62, turn=0, lean=46), *T_.chest(-2, 56), *T_.look("boone chest"))
+    stagger = half.but(*B_.hips(-.15, .82, -1.54, turn=4, lean=-2), *B_.chest(4, 0), *B_.look("truck chin"), *B_.touch("L palm", "truck R pec", .7, slip=.05), *B_.elbow("L", .16, 1.12, -1.24, w=.9), *B_.foot("R", -.34, -1.76, turn=-20, kind=.2), *T_.hips(.0, .87, -.80, turn=2, lean=18), *T_.chest(0, 24), *T_.look("boone face"), *T_.hand("L", -.46, 1.00, -.94, palm=(.3, -.9, 0), fingers=(-.2, -.1, -1)), hands={"boone L": "cup", "truck L": "open"})
+    stand = stagger.but(*B_.hips(-.12, .86, -1.46, turn=4, lean=3), *B_.chest(4, 5), *B_.look("truck face"), *B_.foot("L", .00, -1.32, turn=2), *B_.foot("R", -.28, -1.58, turn=-22), *B_.place("R palm", -.10, 1.10, -1.12), *T_.hips(.0, .93, -.78, turn=2, lean=3), *T_.chest(2, 7), *T_.look("boone face"), *T_.foot("L", -.20, -.86, turn=6), *T_.foot("R", .20, -.70, turn=-14), *T_.hand("L", -.38, .90, -.86, palm=(.8, 0, -.2), fingers=(0, -1, -.2)), hands={"truck L": "easy"})
+    last = stand.but(*B_.hips(-.12, .865, -1.44, turn=4, lean=2), *B_.touch("L palm", "truck R biceps", .5, slip=.05), *B_.elbow("L", .16, 1.10, -1.22, w=.9), *T_.hips(.01, .93, -.79, turn=2, lean=4), *T_.chest(2, 9))
+    c.key(100, think).key(126, take).key(158, haul).key(188, squat).key(220, half).key(250, stagger).key(284, stand).key(330, last, 0)
+    return c.event("grab", 126).event("step", 24).event("step", 58).event("step", 242).breathe("truck", 1.0, 1.8).breathe("boone", 1.1, 1.2)
+
+
+@move
+def help_refused():
+    """He looks at the hand for a long moment, swats it aside and turns his face away. Boone is left with the hand, looks at it, lets it fall."""
+    c = Clip("help_refused", 300); O = offer(c)
+    think = O.but(*look_at_it(), *B_.hips(-.19, .78, -1.11, turn=6, lean=27), loose=1.5)
+    cock = think.but(*T_.hand("R", -.10, .60, .10, palm=(-.2, .1, 1), fingers=(-.7, .7, 0)), *T_.elbow("R", .22, .52, .16), *T_.chest(12, -50, 0, 8), hands={"truck R": "easy"})
+    knock = cock.but(*T_.touch("R back of hand", "boone R back of hand", .9, slip=.06, flat=0), *T_.chest(2, -40, 0, -4), *T_.look("boone R palm"), hands={"truck R": "open"}, loose=1.6)
+    gone = knock.but(*B_.hand("R", .26, .96, -.78, palm=(.5, .3, .6), fingers=(.8, .3, .4)), *B_.hips(-.18, .82, -1.14, turn=8, lean=16), *B_.chest(18, 26), *T_.hand("R", .52, .62, -.12, palm=(-.3, -.6, -.6), fingers=(.8, .4, -.4)), *T_.chest(-8, -52, 0, -12), *T_.head(14, -56), loose=1.6)
+    away = gone.but(*B_.hips(-.20, .86, -1.18, turn=6, lean=6), *B_.chest(8, 14), *B_.look("truck face"), *B_.hand("R", -.36, 1.00, -.80, palm=(.3, .9, .2), fingers=(.3, .1, 1)), *B_.hand("L", .08, .86, -1.04, palm=(-.8, 0, -.2), fingers=(0, -1, .3)),
+                    *T_.hips(.0, .19, -.12, turn=0, lean=-90, roll=12, w_turn=1), *T_.chest(2, -86, 0, 14), *T_.head(44, -84), *T_.touch("L inner forearm", "truck forehead", .5, slip=.05, flat=.2), *T_.hand("R", .52, .03, .02, palm=(-.2, .9, 0), fingers=(.8, 0, -.6)), hands={"truck R": "easy", "boone L": "easy", "boone R": "easy"}, loose=1.6)
+    own = away.but(*B_.look("boone R palm"), *B_.hand("R", -.30, 1.05, -.82, palm=(.2, .9, -.3), fingers=(.6, .2, .8)), *B_.chest(6, 18), hands={"boone R": "open"})
+    fall = own.but(*B_.hips(-.20, .87, -1.18, turn=6, lean=3), *B_.chest(8, 8), *B_.look("truck face"), *B_.hand("R", -.50, .84, -1.08, palm=(.8, 0, -.2), fingers=(0, -1, .3)), hands={"boone R": "easy"})
+    c.key(106, think).key(117, cock, .6).key(125, knock, (1.6, 1.2)).key(134, gone, (1, .4)).key(186, away).key(228, own, .5).key(300, fall, 0)
+    return c.event("hit", 125).event("step", 24).event("step", 58).thud("boone", 125, (0, 0, 4), ("arms",)).breathe("truck", 1.1, 1.8).breathe("boone", 1.3, 1.1)

@@ -3,6 +3,8 @@
 #pragma once
 #include "fight/fight.h"
 
+enum Style { PLAYS, IDLES, MASHES, REPEATS, DANCES };     // REPEATS: found one button and never lets it go. DANCES: walks round him all night and never touches him
+
 struct Skill {
   const char* name;
   float react, spread;             // seconds from seeing or hearing something to pressing the button
@@ -19,26 +21,35 @@ struct Skill {
   float guards;                    // chance of covering up for a moment when Truck is near
   float obeys;                     // chance of doing what a prompt says
   float learns;                    // how much every tell so far improves the next one
+  Style style = PLAYS;
+  u32 button = 0, thenButton = 0;  // for REPEATS; none at all means both hands up and nothing else
 };
 
 //                                  react spread hears fumble follow count early  jabs right  mash lean  elbow letgo  circ back stand  guard obeys learns
-constexpr Skill IDLE_BOT     = {"idle"};
-constexpr Skill MASHER_BOT   = {"masher"};
-constexpr Skill BEGINNER_BOT = {"beginner", .44f, .12f, .45f, .22f, .45f, .15f, 1.5f, .45f, .16f, 5.6f, .62f, 1.9f, .75f, .35f, .25f, .25f, .22f, .60f, .035f};
-constexpr Skill AVERAGE_BOT  = {"average",  .30f, .07f, .62f, .12f, .66f, .18f, 0.8f, .60f, .16f, 6.4f, .76f, 1.8f, .92f, .50f, .15f, .18f, .18f, .85f, .030f};
+constexpr Skill BEGINNER_BOT = {"beginner", .43f, .12f, .48f, .19f, .48f, .15f, 1.4f, .45f, .16f, 5.6f, .64f, 1.9f, .75f, .35f, .25f, .25f, .22f, .60f, .045f};
+constexpr Skill AVERAGE_BOT  = {"average",  .30f, .07f, .60f, .14f, .66f, .18f, 0.8f, .60f, .16f, 6.4f, .74f, 1.8f, .92f, .50f, .15f, .18f, .18f, .85f, .030f};
 constexpr Skill GOOD_BOT     = {"good",     .25f, .045f,.90f, .04f, .85f, .12f, 0.2f, .70f, .18f, 7.5f, .95f, 1.5f, .99f, .62f, .10f, .10f, .12f, .97f, .020f};
 constexpr Skill PERFECT_BOT  = {"perfect",  .20f, .000f,1.00f, .00f, 1.0f, .00f, 0.0f, .80f, .10f, 9.0f, 1.0f, 1.35f, 1.00f, .80f, .05f, .02f, .05f, 1.00f, .000f};
+constexpr Skill BOXER_BOT    = {"boxer",    .26f, .050f,.85f, .05f, 0.0f, 1.0f, 0.0f, 1.00f, .22f, 7.0f, .80f, 1.6f, .98f, .62f, .12f, .10f, .12f, .10f, .020f};      // good, but never goes for the legs
+
+// People who don't play, and an average player who thinks he has found a trick.
+constexpr Skill oddOne(const char* name, Style style, u32 button = 0, u32 thenButton = 0) { Skill s = AVERAGE_BOT; s.name = name; s.style = style; s.button = button; s.thenButton = thenButton; return s; }
+constexpr Skill IDLE_BOT = oddOne("idle", IDLES), MASHER_BOT = oddOne("masher", MASHES), DANCER_BOT = oddOne("only dances", DANCES);
+constexpr Skill TRICKS[] = {
+  oddOne("only guards", REPEATS), oddOne("only jabs", REPEATS, fight::PRESS_JAB), oddOne("only rights", REPEATS, fight::PRESS_RIGHT), oddOne("only shoots", REPEATS, fight::PRESS_SHOOT),
+  oddOne("slips, slips", REPEATS, fight::PRESS_SLIP), oddOne("slips, shoots", REPEATS, fight::PRESS_SLIP, fight::PRESS_SHOOT), oddOne("jabs, shoots", REPEATS, fight::PRESS_JAB, fight::PRESS_SHOOT),
+};
 
 class Bot {
  public:
-  Bot(const Skill& skill, u32 seed) : k(skill), rng(seed * 7919u + 17u), masher(skill.name[0] == 'm'), idle(skill.name[0] == 'i') {}
+  Bot(const Skill& skill, u32 seed) : k(skill), rng(seed * 7919u + 17u) {}
   double now = 0;                  // real seconds since the bell
 
   fight::Input play(const fight::Fight& f) {
     using namespace fight;
     const double dt = double(1.0f / HZ) / double(f.timeScale); now += dt;
-    Input in; if (idle) return in;
-    if (masher) return mash(f, float(dt));
+    Input in; if (k.style == IDLES) return in;
+    if (k.style == MASHES) return mash(f, float(dt));
     const Fighter &b = f.f[BOONE], &t = f.f[TRUCK]; const vec3 to = normalize(flat(t.pos - b.pos)), right{-to.z, 0, to.x}; const float d = length(flat(t.pos - b.pos));
 
     for (int i = 0; i < f.numEv; i++) notice(f, f.ev[i]);
@@ -47,6 +58,8 @@ class Bot {
 
     if (together(b.state)) { onTheGround(f, in, float(dt), right); return in; }
     onTop = false;
+    if (k.style == REPEATS) { repeat(f, in, to, d); return in; }
+    if (k.style == DANCES) { in.move = normalize(right + to * clampf(d - 2.1f, -1, 1)); if (length(b.pos) > 3.7f) in.move = normalize(in.move - b.pos * 0.3f); return in; }
 
     // Feet
     if (now >= stepUntil) {
@@ -75,9 +88,9 @@ class Bot {
  private:
   enum Feet { CIRCLE_RIGHT, CIRCLE_LEFT, BACK, STAND, IN };
   struct Later { double at = 0; u32 press = 0; };
-  Skill k; Rng rng; bool masher, idle;
+  Skill k; Rng rng;
   Later later[6]; double stepUntil = 0, busyUntil = 0, guardFrom = 0, wantRight = 0, leanFrom = 0, leanUntil = 0, nextPress = 0, stickUntil = 0;
-  Feet feet = STAND; bool hold = false, obeying = true, onTop = false, stopped = false, alternate = true; int leanSide = 0, side = -1, tells = 0, rides = 0; float fingers = 1; vec3 wander; fight::Prompt lastPrompt = fight::PR_NONE;
+  Feet feet = STAND; bool hold = false, obeying = true, onTop = false, stopped = false, alternate = true, second = false; int leanSide = 0, side = -1, tells = 0, rides = 0; float fingers = 1; vec3 wander; fight::Prompt lastPrompt = fight::PR_NONE;
 
   bool chance(float p) { return rng.f() < p; }
   float reaction() { return maxf(0.17f, k.react + k.spread * 1.7f * (rng.f() + rng.f() + rng.f() - 1.5f)); }
@@ -85,6 +98,7 @@ class Bot {
 
   void notice(const fight::Fight& f, const fight::Event& e) {
     using namespace fight;
+    if (k.style != PLAYS && !together(f.f[BOONE].state)) return;                                                 // a trick is a trick: he isn't listening for anything
     if (e.type == E_READ && chance(k.hears)) { busyUntil = now + 1.1; hold = false; }                            // the lot goes quiet: stop swinging and listen
     if (e.type == E_TELL) {
       tells++; const float help = f.prompt == PR_SLIP ? 0.20f : f.prompt == PR_LISTEN ? 0.10f : 0;
@@ -120,6 +134,13 @@ class Bot {
     nextPress = now + double(rng.range(0.8f, 1.2f) / k.elbows);
   }
 
+  // Walk up to him and press the same thing again and again.
+  void repeat(const fight::Fight& f, fight::Input& in, vec3 to, float d) {
+    if (d > 1.25f) in.move = to;
+    in.guard = !k.button; if (!k.button || now < nextPress) return;
+    in.press |= second && k.thenButton ? k.thenButton : k.button; second = !second; nextPress = now + double(rng.range(0.30f, 0.45f));
+  }
+
   fight::Input mash(const fight::Fight& f, float dt) {
     using namespace fight; Input in;
     if (now >= stickUntil) { const float a = rng.range(0, TAU); wander = chance(0.25f) ? vec3{} : vec3{sinf(a), 0, cosf(a)}; stickUntil = now + rng.range(0.15f, 0.7f); hold = chance(0.12f); }
@@ -129,4 +150,4 @@ class Bot {
   }
 };
 
-constexpr const Skill* ALL_BOTS[] = {&IDLE_BOT, &MASHER_BOT, &BEGINNER_BOT, &AVERAGE_BOT, &GOOD_BOT, &PERFECT_BOT};
+constexpr const Skill* ALL_BOTS[] = {&IDLE_BOT, &MASHER_BOT, &BEGINNER_BOT, &AVERAGE_BOT, &GOOD_BOT, &PERFECT_BOT, &BOXER_BOT, &DANCER_BOT};

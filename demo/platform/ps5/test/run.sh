@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Tries the PS5 start-up on the pretend console: once as it should be, and once for everything we could think of that may go wrong.
+#   test/run.sh <folder made by build_fake.sh> [name of one try]
+# Pictures of the TV, the logs and a summary end up in <folder>/out/.
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -uo pipefail
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd); demo=$(cd -- "$here/../.." && pwd); fake=$(cd -- "$1" && pwd); only=${2:-}; cd "$fake"; export LP_NUM_THREADS=2; bad=0
+
+fresh() { rm -rf download0 data usb0; mkdir -p download0 data usb0; rm -f app0; ln -s "$demo/dist/ps5/PPSA99280" app0; }
+# try <name> <what the log or the TV messages must contain, split by |> VAR=value ...
+try() {
+  local name=$1 want=$2 part ok=1; shift 2; rm -rf "out/$name"; mkdir -p "out/$name"
+  env FAKE_OUT="$fake/out/$name" FAKE_SPEED=0.15 "$@" timeout 280 nice -n 10 ./headlights-fake > "out/$name/console.txt" 2>&1; echo "exit $?" >> "out/$name/console.txt"
+  cat data/headlights.log download0/headlights.log > "out/$name/log.txt" 2>/dev/null
+  local IFS='|'; for part in $want; do cat "out/$name/console.txt" "out/$name/log.txt" | grep -qF -- "$part" || { ok=0; echo "  $name: nowhere to be seen: $part"; }; done
+  (( ok )) && echo "ok   $name" || { echo "FAIL $name"; bad=$((bad + 1)); }
+}
+wanted() { [[ -z $only || $only == "$1" ]]; }
+
+wanted normal && { fresh; try normal 'all complete|1 connected|right colours|first picture drawn' FAKE_SIZE=640x360 FAKE_SECONDS=8 FAKE_SHOTS=7; }
+wanted testpage && { fresh; try testpage 'Opened because L1 and R1 were held|log copied to|test page closed' FAKE_BUTTONS='0-0.8:L1+R1+STICK,1.2-3:SQUARE+STICK,3.5-4.3:TRIANGLE,5.5-6.3:CROSS' FAKE_SHOTS=2.8,5 FAKE_SECONDS=9; }
+wanted late && { fresh; rm -r data; try late 'controller: connected|/data is there now' FAKE_SIZE=640x360 FAKE_PAD_AT=3 FAKE_DATA_AT=4 FAKE_SECONDS=12; }
+wanted noegl && { fresh; try noegl 'FAILED after|plain picture|closed normally' FAKE_BREAK=egl FAKE_BUTTONS=2:CROSS FAKE_SECONDS=8; }
+wanted nocontext && { fresh; try nocontext 'eglCreateContext failed|plain picture|closed normally' FAKE_BREAK=context FAKE_BUTTONS=2:CROSS FAKE_SECONDS=8; }
+wanted crash && { fresh; try crash '*** CRASH: bad address|during step 8: OpenGL context|code:' FAKE_BREAK=crash FAKE_SECONDS=5
+  try aftercrash 'did NOT finish loading|CRASHED|plain picture|Opened because the last start stopped at step 8|test page closed' FAKE_BUTTONS='1.5:CROSS,4:CROSS' FAKE_SHOTS=3 FAKE_SECONDS=6; }
+wanted hang && { fresh; try hang 'is taking very long' FAKE_BREAK=hang FAKE_SECONDS=20; }
+wanted nofile && { fresh; rm -r data download0; try nofile 'MESSAGE ON THE TV (3120): Headlights: graphics library (EGL)|MESSAGE ON THE TV (3120): Headlights: sound' FAKE_SIZE=640x360 FAKE_SECONDS=6; }
+wanted halfcopied && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/ps5/PPSA99280/assets/* app0/assets/; rm app0/assets/files.txt; { cat "$demo/dist/ps5/PPSA99280/assets/files.txt"; echo '12345 assets/characters/not_copied.dfm'; } > app0/assets/files.txt
+  try halfcopied 'missing: assets/characters/not_copied.dfm|FAILED after|plain picture|FATAL' FAKE_BUTTONS=2:CROSS FAKE_SIZE=640x360 FAKE_SECONDS=6; rm -r app0; }
+wanted nosound && { fresh; try nosound 'the game will be silent|first picture drawn' FAKE_BREAK=sound FAKE_SIZE=640x360 FAKE_SECONDS=8; }
+wanted secondport && { fresh; try secondport 'opening the output for the system user failed|48 kHz stereo' FAKE_BREAK=port FAKE_SIZE=640x360 FAKE_SECONDS=4; }
+wanted nopad && { fresh; try nopad 'the controller service did not start|first picture drawn' FAKE_BREAK=pad FAKE_SIZE=640x360 FAKE_SECONDS=8; }
+wanted swapfails && { fresh; try swapfails 'The console stopped showing our pictures|plain picture' FAKE_BREAK=swap FAKE_SIZE=640x360 FAKE_SECONDS=12; }
+wanted nothing && { fresh; try nothing 'FAILED after|plain screen: opening the TV output failed|MESSAGE ON THE TV' FAKE_BREAK='egl video' FAKE_BUTTONS=6:CROSS FAKE_SECONDS=8; }
+(( bad )) && echo "$bad failed" || echo "all as expected"; exit $(( bad > 0 ))

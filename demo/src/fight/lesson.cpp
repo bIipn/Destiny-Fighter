@@ -4,9 +4,11 @@
 
 namespace fight {
 
+constexpr int ASK_TO_CIRCLE = 50;                           // frames of looking at each other before the first instruction
 constexpr float CAUGHT_EARLY = 129, CAUGHT_LATE = 120;      // seconds left on the clock when the right hand nobody dodges is due: sooner for a quick learner
 
 void Fight::learned(Lesson n) { if (n != lesson) lessonTries = 0; lesson = n; lessonFor = 0; }
+void Fight::schoolsOut() { lesson = L_OFF; reads = reads > 1 ? reads : 1; }
 
 // Runs at the end of every step, so it can see what has just happened.
 void Fight::teach() {
@@ -23,7 +25,9 @@ void Fight::teach() {
 
   switch (lesson) {
     case L_CIRCLE:                                            // walk around him, away from the right hand
-      leash = PAWS_ONLY; if (circled > 1.2f || circled < -2.4f || lessonFor > 11 * HZ) learned(L_JAB); break;
+      leash = PAWS_ONLY; if (lessonFor <= ASK_TO_CIRCLE) circled = 0;
+      if ((lessonFor > ASK_TO_CIRCLE + HZ && (circled > 1.2f || circled < -2.4f)) || lessonFor > 11 * HZ) learned(L_JAB);
+      break;
     case L_JAB:                                               // stick it in his beard. It stings him; he laughs
       leash = PAWS_ONLY; if (stats.jabsLanded >= 3 && ready) { laugh(); learned(L_SPAR); } break;
     case L_SPAR:
@@ -40,8 +44,10 @@ void Fight::teach() {
       else if (ready && !down && lessonFor > (lessonTries ? 150 : 50) && gap() < 1.58f && fabsf(bearing(TRUCK)) < 0.35f && freeIn() < 6) loadUp();
       break;
     case L_OPENING:                                           // under it and through his hips
-      leash = HANDS_OFF; if (!down && open == 0 && ready) { const int tries = lessonTries + 1; learned(L_READ); lessonTries = tries; } break;
-    case L_GROUND: if (!down) { lesson = L_OFF; reads = reads > 1 ? reads : 1; } break;            // thrown off: school is out
+      leash = HANDS_OFF; if (down || open > 0 || !ready) break;
+      if (stats.slips > 1) schoolsOut(); else { const int tries = lessonTries + 1; learned(L_READ); lessonTries = tries; }       // once more. After that he knows, and would rather box
+      break;
+    case L_GROUND: if (!down) schoolsOut(); break;            // thrown off
     default: break;
   }
   if (lesson < L_CAUGHT && lesson != L_OFF && clock < CAUGHT_LATE && !down) learned(L_CAUGHT);
@@ -81,7 +87,7 @@ void Fight::prompts() {
 Prompt Fight::askOnTheFeet() {
   const Fighter &b = f[BOONE], &t = f[TRUCK];
   switch (lesson) {
-    case L_CIRCLE: return lessonFor > 50 ? PR_CIRCLE : PR_NONE;
+    case L_CIRCLE: return lessonFor > ASK_TO_CIRCLE ? PR_CIRCLE : PR_NONE;
     case L_JAB: return PR_JAB;
     case L_SPAR: case L_CAUGHT: return PR_NONE;
     case L_GUARD: return b.state == S_HIT && b.frame < 36 ? PR_NONE : PR_GUARD;
@@ -89,7 +95,7 @@ Prompt Fight::askOnTheFeet() {
     case L_OPENING: return truckOpen() ? PR_SHOOT : PR_NONE;
     default: break;
   }
-  if (open > 0 && stats.takedowns < 2 && t.state == S_ATTACK && t.move == MV_WIDE_RIGHT) return PR_SHOOT;
+  if (stats.takedowns < 2 && gap() < 2.0f && (t.state == S_WINDED || (open > 0 && t.state == S_ATTACK && t.move == MV_WIDE_RIGHT))) return PR_SHOOT;
   if (tellIsOut && missedInARow >= 2) return PR_SLIP;
   return PR_NONE;
 }

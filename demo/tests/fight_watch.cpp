@@ -1,5 +1,5 @@
 // Watch one fight in words:  fight_watch [bot] [seed] [--free] [--tired] [--round N] [--advice 1..3] [--quiet]
-// bots: idle masher beginner average good perfect.  --free skips the lesson, --tired is the assist after three losses.
+// bots: idle masher beginner average good perfect boxer "only dances" and the tricks in fight_bots.h.  --free skips the lesson, --tired is the assist after three losses.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -15,6 +15,7 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) {
     const char* a = argv[i]; bool known = false;
     for (const Skill* k : ALL_BOTS) if (!strcmp(a, k->name)) { bot = k; known = true; }
+    for (const Skill& k : TRICKS) if (!strcmp(a, k.name)) { bot = &k; known = true; }
     if (known) continue;
     if (!strcmp(a, "--free")) s.teach = false; else if (!strcmp(a, "--tired")) s.truckTired = true; else if (!strcmp(a, "--quiet")) quiet = true;
     else if (!strcmp(a, "--round") && i + 1 < argc) s.round = atoi(argv[++i]); else if (!strcmp(a, "--advice") && i + 1 < argc) advice = Corner(atoi(argv[++i]));
@@ -33,7 +34,7 @@ int main(int argc, char** argv) {
       quietest = maxf(float(quietest), float(real - lastLine)); lastLine = real; clockAt(f, real);
       switch (e.type) {
         case E_HIT: printf("%s's %s lands (%.2f, at %.2f m)%s   %s: head %.2f stamina %.2f", who, moveName(e.move), e.power, d, e.power >= 0.88f && e.who == BOONE ? " COUNTER" : "", other, f.f[1 - e.who].head, f.f[1 - e.who].stamina); break;
-        case E_BLOCK: printf("%s's %s thuds into the guard   Boone: head %.2f stamina %.2f", who, moveName(e.move), b.head, b.stamina); break;
+        case E_BLOCK: printf("%s's %s thuds into his arms   %s: head %.2f stamina %.2f", who, moveName(e.move), other, f.f[1 - e.who].head, f.f[1 - e.who].stamina); break;
         case E_WHIFF: printf("%s's %s hits nothing (%.2f m)", who, moveName(e.move), d); break;
         case E_TELL: printf("crunch: the back foot digs in (%.2f), %d frames, %.2f m", e.power, t.hitFrame, d); break;
         case E_READ: printf("... the lot goes quiet (%.2f)", e.power); break;

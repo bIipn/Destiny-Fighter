@@ -47,7 +47,7 @@ static int longest(State s) {                                                   
   switch (s) {
     case S_IDLE: return 1 << 30;
     case S_ATTACK: return 125; case S_SLIP: return 80; case S_GUARD_HIT: return 36; case S_HIT: return 72; case S_SHOVED: return 36;
-    case S_TAUNT: return 84; case S_WINDED: return 100; case S_KO: return 151;
+    case S_TAUNT: return 84; case S_WINDED: return 120; case S_KO: return 151;
     case P_CHOKE: return 600; case P_CLINCH: return 331; case P_MOUNT: case P_REST: return 320; case P_TAP: return 82;
     default: return rowOf(s) ? rowOf(s)->length : 0;
   }
@@ -113,7 +113,7 @@ struct Tally {
 };
 
 static void fightOne(const Skill& k, Setup s, Tally& t, bool careful) {
-  Fight f, was; f.begin(s); Bot bot(k, s.seed); double heardAt = 0; bool scripted = false;
+  Fight f, was; f.begin(s); Bot bot(k, s.seed); double heardAt = 0; bool scripted = false, told = !s.teach;
   Rng luck(s.seed * 31 + 5); const Corner advice = Corner(luck.i(4));
   while (f.phase != PH_OVER) {
     if (f.phase == PH_BREAK) f.nextRound(advice);
@@ -122,20 +122,23 @@ static void fightOne(const Skill& k, Setup s, Tally& t, bool careful) {
     for (int i = 0; i < f.numEv; i++) {
       const Event& e = f.ev[i];
       if (e.type != E_SWING) { t.longestQuiet = fmax(t.longestQuiet, bot.now - heardAt); if (bot.now - heardAt > 8) t.quiet++; heardAt = bot.now; }
-      if (e.type == E_TELL) { t.tells++; scripted = e.power < 0.3f; if (!scripted && careful && !answerable(f)) { t.unfair++; } }
+      if (e.type == E_TELL) { t.tells++; scripted = e.power < 0.3f; if (!scripted && careful && !answerable(f)) t.unfair++; }
+      else if (scripted && e.who == TRUCK && e.move == MV_WIDE_RIGHT && e.type != E_SWING) { scripted = false; if (e.type != E_HIT && !together(f.f[BOONE].state)) fail("the one punch that has to land missed", s.seed, f); }
       if (e.type == E_CHOKE) t.chokes++;
       if (e.type == E_CHOKE_OUT) t.escapes++;
     }
+    told |= f.prompt == PR_LISTEN || f.stats.takedowns > 0 || f.round > 1;
     if (f.tick > 60 * 60 * 12) { fail("a fight that never ends", s.seed, f); break; }
   }
   t.fights++; t.result[f.result]++; t.heard += f.stats.tellsHeard; t.shots += f.stats.shots; t.takedowns += f.stats.takedowns; t.thrown += f.stats.thrownOff; t.real += bot.now; t.longestFight = fmax(t.longestFight, bot.now); t.late += f.late;
   if (f.result == R_NONE) fail("no result", s.seed, f);
+  if (!told && f.miss != MISS_EARLY_SHOT) fail("beaten before anybody told him to listen", s.seed, f);
   if (f.result < R_LOSE_KO) { t.wins++; t.round[f.round]++; } else t.miss[f.miss]++;
 }
 
 // The same seed and the same buttons give the same fight, and a copy taken at any moment plays on exactly like the original.
 static void replays(u32 seed) {
-  Setup s; s.seed = seed; const Skill& k = *ALL_BOTS[1 + seed % 5];
+  Setup s; s.seed = seed; const Skill& k = *ALL_BOTS[1 + seed % 7];
   Fight a, copy; a.begin(s); Bot bot(k, seed), botCopy = bot; u32 h1 = 1, h2 = 1; const int when = 200 + int(seed * 7919 % 4000); bool copied = false; Fight b; b.begin(s); Bot second(k, seed); u32 h3 = 1;
   while (a.phase != PH_OVER) {
     if (a.phase == PH_BREAK) { a.nextRound(C_MAKE_HIM_MISS); b.nextRound(C_MAKE_HIM_MISS); }
@@ -172,7 +175,13 @@ int main(int argc, char** argv) {
   printf("trying again, no lesson\n");
   const Tally again = many("beginner", BEGINNER_BOT, n, false, false), helped = many("beginner +help", BEGINNER_BOT, n, false, true), averageAgain = many("average", AVERAGE_BOT, n, false, false);
 
-  Tally all; for (const Tally* t : {&idle, &masher, &beginner, &average, &good, &perfect, &again, &helped, &averageAgain}) { for (int i = 0; i < 7; i++) all.result[i] += t->result[i]; for (int i = 0; i < 6; i++) all.miss[i] += t->miss[i]; all.steps += t->steps; all.unfair += t->unfair; }
+  printf("other ways to play, and one-button tricks\n");
+  const Tally boxer = many("boxer", BOXER_BOT, n, true, false), dancer = many(DANCER_BOT.name, DANCER_BOT, n / 4, true, false);
+  Tally tricks[sizeof TRICKS / sizeof TRICKS[0]]; int which = 0; for (const Skill& k : TRICKS) tricks[which++] = many(k.name, k, n / 4, true, false, false);            // ducking at nothing again and again gets a man timed: that is on purpose, so it isn't checked for fairness
+
+  Tally all; const auto add = [&](const Tally& t) { for (int i = 0; i < 7; i++) all.result[i] += t.result[i]; for (int i = 0; i < 6; i++) all.miss[i] += t.miss[i]; all.steps += t.steps; all.unfair += t.unfair; all.longestQuiet = fmax(all.longestQuiet, t.longestQuiet); };
+  for (const Tally* t : {&idle, &masher, &beginner, &average, &good, &perfect, &again, &helped, &averageAgain, &boxer, &dancer}) add(*t);
+  for (const Tally& t : tricks) add(t);
   for (int i = 1; i < 7; i++) if (!all.result[i]) { failures++; printf("NEVER HAPPENED: %s\n", resultName(Result(i))); }
   for (int i = 0; i < 6; i++) if (!all.miss[i]) { failures++; printf("NEVER HAPPENED: lost to %s\n", missName(Miss(i))); }
   for (u32 i = 1; i <= u32(n / 5); i++) replays(i);
@@ -180,7 +189,9 @@ int main(int argc, char** argv) {
   const auto pct = [](const Tally& t) { return 100.0 * t.wins / t.fights; };
   want("idle wins", pct(idle), 0, 0); want("masher wins", pct(masher), 0, 10); want("beginner wins", pct(beginner), 20, 35); want("average wins", pct(average), 55, 70); want("good wins", pct(good), 90, 100);
   want("beginner with help", pct(helped), 52, 70); want("average fight, minutes x10", average.real / average.fights / 6, 20, 60); want("unfair right hands", all.unfair, 0, 0);
+  want("boxer wins", pct(boxer), 25, 85); want("dancer wins", pct(dancer), 0, 5); for (const Tally& t : tricks) want("a one-button trick wins", pct(t), 0, 35);
   want("average player out of the choke", 100.0 * average.escapes / average.chokes, 72, 90);
+  want("longest nothing, in seconds", all.longestQuiet, 0, 10);
   printf("%ld steps checked. %s\n", all.steps, failures ? "SOMETHING IS WRONG" : "all good");
   return failures ? 1 : 0;
 }
