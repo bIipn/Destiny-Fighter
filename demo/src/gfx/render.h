@@ -1,0 +1,49 @@
+// The night renderer. The game fills in a Frame (who stands where, which lights are on, where the camera is) and calls draw().
+#pragma once
+#include <string>
+#include <vector>
+#include "asset/formats.h"
+#include "gfx/gpu.h"
+
+namespace gfx {
+constexpr int MAX_LIGHTS = 24, MAX_GLOWS = 16, MAX_PEOPLE = 80;
+
+struct Quality { float scale = 1; int shadowTile = 1024, shadowTaps = 6, beamSteps = 4, aoSamples = 8; bool lens = true; };
+
+struct Person {
+  int model = -1, key = 0;                                     // key: the same person keeps the same key from frame to frame
+  const xform* bones = nullptr; float scale = 1;               // 81 world transforms from poseToWorld()
+  const float* morphs = nullptr;                               // face shapes: one weight per shape in the mesh
+  vec3 tint{1, 1, 1}, jiggle; float fade = 1, sweat = 0, dust = 0.35f; int wounds = -1; bool shadow = true;
+};
+struct Prop { int model = -1; vec3 pos; quat rot; float scale = 1; vec3 tint{1, 1, 1}; float fade = 1, glow = 1; int light = -1; bool shadow = true; };   // light: the headlights this pickup owns, which it must not block
+struct Light { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 1, gap = 1.4f; bool shadow = true; };
+struct Glow { vec3 pos, color; float radius = 3; };
+struct Sprite { vec3 pos; float size = 0.1f; vec3 color{1, 1, 1}; float alpha = 1; vec3 stretch; int kind = 0; float turn = 0; };            // kind 0: a puff of dust, 1: a drop or grain
+struct Camera { vec3 eye{0, 1.4f, 4}, at{0, 1.2f, 0}; float fov = 40 * DEG, roll = 0, focus = 4, aperture = 0; };
+struct Look { float exposure = 1, saturation = 1, vignette = 0.35f, grain = 0.035f, read = 0, hurt = 0, fade = 1, bars = 0, bloom = 0.05f, shutter = 0.5f, dust = 1, stars = 1, bounce = 1; };
+struct Frame {
+  Camera cam; Look look; float time = 0; bool cut = false;     // cut: the camera jumped, so don't blend with the last picture
+  std::vector<Person> people; std::vector<Prop> props; std::vector<Light> lights; std::vector<Glow> glows; std::vector<Sprite> sprites;
+  vec3 flareDir{0.5f, 0.06f, -0.86f}, flareColor{1.0f, 0.42f, 0.10f};
+};
+
+bool init(const Quality& q);
+void setQuality(const Quality& q);
+bool loadMaterialFile(const char* path);                       // before addModel()
+int  addModel(const char* path);                               // -1 if it cannot be read
+const Mesh& mesh(int model);
+void setStatic(const std::vector<Prop>& props);                // things that never move: drawn every frame, shadows kept
+void scatter(int model, const std::vector<vec4>& at);          // many small copies: position and size; turned at random
+void clearScatter();
+
+enum { WOUND_BLOOD = 1, WOUND_BRUISE = 2, WOUND_SWEAT = 4, WOUND_DIRT = 8 };
+void wound(int who, int model, vec3 bindPos, float radius, vec4 amount, float seed, float drip = 0);     // amount: blood, bruise, sweat, dirt; bindPos on the body at rest
+void clearWounds(int who);
+void groundMark(float x, float z, float halfW, float halfL, float turn, vec4 amount, int shape, float seed);  // amount: blood, scuff; shape 0 smear, 1 splatter
+void clearGround();
+
+void draw(const Frame& f, int w, int h, GLuint target = 0);
+mat4 viewProj(const Camera& c, float aspect);                  // without the anti-alias wobble: for putting text over things in the world
+struct Timing { float ms = 0; int draws = 0, tris = 0; }; const Timing& timing();
+}

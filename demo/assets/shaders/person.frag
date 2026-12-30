@@ -1,0 +1,22 @@
+#include "common.glsl"
+#include "gout.glsl"
+in vec3 vN; in vec4 vT; in vec2 vUv; in vec4 vCol; in vec4 vNow; in vec4 vPrev; in vec3 vP; in vec3 vBind; flat in vec4 vB; flat in vec4 vD; flat in float vFade; flat in float vWound;
+uniform sampler2D uAlb, uNrm, uOrm, uWounds; uniform vec3 uTint, uEye; uniform float uRough, uMetal, uBump, uCut, uFrame, uPart, uTintable;   // uPart: 0 body, 1 head
+void main() {
+  if (vFade < 0.999 && ignAt(gl_FragCoord.xy, uFrame) > vFade) discard;
+  vec4 t = texture(uAlb, vUv); if (uCut > 0.5 && t.a < mix(0.25, 0.6, ignAt(gl_FragCoord.xy, uFrame + 3.0))) discard;
+  vec3 orm = texture(uOrm, vUv).rgb; float skin = uCut > 0.5 ? 0.0 : orm.b; vec3 al = t.rgb * uTint * mix(vec3(1.0), vB.rgb, uTintable * (1.0 - skin)); float rough = orm.g * uRough, wet = 0.0, ao = orm.r * mix(1.0, vCol.r, 0.8), k = uBump;
+  vec3 tn = texture(uNrm, vUv).xyz * 2.0 - 1.0;
+  // dust from the ground: heavier low down and on cloth
+  float low = sat(1.0 - vBind.y / 1.1), dusty = vD.x * (1.0 - skin * 0.55) * sat(low * 0.8 + 0.35) * sat(fbm(vBind.xz * 9.0 + vBind.y * 7.0) * 2.2 - 0.55); al = mix(al, vec3(0.52, 0.45, 0.36), dusty * 0.75); rough = mix(rough, 0.95, dusty);
+  // sweat: forehead, nose, neck, collar
+  float beads = vnoise(vBind.xy * 60.0), damp_ = vB.w * (1.0 - skin) * smoothstep(1.05, 1.45, vBind.y) * sat(fbm(vBind.xy * 14.0) * 2.4 - 0.5); wet = vB.w * skin * (0.45 + 0.55 * beads); al *= 1.0 - 0.45 * damp_; rough = mix(rough, 0.30, wet * 0.6 * skin);
+  if (vWound > -0.5) {
+    vec4 w = texture(uWounds, vec2((clamp(vUv.x, 0.0, 1.0) + uPart) * 0.5, (clamp(vUv.y, 0.0, 1.0) + vWound) * 0.5));
+    float bl = smoothstep(0.18, 0.5, w.r); vec3 blood = mix(vec3(0.30, 0.012, 0.010), vec3(0.09, 0.004, 0.005), smoothstep(0.45, 1.0, w.r));
+    al = mix(al, al * vec3(0.72, 0.42, 0.47) + vec3(0.025, 0.0, 0.01), w.g * skin * 0.85); al = mix(al, blood, bl * 0.93); rough = mix(rough, mix(0.42, 0.20, skin), bl); wet = max(wet, bl * 0.8); skin *= 1.0 - bl * 0.7; al = mix(al, vec3(0.50, 0.43, 0.34), w.a * 0.7 * (1.0 - bl)); rough = mix(rough, 0.9, w.a * 0.6 * (1.0 - bl));
+  }
+  vec3 n = bumpNormal(vN, vT, tn, k); vec3 v = normalize(uEye - vP); if (dot(vN, v) < 0.0) n = -n;
+  float thin = skin * vCol.b * 0.5; int id = skin > 0.4 ? ID_SKIN : ID_CLOTH;
+  writeSurface(al, ao, n, rough, id, id == ID_SKIN ? 0.0 : 0.0, wet, thin, vD.y, vNow, vPrev);
+}
