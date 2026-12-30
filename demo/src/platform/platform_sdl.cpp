@@ -5,6 +5,12 @@
 #include <string>
 #include "gfx/gl.h"
 #include "platform/platform.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
+static PadState gThumbs;                                      // thumbs on the glass: the page draws the buttons and calls this
+extern "C" EMSCRIPTEN_KEEPALIVE void webPad(float lx, float ly, int buttons, int on) { gThumbs = PadState(); gThumbs.lx = lx; gThumbs.ly = ly; gThumbs.buttons = u32(buttons); gThumbs.connected = on != 0; }
+#endif
 
 static FILE* gLog = nullptr;
 void logf(const char* fmt, ...) {
@@ -56,6 +62,7 @@ bool init(const PlatformConfig& c) {
   if (c.vsync && SDL_GL_SetSwapInterval(-1) != 0) SDL_GL_SetSwapInterval(1);
   if (!c.vsync) SDL_GL_SetSwapInterval(0);
 #ifdef __EMSCRIPTEN__
+  { EMSCRIPTEN_WEBGL_CONTEXT_HANDLE x = emscripten_webgl_get_current_context(); for (const char* n : {"EXT_color_buffer_float", "EXT_color_buffer_half_float", "OES_texture_float_linear"}) logf("%s: %s", n, emscripten_webgl_enable_extension(x, n) ? "yes" : "no"); }
   bool ok = loadGL();
 #else
   bool ok = loadGL(glProc);
@@ -110,11 +117,19 @@ bool pump(PadState& p) {
     p.kind = (t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4 || t == SDL_CONTROLLER_TYPE_PS5) ? PadKind::PlayStation : (t == SDL_CONTROLLER_TYPE_XBOX360 || t == SDL_CONTROLLER_TYPE_XBOXONE) ? PadKind::Xbox : PadKind::Other;
   }
   if (gKeyboardLast) p.kind = PadKind::Keyboard;
+#ifdef __EMSCRIPTEN__
+  if (gThumbs.connected) { if (gThumbs.lx != 0 || gThumbs.ly != 0) { p.lx = gThumbs.lx; p.ly = gThumbs.ly; } p.buttons |= gThumbs.buttons; if (p.buttons & BTN_R2) p.r2 = 1; if (gKeyboardLast) p.kind = PadKind::PlayStation; }
+#endif
   return run;
 }
 
 void swap() { if (gWin) SDL_GL_SwapWindow(gWin); }
-void drawableSize(int& w, int& h) { if (gWin) SDL_GL_GetDrawableSize(gWin, &w, &h); else { w = gW; h = gH; } }
+void drawableSize(int& w, int& h) {
+#ifdef __EMSCRIPTEN__
+  emscripten_get_canvas_element_size("#canvas", &w, &h); return;                   // the page picks the size
+#endif
+  if (gWin) SDL_GL_GetDrawableSize(gWin, &w, &h); else { w = gW; h = gH; }
+}
 
 static void SDLCALL audioThunk(void*, u8* out, int bytes) { int frames = bytes / 8; if (gMix) gMix(reinterpret_cast<float*>(out), frames, gMixUser); else memset(out, 0, size_t(bytes)); }
 bool startAudio(void (*mix)(float*, int, void*), void* user) {

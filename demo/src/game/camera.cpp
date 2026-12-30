@@ -22,7 +22,7 @@ void CameraRig::fight(const Duel& d, const Fight& f, float dt) {
     float cost = out * out * 7 + slack * slack * 9 + turn * turn * 0.9f + (float(s) != side_ ? 0.35f : 0); if (cost < best) { best = cost; bestAz = az; bestSide = float(s); }
   }
   side_ = bestSide; float w = ground && b.state == P_SHOT ? 2.7f : 2.5f, da = wrapPi(bestAz - az_); azV_ += (da * w * w - azV_ * 2 * w) * dt; azV_ = clampf(azV_, -2.6f, 2.6f); az_ += (azV_ + lineV_ * 0.84f) * dt;
-  float room = wantD; while (room > 2.2f && length(spot(mid_, az_, room)) > RING) room -= 0.05f; dist_ += (room - dist_) * damp(3.2f, dt); high_ += ((down ? 0.62f : choke ? 1.15f : ground ? 0.98f : 1.40f) - high_) * damp(2.6f, dt); aim_ += ((down ? 0.25f : choke ? 0.80f : ground ? 0.55f : 1.06f) - aim_) * damp(3.2f, dt); fov_ += (((room < wantD - 0.3f ? 46 : 40) - 3.5f * f.read) * DEG - fov_) * damp(2.2f, dt);
+  float room = wantD; while (room > 2.2f && length(spot(mid_, az_, room)) > RING) room -= 0.05f; dist_ += (room - dist_) * damp(3.2f, dt); high_ += ((down ? 0.62f : choke ? 1.15f : ground ? 0.98f : 1.40f) - high_) * damp(2.6f, dt); aim_ += ((down ? 0.25f : choke ? 0.80f : ground ? 0.42f : 1.06f) - aim_) * damp(3.2f, dt); fov_ += (((room < wantD - 0.3f ? 46 : 40) - 3.5f * f.read) * DEG - fov_) * damp(2.2f, dt);
   eye_ = spot(mid_, az_, dist_); eye_.y = high_; at_ = {mid_.x, aim_, mid_.z}; float want = length(d.a[f.read > 0.4f ? 1 : 0].bone(B_HEAD) - eye_); want = lerpf(want, length(d.a[1].bone(B_HEAD) - eye_), 0.5f); focus_ += (want - focus_) * damp(6, dt); ap_ += ((0.0045f + 0.013f * f.read) - ap_) * damp(4, dt);
   cam.eye = eye_; cam.at = at_; cam.fov = fov_; cam.roll = 0; cam.focus = focus_; cam.aperture = ap_; finish(dt, 1);
 }

@@ -13,8 +13,8 @@ void main() {
   float beads = vnoise(vBind.xy * 60.0), damp_ = vB.w * (1.0 - skin) * smoothstep(1.05, 1.45, vBind.y) * sat(fbm(vBind.xy * 14.0) * 2.4 - 0.5); wet = vB.w * skin * (0.45 + 0.55 * beads); al *= 1.0 - 0.45 * damp_; rough = mix(rough, 0.30, wet * 0.6 * skin);
   if (vWound > -0.5) {
     vec4 w = texture(uWounds, vec2((clamp(vUv.x, 0.0, 1.0) + uPart) * 0.5, (clamp(vUv.y, 0.0, 1.0) + vWound) * 0.5));
-    float bl = smoothstep(0.18, 0.5, w.r); vec3 blood = mix(vec3(0.30, 0.012, 0.010), vec3(0.09, 0.004, 0.005), smoothstep(0.45, 1.0, w.r));
-    al = mix(al, al * vec3(0.72, 0.42, 0.47) + vec3(0.025, 0.0, 0.01), w.g * skin * 0.85); al = mix(al, blood, bl * 0.93); rough = mix(rough, mix(0.42, 0.20, skin), bl); wet = max(wet, bl * 0.8); skin *= 1.0 - bl * 0.7; al = mix(al, vec3(0.50, 0.43, 0.34), w.a * 0.7 * (1.0 - bl)); rough = mix(rough, 0.9, w.a * 0.6 * (1.0 - bl));
+    float film = 1.0 - exp(-3.4 * w.r), bl = smoothstep(0.40, 0.95, w.r);                                                       // thin blood lets the skin through, thick blood is nearly black
+    al = mix(al, al * vec3(0.72, 0.42, 0.47) + vec3(0.025, 0.0, 0.01), w.g * skin * 0.85); al *= mix(vec3(1.0), vec3(0.60, 0.085, 0.065), film); al = mix(al, vec3(0.105, 0.004, 0.005), bl * 0.85); rough = mix(rough, mix(0.45, 0.24, skin), film * 0.8); wet = max(wet, film * (0.25 + 0.6 * bl)); skin *= 1.0 - bl * 0.6; al = mix(al, vec3(0.50, 0.43, 0.34), w.a * 0.7 * (1.0 - bl)); rough = mix(rough, 0.9, w.a * 0.6 * (1.0 - bl));
   }
   vec3 n = bumpNormal(vN, vT, tn, k); vec3 v = normalize(uEye - vP); if (dot(vN, v) < 0.0) n = -n;
   float thin = skin * vCol.b * 0.5; int id = skin > 0.4 ? ID_SKIN : ID_CLOTH;

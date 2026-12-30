@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Headlights demo</title>
+<meta name="claude:search" content="A playable 3D fight game demo that runs in the browser: one night-time bare-knuckle wrestling and boxing match inside a ring of pickup trucks with their headlights on. Press Play, watch the story scene, then fight with a controller, a keyboard or on-screen buttons. Dark, realistic, film-like look. Other names: MMA game, fighting game, Destiny Fighter demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500&display=swap">
+<style>
+:root{--paper:#f3eee2;--dim:#a9a296;--lamp:#ffc45c;--night:#07080b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--paper);color-scheme:dark;font:500 17px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;background:#000}
+#door{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:22px;padding:max(24px,env(safe-area-inset-top)) max(6vw,24px) max(44px,env(safe-area-inset-bottom));background:linear-gradient(90deg,#07080bf2 0,#07080bb0 38%,#07080b20 70%),linear-gradient(0deg,#07080b 0,#07080b00 46%),url(poster.jpg) center/cover,var(--night);transition:opacity .7s;overflow-y:auto;touch-action:pan-y}
+#door.gone{opacity:0;pointer-events:none}
+h1{margin:0;font:800 clamp(64px,13vw,168px)/.86 "Barlow Condensed",Impact,sans-serif;letter-spacing:-.005em}
+.lead{margin:0;max-width:34em;font-size:19px}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+button{font:800 26px/1 "Barlow Condensed",sans-serif;color:#15110a;background:var(--lamp);border:0;border-radius:4px;min-height:58px;padding:0 34px;cursor:pointer}
+button:hover{background:#ffd487}button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}button[disabled]{background:#3a362d;color:var(--dim);cursor:default}
+#bar{flex:1 1 220px;max-width:420px;height:6px;border-radius:3px;background:#ffffff24;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--paper);transition:width .2s}
+#say{flex-basis:100%;margin:0;color:var(--dim)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 26px;margin:0;max-width:900px;border-top:1px solid #ffffff2e;padding-top:18px}
+dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(--dim);font-size:15px}
+#thumbs{position:fixed;inset:0;display:none;pointer-events:none}.touch #thumbs.on{display:block}
+#thumbs>*{position:absolute;pointer-events:auto;touch-action:none}
+#stick{left:calc(26px + env(safe-area-inset-left));bottom:26px;width:138px;height:138px;border-radius:50%;border:2px solid #ffffff4a;background:#0000002e}
+#stick i{position:absolute;left:37px;top:37px;width:60px;height:60px;border-radius:50%;background:#ffffff70}
+.k{width:66px;height:66px;border-radius:50%;border:2px solid #ffffff5c;background:#00000038;display:grid;place-items:center}.k.hit{background:#ffffff55}
+.k svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:3}
+.k.w{width:112px;border-radius:33px;font:800 20px/1 "Barlow Condensed",sans-serif;color:#fff}
+.k.s{width:46px;height:46px}
+#turn{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:var(--night);font:600 28px/1.2 "Barlow Condensed",sans-serif;padding:24px}
+@media(orientation:portrait){.touch.playing #turn{display:grid}}
+@media(max-height:560px){dl{display:none}h1{font-size:84px}#door{gap:14px}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="door">
+  <h1>Headlights</h1>
+  <p class="lead">Payday Friday behind a West Texas icehouse. Twenty pickups, five hundred dollars, and a 280-pound man named Truck.</p>
+  <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">About 55 MB to load. Best with headphones and a controller.</p></div>
+  <dl id="keys"></dl>
+</main>
+<div id="thumbs"></div>
+<div id="turn">Turn your phone sideways to fight.</div>
+<script src="headlights.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), B = {x: 1, o: 2, sq: 4, tri: 8, opt: 4096, r2: 65536};
+const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Pause', 'Options or Esc']];
+$('keys').innerHTML = keys.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches; document.body.classList.toggle('touch', touch);
+const say = t => $('say').textContent = t, log = window.gameLog = [];
+let mod = null;
+
+// The game draws at the size of the window, but never more than a full HD picture.
+function size() {
+  const c = $('canvas'), w = innerWidth, h = innerHeight, most = touch ? 720 : 1080, k = Math.min(devicePixelRatio || 1, most / h);
+  c.width = Math.max(320, Math.round(w * k)); c.height = Math.max(180, Math.round(h * k)); c.style.width = c.style.height = '';
+}
+
+async function files() {
+  const list = await (await fetch('packs.json')).json(), all = list.packs.reduce((s, p) => s + p.bytes, 0); let got = 0;
+  const packs = await Promise.all(list.packs.map(async p => {
+    const r = await fetch(p.name); if (!r.ok) throw Error('A file did not load. Check the connection and try again.');
+    const count = new TransformStream({transform(c, out) { got += c.length; $('bar').firstChild.style.width = 100 * got / all + '%'; say(`Loading: ${(got / 1e6).toFixed(0)} of ${(all / 1e6).toFixed(0)} MB`); out.enqueue(c); }});
+    const from = r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')).getReader(), full = new Uint8Array(p.full); let at = 0;
+    for (;;) { const {done, value} = await from.read(); if (done) break; full.set(value, at); at += value.length; }
+    if (at !== p.full) throw Error('A file arrived broken. Try again.');
+    return full;
+  }));
+  for (const [name, pack, at, n] of list.files) { const path = '/assets/' + name; mod.FS.mkdirTree(path.slice(0, path.lastIndexOf('/'))); mod.FS.writeFile(path, packs[pack].subarray(at, at + n), {canOwn: true}); }
+}
+
+async function play() {
+  const b = $('play'); b.disabled = true; b.textContent = 'Loading'; $('bar').hidden = false;
+  try {
+    if (!document.createElement('canvas').getContext('webgl2')) throw Error('This browser has no WebGL 2. Try Chrome, Edge or Firefox on a computer.');
+    mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t)}); await files();
+    say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
+    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--size', c.width + 'x' + c.height]; if (touch) args.push('--low'); if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
+    mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); c.focus();
+  } catch (e) { log.push(String(e && e.stack || e)); b.disabled = false; b.textContent = 'Try again'; say(e && e.message ? e.message : 'The game did not start.'); }
+}
+$('play').addEventListener('click', play);
+document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); });
+
+// ---- thumbs: a stick and the same buttons the game asks for
+if (touch) {
+  const art = {sq: '<rect x="5" y="5" width="20" height="20"/>', tri: '<path d="M15 4 27 25H3Z"/>', o: '<circle cx="15" cy="15" r="11"/>', x: '<path d="M5 5 25 25M25 5 5 25"/>', opt: '<path d="M4 8H26M4 15H26M4 22H26"/>'};
+  const put = [['sq', 'right:172px;bottom:88px'], ['tri', 'right:98px;bottom:160px'], ['o', 'right:24px;bottom:88px'], ['x', 'right:98px;bottom:16px']];
+  $('thumbs').innerHTML = `<div id="stick"><i></i></div>` + put.map(([k, at]) => `<div class="k" data-k="${k}" style="${at}"><svg viewBox="0 0 30 30">${art[k]}</svg></div>`).join('') + `<div class="k w" data-k="r2" style="right:190px;bottom:176px">Guard</div><div class="k s" data-k="opt" style="right:20px;top:14px"><svg viewBox="0 0 30 30">${art.opt}</svg></div>`;
+  let bits = 0, lx = 0, ly = 0; const send = () => mod && mod._webPad(lx, ly, bits, 1), s = $('stick'), knob = s.firstChild;
+  for (const k of document.querySelectorAll('.k')) { const bit = B[k.dataset.k], up = () => { bits &= ~bit; k.classList.remove('hit'); send(); }; k.addEventListener('pointerdown', e => { e.preventDefault(); k.setPointerCapture(e.pointerId); bits |= bit; k.classList.add('hit'); send(); }); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up); }
+  const move = e => { const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } lx = x; ly = y; knob.style.transform = `translate(${x * 42}px,${-y * 42}px)`; send(); }, end = () => { lx = ly = 0; knob.style.transform = ''; send(); };
+  s.addEventListener('pointerdown', e => { e.preventDefault(); s.setPointerCapture(e.pointerId); move(e); }); s.addEventListener('pointermove', e => { if (s.hasPointerCapture(e.pointerId)) move(e); }); s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+}
+}
+</script>
+</body>
+</html>

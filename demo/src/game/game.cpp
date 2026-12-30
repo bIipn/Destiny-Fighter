@@ -18,8 +18,8 @@ bool Game::create(int crowd) {
 void Game::go(Mode m) {
   mode = m; modeT = 0; paused = false; voice_.reset(); fx_.clear(); skip_ = 0; hurt_ = 0; still_ = 0; place_ = -1; tape_ = -1; over_ = 0; aud::focus(0); if (m != Mode::Won && world_.later) world_.set(false); if (m != Mode::Fight) duel_.a[0].fade = duel_.a[1].fade = 1;
   switch (m) {
-    case Mode::Title: gfx::clearWounds(-1); gfx::clearGround(); energy_ = 0.18f; mood_ = 0; titleScene(); break;
-    case Mode::Intro: gfx::clearWounds(-1); gfx::clearGround(); losses = 0; assist_ = learned_ = false; duel_.sweatK = 0; intro(); break;
+    case Mode::Title: memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); energy_ = 0.18f; mood_ = 0; titleScene(); break;
+    case Mode::Intro: memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); losses = 0; assist_ = learned_ = false; duel_.sweatK = 0; intro(); break;
     case Mode::Fight: startFight(false); break;
     case Mode::Corner: cornerScene(); break;
     case Mode::Won: wonScene(); break;
@@ -30,7 +30,7 @@ void Game::go(Mode m) {
 
 void Game::startFight(bool fromBell) {
   mode = Mode::Fight; modeT = 0; director.stop(); director.setFade(0); if (world_.later) world_.set(false); stage(); crowd_.reset(); voice_.reset(); fx_.clear(); over_ = 0; acc_ = 0; latched_ = 0; tapped_ = false; hurt_ = 0;
-  if (fromBell && haveBell_) { fight = bell_; if (losses) { Setup s; s.seed = u32(seed++ * 7919 + losses); s.truckTired = assist_; fight.freshen(s); } fight.nextRound(advice_); } else { gfx::clearWounds(-1); gfx::clearGround(); duel_.sweatK = 0; haveBell_ = false; Setup s; s.seed = u32(seed++ * 7919 + losses); s.teach = !learned_; s.truckTired = assist_; fight = Fight(); fight.begin(s); }
+  if (fromBell && haveBell_) { fight = bell_; if (losses) { Setup s; s.seed = u32(seed++ * 7919 + losses); s.truckTired = assist_; fight.freshen(s); } fight.nextRound(advice_); } else { memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); duel_.sweatK = 0; haveBell_ = false; Setup s; s.seed = u32(seed++ * 7919 + losses); s.teach = !learned_; s.truckTired = assist_; fight = Fight(); fight.begin(s); }
   before = fight; duelOn_ = true; float sw = duel_.sweatK; duel_.reset(fight); duel_.sweatK = sw; for (auto& a : duel_.a) a.fade = 1; rig.startFight(duel_, fight);
 }
 
@@ -57,7 +57,13 @@ void Game::overFight(float dt) {
 
 void Game::event(const Event& e) {
   duel_.event(e, fight); int w = e.who, o = 1 - w; Actor &A = duel_.a[w], &V = duel_.a[o], &B = duel_.a[0], &T = duel_.a[1]; vec3 dir = yawDir(A.yaw); float p = e.power; auto rum = [&](float lo, float hi, int ms) { if (rumble_) plat::rumble(lo, hi, ms); };
-  auto cut = [&](vec3 from, float radius, float blood, float bruise) { vec3 b = V.bindPoint(B_HEAD, from); gfx::wound(o, V.model, b, radius, {blood, bruise, 0, 0}, rng_.range(0, 90), blood > 0.2f ? 1.4f : 0); };
+  // Faces open where faces open: the brow, the bridge of the nose, the lip, the cheekbone. side: -1 their left, +1 their right.
+  auto cut = [&](Actor& who, int side, float blood, float bruise) {
+    static const struct { int left, right; vec3 off; float size, run; } spots[] = {{B_FACE0 + 26, B_FACE0 + 25, {0.003f, 0.005f, 0.004f}, 0.013f, 0.075f}, {B_FACE0 + 27, B_FACE0 + 27, {0.006f, -0.012f, 0}, 0.010f, 0.026f}, {B_FACE0 + 3, B_FACE0 + 3, {0.012f, 0.002f, 0}, 0.010f, 0.026f}, {B_FACE0 + 19, B_FACE0 + 18, {0.006f, 0.012f, 0.004f}, 0.014f, 0.045f}};   // face bones: outer brows, nose, lower lip, cheeks
+    int spot = rng_.i(4); auto& s = spots[spot]; float sx = side ? float(-side) : rng_.f() < 0.5f ? 1.0f : -1.0f; vec3 b = who.restPoint(sx > 0 ? s.left : s.right) + vec3{s.off.x * sx, s.off.y, s.off.z}; int k = &who == &duel_.a[0] ? 0 : 1; float seed = 5.3f * float(spot) + (sx > 0 ? 1.7f : 44.1f) + 23.0f * float(k); int& bled = bled_[k][spot * 2 + (sx > 0 ? 1 : 0)];   // a cut stays where it is and bleeds a little further each time
+    if (bruise > 0.02f) gfx::wound(k, who.model, b, 0.052f, {0, bruise, 0, 0}, seed, 0);
+    if (blood > 0.02f) { gfx::wound(k, who.model, b, s.size * (0.8f + 0.7f * blood), {minf(blood * 1.25f, 1), 0, 0, 0}, seed, blood > 0.28f ? s.run * minf(0.55f + 0.5f * blood + 0.16f * float(bled++), 1.7f) : 0); if (blood > 0.45f) gfx::wound(k, who.model, b + vec3{0, -0.02f, 0}, 0.045f, {0.22f * blood, 0, 0, 0}, seed + 5, 0); }
+  };
   switch (e.type) {
     case E_BELL: aud::play("bell", cast_.lonnie.headCenter(), 1); crowd_.cheer(0, 3); break;
     case E_ROUND_END: aud::play("bell", cast_.lonnie.headCenter(), 1); break;
@@ -68,7 +74,7 @@ void Game::event(const Event& e) {
     case E_HIT: case E_BLOCK: {
       vec3 at = V.headCenter() - dir * 0.10f; bool block = e.type == E_BLOCK, body = V.model >= 0 && fight.f[o].hurt == HURT_BODY && !block, big = p > 0.45f; if (body) at = V.chest() - dir * 0.15f;
       aud::play(block ? "punch_guard" : body ? "punch_body" : big ? "punch_heavy" : "punch_light", at, 0.7f + 0.5f * p); if (!block && rng_.f() < 0.35f + p) aud::play(o ? "hurt_truck" : "hurt_boone", at, 0.7f + 0.3f * p); fx_.drops(at, dir * 0.8f, p, block ? 2 : 6 + int(8 * p), false);
-      if (!block && !body) { cut(at + rotate(yawQuat(V.yaw), {e.dir * 0.05f, rng_.range(-0.05f, 0.04f), 0}), 0.045f + 0.035f * p, p > 0.8f ? 0.55f : fight.f[o].head > 0.30f ? 0.16f + 0.40f * p : 0.0f, 0.06f + 0.36f * p); if (p > 0.8f || (big && fight.f[o].head > 0.30f)) fx_.drops(at, normalize(dir + rotate(yawQuat(A.yaw), {float(e.dir) * -0.7f, 0.1f, 0})), p, 5 + int(14 * p), true); }
+      if (!block && !body) { cut(V, e.dir, p > 0.8f ? 0.75f : fight.f[o].head > 0.30f ? 0.20f + 0.45f * p : 0.0f, 0.08f + 0.36f * p); if (p > 0.8f || (big && fight.f[o].head > 0.30f)) fx_.drops(at, normalize(dir + rotate(yawQuat(A.yaw), {float(e.dir) * -0.7f, 0.1f, 0})), p, 5 + int(14 * p), true); }
       rig.shake((o == BOONE ? 0.30f : 0.16f) + 0.55f * p * (block ? 0.5f : 1)); if (o == BOONE) { rum(0.35f + 0.65f * p, 0.4f + 0.4f * p, 90 + int(220 * p)); if (!block) hurt_ = minf(hurt_ + 0.25f + 0.6f * p, 1); } else rum(0.10f + 0.25f * p, 0.35f + 0.3f * p, 60 + int(60 * p));
       if (big && !block) { aud::play2d("crowd_ooh", 0.8f); crowd_.wince(o == BOONE ? 1 : -1, 0.7f); if (o == BOONE) { aud::play2d("ring", 0.55f + 0.4f * p); voice_.group("coach_ate", 6, 5); vec3 g = B.pos + dir * 0.5f; gfx::groundMark(g.x + rng_.range(-0.2f, 0.2f), g.z + rng_.range(-0.2f, 0.2f), 0.20f, 0.30f, A.yaw, {0.9f, 0, 0, 0}, 1, rng_.range(0, 60)); fx_.dust(B.pos, dir * 0.4f, 0.8f, 5); } } break; }
     case E_WHIFF: aud::play("cloth", A.chest(), 0.5f); break;
@@ -88,10 +94,10 @@ void Game::event(const Event& e) {
     case E_SAVE: aud::play("scuff", B.pos, 0.9f); fx_.dust(B.bone(e.dir < 0 ? B_L_HAND : B_R_HAND), {}, 0.6f, 4); break;
     case E_THROWN: aud::play("bodyfall", B.pos, 1); fx_.dust(B.bone(B_PELVIS), {}, 1.3f, 14); rig.shake(0.6f); rum(0.8f, 0.4f, 240); voice_.group("coach_thrown", 8, 6); aud::play2d("crowd_ooh", 0.8f); break;
     case E_GETUP: aud::play("scuff", T.pos, 0.8f); break;
-    case E_ELBOW: { vec3 h = T.headCenter(), s = rotate(yawQuat(fight.anchorYaw), {e.dir < 0 ? 0.05f : -0.05f, 0, 0}); if (p <= 0.02f) { aud::play("cloth", h, 0.6f); break; } aud::play("elbow", h, 0.8f + 0.4f * p); cut(h + s + vec3{0, 0.09f, 0}, 0.065f, 0.35f + 0.35f * p, 0.5f); fx_.drops(h + vec3{0, 0.1f, 0}, normalize(s * 9.0f + vec3{0, 0.8f, 0}), p, 6 + int(8 * p), true); rig.shake(0.28f + 0.3f * p); rum(0.3f + 0.4f * p, 0.5f, 90); if (rng_.f() < 0.45f) aud::play("hurt_truck", h, 0.8f); vec3 g = h + s * 4.0f; gfx::groundMark(g.x, g.z, 0.12f, 0.16f, rng_.range(0, TAU), {0.8f, 0, 0, 0}, 1, rng_.range(0, 70)); if (fight.stats.elbows % 3 == 1) voice_.group("coach_elbow", 9, 4); break; }
+    case E_ELBOW: { vec3 h = T.headCenter(), s = rotate(yawQuat(fight.anchorYaw), {e.dir < 0 ? 0.05f : -0.05f, 0, 0}); if (p <= 0.02f) { aud::play("cloth", h, 0.6f); break; } aud::play("elbow", h, 0.8f + 0.4f * p); cut(T, e.dir < 0 ? 1 : -1, 0.30f + 0.45f * p, 0.30f); fx_.drops(h + vec3{0, 0.1f, 0}, normalize(s * 9.0f + vec3{0, 0.8f, 0}), p, 6 + int(8 * p), true); rig.shake(0.28f + 0.3f * p); rum(0.3f + 0.4f * p, 0.5f, 90); if (rng_.f() < 0.45f) aud::play("hurt_truck", h, 0.8f); vec3 g = h + s * 4.0f; gfx::groundMark(g.x, g.z, 0.12f, 0.16f, rng_.range(0, TAU), {0.8f, 0, 0, 0}, 1, rng_.range(0, 70)); if (fight.stats.elbows % 3 == 1) voice_.group("coach_elbow", 9, 4); break; }
     case E_TAP: { vec3 h = T.bone(B_R_HAND); aud::play("slap_gravel", h, 1); fx_.dust({h.x, 0.02f, h.z}, {}, 0.6f, 4); if (!tapped_) { tapped_ = true; voice_.say("tr_tap_1", 8); voice_.group("coach_letgo", 3, 6); } break; }
     case E_LET_GO: aud::play2d("crowd_gasp", 0.4f); break;
-    case E_LATE: aud::play("elbow", T.headCenter(), 1.1f); aud::play2d("crowd_boo", 1); cut(T.headCenter() + vec3{0, 0.08f, 0}, 0.075f, 0.8f, 0.5f); rig.shake(0.5f); voice_.group("crowd_late", 2, 8); break;
+    case E_LATE: aud::play("elbow", T.headCenter(), 1.1f); aud::play2d("crowd_boo", 1); cut(T, 0, 0.9f, 0.4f); rig.shake(0.5f); voice_.group("crowd_late", 2, 8); break;
     case E_KO: { bool bo = w == BOONE; Actor& D = fight.f[1].state == S_KO || fight.result == R_WIN_KO ? T : B; bo = &D == &B; aud::play2d(bo ? "crowd_roar" : "crowd_gasp", 1); aud::play2d("ring", bo ? 1.0f : 0.5f); crowd_.cheer(bo ? -1 : 1, 6); rum(1, 1, 500); rig.shake(0.8f); break; }
     case E_CHOKED: aud::play2d("ring", 0.8f); aud::play2d("crowd_ooh", 0.8f); break;
     default: break;

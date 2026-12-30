@@ -50,6 +50,7 @@ bool Actor::crossed(const char* n) const {
 void Actor::flinch(vec3 d, float p) { vec3 ax = cross({0, 1, 0}, d); neck_.v += ax * (p * 22.0f); spine_.v += ax * (p * 7.0f); }
 vec3 Actor::headCenter() const { return bones[B_HEAD].p + rotate(bones[B_HEAD].q * headFwd_, vec3{0, 0.09f, 0.02f} * scale); }
 
+vec3 Actor::restPoint(int b) const { return inverse(mesh->invBind[size_t(b)]).p; }
 vec3 Actor::bindPoint(int b, vec3 w) const { vec3 l = rotate(conj(bones[size_t(b)].q), w - bones[size_t(b)].p) * (1.0f / scale); xform bind = inverse(mesh->invBind[size_t(b)]); return bind * l; }
 
 void Actor::turnFrom(int b, quat q) {

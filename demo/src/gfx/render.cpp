@@ -134,7 +134,7 @@ void clearWounds(int who) { glBindFramebuffer(GL_FRAMEBUFFER, gWounds.fbo); glEn
 void clearGround() { glBindFramebuffer(GL_FRAMEBUFFER, gGround.fbo); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); }
 void wound(int who, int model, vec3 at, float radius, vec4 amt, float seed, float drip) {
   if (model < 0) return;
-  Model& m = gModels[size_t(model)]; gWounds.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); sStamp.use(); sStamp.v3("uAt", at); sStamp.f("uRadius", radius); sStamp.f("uSeed", seed); sStamp.f("uDrip", drip); sStamp.v4("uAmount", amt); glBindVertexArray(m.shVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
+  Model& m = gModels[size_t(model)]; gWounds.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); sStamp.use(); sStamp.v3("uAt", at); sStamp.f("uRadius", radius); sStamp.f("uSeed", seed); sStamp.f("uDrip", drip); sStamp.v4("uAmount", amt); vec3 eye = m.mesh.invBind.size() > size_t(B_FACE0 + 1) ? inverse(m.mesh.invBind[size_t(B_FACE0 + 1)]).p : vec3{}; sStamp.v4("uEye", {fabsf(eye.x), eye.y, eye.z, 0.0165f}); glBindVertexArray(m.shVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
   for (size_t i = 0; i < m.mesh.subs.size(); i++) { const Mat& mt = gMats[size_t(m.mats[i])]; if (mt.d.flags & MAT_ALPHA) continue; sStamp.v4("uCell", {0.5f, 0.5f, mt.head * 0.5f, float(who) * 0.5f}); glDrawElements(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4)); }
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glDisable(GL_BLEND);
 }

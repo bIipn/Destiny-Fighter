@@ -6,6 +6,13 @@ Everything not listed here was made for this game.
 |---|---|---|
 | People: bodies, faces, clothes, some gestures | [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft | MIT |
 | Recorded boxing and body motion | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH conversion by B. Hahne | Free for commercial use. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." |
+| Stand-in voices, until real people record the lines | Made with [Kokoro](https://github.com/hexgrad/kokoro) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Invented voices, nobody in particular | Apache 2.0 (voice model), MIT (kokoro-onnx) |
+| Raw recordings inside some sounds | [Freesound](https://freesound.org) and [SoundBible](https://soundbible.com) recordings, taken from the copies in [ESC-50](https://github.com/karolpiczak/ESC-50), [Minetest Game](https://github.com/luanti-org/minetest_game), [CDDA-Soundpacks](https://github.com/Fris0uman/CDDA-Soundpacks) and [Blanket](https://github.com/rafaelmardojai/blanket). The full list, with who recorded what, is in `tools/audio/fetch.py` | CC0 or public domain, except the ones below |
+| Crowd laughter | [30039](https://freesound.org/s/30039/) and [30043](https://freesound.org/s/30043/) by Corsica_S on Freesound, cut up and layered | CC BY 3.0 |
+| Crowd voices | [189830](https://freesound.org/s/189830/) by klankbeeld on Freesound, cut up and layered | CC BY 3.0 |
+| Heartbeat | [181954](https://freesound.org/s/181954/) by klankbeeld on Freesound, filtered | CC BY 4.0 |
+| Cloth | [84708](https://freesound.org/s/84708/) by cmusounddesign on Freesound, cut up | CC BY 3.0 |
+| Lettering on signs and plates: `tools/env/fonts` | Alfa Slab One, Overpass, Rye, Saira Extra Condensed; Permanent Marker, Yellowtail | SIL Open Font License 1.1; Apache 2.0 (each licence is beside its font) |
 | `third_party/ufbx` | [ufbx](https://github.com/ufbx/ufbx), Samuli Raivio | MIT or public domain |
 | `third_party/stb` | [stb](https://github.com/nothings/stb), Sean Barrett and contributors | MIT or public domain |
 | `third_party/khronos` | OpenGL headers, The Khronos Group | MIT |

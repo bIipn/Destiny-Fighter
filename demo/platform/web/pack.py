@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Makes the game's files small enough for a web page.
+
+  python3 pack.py <assets folder> <out folder>
+
+Big pictures are halved, everything is joined into a few gzip packs, and packs.json says what is where.
+"""
+import gzip, io, json, os, sys
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+
+PACK = 22_000_000                      # aim for packs of about this size once squeezed
+KEEP = {".dfm", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf"}
+
+
+def small(path):
+    """The bytes to ship for one file."""
+    ext = os.path.splitext(path)[1]
+    if ext not in (".jpg", ".png"):
+        return open(path, "rb").read()
+    im = Image.open(path)
+    if max(im.size) > 1024:
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+    out = io.BytesIO()
+    if ext == ".jpg":
+        im.convert("RGB").save(out, "JPEG", quality=84, optimize=True)
+    else:
+        im.save(out, "PNG", optimize=True)
+    raw = open(path, "rb").read()
+    return out.getvalue() if len(out.getvalue()) < len(raw) else raw
+
+
+def main():
+    root, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP)
+    with ThreadPoolExecutor(2) as pool:
+        data = list(pool.map(lambda n: small(os.path.join(root, n)), names))
+    packs, files, buf, squeezed = [], [], bytearray(), 0
+
+    def close():
+        nonlocal buf, squeezed
+        if not buf:
+            return
+        name = f"pack{len(packs)}.bin"
+        z = gzip.compress(bytes(buf), 6, mtime=0)
+        open(os.path.join(out, name), "wb").write(z)
+        packs.append({"name": name, "bytes": len(z), "full": len(buf)})
+        buf, squeezed = bytearray(), 0
+
+    for n, d in zip(names, data):
+        guess = len(d) if n.endswith((".jpg", ".png", ".ogg")) else int(len(d) * 0.62)
+        if squeezed + guess > PACK:
+            close()
+        files.append([n, len(packs), len(buf), len(d)])
+        buf += d
+        squeezed += guess
+    close()
+    json.dump({"packs": packs, "files": files}, open(os.path.join(out, "packs.json"), "w"), separators=(",", ":"))
+    print(len(files), "files,", ", ".join(f"{p['name']} {p['bytes'] / 1e6:.1f} MB" for p in packs))
+
+
+main()
