@@ -1,0 +1,15 @@
+# Boone "Hardpan" Escalante: 24, 6'0", wrestler's build. Bone, then length / front-to-back / side-to-side.
+# Frozen: grappling clips are built for these exact bone lengths. Change thickness freely, never length.
+Spine1      1.00 1.03 1.02
+Spine2      1.00 1.06 1.05
+Neck        0.98 1.12 1.14
+L Clavicle  1.05 1.06 1.06
+R Clavicle  1.05 1.06 1.06
+L UpperArm  1.00 1.12 1.12
+R UpperArm  1.00 1.12 1.12
+L Forearm   1.02 1.08 1.08
+R Forearm   1.02 1.08 1.08
+L Hand      1.02 1.05 1.05
+R Hand      1.02 1.05 1.05
+L Thigh     1.00 1.06 1.06
+R Thigh     1.00 1.06 1.06

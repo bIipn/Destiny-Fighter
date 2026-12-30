@@ -1,0 +1,106 @@
+# Every spoken line in the demo. This is also the recording script.
+# id | speaker | group | how to say it | text
+# Audio file for a line: audio/voice/<id>.ogg. Swapping a voice means replacing that file, nothing else.
+
+# ---- Intro
+in_01 | lonnie | intro | hype, to the whole lot | Escalante at two-to-one! Two-to-one on a hometown boy, y'all ought to be ashamed!
+in_02 | lonnie | intro | hype, to a phone held up | No phones! Private event!
+in_03 | lonnie | intro | low, aside | Unless they tag me.
+in_04 | wyatt | intro | earnest, nervous | I put forty on you.
+in_05 | boone | intro | flat | That's your rent.
+in_06 | wyatt | intro | earnest | Yes sir.
+in_07 | boone | intro | dry | I'm twenty-four.
+in_08 | ofelia | intro | tired, means it | Somebody dies in my lot, Lonnie, I'm burying you with him.
+in_09 | lonnie | intro | quick | That's fair.
+in_10 | lonnie | intro | quiet, to Boone | You good?
+in_11 | boone | intro | quiet | She got the money?
+in_12 | lonnie | intro | quiet | She's got the money.
+in_13 | lonnie | intro | hype, climbing on a bumper | Barn rules! No eyes, no nuts, no biting. Three-minute rounds on my phone.
+in_14 | lonnie | intro | hype | You tap, you holler or you go to sleep, it's over. And anybody hits a man after he quits answers to this whole parking lot.
+in_15 | ofelia | intro | not loud, everybody hears it | And me.
+in_16 | lonnie | intro | hype, building | And Ofelia, God help you. Out of Rig 9, named for the rock layer drill bits hate: Boone "Hardpan" Escalante!
+in_17 | lonnie | intro | proud | I named him that.
+in_18 | boone | intro | flat | Rusty named me that.
+in_19 | lonnie | intro | no shame at all | I popularized it.
+in_20 | truck | intro | slow, looking down at him | You the one works for Strother?
+in_21 | boone | intro | even | Everybody works for Strother.
+
+# ---- Lonnie, hollering during the fight
+co_circle_1 | lonnie | coach_circle | hollering | Go right! Go right! Get off that right hand!
+co_circle_2 | lonnie | coach_circle | hollering | Don't you back up straight! Circle!
+co_jab_1 | lonnie | coach_jab | hollering | Stick him! Stick him in the beard!
+co_jab_2 | lonnie | coach_jab | hollering | Jab, Boone! That's what it's for!
+co_guard_1 | lonnie | coach_guard | hollering, scared | Hands up! Hands up!
+co_ate_1 | lonnie | coach_ate | wincing | Oh, that's gonna be a dentist.
+co_ate_2 | lonnie | coach_ate | hollering | You're all right! You're all right! ...Is he all right?
+co_shoot_1 | lonnie | coach_shoot | hollering | Now! Go under him! Now!
+co_early_1 | lonnie | coach_early | hollering | Too soon! Too soon! Peel that hand!
+co_takedown_1 | lonnie | coach_takedown | screaming with joy | That's state! Y'all just paid to see a state qualifier!
+co_takedown_2 | lonnie | coach_takedown | screaming | Timber!
+co_base_1 | lonnie | coach_base | hollering | Post! Post your hand!
+co_elbow_1 | lonnie | coach_elbow | hollering | Short ones! Short elbows!
+co_thrown_1 | lonnie | coach_thrown | heartbroken | You had him! You were sitting on him!
+co_letgo_1 | lonnie | coach_letgo | hollering, dead serious | He's done! Boone! He's done!
+co_gassed_1 | lonnie | coach_gassed | hollering | Look at him! He's breathing like a leaf blower!
+co_ten_1 | lonnie | coach_ten | hollering | Ten seconds! Ten!
+co_clinch_1 | lonnie | coach_clinch | hollering | Don't carry him! He ain't paying rent!
+co_read_1 | lonnie | coach_read | amazed | You heard it! You heard it!
+
+# ---- The lot
+cr_01 | frachand | crowd_truck | jeering | He's running! Hardpan's running!
+cr_02 | righand | crowd_boone | arguing back | He ain't running, he's working!
+cr_03 | righand | crowd_boone | rowdy | Hardpan! Do him like the Fourth of July!
+cr_04 | wyatt | crowd_boone | desperate | That's my rent, Hardpan! That's my rent!
+cr_05 | ofelia | crowd_any | furious | Off my hoods! Off the hoods!
+cr_06 | frachand | crowd_truck | rowdy | Put him in the ground, Truck!
+cr_07 | frachand2 | crowd_truck | laughing | He don't even feel it!
+cr_08 | righand2 | crowd_boone | hollering | Stay on him! Stay on him!
+cr_09 | frachand2 | crowd_truck | hollering | Get up, big man! Get up!
+cr_10 | righand2 | crowd_boone | thrilled | Oh, he's hurt! He's hurt!
+cr_11 | frachand | crowd_truck | hollering | Big right, Truck! Big right!
+cr_12 | woman1 | crowd_any | laughing | I got rent on this too!
+cr_13 | righand | crowd_late | ugly, betrayed | He quit! He quit, man!
+cr_14 | frachand | crowd_late | furious | That ain't right! He tapped!
+
+# ---- Truck
+tr_laugh_1 | truck | truck_laugh | a laugh through a bloody mouth | Heh. Heh heh.
+tr_taunt_1 | truck | truck_taunt | friendly, which is worse | That tickle you as much as it tickled me?
+tr_taunt_2 | truck | truck_taunt | walking forward | Come on. Stand still a second.
+tr_tap_1 | truck | truck_tap | desperate, slapping the gravel | Okay! Okay!
+tr_gassed_1 | truck | truck_gassed | out of breath | Hold on. Hold on now.
+
+# ---- Between rounds
+ro_win_1 | lonnie | corner_win | fast, delighted | Look at him. He's breathing like a leaf blower and you ain't hardly sweating. Don't get cute. Same thing again.
+ro_win_2 | lonnie | corner_win | fast | I can hear money changing its mind out there. Do not stand in front of him now that he's mad.
+ro_even_1 | lonnie | corner_even | fast | You keep backing straight up, you're going to back into Ofelia's truck, and she will bill you for the dent.
+ro_even_2 | lonnie | corner_even | serious for once | Every time he throws that right, he digs his back foot in first. Like a bull pawing. You heard it. I watched you hear it.
+ro_lose_1 | lonnie | corner_lose | gentle, worried | Hey. Look at me. Breathe through your nose, you sound like me on a flight of stairs.
+ro_lose_2 | lonnie | corner_lose | dabbing the cut | That's a lot of blood for a man who works in a safety-conscious environment.
+ro_lose_3 | lonnie | corner_lose | fast | Okay. New plan. Same as the old plan, except you do it: he swings, you go under.
+ad_jab | lonnie | advice | fast, showing him | You got arms like a cattle gate. Stick the gate in his beard and step to your right, away from that right hand.
+ad_miss | lonnie | advice | fast, showing him | He's got to be swinging when you go. You shoot early, he just lays on you, and that's the end of you and me both.
+ad_top | lonnie | advice | fast | Man that big can't breathe on his back. I can't breathe on my back, and I'm a hundred and forty pounds.
+
+# ---- After a loss
+de_mailbox | lonnie | debrief | flat disbelief | You stood there like a mailbox, Boone. His name is Truck. What do trucks do to mailboxes?
+de_nojab | lonnie | debrief | flat | Your left hand was just hanging there waiting on a bus. Every time he steps in, stick it in his beard.
+de_slip | lonnie | debrief | patient, barely | His back foot crunches, then the right hand comes. You heard it. Then you stood there and signed for the delivery.
+de_early | lonnie | debrief | flat | You shot from the next county. Make him swing first. You go under the punch, not before it.
+de_mount | lonnie | debrief | pained | You did the hard part and gave it back. Climb him. Knees up under his armpits, sit up, then work.
+de_decision | lonnie | debrief | flat | Three rounds and nobody finished anything, so Ofelia picked. Don't leave it to Ofelia. Ofelia don't like either one of us.
+de_tape | wyatt | debrief | holding out his phone | Look. Every time.
+de_assist | lonnie | debrief | bright | Good news: Truck pulled a double today, he's running on fumes. Bad news: so are you.
+
+# ---- After a win
+wi_house | ofelia | outro | the way she looks at a bar tab | Escalante. The big one's out of gas and I'm out of patience.
+wi_brand | lonnie | outro | wounded | A decision. In a parking lot. You're killing my brand.
+ou_01 | lonnie | outro | counting bills | Five hundred for you.
+ou_02 | lonnie | outro | counting faster and faster | Side action. Minus the house. Minus Wyatt's eighty, that boy's buying a boat. Minus what I owe Darnell...
+ou_03 | boone | outro | flat | What's that?
+ou_04 | lonnie | outro | caught | Tithe.
+ou_05 | lonnie | outro | looking at an empty hood | Okay. The side action was more of a spiritual win.
+ou_06 | lonnie | outro | quiet; for once he isn't selling anything | That thing you do. Where you go all still, and then...
+ou_07 | lonnie | outro | quiet | That ain't bar fighting, Boone. That's something real.
+ou_08 | boone | outro | tired | It's five hundred dollars.
+ou_09 | lonnie | outro | soft, sure | Today it is.
+ou_late | lonnie | outro | not looking at him | That last elbow was bar fighting, though.

@@ -1,0 +1,7 @@
+/demo/build*/
+/demo/dist/
+*.o
+*.log
+__pycache__/
+/demo/assets_raw/
+/demo/voice_raw/
