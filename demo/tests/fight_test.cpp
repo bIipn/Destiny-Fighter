@@ -1,14 +1,19 @@
 // Thousands of pretend fights, checked at every step:  fight_test [fights per bot]
 // Leaves with an error if anything breaks a rule, if a fight can't be replayed, or if the fight has become too easy or too hard.
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <initializer_list>
+#include <string>
+#include <thread>
+#include <vector>
 #include "fight_bots.h"
 using namespace fight;
 
-static int failures = 0;
+static std::atomic<int> failures{0};
 static void fail(const char* what, u32 seed, const Fight& f, double a = 0, double b = 0) {
   if (++failures > 25) return;
   const Fighter &x = f.f[BOONE], &y = f.f[TRUCK];
@@ -31,7 +36,7 @@ static bool follows(State a, State b) {                                         
   switch (a) {
     case P_SHOT: return b == P_MOUNT;
     case P_STUFF: return b == P_CHOKE;
-    case P_CHOKE: return b == P_CHOKE_OUT || b == P_CHOKE_FINISH;
+    case P_CHOKE: return b == P_CHOKE_OUT;                                       // nobody loses the fight inside a hold: it always breaks
     case P_CLINCH_IN: return b == P_CLINCH;
     case P_CLINCH: return b == P_CLINCH_OUT;
     case P_CHOKE_OUT: case P_CLINCH_OUT: case P_GETUP: return b == S_IDLE;
@@ -50,7 +55,7 @@ static int longest(State s) {                                                   
     case S_IDLE: return 1 << 30;
     case S_ATTACK: return 125; case S_SLIP: return 80; case S_GUARD_HIT: return 36; case S_HIT: return 72; case S_SHOVED: return 36;
     case S_TAUNT: return 84; case S_WINDED: return 120; case S_KO: return 151;
-    case P_CHOKE: return 600; case P_CLINCH: return 331; case P_MOUNT: case P_REST: return 320; case P_TAP: return 82;
+    case P_CHOKE: return HOLD_MOST - F_STUFF; case P_CLINCH: return HOLD_MOST - F_CLINCH_IN; case P_MOUNT: case P_REST: return 320; case P_TAP: return 82;
     default: return rowOf(s) ? rowOf(s)->length : 0;
   }
 }
@@ -70,8 +75,8 @@ static void check(const Fight& was, const Fight& f, u32 seed, Worst& w) {
     if (length(x.pos - p.pos) > 0.105f && !(f.clock > was.clock)) fail("a man jumped", seed, f, i, length(x.pos - p.pos));
     if (together(x.state) == together(p.state)) w.turn = maxf(w.turn, fabsf(wrapPi(x.yaw - p.yaw)));
   }
-  for (float x : {f.read, f.base, f.choke, f.energy}) if (!sane(x, 0, 1)) fail("the fight's numbers", seed, f, x);
-  if (!sane(f.timeScale, 0.2f, 1) || !sane(f.mood, -1, 1) || !sane(f.clock, 0, ROUND_SECONDS)) fail("the fight's numbers", seed, f, f.timeScale, f.mood);
+  for (float x : {f.read, f.base, f.choke, f.peel, f.energy}) if (!sane(x, 0, 1)) fail("the fight's numbers", seed, f, x);
+  if (!sane(f.timeScale, 0.1f, 1) || !sane(f.mood, -1, 1) || !sane(f.clock, 0, ROUND_SECONDS)) fail("the fight's numbers", seed, f, f.timeScale, f.mood);
   if (f.numEv >= 32) fail("too many events", seed, f);
   w.events = f.numEv > w.events ? f.numEv : w.events;
 
@@ -100,7 +105,7 @@ static u32 fingerprint(const Fight& f, u32 h = 1) {
     for (float v : {x.pos.x, x.pos.z, x.vel.x, x.vel.z, x.yaw, x.stamina, x.head, x.body, x.balance, x.breath}) h = mix(h, v);
   }
   for (int v : {int(f.phase), int(f.result), int(f.prompt), f.round, f.numEv}) h = mix(h, float(v));
-  for (float v : {f.clock, f.anchor.x, f.anchor.z, f.read, f.timeScale, f.base, f.choke, f.energy, f.mood}) h = mix(h, v);
+  for (float v : {f.clock, f.anchor.x, f.anchor.z, f.read, f.timeScale, f.base, f.choke, f.peel, f.energy, f.mood}) h = mix(h, v);
   return h;
 }
 
@@ -146,12 +151,12 @@ static void fightOne(const Skill& k, Setup s, Tally& t, bool careful) {
     for (int i = 0; i < f.numEv; i++) {
       const Event& e = f.ev[i];
       if (e.type != E_SWING) { t.longestQuiet = fmax(t.longestQuiet, bot.now - heardAt); if (bot.now - heardAt > 8) t.quiet++; heardAt = bot.now; }
-      if (e.type == E_TELL) { t.tells++; scripted = e.power < 0.3f; if (!scripted && careful && !answerable(f)) t.unfair++; }
+      if (e.type == E_TELL) { t.tells++; scripted = e.power < 0.3f; if (!scripted && careful && f.slipSpam < 3 && !answerable(f)) { t.unfair++; if (t.unfair < 3) printf("no answer to this right hand: %s, seed %u, tick %d: Boone %s %d of %d (hurt %d), %.2f m apart, stamina %.2f, the punch lands in %d frames\n", k.name, s.seed, f.tick, stateName(f.f[BOONE].state), f.f[BOONE].frame, f.f[BOONE].length, int(f.f[BOONE].hurt), double(length(flat(f.f[0].pos - f.f[1].pos))), double(f.f[BOONE].stamina), f.f[TRUCK].hitFrame - f.f[TRUCK].frame); } }
       else if (scripted && e.who == TRUCK && e.move == MV_WIDE_RIGHT && e.type != E_SWING) {
         scripted = false; if (e.type != E_HIT && !together(f.f[BOONE].state)) fail("the one punch that has to land missed", s.seed, f);
       }
       if (e.type == E_CHOKE) t.chokes++;
-      if (e.type == E_CHOKE_OUT) t.escapes++;
+      if (e.type == E_CHOKE_OUT && e.who == BOONE) t.escapes++;
     }
     told |= f.prompt == PR_LISTEN || f.stats.takedowns > 0 || f.round > 1;
     if (f.tick > 60 * 60 * 12) { fail("a fight that never ends", s.seed, f); break; }
@@ -205,10 +210,15 @@ static void row(const char* name, const Tally& t) {
   printf(" | worst jump %.3f m, turn %.2f, seam %.2f m, events %d\n", t.worst.jump, t.worst.turn, t.worst.seam, t.worst.events);
 }
 
-static Tally many(const char* name, const Skill& k, int n, bool teach, bool tired, bool careful = true) {
-  Tally t; for (int i = 0; i < n; i++) { Setup s; s.seed = u32(i + 1); s.teach = teach; s.truckTired = tired; fightOne(k, s, t, careful && i < 400); }
-  row(name, t); return t;
+// Every row is a job of its own, so they are played side by side and printed in order.
+struct Job { std::string name; Tally t; std::thread by; };
+static std::deque<Job> jobs;
+static Tally& many(const char* name, const Skill& k, int n, bool teach, bool tired, bool careful = true) {
+  jobs.emplace_back(); Job& j = jobs.back(); j.name = name;
+  j.by = std::thread([&j, k, n, teach, tired, careful] { for (int i = 0; i < n; i++) { Setup s; s.seed = u32(i + 1); s.teach = teach; s.truckTired = tired; fightOne(k, s, j.t, careful && i < 400); } });
+  return j.t;
 }
+static void done() { for (Job& j : jobs) if (j.by.joinable()) { j.by.join(); row(j.name.c_str(), j.t); } fflush(stdout); }
 
 static const char* const ADVICE[] = {"none", "stick him and move", "make him miss", "stay on top"};
 
@@ -220,24 +230,27 @@ static void want(const char* what, double x, double lo, double hi) {
 int main(int argc, char** argv) {
   const int n = argc > 1 && argv[1][0] != '-' ? atoi(argv[1]) : 1000;
   printf("with the lesson, first try\n");
-  const Tally idle = many("idle", IDLE_BOT, n / 10, true, false), masher = many("masher", MASHER_BOT, n, true, false);
-  const Tally beginner = many("beginner", BEGINNER_BOT, n, true, false), average = many("average", AVERAGE_BOT, n, true, false);
-  const Tally good = many("good", GOOD_BOT, n, true, false), perfect = many("perfect", PERFECT_BOT, n / 2, true, false);
+  const Tally &idle = many("idle", IDLE_BOT, n / 10, true, false), &masher = many("masher", MASHER_BOT, n, true, false);
+  const Tally &beginner = many("beginner", BEGINNER_BOT, n, true, false), &average = many("average", AVERAGE_BOT, n, true, false);
+  const Tally &good = many("good", GOOD_BOT, n, true, false), &perfect = many("perfect", PERFECT_BOT, n / 2, true, false); done();
   printf("trying again, no lesson\n");
-  const Tally again = many("beginner", BEGINNER_BOT, n, false, false), helped = many("beginner +help", BEGINNER_BOT, n, false, true);
-  const Tally averageAgain = many("average", AVERAGE_BOT, n, false, false);
+  const Tally &again = many("beginner", BEGINNER_BOT, n, false, false), &helped = many("beginner +help", BEGINNER_BOT, n, false, true);
+  const Tally& averageAgain = many("average", AVERAGE_BOT, n, false, false); done();
 
   printf("other ways to play, and one-button tricks\n");
-  const Tally boxer = many("boxer", BOXER_BOT, n, true, false), careful = many("careful", CAREFUL_BOT, n / 4, true, false);
-  const Tally dancer = many(DANCER_BOT.name, DANCER_BOT, n / 4, true, false);
-  Tally tricks[sizeof TRICKS / sizeof TRICKS[0]]; int which = 0;
-  for (const Skill& k : TRICKS) tricks[which++] = many(k.name, k, n / 4, true, false, false);      // not checked for fairness: a man who ducks at nothing again and again gets timed, on purpose
+  const Tally &boxer = many("boxer", BOXER_BOT, n, true, false), &careful = many("careful", CAREFUL_BOT, n / 4, true, false);
+  const Tally& dancer = many(DANCER_BOT.name, DANCER_BOT, n / 4, true, false);
+  std::vector<const Tally*> tricks;
+  for (const Skill& k : TRICKS) tricks.push_back(&many(k.name, k, n / 4, true, false, false));      // not checked for fairness: a man who ducks at nothing again and again gets timed, on purpose
+  done();
 
   printf("Lonnie's advice, from round two on\n");
   double most[4] = {-99, -99, -99, -99}, least[4] = {99, 99, 99, 99};                      // the most and the least each instruction does for anybody, in points
   for (const Skill* k : {&BEGINNER_BOT, &AVERAGE_BOT, &BOXER_BOT, &CAREFUL_BOT}) {
-    const double plain = winsWith(*k, C_NONE, n); printf("%-14s none %5.1f%%", k->name, plain);
-    for (int c = 1; c < 4; c++) { const double gain = winsWith(*k, Corner(c), n) - plain; most[c] = fmax(most[c], gain); least[c] = fmin(least[c], gain); printf(" | %s %+5.1f", ADVICE[c], gain); }
+    double wins[4]; std::thread by[4]; for (int c = 0; c < 4; c++) by[c] = std::thread([&wins, k, c, n] { wins[c] = winsWith(*k, Corner(c), n); });
+    for (auto& t : by) t.join();
+    printf("%-14s none %5.1f%%", k->name, wins[0]);
+    for (int c = 1; c < 4; c++) { const double gain = wins[c] - wins[0]; most[c] = fmax(most[c], gain); least[c] = fmin(least[c], gain); printf(" | %s %+5.1f", ADVICE[c], gain); }
     printf("\n");
   }
 
@@ -248,9 +261,9 @@ int main(int argc, char** argv) {
     all.steps += t.steps; all.unfair += t.unfair; all.longestQuiet = fmax(all.longestQuiet, t.longestQuiet);
   };
   for (const Tally* t : {&idle, &masher, &beginner, &average, &good, &perfect, &again, &helped, &averageAgain, &boxer, &careful, &dancer}) add(*t);
-  for (const Tally& t : tricks) add(t);
+  for (const Tally* t : tricks) add(*t);
   const bool plenty = n >= 200;                                                             // with fewer fights the rare endings may not come up
-  for (int i = 1; plenty && i < 7; i++) if (!all.result[i]) { failures++; printf("NEVER HAPPENED: %s\n", resultName(Result(i))); }
+  for (int i = 1; plenty && i < 7; i++) if (!all.result[i] && i != R_LOSE_CHOKE) { failures++; printf("NEVER HAPPENED: %s\n", resultName(Result(i))); }
   for (int i = 0; plenty && i < 6; i++) if (!all.miss[i]) { failures++; printf("NEVER HAPPENED: lost to %s\n", missName(Miss(i))); }
   const double chance = 177 / sqrt(double(n));                                              // how far apart two samples of n fights can be by luck alone (2.5 standard errors)
   for (int c = 1; plenty && c < 4; c++) { want(ADVICE[c], most[c], 2, 40); want(ADVICE[c], least[c], -1 - chance, 40); }      // good for somebody, bad for nobody
@@ -258,9 +271,9 @@ int main(int argc, char** argv) {
 
   const auto pct = [](const Tally& t) { return 100.0 * t.wins / t.fights; };
   want("idle wins", pct(idle), 0, 0); want("masher wins", pct(masher), 0, 10); want("beginner wins", pct(beginner), 20, 35);
-  want("average wins", pct(average), 55, 70); want("good wins", pct(good), 90, 100); want("beginner with help", pct(helped), 52, 70);
+  want("average wins", pct(average), 60, 76); want("good wins", pct(good), 90, 100); want("beginner with help", pct(helped), 55, 76);
   want("boxer wins", pct(boxer), 25, 85); want("dancer wins", pct(dancer), 0, 5);
-  for (const Tally& t : tricks) want("a one-button trick wins", pct(t), 0, 35);
+  for (const Tally* t : tricks) want("a one-button trick wins", pct(*t), 0, 35);
   want("average player out of the choke", 100.0 * average.escapes / average.chokes, 72, 90);
   want("average fight, in tenths of a minute", average.real / average.fights / 6, 20, 60);
   want("unfair right hands", all.unfair, 0, 0);

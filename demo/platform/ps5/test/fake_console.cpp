@@ -6,7 +6,7 @@
 //   FAKE_OUT      where pictures and the sound recording go
 //   FAKE_SHOTS    "1,2.5"             save the TV picture at these seconds
 //   FAKE_BUTTONS  "0-3:L1+R1,8-8.2:CROSS"   what is held, and when
-//   FAKE_BREAK    any of: egl window context crash hang swap sound port pad video notify    what goes wrong
+//   FAKE_BREAK    any of: egl window context crash hang swap sound port pad video notify memory    what goes wrong
 //   FAKE_PAD_AT, FAKE_DATA_AT         the controller, or the /data folder, turns up this many seconds late
 //   FAKE_ASLEEP   "5-9"               the console goes to sleep in between: the whole program stands still, the clock does not
 //   FAKE_SECONDS  the person closes the app from the PS menu after this long

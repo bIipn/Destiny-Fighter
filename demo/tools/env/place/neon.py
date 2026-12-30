@@ -37,7 +37,7 @@ def stroke(pts, scale, r, z=0.03):
     rad = [(q[2] if len(q) > 2 else 0) * scale for q in pts]
     p = [p[0] - (0, 0, z)] + p + [p[-1] - (0, 0, z)]
     rad = [0, r * 2] + rad[1:-1] + [r * 2, 0]
-    return tube(curve(p, rad, 4), r, 7, caps=False)
+    return tube(curve(p, rad, 4), r, 5, caps=False)
 
 
 def word(text, h, r=0.007, gap=0.32):
@@ -56,4 +56,4 @@ def word(text, h, r=0.007, gap=0.32):
 
 def shape(pts, r=0.007, z=0.03, corner=0.02):
     p = np.c_[np.asarray(pts, float), np.full(len(pts), z)]
-    return tube(curve(np.vstack([p, p[:1]]), corner, 3), r, 7, caps=False)
+    return tube(curve(np.vstack([p, p[:1]]), corner, 3), r, 5, caps=False)

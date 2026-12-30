@@ -4,9 +4,9 @@ They stand on the bed floor or on the rails with the origin in the middle and +Z
 """
 
 from kit import *
-from trucks.atlas import LENS_LED, TAIL_AMBER
+from trucks.atlas import BULB
 
-T, B, C, R = "truck_trim", "truck_bed", "truck_chrome", "truck_rubber"
+T, B, C = "truck_trim", "truck_bed", "truck_chrome"
 
 
 def _done(m, dust=0.35):
@@ -82,7 +82,7 @@ def drums(name):
         box(0.17, 0.44, 0.34, 0.03, 1).at(0.62, 0.22, -0.42),
         tube(curve([(0.62, 0.43, -0.53), (0.62, 0.50, -0.50), (0.62, 0.50, -0.36), (0.62, 0.43, -0.33)], 0.03, 3), 0.012, 6),
     )
-    m.add(R, coil(0.27, 0.021, 4, -0.32, -0.48))
+    m.add(T, coil(0.27, 0.021, 4, -0.32, -0.48))
     return _done(m)
 
 
@@ -107,8 +107,7 @@ def whip(name):
         np.linspace(0, 0.24, 4),
         (1, 0, 0),
     )
-    u0, v0, u1, v1 = TAIL_AMBER
-    m.add("truck_tail", flag.mapped_flat((u0 + u1) / 2, (v0 + v1) / 2), flag.inside_out().mapped_flat((u0 + u1) / 2, (v0 + v1) / 2))
+    m.add("truck_flag", flag, flag.inside_out())
     return _done(m, 0.0)
 
 
@@ -118,8 +117,7 @@ def roof_bar(name):
     bow = lambda p: p - np.stack([0 * p[:, 0], 0 * p[:, 0], 0.16 * (p[:, 0] / 0.62) ** 2], -1)
     m.add(T, box(1.26, 0.085, 0.075, 0.010).bent(bow), *[box(0.014, 0.095, 0.082, 0).at(k * 0.635).bent(bow) for k in (1, -1)])
     xs = np.linspace(-0.61, 0.61, 13)
-    cells = grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), 0.039)], -1), xs, [-0.031, 0.031], (0, 0, 1), uv=True)
-    m.add(C, cells.uv_to(LENS_LED[0], 0.98, LENS_LED[0] + 3.0, 0.76).bent(bow))
+    m.add(C, grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), 0.039)], -1), xs, [-0.031, 0.031], (0, 0, 1)).bent(bow))
     for k in (1, -1):
         m.add(T, box(0.03, 0.13, 0.03, 0.004).at(k * 0.56, -0.09, -0.13), box(0.05, 0.012, 0.09, 0.003).at(k * 0.56, -0.155, -0.13))
     return _done(m, 0.2)
@@ -163,7 +161,7 @@ def water_tank(b):
         ]
     )
     m.add(
-        "truck_rubber",
+        "truck_trim",
         *[
             tube(np.stack([np.full(18, 0.42 + x), y + 0.34 + q * np.cos(t), z + q * np.sin(t)], -1), 0.017, 6, closed=True)
             for x, q in (
@@ -198,7 +196,7 @@ def water_tank(b):
         lathe([(0.055, 0), (0.055, 0.05), (0.02, 0.06), (0, 0.06)], 10).at(-0.30, y + 0.34, z + 0.05),
     )
     m.add(
-        "truck_rubber",
+        "truck_trim",
         tube(
             curve([(-0.14, y + 0.20, z + 0.02), (0.02, y + 0.12, z + 0.05), (0.05, y + 0.07, z + 0.24), (0.0, y + 0.10, z1 - 0.02)], 0.08, 4),
             0.026,
@@ -213,7 +211,7 @@ def cargo_light(b):
     m, y = b.m, b.s.roof_edge - 0.030
     z = float(b.back(0.0, y)[2])
     m.add(T, box(0.32, 0.042, 0.030, 0.008, 1).at(0, y, z - 0.006))
-    m.add("lamp_warm", *[card(0.080, 0.024).turned("y", 180).at(k * 0.10, y, z - 0.0225) for k in (1, -1)])
+    m.add("truck_lens", *[card(0.080, 0.024).turned("y", 180).at(k * 0.10, y, z - 0.0225).mapped_flat(*BULB) for k in (1, -1)])
 
 
 def work_lamp(b):

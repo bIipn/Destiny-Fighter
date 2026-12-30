@@ -208,18 +208,15 @@ def _bytes(a):
     return (clamp(a) * 255 + np.random.default_rng(1).random(a.shape)).clip(0, 255).astype(np.uint8)
 
 
-def save_color(name, a, quality=88, alpha=None):
+def save_color(name, a, quality=88, alpha=None, colours=0):
+    """A JPEG, or with alpha a PNG. colours: keep only so many of them (at most 256), which makes a PNG less than half as big."""
     a = clamp(np.broadcast_to(a, a.shape[:2] + (3,)) if a.ndim == 3 else np.repeat(a[..., None], 3, -1))
     s = np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
     if alpha is None:
         _put(Image.fromarray(_bytes(s)), name + ".jpg", format="JPEG", quality=quality, optimize=True, subsampling=1)
     else:
-        _put(
-            Image.fromarray(np.concatenate([_bytes(s), (clamp(alpha) * 255).astype(np.uint8)[..., None]], -1)),
-            name + ".png",
-            format="PNG",
-            optimize=True,
-        )
+        im = Image.fromarray(np.concatenate([_bytes(s), (clamp(alpha) * 255).astype(np.uint8)[..., None]], -1))
+        _put(im.quantize(colours, method=Image.Quantize.FASTOCTREE) if colours else im, name + ".png", format="PNG", optimize=True)
 
 
 def save_normal(name, n, quality=92):

@@ -7,7 +7,7 @@ FEET = {
     "R": Foot(x=-0.17, z=-0.24, yaw=np.radians(-52), pitch=17, knee=(-0.55, 0.1, 0.8)),
 }
 LEFT = ((0.115, 1.405, 0.335), (0.55, -1, 0.15), (-0.12, 0.80, 0.55), (-0.95, 0.05, -0.30))  # lead hand: out front, at his eyes
-RIGHT = ((-0.130, 1.418, 0.238), (-0.75, -1, 0.10), (0.10, 0.95, 0.15), (0.90, 0.05, -0.30))  # back hand: on his cheekbone
+RIGHT = ((-0.134, 1.418, 0.242), (-0.75, -1, 0.10), (0.10, 0.95, 0.15), (0.90, 0.05, -0.30))  # back hand: on his cheekbone
 
 
 def home(seconds=0.0, low=0.0):
@@ -19,15 +19,16 @@ def home(seconds=0.0, low=0.0):
 
 
 # ---------------------------------------------------------------- standing
-def alive(m, name, start, k, seed=1):
-    """The small shifting of a real boxer's guard, laid over the stance. The feet stay where they stand."""
+def alive(m, name, start, k, arms=0.35):
+    """The small shifting of a real boxer's guard, laid over the stance. The feet stay where they stand, and the hands do much
+    less than his did: this man doesn't waste any."""
     f = m.feet()
     d = m.seconds
     r = take(name, "boone", fps=60)
     a, s = r.find_loop(start, d, 0.4)
     r = r.cut(a, a + s + 0.6).loop(s, 0.5)
     r = r.warp([(0, 0), (d, s)])
-    m.alive(r, k, UPPER + SPINE, hip=0)
+    m.alive(r, k, SPINE, hip=0).alive(r, k * arms, ARMS["L"] + ARMS["R"], hip=0)
     drift = r.hip - r.hip.mean(0)
     m.hip = m.hip + np.clip(blur(drift, 6, True), -0.03, 0.03) * k * 1.3
     m.hip[-1], m.rot[-1] = m.hip[0], m.rot[0]
@@ -48,26 +49,34 @@ def stance():
 
 
 def stance_tired():
+    """His shoulders do the breathing, and the hands hang from them, too low and a little late."""
     m = alive(home(4.0, low=0.02), "cmu/14_03", 25.0, 0.42)
     breathing(m.torso(nod=6, eyes=0.7), 3, 2.6)
     for s, k in (("L", 1), ("R", -1)):
-        m.reach(s, m.pos(f"{s} Hand") + [0.02 * k, -0.085, -0.02])
-    return m
+        wrist, elbow, palm = held(home, s)
+        low = (wrist + [0.02 * k, -0.085, -0.02], elbow, palm)
+        arm(m, s, [(0, *low), (m.seconds, *low)])
+    return m.late(ARMS["L"][1:] + ARMS["R"][1:], 0.09, wrap=True)
 
 
-SHELL_L = ((0.10, 1.425, 0.235), (0.35, -1, 0.35), (-0.10, 1, 0.12), (-0.55, 0.05, -0.85))
-SHELL_R = ((-0.115, 1.425, 0.20), (-0.35, -1, 0.35), (0.10, 1, 0.10), (0.55, 0.05, -0.85))
+SHELL_L = ((0.052, 1.415, 0.350), (0.15, -1, 0.25), (-0.05, 1, -0.18), (-0.45, 0.1, -0.9))
+SHELL_R = ((-0.100, 1.410, 0.345), (-0.15, -1, 0.25), (0.05, 1, -0.18), (0.45, 0.1, -0.9))
 
 
 def shell(seconds=0.0, w=1.0):
-    """Both forearms up, chin behind them."""
+    """Both forearms up in front of his face, chin behind them."""
     m = home(seconds)
     m.move(y=m.c(w) * -0.035).torso(nod=m.c(w) * 7, turn=m.c(w) * 10)
     return guard(m, SHELL_L, SHELL_R, w).look(yaw=0, pitch=m.c(w) * 13 + 10, w=0.8).set_feet(home(seconds).feet())
 
 
 def guard_loop():
-    return breathing(alive(shell(3.0), "cmu/14_03", 25.0, 0.18), 1, 0.8)
+    """Tight and quiet: his fists stay on his brow wherever his head goes."""
+    m = breathing(alive(shell(3.0), "cmu/14_03", 25.0, 0.18), 1, 0.8)
+    for s in "LR":
+        fist = held(shell, s, world=True)
+        arm(m, s, [(0, *fist), (m.seconds, *fist)], world=True, carry=head_went(m, shell))
+    return m.late(ARMS["L"][1:] + ARMS["R"][1:], 0.05, wrap=True)
 
 
 def guard_hit():
@@ -263,4 +272,4 @@ def ko_back():
 
 
 def ko_front():
-    return out_cold("boone_ko_front")
+    return out_cold("boone_ko_front", free=0.75)

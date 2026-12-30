@@ -51,9 +51,9 @@ def skull(p, y, slope=0.0, hair=0.004):
     """Half width, half length and middle of the head at a height (measured on the mesh, hair included), for things that must fit it."""
     q = p.m.verts["pos"][np.unique(np.concatenate([mx.tris(p.m, "_head").ravel(), mx.tris(p.m, "_hair").ravel()]).astype(int))]; q = q[np.abs(q[:, 1] - y - slope * q[:, 2]) < 0.012]; return np.ptp(q[:, 0]) / 2 + hair, np.ptp(q[:, 2]) / 2 + hair, (q[:, 2].max() + q[:, 2].min()) / 2
 
-def cowboy_hat(p, sit=1.742, lean=-5.0):
+def cowboy_hat(p, sit=1.742, lean=-5.0, cols=72):
     """Felt hat with a cattleman crease: crown, curled brim, ribbon band and inner sweat band. sit: height of the band on the head."""
-    cols, a = 72, np.arange(72) * 2 * np.pi / 72; s, c = np.sin(a), np.cos(a); hw, hl, mid = skull(p, sit, np.tan(np.radians(-lean)))      # a = 0 looks forward (+Z)
+    a = np.arange(cols) * 2 * np.pi / cols; s, c = np.sin(a), np.cos(a); hw, hl, mid = skull(p, sit, np.tan(np.radians(-lean)))      # a = 0 looks forward (+Z)
     oval = lambda grow: np.stack([(hw + grow) * s, np.zeros(cols), (hl + grow) * c], 1); H = 0.112; crown = []
     # Crown: from the middle of the top out over the shoulder and down to the band.
     prof = [(0.02, 1.0), (0.18, 1.0), (0.34, 0.998), (0.5, 0.992), (0.64, 0.98), (0.75, 0.955), (0.83, 0.91), (0.885, 0.84), (0.915, 0.74), (0.935, 0.6), (0.955, 0.45), (0.972, 0.3), (0.988, 0.15), (1.0, 0.0)]
@@ -75,11 +75,11 @@ def cowboy_hat(p, sit=1.742, lean=-5.0):
     b = np.array([hw + 0.0040, 0.0125, 0.004]); g = np.array([[b + [0.0, dy, dz] for dz in np.linspace(-0.010, 0.010, 3)] for dy in (-0.0085, 0.0085)]); sheets.append(surface(g, np.stack(np.meshgrid(np.linspace(0.56, 0.60, 3), np.linspace(0.60, 0.63, 2)), -1), closed=False))
     at = np.array([0, sit, mid]); sheets = [(turn(v + at, at, x=lean), t, i) for v, t, i in sheets]; return solid(p.m, sheets, bone="Head")
 
-def hat_pictures(size=1024, felt=(212, 201, 184), ribbon=(92, 76, 62), seed=3):
-    """Silverbelly felt: pale grey-tan, brushed smooth, a little handling dirt at the pinch and the brim edge."""
+def hat_pictures(size=1024, felt=(212, 201, 184), ribbon=(92, 76, 62), seed=3, straw=0.0):
+    """Silverbelly felt: pale grey-tan, brushed smooth, a little handling dirt at the pinch and the brim edge. straw: woven instead of felted."""
     x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); away = lambda cx, cy: np.hypot(x - cx, y - cy) / 0.23; g = pt.grain(size, seed, 0.6, 1.6); soft = pt.noise(size, 110, seed, 3); c = np.ones((size, size, 3), np.float32) * np.array(felt) / 255
     c *= (1 + 0.016 * g + 0.030 * soft)[..., None]; crown, brim, below = away(.24, .24), away(.74, .24), away(.24, .74); pinch = np.exp(-(((x - 0.24) / 0.045) ** 2 + ((y - 0.35) / 0.045) ** 2)); worn = pt.smooth(0.95, 1.0, np.where(x > 0.49, brim, np.where(y > 0.49, below, 0))) * 0.35 + pinch * 0.22 + (crown < 1) * pt.smooth(0.86, 1.0, crown) * 0.20
-    c = pt.mix(c, c * np.array([0.74, 0.67, 0.58]), np.clip(worn * (1 + soft), 0, 1)); rough = 0.92 + 0.02 * soft; h = g * 0.10; ribs = np.sin(x * size * 0.9) * 0.5 + 0.5
+    c = pt.mix(c, c * np.array([0.74, 0.67, 0.58]), np.clip(worn * (1 + soft), 0, 1)); rough = 0.92 + 0.02 * soft - 0.2 * straw; weave = np.sin(x * size * 1.1) * np.sin(y * size * 1.1) * straw; c = np.clip(c * (1 + 0.16 * weave)[..., None], 0, 1); h = g * 0.10 + weave; ribs = np.sin(x * size * 0.9) * 0.5 + 0.5
     def paint(area, rgb, r, k=1.0): c[area] = (np.array(rgb) / 255 * (np.ones_like(x) * k)[..., None])[area]; rough[area] = r
     band, metal, sweat = (x > 0.5) & (y > 0.5) & (y < 0.56), (x > 0.55) & (x < 0.61) & (y > 0.58) & (y < 0.65), y >= 0.985 - 0.045
     paint(band, ribbon, 0.62, 0.85 + 0.25 * ribs); h[band] = (ribs * 0.8)[band]; paint(metal, (176, 170, 158), 0.3); paint(sweat, (96, 62, 38), 0.5, 1 + 0.12 * pt.noise(size, 14, seed + 5, 4))
@@ -101,15 +101,17 @@ def tuck_hair(p, part, gap=0.002, clear=None, room=0.009):
 
 
 # ---------------------------------------------------------------- ball cap, borrowed from one avatar for others
-def ball_cap(p, tilt=0.0, up=0.0, back=0.0, grow=1.0, size=512):
-    """The worn cap of Wood_Male_01, re-fitted. tilt: degrees pushed back. Its pictures are cut out of that avatar's head texture."""
+def ball_cap(p, tilt=0.0, up=0.0, back=0.0, grow=1.0, spin=0.0, rgb=None, size=512):
+    """The worn cap of Wood_Male_01, re-fitted. tilt: degrees pushed back; spin: 180 wears it backwards; rgb: another colour. Its pictures are cut out of that avatar's head texture."""
     src = mx.load_avatar("Wood_Male_01"); T = mx.tris(src, "_head").astype(int); lab = mx.islands(src, "_head"); uv = src.verts["uv"][T].mean(1); pos = src.verts["pos"][T].mean(1)
     take = np.zeros(len(T), bool)
     for i in range(1, lab.max() + 1):
         f = lab == i
         if pos[f][:, 1].min() > 1.665 and not (uv[f][:, 0].max() < 0.34 and uv[f][:, 1].min() > 0.55): take |= f
-    cap = mx.with_tris(src, {"cap": T[take]}); q = cap.verts["pos"].astype(float); c = np.array([0, 1.715, 0.01]); q = turn((q - c) * grow + c, c, x=-tilt) + [0, up, -back]; cap.verts["pos"] = q; cap.verts["normal"] = turn(cap.verts["normal"], np.zeros(3), x=-tilt); cap.verts["joints"] = 0; cap.verts["joints"][:, 0] = mx.B["Head"]; cap.verts["weights"] = [255, 0, 0, 0]
-    t = pt.avatar_textures("Wood_Male_01", "head", size); t["rough"] = np.full((size, size), 0.9, np.float32); t["skin"] = np.zeros((size, size), np.float32); return cap, t
+    cap = mx.with_tris(src, {"cap": T[take]}); q = cap.verts["pos"].astype(float); c = np.array([0, 1.715, 0.01]); q = turn(turn((q - c) * grow + c, c, y=spin), c, x=-tilt) + [0, up, -back]; cap.verts["pos"] = q; cap.verts["normal"] = turn(turn(cap.verts["normal"], np.zeros(3), y=spin), np.zeros(3), x=-tilt); cap.verts["joints"] = 0; cap.verts["joints"][:, 0] = mx.B["Head"]; cap.verts["weights"] = [255, 0, 0, 0]
+    t = pt.avatar_textures("Wood_Male_01", "head", size); t["rough"] = np.full((size, size), 0.9, np.float32); t["skin"] = np.zeros((size, size), np.float32)
+    if rgb is not None: L = pt.luma(t["color"]); on = pt.Canvas(cap, "cap", size).on; t["color"] = np.clip((L / np.median(L[on]))[..., None] ** 0.8 * np.array(rgb, np.float32) / 255, 0, 1)
+    return cap, t
 
 
 # ---------------------------------------------------------------- snaps, buckle, glasses, apron

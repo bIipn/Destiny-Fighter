@@ -3,6 +3,7 @@ Every phrase is performed several times; what a listener understands, how alive 
 import functools, hashlib, json, os, re, sys
 from throat import *
 from accent import texan, drawl
+from listen import heard, understood, missed, alive
 import fetch, mouths
 
 TAKES = os.path.join(WORK, "takes"); os.makedirs(TAKES, exist_ok=True)
@@ -22,6 +23,14 @@ PEOPLE = {
     "righand": dict(talk=("That's it, keep your hands up, son! Work him, work him! Don't you let that old boy breathe!", dict(am_fenrir=.7, am_michael=.3), 1.05, dict(pitch=1.2, swing=1.2, size=1.02, rough=.4), 190), drawls=True),
     "righand2": dict(talk=("That's it, keep your hands up, son! Work him, work him! Don't you let that old boy breathe!", dict(am_eric=.7, am_adam=.3), 1.1, dict(pitch=1.25, swing=1.2, size=1.0, rough=.3), 170), drawls=True),
     "woman1": dict(talk=("Oh my Lord, look at that! Somebody hold my drink! I am not paying for that windshield!", dict(af_nova=.6, af_sky=.4), 1.1, dict(pitch=1.1, swing=1.25), 250), drawls=True),
+}
+
+# ---- What they say just before a short line. The engine needs a sentence to get going, so it gets one, and it is cut off again at the pause that follows
+
+RUNUP = {
+    "lonnie": dict(far="Come on now, everybody listen up.", talk="Naw, I was thinking about that too.", close="Hey, come here a second, man."), "boone": dict(talk="I don't know about all that."), "truck": dict(talk="Well, how about that, little man."),
+    "ofelia": dict(talk="I already told you people one time."), "wyatt": dict(talk="I was just thinking about it, sir."), "frachand": dict(talk="Come on, big fella, get after him."), "frachand2": dict(talk="Come on, big fella, get after him."),
+    "righand": dict(talk="That's it, keep your hands up, son."), "righand2": dict(talk="That's it, keep your hands up, son."), "woman1": dict(talk="Oh my Lord, would you look at that."),
 }
 
 # ---- Direction, only for lines that need more than a breath at every full stop. /0.4/ is a pause in seconds, {close} changes how the next words are said, {breath} is a real one
@@ -64,50 +73,30 @@ def phrases(line, text, how):
     return out
 
 
-# ---- The performing engine and the listener
-
-def _folder(name): return os.path.join(SPEECH, name) + "/"
+# ---- The performing engine
 
 @functools.lru_cache(None)
 def _performer():
     import sherpa_onnx as so
-    p = _folder("pocket"); c = so.OfflineTtsPocketModelConfig(lm_flow=p + "lm_flow.int8.onnx", lm_main=p + "lm_main.int8.onnx", encoder=p + "encoder.onnx", decoder=p + "decoder.int8.onnx", text_conditioner=p + "text_conditioner.onnx", vocab_json=p + "vocab.json", token_scores_json=p + "token_scores.json")
-    return so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(pocket=c, num_threads=2, provider="cpu")))
+    p = os.path.join(fetch.SPEECH, "pocket") + "/"; c = so.OfflineTtsPocketModelConfig(lm_flow=p + "lm_flow.int8.onnx", lm_main=p + "lm_main.int8.onnx", encoder=p + "encoder.onnx", decoder=p + "decoder.int8.onnx", text_conditioner=p + "text_conditioner.onnx", vocab_json=p + "vocab.json", token_scores_json=p + "token_scores.json")
+    return so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(pocket=c, num_threads=1, provider="cpu")))
 
 def perform(words, voice, seed, heat=0.8):
+    """One performance. The text goes in whole and its pauses stay as long as they are: left alone, the engine starts cold on every sentence and squeezes the silences."""
     import sherpa_onnx as so
-    g = so.GenerationConfig(); g.reference_audio = signal.resample_poly(voice, 1, 2).astype(np.float32); g.reference_sample_rate = 24000; g.num_steps = 5; g.extra = {"seed": str(seed), "temperature": str(heat)}; a = _performer().generate(words, g)
+    longest = 2.5 + 0.42 * len(words.split()); g = so.GenerationConfig(); g.reference_audio = signal.resample_poly(voice, 1, 2).astype(np.float32); g.reference_sample_rate = 24000; g.num_steps = 5; g.silence_scale = 1.0
+    g.extra = {"seed": str(seed), "temperature": str(heat), "min_char_in_sentence": "400", "max_char_in_sentence": "600", "frames_after_eos": "4", "max_frames": str(int(longest * 12.5))}; a = _performer().generate(words, g)
     return trim(signal.resample_poly(np.asarray(a.samples, float), SR // 24000, a.sample_rate // 24000))
 
-@functools.lru_cache(None)
-def _listener():
-    import sherpa_onnx as so
-    p = _folder("listener"); return so.OfflineRecognizer.from_transducer(encoder=p + "encoder.int8.onnx", decoder=p + "decoder.int8.onnx", joiner=p + "joiner.int8.onnx", tokens=p + "tokens.txt", num_threads=2, model_type="nemo_transducer")
-
-def understood(x):
-    r = _listener(); s = r.create_stream(); y = signal.resample_poly(np.pad(x, (4800, 9600)), 1, 3).astype(np.float32); s.accept_waveform(16000, y / (np.abs(y).max() + 1e-9) * 0.6); r.decode_stream(s); return s.result.text
-
-SAME = {"ahs": "eyes", "ah": "i", "mah": "my", "raht": "right", "em": "him", "goin": "going", "gonna": "going to", "oughta": "ought to", "ok": "okay", "yall": "y'all", "hard pan": "hardpan", "9": "nine", "24": "twenty four", "4th": "fourth", "100": "a hundred", "140": "a hundred and forty", "500": "five hundred", "$500": "five hundred dollars", "40": "forty", "3": "three", "10": "ten"}
-def _plain(t):
-    t = " " + re.sub(r"[^a-z0-9$' ]", " ", t.lower().replace("-", " ").replace("’", "'")) + " "
-    for a, b in SAME.items(): t = t.replace(f" {a} ", f" {b} ")
-    return [w.strip("'").replace("in'", "ing") for w in t.split()]
-def missed(want, got):
-    """Share of the words that did not come through."""
-    a, b = _plain(want), _plain(got); d = np.arange(len(b) + 1)
-    for i, w in enumerate(a, 1):
-        p = d.copy(); d[0] = i
-        for j, v in enumerate(b, 1): d[j] = min(p[j] + 1, d[j - 1] + 1, p[j - 1] + (w != v and w.rstrip("gs") != v.rstrip("gs")))
-    return float(d[-1]) / max(1, len(a))
-
-def alive(x):
-    """How little it sounds like a machine to a listener trained on real recordings, 1 = not at all. Optional: without that listener every take scores the same."""
-    try: import ears
-    except ImportError: return 1.0
-    y = np.pad(x, (n_of(0.3), n_of(0.3))) / np.std(x) * 0.1; y = y + 0.0018 * np.resize(_outside(), len(y)); return 1.0 - dict(ears.hear(y[:9 * SR], 527, False))["Speech synthesizer"]
-
-@functools.lru_cache(None)
-def _outside(): x = high(load(fetch.path("summer_night")), 150, 2); return x / np.std(x)
+def without(x, lead, words):
+    """(the sound, what was heard) of a line whose run-up has been cut off at the pause after it. Nothing if there was no pause."""
+    got = heard(x); text = lambda a, b: " ".join(w for w, _ in got[a:b]); k = min(range(1, len(got)), key=lambda k: missed(words, text(k, None)) + 0.5 * missed(lead, text(0, k)), default=0)
+    if not k: return None, ""
+    e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same"))[::240]; quiet = e < 0.03 * np.percentile(e, 95); lo, hi = int(max(got[k - 1][1], got[k][1] - 0.7) * 200), min(int((got[k][1] + 0.12) * 200), len(e)); run = most = end = 0
+    for i in range(lo, hi):
+        run = run + 1 if quiet[i] else 0
+        if run > most: most, end = run, i
+    return (trim(x[end * 240 - 480:]), text(k, None)) if most >= 14 else (None, "")
 
 def melody(x):
     f, _ = pyworld.harvest(np.ascontiguousarray(x), SR, 65, 620, 5.0); v = f[f > 0]
@@ -134,18 +123,23 @@ def voice_of(who, feel):
 
 def best(who, feel, words, voice, stage, count):
     """The best of several performances of one phrase. All of them are kept, so running this again costs nothing."""
-    high_ = role(who, feel)[4]; tries = []; count += 3 * (len(words.split()) < 5)
-    for seed in range(1, count + 5):
-        thick = seed % 2 == 1; spoken = drawl(words, thick) if PEOPLE[who].get("drawls") else words; path = os.path.join(TAKES, f"{who}_{key(stage, spoken, seed, role(who, feel))}.wav")
+    high_ = role(who, feel)[4]; tries = []; lead = "" if stage == "intro" or len(words.split()) > 16 else RUNUP[who].get(feel) or RUNUP[who]["talk"]; count += 2 * (len(words.split()) < 5)
+    for seed in range(1, count + 9):
+        thick = seed % 2 == 1; say = (lambda t: drawl(t, thick)) if PEOPLE[who].get("drawls") else str; spoken = " ".join(filter(None, (lead and say(lead), say(words)))); path = os.path.join(TAKES, f"{who}_{key(stage, spoken, seed, role(who, feel))}.wav")
         if not os.path.exists(path[:-4] + ".json"):
-            x = perform(spoken, voice, seed); got = understood(x); mid, wide, end = melody(x); sf.write(path, x / (np.abs(x).max() + 1e-9) * 0.8, SR)
-            json.dump(dict(words=words, got=got, missed=missed(words, got), alive=alive(x), pitch=mid, wide=wide, end=end, seconds=len(x) / SR, path=path), open(path[:-4] + ".json", "w"))
-        m = json.load(open(path[:-4] + ".json")); pace = max(1, len(re.findall("[aeiouy]+", words.lower()))) / m["seconds"]
-        m["score"] = -2.5 * m["missed"] + m["alive"] + 0.03 * min(m["wide"], 14) + (0.02 * m["end"] if feel == "far" else 0) + 0.08 * thick - 0.25 * max(0, 2.6 - pace) - 0.25 * max(0, pace - 7.5) - 0.9 * abs(np.log2(max(m["pitch"], 40) / high_)); tries.append(m)
-        if seed >= count and min(t["missed"] for t in tries) <= 0.34: break                  # otherwise nobody understood it yet: a few more tries
+            x = perform(spoken, voice, seed); x, got = without(x, lead, words) if lead else (x, understood(x))
+            if x is None or missed(words, got) > 0.5: json.dump(dict(missed=9), open(path[:-4] + ".json", "w"))
+            else: mid, wide, end = melody(x); sf.write(path, x / (np.abs(x).max() + 1e-9) * 0.8, SR); json.dump(dict(words=words, got=got, missed=missed(words, got), alive=alive(x), pitch=mid, wide=wide, end=end, seconds=len(x) / SR, path=path), open(path[:-4] + ".json", "w"))
+        m = json.load(open(path[:-4] + ".json"))
+        if m["missed"] >= 9: continue
+        pace = max(1, len(re.findall("[aeiouy]+", words.lower()))) / m["seconds"]; off = abs(np.log2(max(m["pitch"], 40) / high_))
+        m["score"] = -2.5 * m["missed"] + m["alive"] + 0.03 * min(m["wide"], 14) + (0.02 * m["end"] if feel == "far" else 0) + 0.08 * thick - 0.25 * max(0, 2.6 - pace) - 0.25 * max(0, pace - 7.5) - 0.9 * off; tries.append(m)
+        clean = [t for t in tries if t["missed"] == 0]
+        if seed >= 4 and any(t["score"] > 1.25 for t in clean) or seed >= count and clean: break      # plainly good already, or good enough after a fair number of tries
+    if not tries: raise SystemExit(f"nobody could understand {who}: {words}")
     return max(tries, key=lambda t: t["score"])
 
-def take(who, feel, words, count=4): return best(who, feel, words, voice_of(who, feel), "line", count)
+def take(who, feel, words, count=6): return best(who, feel, words, voice_of(who, feel), "whole", count)
 
 
 # ---- Putting a line together
@@ -156,13 +150,20 @@ def chuckle(r):
     """Truck laughing through a bloody mouth: a real laugh, slowed until it weighs 280 pounds."""
     x = np.zeros(n_of(2.6)); a = high(load(fetch.path("laugh2")), 120, 2); place(x, edges(respeed(a[n_of(0.86):n_of(1.24)], 0.56), 0.01, 0.1), 0, 0.8); place(x, edges(respeed(a[n_of(1.42):n_of(2.02)], 0.57), 0.01, 0.12), 0.95, 0.7); return low(x[:n_of(2.15)], 3400, 1)
 
+def brisk(x, longest):
+    """The same words with no pause longer than this: the engine likes to think between sentences, people at a fight don't."""
+    e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same"))[::240]; quiet = np.concatenate([[False], e < 0.05 * np.percentile(e, 95), [False]]); edge = np.flatnonzero(np.diff(quiet.astype(int))); keep = n_of(longest / 2); out = x[:0]; at = 0
+    for a, b in edge.reshape(-1, 2) * 240:
+        if b - a > 2 * keep and a > 0 and b < len(x): out = np.concatenate([out, edges(x[at:a + keep], 0.001 if at else 0, 0.02)]); at = b - keep
+    return np.concatenate([out, edges(x[at:], 0.02 if at else 0, 0)])
+
 def line(name, who, how, text):
     r = rng([sum(map(ord, name)), 5]); feel = mood(how)
     if name == "tr_laugh_1": x = chuckle(r)
     else:
         x = np.zeros(0)
         for wait, f, words, gasp in phrases(name, text, how):
-            m = take(who, f, words); s = load(m["path"]); k = PEOPLE[who].get("deeper", 1.0); s = respeed(s, k) if k != 1.0 else s; s = edges(trim(s, -40, 0.012), 0.004, 0.03); s = s / np.sqrt(np.mean(s ** 2)) * 0.1
+            m = take(who, f, words); s = load(m["path"]); k = PEOPLE[who].get("deeper", 1.0); s = respeed(s, k) if k != 1.0 else s; s = brisk(edges(trim(s, -40, 0.012), 0.004, 0.03), dict(far=0.26, talk=0.34, close=0.5)[f]); s = s / np.sqrt(np.mean(s ** 2)) * 0.1
             if gasp: b = breath(r); s = np.concatenate([edges(b / np.abs(b).max() * 0.16, 0.05, 0.1), np.zeros(n_of(0.05)), s])
             print(f"   {who} {f:5} missed {m['missed']:.2f} alive {m['alive']:.2f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
             x = np.concatenate([x, np.zeros(n_of(wait)), s])
@@ -171,6 +172,6 @@ def line(name, who, how, text):
 def main(only=()):
     for name, who, group, how, text in mouths.script():
         if only and name not in only and who not in only and group not in only: continue
-        x = line(name, who, how, text); save(os.path.join("voice", name), x, 5); mouths.write(name, mouths.shapes(x, text, mouths.width(how))); print(f"{name}: {len(x) / SR:.2f} s", flush=True)
+        x = line(name, who, how, text); save(os.path.join("voice", name), x, 5, rate=32000); mouths.write(name, mouths.shapes(x, text, mouths.width(how))); print(f"{name}: {len(x) / SR:.2f} s", flush=True)
 
 if __name__ == "__main__": main(sys.argv[1:])

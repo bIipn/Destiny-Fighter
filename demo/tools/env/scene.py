@@ -7,8 +7,8 @@ The usual fight camera looks toward +X: Boone on its left, Truck on its right.
 import os
 
 from kit import *
-from place import far, icehouse
-from place.ground import height
+from place import far, horizon, icehouse, litter, props
+from place.ground import height, normal
 from trucks import fleet
 
 SIT = 0.95  # the crowd's sitting clips expect the surface this far above the person's own origin
@@ -56,17 +56,20 @@ CARGO = {
     "cargo_drums": (4, 10, 16),
     "cargo_whip": (1, 4, 7, 11, 15, 17),
     "cargo_roof_bar": (3, 8, 10, 15),
-    "cargo_door_sign": (6, 11, 18),
     "cargo_markers": (1, 12, 17),
+    "cargo_cab_light": (4, 9),
 }
 LANES = {(73.5, 98.5), (98.5, 122.5)}  # two wide gaps: one shows the lit door, one shows Strother on his tailgate
 CORNER = (173.5, 191.0)  # the gap where Boone is taped up
 
 HOUSE = icehouse.SPOT  # azimuth and distance of the icehouse wall
-ROAD = 46.0  # the highway passes behind it
 FLARE = (120.0, 300.0)
 
+DOOR_SIGNS = (6, 11, 18)
+STAYS = lambda i: i % 7 == 0  # the game keeps every seventh truck for the last scene, counted from 1
+
 out, seats, solids = [], [], []
+loose = {"left_behind": [], "gone_later": []}  # everything small, gathered into two meshes: gone_later leaves with the trucks
 
 
 def spot(a, r):
@@ -97,6 +100,14 @@ def local(origin, yaw, x, z):
 
 def put(name, p, yaw=0.0, y=None, **opt):
     line("put", name, p[0], float(height(*p)) if y is None else y, p[1], yaw % 360, *["%s=%s" % kv for kv in opt.items()])
+
+
+def drop(model, p, yaw=0.0, y=None, on=0):
+    """Something small that becomes part of one of the two big meshes. on: the truck it belongs to, counted from 1."""
+    lies = y is None
+    up = normal(np.array([p[0]]), np.array([p[1]]))[0] if lies else (0, 1, 0)
+    where = "gone_later" if on and not STAYS(on) else "left_behind"
+    loose[where].append((model, (p[0], float(height(*p)) if lies else y, p[1]), yaw % 360, up))
 
 
 def seat(kind, p, yaw, y=None):
@@ -146,17 +157,19 @@ def ring():
     return trucks
 
 
-def plates(i, model, p, yaw, **opt):
+def plates(i, model, p, yaw, on=0):
     """Twelve plates for all the trucks: the same number comes back only on the far side of the ring."""
     for x, y, z, turn in fleet.plates(model):
-        put("plate_%d" % (i % 12), local(p, yaw, x, z), yaw + turn, float(height(*p)) + y, **opt)
+        drop(props.number_plate("plate_%d" % (i % 12)), local(p, yaw, x, z), yaw + turn, float(height(*p)) + y, on)
 
 
 def cargo(trucks):
-    title("Number plates. on=7: this belongs to the seventh truck above and leaves with it")
     for i, (model, _, p, yaw) in enumerate(trucks):
-        plates(i, model, p, yaw, on=i + 1)
-    title("What they carry")
+        plates(i, model, p, yaw, i + 1)
+    for i in DOOR_SIGNS:
+        _, _, p, yaw = trucks[i]
+        drop(fleet.door_sign(""), p, yaw, float(height(*p)), i + 1)
+    title("What they carry. on=7: this belongs to the seventh truck above and leaves with it")
     for name, rows in CARGO.items():
         for i in rows:
             model, _, p, yaw = trucks[i]
@@ -252,12 +265,13 @@ def outsiders():
     a = 110.5
     s = fleet.spec("strother_truck")
     p = spot(a, 18.3)
-    put("strother_truck", p, a, tint="0.018,0.020,0.026")
+    put("strother_truck", p, a)
+    put("strother_window", p, a)  # the game winds it down an inch and up again
     story["strother_truck"] = p, a
-    plates(8, "strother_truck", p, a)
     solids.append(("strother_truck", outline("strother_truck", p, a)))
     q = local(p, a, 0.05, s.bed_r - 0.32)
     mark("strother", q, facing(q), float(height(*p)) + s.floor - 0.005 - 0.80)
+    put("seed_shells", q, a + 30)
     q = local(p, a, 1.55, 0.95)
     mark("driver", q, a + 60, float(height(*q)))
     a = 331.0
@@ -287,76 +301,94 @@ def building():
     c, yaw = spot(*HOUSE), HOUSE[0] + 180
     put("icehouse", c, yaw, 0.0)
     solids.append(("icehouse", [np.array([house(x, z) for x, z in ((-7.5, -8.5), (7.5, -8.5), (7.5, 0.05), (-7.5, 0.05))])]))
-    for name, x, z, turn in (
-        ("ice_machine", 4.75, 0.45, 0),
-        ("propane_cage", 6.55, 0.42, 0),
-        ("picnic_table", -4.2, 1.75, 6),
-        ("dumpster", 9.6, 0.3, 14),
-        ("pallet", 8.1, 1.1, 20),
-    ):
-        put(name, house(x, z), yaw + turn, **({"tint": "0.20,0.38,0.28"} if name == "dumpster" else {}))
-    p = house(8.13, 1.08)
-    put("pallet", p, yaw + 27, float(height(*p)) + 0.14)
-    put("bulb_string", house(-7.2, 0.80), yaw, 3.92)
-    put("bulb_string", house(0.0, 0.80), yaw, 3.92)
     p = house(-3.1, -0.55)
     h = icehouse.H + 0.10 + 0.52 * (0.75 + 0.55) / (0.75 + icehouse.D + 0.2)
     mark("kid", p, yaw + 118, h)
 
 
 def stones():
-    """Loose rock outside the fight circle, the big ones out by the berm. The game scatters the pebbles itself."""
+    """Loose rock: small in the fight circle, bigger outside it, the biggest by the berm. The game scatters the pebbles itself."""
     rng = np.random.default_rng(31)
-    for i in range(150):
-        r = rng.uniform(5.2, 17.0) if i < 95 else rng.uniform(17.4, 19.6)
-        kind = 1 + rng.choice(5, p=(0.36, 0.28, 0.20, 0.11, 0.05) if i < 95 else (0.10, 0.20, 0.28, 0.24, 0.18))
-        put("rock_%d" % (min(kind, 2) if r < 6.4 else kind), spot(rng.uniform(0, 360), r), rng.uniform(0, 360), scale=n(rng.uniform(0.7, 1.2)))
+    for count, near, far_, odds, small, big in (
+        (34, 1.6, 5.2, (0.80, 0.20, 0.0), 0.50, 0.85),
+        (18, 5.2, 6.4, (0.60, 0.40, 0.0), 0.70, 1.15),
+        (72, 6.4, 17.0, (0.45, 0.40, 0.15), 0.70, 1.20),
+        (55, 17.4, 19.6, (0.15, 0.45, 0.40), 0.70, 1.20),
+    ):
+        for _ in range(count):
+            kind = 1 + rng.choice(3, p=odds)
+            put("rock_%d" % kind, spot(rng.uniform(0, 360), rng.uniform(near, far_)), rng.uniform(0, 360), scale=n(rng.uniform(small, big)))
 
 
 def clutter(trucks):
     title("Things left lying about")
     put("phone_cup", spot(158.5, 5.15), 158.5)
-    put("cooler_blue", spot(64.0, 6.05), 64 + 172)
-    put("cooler_blue", spot(286.0, 6.35), 286 + 200, tint="1,1,1")
-    put("folding_chair", spot(164.0, 5.75), 164 + 185)
-    put("folding_chair", spot(233.0, 6.55), 233 + 160)
-    put("folding_chair", spot(28.0, 6.6), 28 + 205)
     put("spare_tire", spot(270.0, 9.2), 30)
+    for a, r, turn in ((64.0, 6.05, 172), (286.0, 6.35, 200)):
+        drop(props.cooler("", "blue"), spot(a, r), a + turn)
+    for a, r, turn in ((164.0, 5.75, 185), (233.0, 6.55, 160), (28.0, 6.6, 205)):
+        drop(props.folding_chair(""), spot(a, r), a + turn)
     rng = np.random.default_rng(21)
-    for i in range(26):
+    drinks = [
+        props.bottles("", "label_a"),
+        props.can("", "can_a"),
+        props.bottles("", "label_b", "green_glass"),
+        props.can("", "can_b"),
+        props.bottles("", "label_a", lying=True),
+        props.can("", "can_b", crushed=True),
+    ]
+    for i in range(20):
         a, r = rng.uniform(0, 360), rng.uniform(5.3, 7.2)
         if min(abs((a - t[1] + 180) % 360 - 180) for t in trucks) < 4.5 and r > 6.6:
             continue
-        put(
-            ["bottle_a", "can_a", "bottle_b", "can_b", "bottle_down", "can_crushed", "bottle_down", "can_crushed"][i % 8],
-            spot(a, r),
-            rng.uniform(0, 360),
-        )
-    for i, name, x in ((0, "hard_hat", 0.45), (10, "hard_hat", -0.5)):  # on hoods, up by the windshield
+        drop(drinks[(0, 1, 2, 3, 4, 5, 4, 5)[i % 8]], spot(a, r), rng.uniform(0, 360))
+    dropped(rng)
+    for i, x in ((0, 0.45), (10, -0.5)):  # hard hats on hoods, up by the windshield
         s = fleet.spec(trucks[i][0])
         p, yaw = trucks[i][2], trucks[i][3]
-        put(name, local(p, yaw, x, s.cowl + 0.30), yaw + 25, float(height(*p)) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005, on=i + 1)
+        on_hood = float(height(*p)) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005
+        drop(props.hard_hat(""), local(p, yaw, x, s.cowl + 0.30), yaw + 25, on_hood, i + 1)
     for i in (6, 16):  # gloves over a mirror
         s = fleet.spec(trucks[i][0])
         p, yaw = trucks[i][2], trucks[i][3]
-        put("gloves", local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, float(height(*p)) + s.belt + 0.265, on=i + 1)
+        drop(props.gloves(""), local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, float(height(*p)) + s.belt + 0.265, i + 1)
+
+
+def dropped(rng):
+    """Flat and small: some of it inside the circle, where the camera lies on the ground beside two men."""
+    ends = [litter.cigarette_end(k) for k in range(4)]
+    caps = [litter.bottle_cap(c, u) for c, u in (("tin_red", False), ("cap", True), ("tin_blue", False), ("cap", False))]
+    anywhere = lambda near, far_: spot(rng.uniform(0, 360), near + (far_ - near) * rng.random() ** 0.7)
+    for i in range(34):
+        drop(ends[i % 4], anywhere(0.9, 6.6), rng.uniform(0, 360))
+    for i in range(14):
+        drop(caps[i % 4], anywhere(1.5, 6.6), rng.uniform(0, 360))
+    for i in range(6):
+        drop(litter.nut(), anywhere(2.0, 6.5), rng.uniform(0, 360))
+    for art, seed_, a, r, turn in (("can_a", 1, 128.0, 2.75, 40), ("can_b", 2, 305.0, 3.3, 200), ("can_b", 3, 38.0, 4.1, 120), ("can_a", 4, 214.0, 4.7, 300)):
+        drop(litter.flat_can(art, seed_), spot(a, r), turn)
+    for k, (a, r) in enumerate(((176.0, 4.35), (189.0, 5.0), (171.0, 5.2), (3.0, 4.6), (12.0, 5.3))):  # tape at both corners
+        drop(litter.tape_strip(k, rng.uniform(0.10, 0.18)), spot(a, r), rng.uniform(0, 360))
+    for k, (a, r) in enumerate(((95.0, 4.4), (247.0, 5.6), (331.0, 5.2))):
+        drop(litter.paper(k, swatch=("bone", "tape", "bone")[k]), spot(a, r), rng.uniform(0, 360))
+    for crushed, a, r in ((0.0, 142.0, 5.6), (0.75, 266.0, 4.9), (0.75, 52.0, 5.7)):
+        drop(litter.cup_lying(crushed), spot(a, r), rng.uniform(0, 360))
+    drop(litter.snuff_tin("green"), spot(199.0, 5.9), 0)
+    drop(litter.broken_bottle(), spot(116.0, 8.6), 0)
 
 
 def beyond():
     title("Past the trucks: highway, power line, fence, brush and the oilfield")
     a = HOUSE[0]
     along = np.array([np.sin(np.radians(a + 90)), np.cos(np.radians(a + 90))])
-    base = spot(a, ROAD)
+    road = horizon.ROAD
+    base = spot(a, road)
     put("highway", base, a + 90, -0.05)
-    line1 = spot(a, ROAD - 9.5)
+    line1 = spot(a, road - 9.5)
     for k in range(-5, 6):
         q = line1 + along * (k * 38.0 + 11)
         put("power_pole" if k in (0, -2, 3) else "power_pole_plain", q, a + 90, -0.05)
         put("pole_span", q, a + 90, -0.05)
-    q = base - spot(a, 7.5) + along * 27
-    put("sign_road", q, facing(q, spot(a, ROAD) + along * 60), -0.05)
-    q = base - spot(a, 7.2) - along * 24
-    put("sign_route", q, facing(q, spot(a, ROAD) - along * 60), -0.05)
     for a0, r0, turn, count in ((190.0, 27.0, 100.0, 5), (300.0, 26.0, 212.0, 4), (142.0, 30.0, 55.0, 2)):  # fence lines
         p = spot(a0, r0)
         d = np.array([np.cos(np.radians(turn)), -np.sin(np.radians(turn))])
@@ -370,7 +402,7 @@ def beyond():
         az, r = rng.uniform(0, 360), 21.0 + 70.0 * rng.random() ** 1.6
         p = spot(az, r)
         x, z = p @ along, p @ spot(a, 1.0)
-        if z > 14 and abs(x) < 24 or abs(z - ROAD) < 8.5:  # not in the yard or on the highway
+        if z > 14 and abs(x) < 24 or abs(z - road) < 8.5:  # not in the yard or on the highway
             continue
         name = names[placed % len(names)]
         if name == "grass" and r > 40:
@@ -396,9 +428,13 @@ def beyond():
         (150, 16.0),
     ):
         put("grass", spot(az, r), rng.uniform(0, 360), scale=n(rng.uniform(0.8, 1.3)))
-    put("pumpjack", spot(262.0, 105.0), 330, 0)
-    put("pumpjack", spot(222.0, 190.0), 40, 0)
-    put("tank_battery", spot(283.0, 120.0), 283 + 160, 0)
+    put("horizon", (0, 0), 0, 0)
+    put("tower_lamps", spot(*horizon.TOWER[:2]), 0, 0)  # by themselves, so that the game can blink them
+    put("far_car", base - along * 196 + spot(a, 1.8), a + 90, 0.10)  # coming, seen from the front
+    put("far_car", base + along * 188 + spot(a, 2.0), a + 90, 0.10)  # going, seen from behind
+    for az, r, turn in horizon.PUMPS:
+        put("pumpjack", spot(az, r), turn, 0)
+    put("tank_battery", spot(*horizon.TANKS), horizon.TANKS[0] + 160, 0)
     put("flare_stack", spot(*FLARE), 20, 0)
     f = spot(*FLARE)
     line("flare", f[0], far.FLARE_TOP, f[1])
@@ -463,7 +499,8 @@ def check(trucks):
 
 
 def build():
-    del out[:], seats[:], solids[:]
+    for q in (out, seats, solids, *loose.values()):
+        q.clear()
     out.extend(
         [
             "# The back lot of the Flare Stack Icehouse. Written by tools/env/scene.py: change that, not this.",
@@ -473,7 +510,7 @@ def build():
     title("Models")
     from build import MODELS
 
-    for name in MODELS:
+    for name in [*MODELS, *loose]:
         line("mesh", name, name + ".dfm")
     title("Left headlight of each pickup, in its own space")
     for name in fleet.SPECS:
@@ -481,9 +518,14 @@ def build():
         line("lamp", name, s.lamp[0], s.lamp[1], s.nose - 0.01)
     title("The ground")
     line("put", "ground", 0, 0, 0, 0)
-    line("put", "desert", 0, 0, 0, 0)
     line("put", "tracks", 0, 0, 0, 0, "tint=0.643,0.643,0.643")
+    line("put", "desert", 0, 0, 0, 0)
+    line("put", "worn", 0, 0, 0, 0)
     line("put", "wet", 0, 0, 0, 0)
+    title("Number plates, door signs, cans, chairs and all the litter, in two meshes. The second leaves with the first truck")
+    line("put", "left_behind", 0, 0, 0, 0)
+    line("put", "gone_later", 0, 0, 0, 0, "on=1")
+    title("Loose rock")
     stones()
     trucks = ring()
     cargo(trucks)
@@ -494,6 +536,8 @@ def build():
     clutter(trucks)
     beyond()
     lights(story)
+    for name, things in loose.items():
+        gather(name, things).save()
     bad = check(trucks)
     path = os.path.join(OUT, "scene.txt")
     with open(path + ".tmp", "w") as f:

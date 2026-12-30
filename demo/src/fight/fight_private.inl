@@ -8,7 +8,8 @@ enum Leash : u8 { OFF_LEASH, PAWS_ONLY, HANDS_OFF };
 // ---------------------------------------------------------------- memory
 Setup setup; Rng rng{1};
 bool rung = false;                       // this round's bell has sounded
-int hitStop = 0;                         // steps of near-freeze left after a heavy blow
+float freeze = 0;                        // seconds both men hang still because a blow has just landed
+vec3 knock[2];                           // how the last blow is still moving each man, metres per second
 int reads = 0;                           // tells so far that dropped the crowd away: each is quieter than the last
 float readGoal = 0, readFade = 0.3f;     // where the Read is heading, and the seconds it takes to let go
 
@@ -42,7 +43,6 @@ vec3 walk;                               // where he wants to go, metres per sec
 
 // Tied up
 vec3 anchorVel; vec3 carry[2];           // the anchor's drift; how far each man still is from where the clip has him
-float grip = 0, chokeRate = 0;           // his hold in the clinch; how tight the neck is getting
 int stickSide = 0;                       // which way the stick went last, for wriggling out
 int chokes = 0;                          // how many times he has had the neck
 int buckWait = 0, bucks = 0, leaned = 0, failedBucks = 0;
@@ -64,7 +64,7 @@ static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }          /
 // fight.cpp
 void emit(Ev type, Who who = BOONE, float power = 0, int dir = 0, Move move = MV_NONE, vec3 pos = {});
 void enter(Who who, State s, int length = 0, int dir = 0);
-void spend(Who who, float amount);
+void spend(Who who, float amount); void shove(Who who, vec3 dir, float metres);
 void toTheMarks(); void finish(Result r); void close(); void runClock(); void slowTime(); void breathe();
 float gap() const; float bearing(Who who) const; float strength(Who who) const; float pace(Who who) const;
 void remember(const Input& in); bool pressed(u32 buttons);
@@ -75,7 +75,7 @@ float reachOf(Who who) const; float picksOff(Move m) const; void contact(Who who
 // tied.cpp
 void tie(State s, int frames, int dir = 0); void untie();
 void tiedUp(const Input& in); void place(); void drift(float from, float to, float fastest); void climbOn(); void takeTheNeck();
-void inTheChoke(const Input& in); void inTheClinch(const Input& in); void onTop(const Input& in); void elbow(int side); void landElbow();
+void tug(const Input& in, float worth); void inTheChoke(const Input& in); void inTheClinch(const Input& in); void onTop(const Input& in); void elbow(int side); void landElbow();
 void bucking(const Input& in); void tapping(const Input& in);
 // truck.cpp
 void think(); void pickNext(); void swing(Move m, int windup); void loadUp(); void dig(); void walkTo(float distance, float speed);

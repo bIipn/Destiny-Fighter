@@ -295,27 +295,32 @@ def laugh():
     return m.hands(fingers, fingers).set_feet(f)
 
 
-def doubled(m, down, breath):
-    """Hands on knees, the back heaving. down: how far he has got there; breath: his ribs, -1 to 1."""
+def doubled(m, down, breath, square=1.0, lift=0.0):
+    """Hands on his thighs, the back heaving. down: how far he has got there; breath: his ribs, -1 to 1; square: how far his
+    back foot has come up beside the other one, because nobody gets his breath back standing sideways; lift: that foot's height.
+    """
     f = m.feet()
-    b = breath * down
-    m.bend("Bip01", turn=17 * down).move(y=-0.115 * down, z=-0.10 * down).torso(
-        nod=56 * down + 5 * b, turn=-4 * down, eyes=0.35, share=(0.42, 0.33, 0.25)
-    )
-    m.move(y=0.009 * b).set_feet(f)
-    P, _ = m.world()
+    f["R"] = f["R"].mix(Foot(m.n, x=-0.26, z=-0.03, yaw=np.radians(-24)), square)
+    f["R"].lift = f["R"].lift + lift
     for s, k in (("L", 1), ("R", -1)):
-        knee = P[:, B[f"{s} Calf"]] + [0.01 * k, 0.115, 0.03]
+        f[s].knee = unit(f[s].knee * (1 - down[:, None]) + np.array([0.4 * k, 0.1, 1]) * down[:, None])
+    b = breath * down
+    m.bend("Bip01", nod=34 * down, turn=22 * down).move(y=-0.18 * down + 0.009 * b, z=-0.13 * down)
+    m.torso(nod=40 * down + 5 * b, turn=-4 * down, eyes=0.35, share=(0.42, 0.33, 0.25)).set_feet(f)
+    for s, k in (("L", 1), ("R", -1)):
         m.bend(f"{s} Clavicle", tilt=-6 * k * b)
-        m.reach(s, knee, w=down, elbow=(k, 0.15, -0.35), fingers=(-0.35 * k, -0.75, 0.6), palm=(-0.25 * k, -0.7, -0.7))
+        spot = on_thigh(m, s, 0.18, 0.045, 0.108, 0.08)
+        m.reach(s, spot, w=down, elbow=(k, 0.3, 0), fingers=(-0.45 * k, -0.75, 0.5), palm=(-0.15 * k, -0.75, -0.65))
     return m
 
 
 def winded():
-    """Hands on knees, back heaving, and up again because he has to."""
+    """Hands on his thighs, back heaving, and up again because he has to."""
     e = 1.667
     m = home(e)
-    doubled(m, m.c([(0, 0), (0.36, 1), (1.12, 1), (e, 0)]), np.sin(2 * np.pi * (m.t - 0.25) / 0.52))
+    down = m.c([(0, 0), (0.40, 1), (1.12, 1), (e, 0)])
+    square, lift = bump(m, 0.06, 0.32, 1.22, 1.52), hop(m, 0.05, 0.33, 0.05) + hop(m, 1.21, 1.53, 0.05)
+    doubled(m, down, np.sin(2 * np.pi * (m.t - 0.25) / 0.52), square, lift)
     fingers = [(0, "loose"), (0.32, "splay"), (1.15, "splay"), (1.6, "loose")]
     return m.hands(fingers, fingers)
 
@@ -325,10 +330,9 @@ def winded_loop():
     e = 5.4
     m = home(e)
     a = 2 * np.pi * m.t / e
+    m.move(x=0.010 * np.sin(a)).set_feet(home(e).feet())
     doubled(m, np.ones(m.n), np.sin(9 * a + 0.5 * np.sin(a)) * (0.85 + 0.25 * np.sin(2 * a)))
-    f = m.feet()
-    m.bend("Head", nod=5 * np.sin(a + 1), turn=4 * np.sin(2 * a)).move(x=0.010 * np.sin(a))
-    return m.set_feet(f).hands("splay", "splay")
+    return m.bend("Head", nod=5 * np.sin(a + 1), turn=4 * np.sin(2 * a)).hands("splay", "splay")
 
 
 def hit(way):
@@ -377,4 +381,4 @@ def ko_back():
 
 
 def ko_front():
-    return out_cold("truck_ko_front", 1.05, belly=0.06)
+    return out_cold("truck_ko_front", 1.05, belly=0.06, free=1.05)

@@ -2,8 +2,10 @@
 // GPL-3.0-or-later), a finished game that is known to run on consoles with this graphics library.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ps5_graphics.h"
+#include <atomic>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <sys/stat.h>
 #include "gfx/gpu.h"
 #include "platform/platform.h"
 #include "ps5_app.h"
@@ -15,7 +17,8 @@ namespace ps5 {
 namespace {
 EGLDisplay gDisplay = EGL_NO_DISPLAY; EGLSurface gSurface = EGL_NO_SURFACE; EGLContext gContext = EGL_NO_CONTEXT; EGLint gW = 1920, gH = 1080;
 bool gRunning = false; GLuint gPage = 0, gPageFbo = 0;
-Canvas gStartPage, gBackdrop; bool gLoading = false, gPageWorks = true; int gFilesRead = 0; double gNextPage = 0;      // the page people look at while the game loads
+Canvas gStartPage, gBackdrop; bool gPageWorks = true; double gNextPage = 0, gAllBytes = 0;                      // the page people look at while the game loads
+std::atomic<bool> gLoading{false}; std::atomic<int> gFilesRead{0}; std::atomic<u64> gBytesRead{0};
 
 bool fail(StepId id, const char* what) { stepEnd(id, FAILED, "%s, EGL error 0x%04x", what, unsigned(eglGetError())); graphicsStop(); return false; }
 const char* glText(GLenum name) { const char* s = reinterpret_cast<const char*>(glGetString(name)); return s ? s : "?"; }
@@ -74,7 +77,7 @@ struct KeepGL {
     glColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0); for (int i = 0; i < 4; i++) glPixelStorei(PIXELS[i], pixels[i]);
   }
 };
-bool showLoading() { drawChecklist(gStartPage, "HEADLIGHTS is loading. If this page stays for more than a minute, please take a photo of it.", gBackdrop); return graphicsShow(gStartPage); }
+bool showLoading() { drawChecklist(gStartPage, "HEADLIGHTS is loading. If this page stays for more than a minute, please take a photo of it.", gBackdrop, gAllBytes > 0 ? float(double(gBytesRead) / gAllBytes) : -1); return graphicsShow(gStartPage); }
 }
 
 bool graphicsStart(int width, int height) {
@@ -115,18 +118,19 @@ void graphicsStop() {
 
 bool graphicsSwap() { if (eglSwapBuffers(gDisplay, gSurface)) return true; logf("showing the picture failed, EGL error 0x%04x", unsigned(eglGetError())); return false; }
 
-bool graphicsLoading(bool on) {
+bool graphicsLoading(bool on, double bytes) {
   const bool was = gLoading; if (on == was) return was;
-  if (on) { gFilesRead = 0; gNextPage = 0; } else { logf("%d files read while loading", gFilesRead); for (Canvas* c : {&gStartPage, &gBackdrop}) std::vector<u32>().swap(c->px); }
+  if (on) { gFilesRead = 0; gBytesRead = 0; gNextPage = 0; gAllBytes = bytes; } else { logf("%d files read while loading", gFilesRead.load()); for (Canvas* c : {&gStartPage, &gBackdrop}) std::vector<u32>().swap(c->px); }
   gLoading = on; return was;
 }
 // Called for every file, in the middle of whatever the game is doing. A few times a second it brings the page up to date, so that it is
-// alive, and so that a photo of it tells us where the game stopped.
+// alive, and so that a photo of it tells us where the game stopped. Any thread may open files, only the game thread draws.
 void graphicsReading(const char* file) {
-  if (!gLoading || !gPageWorks || !gRunning || !onGameThread()) return;
-  gFilesRead++; double now = seconds(); if (now < gNextPage) return;
+  if (!gLoading) return;
+  struct stat st; if (stat(file, &st) == 0) gBytesRead += u64(st.st_size);
+  const int files = ++gFilesRead; double now = seconds(); if (!gPageWorks || !gRunning || !onGameThread() || now < gNextPage) return;
   gNextPage = now + 1000;                                                   // not again while this one is being drawn
-  const char* name = strstr(file, "/assets/"); stepNote(S_GAME, "%d files read, now %.60s", gFilesRead, name ? name + 8 : file);
+  const char* name = strstr(file, "/assets/"); stepNote(S_GAME, "%d files read, now %.60s", files, name ? name + 8 : file);
   { KeepGL keep; gPageWorks = showLoading(); }
   gNextPage = seconds() + 0.3;
 }

@@ -32,26 +32,32 @@ def meat(r, seconds, f0, f1, bend, decay, pure=0.35):
 
 # ---- Fists: every one is a real blow at heart, with weight, skin and cloth laid around it
 
+def middle(r, f):
+    """The middle of a heavy blow. A phone can't play the bottom, so this is what carries the weight there."""
+    return band(layers(0.3, (meat(r, 0.3, f, f * 0.55, 0.03, 0.12, 0.1), 0, 1), (hit(r, "punch2 punch3 punch4", 1.0, 1.2)[:n_of(0.3)], 0, 0.5)), 350, 2400, 1)
+
 def punch_light(r):
     x = layers(0.24, (low(hit(r, "punch3 punch4 punch5", 0.78, 0.95), 4600, 1), 0, 1), (high(low(slap(r, r.uniform(0.5, 0.66)), 2900), 200), r.uniform(0.0004, 0.0016), 0.6), (low(hit(r, "smack", 0.8, 1.0), 3500), 0.002, 0.3), (meat(r, 0.16, 330, 170, 0.014, 0.065, 0.15), 0.0004, 0.6), (meat(r, 0.16, 175, 92, 0.014, 0.075), 0.0005, 0.6), (wet(r, 0.045), 0.002, 0.14), (rustle(r, 0.12), 0.012, 0.06))
-    return drive(x, 1.7)
+    return shelf(drive(x, 1.7), 2200, -4)
 
 def punch_heavy(r):
     t = clock(0.36); shift = high(crushing(0.36, r, np.interp(t, (0, 0.05, 0.16, 0.36), (0, 0.5, 1, 0)) * (0.3 + 0.7 * slow(0.36, r, 14)), 0.85, (0.08, 0.14)), 180, 1); crack = bones(r, ((760, 0.010, 0.8), (1240, 0.008, 1), (2050, 0.005, 0.8), (3300, 0.003, 0.5)), 0.03)
-    x = layers(0.62, (hit(r, "punch2 punch3 punch4", 0.7, 0.86), 0, 1), (hit(r, "punch1", 0.95, 1.1), 0.0008, 0.6), (high(low(slap(r, r.uniform(0.42, 0.58)), 5000), 200), 0.0012, 0.75), (crack, 0.0016, 0.4), (meat(r, 0.4, 142, 62, 0.03, 0.17, 0.45), 0.001, 0.85), (meat(r, 0.25, 360, 190, 0.02, 0.09, 0.1), 0.0006, 0.85),
-               (low(hit(r, "thud", 0.92, 1.1), 420), 0.002, 0.45), (wet(r, 0.08), 0.003, 0.22), (rustle(r, 0.24), 0.012, 0.1), (shift, 0.09, 0.07))
+    x = layers(0.62, (hit(r, "punch2 punch3 punch4", 0.7, 0.86), 0, 1), (hit(r, "punch1", 0.95, 1.1), 0.0008, 0.6), (high(low(slap(r, r.uniform(0.42, 0.58)), 5000), 200), 0.0012, 0.75), (crack, 0.0016, 0.4), (meat(r, 0.4, 142, 62, 0.03, 0.17, 0.45), 0.001, 0.68), (meat(r, 0.25, 360, 190, 0.02, 0.09, 0.1), 0.0006, 0.85),
+               (low(hit(r, "thud", 0.92, 1.1), 420), 0.002, 0.45), (wet(r, 0.08), 0.003, 0.22), (rustle(r, 0.24), 0.012, 0.1), (shift, 0.09, 0.07), (middle(r, 950), 0.0008, 2.2))
     return drive(x, 2.2)
 
 def punch_body(r):
     air = low(puff(r, 0.24, ((520, 90), (1020, 140), (2350, 260))), 3400)
-    x = layers(0.5, (low(hit(r, "punch1 punch2", 0.8, 0.95), 1500), 0, 0.9), (low(slap(r, r.uniform(0.34, 0.46)), 1300), 0, 0.7), (low(hit(r, "thud", 1.05, 1.25), 700), 0.001, 0.6), (meat(r, 0.36, 118, 56, 0.03, 0.15), 0, 0.6), (meat(r, 0.2, 250, 140, 0.02, 0.08, 0.1), 0, 0.6), (air, 0.016, 0.17), (rustle(r, 0.2, 300, 3000), 0.006, 0.1)); return drive(x, 1.7)
+    x = layers(0.5, (low(hit(r, "punch1 punch2", 0.8, 0.95), 1500), 0, 0.9), (low(slap(r, r.uniform(0.34, 0.46)), 1300), 0, 0.7), (low(hit(r, "thud", 1.05, 1.25), 700), 0.001, 0.6), (meat(r, 0.36, 118, 56, 0.03, 0.15), 0, 0.6), (meat(r, 0.2, 250, 140, 0.02, 0.08, 0.1), 0, 0.6), (air, 0.016, 0.2), (rustle(r, 0.2, 300, 3000), 0.006, 0.1), (low(middle(r, 620), 1300), 0.0008, 1.3)); return drive(x, 1.7)
 
 def punch_guard(r):
     x = layers(0.3, (low(hit(r, "punch3 punch4 punch5", 0.8, 0.95), 2400), 0, 0.9), (low(hit(r, "punch3 punch5", 0.75, 0.9), 1500), r.uniform(0.006, 0.013), 0.7), (low(slap(r, r.uniform(0.5, 0.65)), 1900), 0, 0.6), (bones(r, ((235, 0.018, 1), (410, 0.013, 0.8), (690, 0.009, 0.5)), 0.05), 0, 0.2), (meat(r, 0.16, 160, 95, 0.014, 0.07), 0, 0.5), (rustle(r, 0.18), 0.003, 0.2)); return drive(x, 1.5)
 
 def elbow(r):
-    bone = [bones(r, ((430, 0.010, 0.9), (760, 0.009, 1), (1270, 0.006, 0.9), (2150, 0.004, 0.6), (3400, 0.0025, 0.35)), 0.03) for _ in range(2)]
-    x = layers(0.24, (high(low(hit(r, "punch4 punch5", 0.95, 1.12), 6500, 1), 100), 0, 0.9), (high(low(slap(r, r.uniform(0.85, 1.05)), 6000), 350), 0, 0.5), (bone[0], 0.0003, 0.55), (bone[1], r.uniform(0.001, 0.003), 0.35), (meat(r, 0.12, 420, 230, 0.008, 0.045, 0.1), 0, 0.7), (meat(r, 0.12, 215, 115, 0.009, 0.05), 0, 0.5), (wet(r, 0.03, 90), 0.003, 0.1)); return drive(x, 1.8)
+    """Bone on bone: shorter, harder and drier than a fist, and no boom at all."""
+    def bone(): k = r.uniform(0.94, 1.06); return bones(r, tuple((f * k, d, g) for f, d, g in ((697, 0.0027, 0.9), (1231, 0.0024, 1), (2057, 0.0016, 0.9), (3483, 0.0011, 0.6), (5508, 0.0007, 0.35))), 0.03)
+    x = layers(0.26, (high(low(hit(r, "punch4 punch5", 0.9, 1.04), 5900, 1), 90), 0, 0.64), (high(low(slap(r, r.uniform(0.47, 0.54)), 6000), 300), 0, 1), (bone(), 0.0003, 0.64), (bone(), r.uniform(0.001, 0.004), 0.42), (meat(r, 0.14, 418, 230, 0.008, 0.023, 0.08), 0, 0.16), (meat(r, 0.14, 147, 81, 0.01, 0.027, 0.05), 0, 0.37),
+               (low(hit(r, "thud", 1, 1.25), 900), 0.001, 0.08), (wet(r, 0.04, 90), 0.003, 0.32), (rustle(r, 0.14), 0.008, 0.29)); return drive(x, 2.6)
 
 def swing(r, seconds, lo, top, air):
     t = clock(seconds); peak = r.uniform(0.5, 0.62) * seconds; e = np.where(t < peak, (t / peak) ** 2.2, np.clip((seconds - t) / (seconds - peak), 0, 1) ** 1.6); f = lo + (top - lo) * e
@@ -131,7 +137,7 @@ def hood_dent(r):
 
 
 TABLE = {                                  # picks: the takes that sounded best out of two dozen
-    "punch_light": (punch_light, 7, -16, dict(picks=(14, 10, 6, 13, 8, 23, 22))), "punch_heavy": (punch_heavy, 6, -13, dict(picks=(13, 15, 21, 4, 6, 7), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(0, 2, 5, 16, 10, 22))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(14, 8, 10, 5, 6, 12))),
+    "punch_light": (punch_light, 7, -16, dict(picks=(9, 10, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -13, dict(picks=(10, 6, 8, 2, 22, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(8, 7, 19, 14, 3, 2))),
     "swing_light": (swing_light, 5, -24), "swing_heavy": (swing_heavy, 4, -22), "crunch": (crunch, 5, -16, dict(picks=(19, 12, 13, 6, 7), quality=6)), "step": (step, 9, -22, dict(picks=(12, 10, 0, 8, 9, 19, 16, 22, 14))), "step_heavy": (step_heavy, 6, -18, dict(picks=(8, 10, 16, 12, 9, 3))), "scuff": (scuff, 6, -23, dict(picks=(2, 0, 10, 23, 9, 14))),
     "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 12))), "spit": (spit, 2, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
 }

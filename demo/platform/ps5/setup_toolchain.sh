@@ -68,7 +68,7 @@ if step libcxx; then
   tar -xf "$T/downloads/$llvm_file" -C "$T/src/llvm" --strip-components=1 --no-same-owner "$top"/{runtimes,libcxx,libcxxabi,libunwind,cmake,libc,llvm/cmake,llvm/utils/llvm-lit,llvm/utils/lit,llvm/CMakeLists.txt}
   (
     set +u; export PS5_PAYLOAD_SDK=$T/sdk; . "$T/sdk/toolchain/prospero.sh"; set -u                                    # the same options as the SDK's own libcxx.sh
-    nice -n 10 "$CMAKE" -G Ninja -S "$T/src/llvm/runtimes" -B "$T/build/libcxx" -DCMAKE_INSTALL_PREFIX="$PS5_SYSROOT" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-nostdlib++ -DLLVM_ENABLE_RUNTIMES="libunwind;libcxxabi;libcxx" \
+    nice -n 10 "$CMAKE" -G Ninja -S "$T/src/llvm/runtimes" -B "$T/build/libcxx" -DCMAKE_INSTALL_PREFIX="$PS5_SYSROOT" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-ffile-prefix-map=$T/=" -DCMAKE_CXX_FLAGS="-nostdlib++ -ffile-prefix-map=$T/=" -DLLVM_ENABLE_RUNTIMES="libunwind;libcxxabi;libcxx" \
       -DLIBCXX_{ENABLE_STATIC,ENABLE_RTTI,ENABLE_EXCEPTIONS,ENABLE_THREADS}=YES -DLIBCXX_{ENABLE_SHARED,ENABLE_ABI_LINKER_SCRIPT,INCLUDE_TESTS,INCLUDE_BENCHMARKS}=NO -DLIBCXX_CXX_ABI=libcxxabi \
       -DLIBCXXABI_{ENABLE_STATIC,ENABLE_EXCEPTIONS,ENABLE_THREADS,USE_LLVM_UNWINDER}=YES -DLIBCXXABI_{ENABLE_SHARED,USE_COMPILER_RT,INCLUDE_TESTS}=NO \
       -DLIBUNWIND_{ENABLE_STATIC,ENABLE_THREADS,IS_BAREMETAL}=YES -DLIBUNWIND_{ENABLE_SHARED,USE_COMPILER_RT,INCLUDE_TESTS}=NO

@@ -25,24 +25,14 @@ def tuft(w, h, count, seed, length=(0.6, 1.0), gather=0.45, wave=0.0, waves=1.6,
             for buf, v in ((tone, a * (0.85 + 0.3 * t[k])), (hue, c), (cover, 1.0), (high, 0.3 + 0.7 * deep)): cv2.line(buf, p, q, float(v), d, cv2.LINE_AA, 4)
     down = lambda a: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); c = down(cover); return down(tone) / np.maximum(c, 0.05), down(hue) / np.maximum(c, 0.05), c, down(high)
 
-def ramp(tones, x):
-    """Colour between a few given colours (0-255) at x = 0..1."""
-    T = np.array(tones, np.float32) / 255; x = np.clip(x, 0, 1) * (len(T) - 1); a = np.minimum(x.astype(int), max(len(T) - 2, 0)); f = (x - a)[..., None]; return T[a] * (1 - f) + T[np.minimum(a + 1, len(T) - 1)] * f
-
 def picture(cols, rows, size, tones, seed=1, root=0.55, bumpy=1.2, cells={}, **kw):
     """An atlas of different tufts. tones: list of colours (0-255) from dark to light that strands are drawn from; cells: {number: other settings} for special tufts such as lashes.
     Returns colour with transparency and normals."""
     r = np.random.default_rng(seed); w, h = size // cols, size // rows; col, nrm = np.zeros((size, size, 4), np.float32), np.zeros((size, size), np.float32); y = np.linspace(0, 1, h)[:, None]
     for j in range(rows):
         for i in range(cols):
-            k = {a: (b(r) if callable(b) else b) for a, b in {**kw, **cells.get(j * cols + i, {})}.items()}; tone, hue, cover, high = tuft(w, h, seed=int(r.integers(1 << 30)), **k); c = ramp(tones, hue) * (tone * (root + (1 - root) * pt.smooth(0, 0.45, y)))[..., None]; c = fill_out(c, cover); s = np.s_[j * h:(j + 1) * h, i * w:(i + 1) * w]; col[s] = np.concatenate([np.clip(c, 0, 1), np.clip(cover * 1.25, 0, 1)[..., None]], -1); nrm[s] = high * cover
+            k = {a: (b(r) if callable(b) else b) for a, b in {**kw, **cells.get(j * cols + i, {})}.items()}; tone, hue, cover, high = tuft(w, h, seed=int(r.integers(1 << 30)), **k); c = pt.ramp(tones, hue) * (tone * (root + (1 - root) * pt.smooth(0, 0.45, y)))[..., None]; c = pt.fill_out(c, cover); s = np.s_[j * h:(j + 1) * h, i * w:(i + 1) * w]; col[s] = np.concatenate([np.clip(c, 0, 1), np.clip(cover * 1.25, 0, 1)[..., None]], -1); nrm[s] = high * cover
     return {"color": col, "normal": pt.bump(nrm * bumpy * 4, 1.0)}
-
-def fill_out(c, cover):
-    """Carry strand colour into the empty gaps so nothing pale shows at the edges."""
-    w = (cover > 0.3).astype(np.float32); a, k = c * w[..., None], w
-    for r in (2, 5, 12, 40): b, n = cv2.GaussianBlur(a, (0, 0), r), cv2.GaussianBlur(k, (0, 0), r); e = np.clip(k, 0, 1)[..., None]; a = a * e + b / np.maximum(n, 1e-4)[..., None] * (1 - e) * (n > 1e-3)[..., None]; k = np.maximum(k, (n > 1e-3).astype(np.float32))
-    return a
 
 
 # ---------------------------------------------------------------- where hair grows

@@ -22,6 +22,6 @@ struct Canvas {
 
 // The ready-made pages. The checklist is written over the picture the console shows while it opens the app, if that can be read, otherwise on black.
 bool loadBackdrop(Canvas& c, const char* jpg);
-void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop);
+void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop, float done = -1);      // done: how far loading is, from 0 to 1, as a line at the bottom
 void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer);   // the end of the log fills the lower part
 }

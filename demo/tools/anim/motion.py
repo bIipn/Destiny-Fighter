@@ -773,33 +773,48 @@ class Motion:
 
     # ---- touching himself and the ground
     def off_body(self, wrap=False, until=None, press=0.01, fade=0.08):
-        """Keep his forearms and hands outside the rest of him. Where one would sink in, the arm swings out from the shoulder,
-        then from the elbow, until it rests on the cloth. press: how far flesh gives. until: only up to this moment."""
+        """Keep his forearms and hands outside the rest of him. Where a forearm would sink in, the arm swings out from the
+        shoulder; where a hand would, it is drawn straight out, and elbow and shoulder give way.
+        press: how far flesh gives. until: only up to this moment."""
         n = self.n - 1 if wrap else self.n
         look = np.arange(0, n if until is None else self.frame(until), max(1, round(self.fps / 30)))
-        rest = [B["Pelvis"], B["L Clavicle"], B["R Clavicle"], B["L Thigh"], B["R Thigh"]] + SPINE
-        body, out = self._posed(self._skin_of(rest, 0.035), look)
+        each = np.minimum(np.arange(self.n) % n, look[-1])
+        arms = ARMS["L"][1:] + ARMS["R"][1:]
+        body = self._posed(self._skin_of([b for b in range(NUM_BONES) if b not in arms], 0.035), look)
         for s in "LR":
             fore, hand = self._skin_of([ARM[s][2]], 0.025), self._skin_of([ARM[s][3]] + FINGERS_OF[s], 0.02)
-            for joint, part in (("UpperArm", fore), ("Forearm", hand)) * 3:
-                P, Q = self.world()
-                turn = np.zeros((len(look), 3))
-                for k, v in enumerate(self._posed(part, look)[0]):
-                    near = (v**2).sum(1)[:, None] - 2 * np.einsum("vi,bi->vb", v, body[k]) + (body[k] ** 2).sum(1)
-                    j = near.argmin(1)
-                    deep = np.where(near.min(1) < 0.16**2, np.sum((body[k][j] - v) * out[k][j], -1) - press, 0)
-                    if deep.max() > 0:
-                        w = np.maximum(deep, 0)[:, None]
-                        r = (v * w).sum(0) / w.sum() - P[look[k], B[f"{s} {joint}"]]
-                        turn[k] = np.cross(r, unit((out[k][j] * w).sum(0)) * deep.max()) / max(r @ r, 0.02)
-                if turn.any():
-                    each = np.minimum(np.arange(self.n) % n, look[-1])
-                    size = np.interp(each, look, np.linalg.norm(turn, axis=1))
-                    way = np.stack([np.interp(each, look, x) for x in turn.T], -1)
-                    q = axis_angle(blur(way, fade * self.fps / 2, wrap), np.minimum(self._ahead(size, fade, wrap), 1.0))
-                    Q[:, CARRIED[f"{s} {joint}"]] = qmul(q[:, None], Q[:, CARRIED[f"{s} {joint}"]])
+            for _ in range(3):
+                spot, out, far = self._way_out(fore, body, look, each, press, fade, wrap)
+                if far.any():
+                    P, Q = self.world()
+                    arm = spot - P[:, B[f"{s} UpperArm"]]
+                    q = axis_angle(np.cross(arm, out), np.minimum(far / np.linalg.norm(arm, axis=1), 1.0))
+                    Q[:, CARRIED[f"{s} UpperArm"]] = qmul(q[:, None], Q[:, CARRIED[f"{s} UpperArm"]])
                     self.set_world(Q)
+                _, out, more = self._way_out(hand, body, look, each, press, fade, wrap)
+                if more.any():
+                    self.reach(s, self.pos(f"{s} Hand") + more[:, None] * out)
+                elif not far.any():
+                    break
         return self
+
+    def _way_out(self, part, body, look, each, press, fade, wrap):
+        """How a part of an arm gets out of the body: where it is stuck, which way is out, and how far; smooth over time."""
+        spot, way, far = np.zeros((len(look), 3)), np.zeros((len(look), 3)), np.zeros(len(look))
+        for k, (v, at, out) in enumerate(zip(self._posed(part, look)[0], *body)):
+            gap = (v**2).sum(1)[:, None] - 2 * np.einsum("vi,bi->vb", v, at) + (at**2).sum(1)
+            j = gap.argmin(1)
+            deep = np.maximum(np.where(gap.min(1) < 0.16**2, np.sum((at[j] - v) * out[j], -1) - press, 0), 0)
+            if deep.any():
+                spot[k] = (v * deep[:, None]).sum(0) / deep.sum()
+                way[k], far[k] = unit((out[j] * deep[:, None]).sum(0)), deep.max()
+        stuck = far > 0
+        if not stuck.any():
+            return spot, way, far
+        spot = np.stack([np.interp(each, look[stuck], x) for x in spot[stuck].T], -1)
+        way = np.stack([np.interp(each, look, x) for x in (way * far[:, None]).T], -1)
+        far = self._ahead(np.interp(each, look, far), fade, wrap)
+        return spot, unit(blur(way, fade * self.fps / 2, wrap)), far
 
     def floor(self, after=0.0, fade=0.1, sink=0.004, belly=0.0):
         """Keep him above the ground from this moment on. He lies on his trunk, head and legs, and is lifted wherever they would
@@ -831,7 +846,7 @@ class Motion:
             for part, first, count in m.subs:
                 if part.endswith(("_body", "_head")):
                     flesh[m.indices[first : first + count]] = True
-            for b in bones:
+            for b in np.unique(own[mine]):
                 k = own == b
                 flesh[k] &= np.sum(v["normal"][k] * (v["pos"][k] - v["pos"][k].mean(0)), -1) > 0
             mine &= flesh

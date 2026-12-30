@@ -24,9 +24,13 @@ inline bool loadGL() { return true; }
   X(PFNGLUNIFORM3FPROC, Uniform3f) X(PFNGLUNIFORM3FVPROC, Uniform3fv) X(PFNGLUNIFORM4FPROC, Uniform4f) X(PFNGLUNIFORM4FVPROC, Uniform4fv) X(PFNGLUNIFORMMATRIX3FVPROC, UniformMatrix3fv) X(PFNGLUNIFORMMATRIX4FVPROC, UniformMatrix4fv) \
   X(PFNGLUSEPROGRAMPROC, UseProgram) X(PFNGLVERTEXATTRIBDIVISORPROC, VertexAttribDivisor) X(PFNGLVERTEXATTRIBIPOINTERPROC, VertexAttribIPointer) X(PFNGLVERTEXATTRIBPOINTERPROC, VertexAttribPointer) X(PFNGLVIEWPORTPROC, Viewport) X(PFNGLFLUSHPROC, Flush) \
   X(PFNGLGETQUERYOBJECTUI64VPROC, GetQueryObjectui64v) X(PFNGLGETQUERYOBJECTIVPROC, GetQueryObjectiv) X(PFNGLBINDATTRIBLOCATIONPROC, BindAttribLocation) X(PFNGLBINDFRAGDATALOCATIONPROC, BindFragDataLocation)
+// Only the phone renderer uses these: a machine without them still starts.
+#define DF_GL_EXTRAS(X) \
+  X(PFNGLGENRENDERBUFFERSPROC, GenRenderbuffers) X(PFNGLDELETERENDERBUFFERSPROC, DeleteRenderbuffers) X(PFNGLRENDERBUFFERSTORAGEPROC, RenderbufferStorage) X(PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC, RenderbufferStorageMultisample) \
+  X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLINVALIDATEFRAMEBUFFERPROC, InvalidateFramebuffer) X(PFNGLBLENDEQUATIONSEPARATEPROC, BlendEquationSeparate)
 #define X(T, N) extern T gl##N;
-DF_GL_FUNCS(X)
+DF_GL_FUNCS(X) DF_GL_EXTRAS(X)
 #undef X
 using GLProcLoader = void* (*)(const char*);
-bool loadGL(GLProcLoader get);           // false if a function is missing; the name goes to the log
+bool loadGL(GLProcLoader get);           // false if one of the first list is missing; the name goes to the log
 #endif

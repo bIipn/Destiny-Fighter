@@ -69,7 +69,6 @@ constexpr float STALK_COST = 0.0035f;                 // what walking a man down
 constexpr float DOWN_COST = 0.05f, BUCK_COST = 0.012f, ELBOWED_COST = 0.003f;                 // being taken down, each buck, each elbow
 constexpr float UNDER_COST = 0.004f, UNDER_REST_COST = 0.012f;                                // lying under Boone, per second: more when Boone lies heavy
 constexpr float GASSED = 0.12f;                       // with less than this Truck can't sprawl any more, as long as Boone still has legs to drive with
-constexpr float SQUEEZING_COST = 0.015f, SQUEEZED_COST = 0.050f;                              // the choke, per second: what it takes out of Truck, and out of Boone
 constexpr float SPENT = 0.06f, FRESH = 0.40f;         // on the ground he is as good as empty below the first and at his best above the second
 constexpr float LEGS[3] = {0.76f, 0.80f, 0.05f}, LEGS_TIRED = 0.60f;                          // but his legs always have this much left in them, by round: less after a double shift
 constexpr float BREAK_BOONE = 0.44f, BREAK_TRUCK = 0.35f, BREAK_HEAD = 0.28f;                 // what a minute on the tailgate gives back
@@ -89,17 +88,16 @@ constexpr int LULL = 240;                             // frames of nothing befor
 constexpr int WINDUP[3] = {40, 38, 36};               // from the crunch to the big one landing: he hurries as the night goes on
 constexpr int GREEDY = 6;                             // but once two in a row have landed he takes his time over the next, and everybody hears it
 
-// ---------------------------------------------------------------- tied up
-constexpr float CHOKE_START[2] = {0.10f, 0.55f};      // how deep the choke is when he first has the neck
-constexpr float CHOKE_RISE = 0.19f, CHOKE_TIGHTEN = 0.018f;  // how fast it closes, per second, and how much faster every second after that
-constexpr float CHOKE_AGAIN[2] = {0.02f, 0.05f};      // every early shot teaches him: next time he has it this much deeper and closes it this much faster
-constexpr float SQUEEZE[3] = {0.84f, 0.98f, 1.10f}, CHOKE_TIRED = 0.75f;                     // by round: at first he only wants Boone off his legs. A tired man squeezes less
-constexpr int WARNINGS = 2;                           // in the lesson he lets go of the neck this many times: nobody loses before he has been shown how to win
-constexpr int CHOKE_LONG = 300;                       // after five seconds in there something gives:
-constexpr float CHOKE_DEEP = 0.15f, CHOKE_GIVES = 0.30f;                                     // Boone, if it is deeper than this, or Truck's arms, if it isn't
-constexpr float CHOKE_PEEL = 0.054f;                  // what one press of X wins back
-constexpr float CLINCH_FADE = 0.10f, CLINCH_AWAY = 0.34f, CLINCH_PRESS = 0.085f;     // how fast his grip goes: by itself, moving off, per press
-constexpr int CLINCH_MAX = 330;                       // then he has had his rest and pushes off
+// ---------------------------------------------------------------- held on the feet
+// Held by the neck for three seconds at the very most. About five presses a second gets him out by himself before that.
+constexpr int CHOKE_MOST = HOLD_MOST - F_STUFF - 4, CHOKE_LEAST = 24;
+constexpr float PEEL_PRESS = 0.102f;                  // what one press of X is worth, out of 1
+constexpr float PEEL_SLIPS[3] = {0.10f, 0.14f, 0.18f};       // what he wins back per second, by round
+constexpr float THROWN_OFF = 0.16f;                   // the wind it costs Boone to wait until Truck throws him off
+constexpr float THROWN_OFF_HURTS[3] = {0.05f, 0.08f, 0.11f}; // and what the arm across his face on the way out does, by round
+constexpr float SQUEEZING_COST = 0.006f, SQUEEZED_COST = 0.050f;                              // the hold, per second: what it takes out of Truck, and out of Boone
+constexpr int CLINCH_MOST = HOLD_MOST - F_CLINCH_IN - 4, CLINCH_LEAST = 24;                  // chest to chest he pushes off after three seconds too
+constexpr float CLINCH_FADE = 0.10f, CLINCH_AWAY = 0.45f, CLINCH_PRESS = 0.11f;       // how fast it comes loose: by itself, moving off, per press
 
 // ---------------------------------------------------------------- on top
 constexpr float BUCK_FRESH[2] = {70, 115}, BUCK_SPENT[2] = {120, 180};      // from settling back to the next buck
@@ -124,6 +122,16 @@ constexpr float READ_DEPTH[4] = {1.0f, 0.5f, 0.25f, 0.15f};                 // e
 constexpr float TELL_POWER[4] = {1.0f, 0.75f, 0.62f, 0.52f};
 constexpr float READ_IN = 0.25f;                      // seconds for the crowd to drop away
 constexpr float SLOWEST = 0.5f;                       // time at the bottom of the first Read
-constexpr float HIT_STOP = 0.22f;                     // time for the few steps after a heavy blow
+
+// ---------------------------------------------------------------- the moment of impact
+// Both men hang still for this long when a blow lands, in seconds: long enough to feel it, too short to wait for.
+constexpr float FREEZE_JAB = 0.060f, FREEZE_RIGHT = 0.075f, FREEZE_HEAVY = 0.090f, FREEZE_KO = 0.150f;
+constexpr float FREEZE_ELBOW[2] = {0.060f, 0.090f};   // a glancing one, a clean one
+constexpr float FREEZE_BLOCK = 0.040f, FREEZE_BLOCK_BIG = 0.070f, FREEZE_LAND = 0.090f;       // on the forearms; the big right on the forearms; his back hitting the gravel
+// And every blow moves the man it lands on, even one who walks straight through it: metres.
+constexpr float KNOCK_JAB = 0.06f, KNOCK_RIGHT = 0.15f, KNOCK_COUNTER = 0.30f, KNOCK_STAGGER = 0.40f, KNOCK_BLOCK = 0.03f;
+constexpr float KNOCK_FADES = 9.0f;                   // per second: most of it is over in a quarter of a second
+constexpr int TRUCK_HURT[4] = {18, 48, 72, 36};       // how long he is out of it: light, heavy, stagger, body
+constexpr int ROCKED = 30, ROCKED_AGAIN = 60;         // a clean right hand stops him for half a second, but then he has his chin down for a second
 
 }  // namespace fight

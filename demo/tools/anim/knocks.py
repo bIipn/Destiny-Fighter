@@ -8,8 +8,7 @@ from physics import Body
 HOME = {"boone": boone.home, "truck": truck.home}
 WEIGHT = {"boone": 77, "truck": 127}  # kilos
 HEFT = {"boone": 1.0, "truck": 1.35}  # how much harder he has to be hit for the same effect
-FAT = {"boone": 0.0, "truck": 0.06}  # how far his belly gives when he lands on it
-JAW = {1: (0.04, 0.07, 0.06), -1: (0.04, 0.07, -0.06), 0: (0.05, 0.11, 0.0)}  # up, forward and to his left of the top of his neck
+JAW = {1: (0.04, 0.08, 0.05), -1: (0.04, 0.08, -0.05), 0: (0.05, 0.11, 0.0)}  # up, forward and to his left of the top of his neck
 
 
 # ---------------------------------------------------------------- out cold
@@ -42,8 +41,9 @@ def tree():
     return m.set_feet(truck.home().feet())
 
 
-def drop(who, muscle, head, chest, at, where=(0.09, 0.03, 0.06), length=0.08, goal=None, seconds=2.6):
-    return Body(HOME[who](), WEIGHT[who], fat=FAT[who]).run(
+def drop(who, muscle, head, chest, at, where=(0.09, 0.03, 0.06), length=0.08, goal=None, seconds=2.6, fat=0.0):
+    """fat: how far his belly gives when he lands on it."""
+    return Body(HOME[who](), WEIGHT[who], fat=fat).run(
         seconds, muscle, [("head", 0.0, 0.03, head, where), ("chest", 0.015, length, chest, at)], goal
     )
 
@@ -63,11 +63,12 @@ def truck_ko_back():
 
 
 def truck_ko_front():
-    return drop("truck", locked(1.15, 0.7, 0.8, 0.7), (14, 2, 4), (0, 0, 36), (0, 0, 0), (0.10, 0.03, 0.05), 0.15, tree(), 3.2)
+    muscle = locked(1.15, 0.7, 0.8, 0.7)
+    return drop("truck", muscle, (14, 2, 4), (0, 0, 36), (0, 0, 0), (0.10, 0.03, 0.05), 0.15, tree(), 3.2, fat=0.06)
 
 
 # ---------------------------------------------------------------- still standing
-def shaken(who, e, blows, hips, soft=0.5, neck=0.25, arms=0.4, back=0.45, stance=None, goal=None):
+def shaken(who, e, blows, hips, soft=0.5, neck=0.25, arms=0.4, back=0.45, stance=None, goal=None, gloves=False):
     """He keeps his feet: his hips follow a guide, and everything above them is weight and whatever muscle he has left.
     hips: keys for x, y, z, nod, turn, tilt. soft, neck, arms: how much strength the back, the neck and the arms keep.
     back: the part of the clip by which it has all returned. goal: what he is trying to do meanwhile."""
@@ -78,13 +79,13 @@ def shaken(who, e, blows, hips, soft=0.5, neck=0.25, arms=0.4, back=0.45, stance
     )
     dip = lambda k, back=back: [(0, 1), (0.02, k), (e * back * 0.6, k), (e * back, 1), (e, 1.15)]
     muscle = {"trunk": dip(soft), "neck": dip(neck), "arms": dip(arms, min(back * 1.2, 0.9)), "wrists": dip(0.5)}
-    return Body(stance(), WEIGHT[who], legs=False).run(e, muscle, blows, goal, guide)
+    return Body(stance(), WEIGHT[who], legs=False, gloves=gloves).run(e, muscle, blows, goal, guide)
 
 
 def punch(side, push, chest):
     """A blow to the jaw and what goes on into his chest.
     side: +1 from his left (it sends his head to his right), -1 from his right, 0 straight on."""
-    back = 0.8 if side else 1.0
+    back = 0.65 if side else 1.0
     return [
         ("head", 0.0, 0.025, (-side * push * 0.75, push * 0.1, -push * back), JAW[side]),
         ("chest", 0.005, 0.05, (-side * chest * 0.6, 0, -chest), (0.11, 0.05, side * 0.10)),
@@ -95,14 +96,14 @@ def light(who, side):
     """Mostly his head."""
     e, give = 0.62, 0.075 if who == "boone" else 0.05
     way = lambda v: [(0, 0), (0.14, v), (e, 0)]
-    push, chest, soft = (25, 12, 0.45) if who == "boone" else (33, 12, 0.60)
+    push, chest, soft = (20, 14, 0.45) if who == "boone" else (22, 16, 0.60)
     return shaken(
         who,
         e,
         punch(side, push, chest),
         {"x": way(-side * give * 0.6), "z": way(-give), "y": way(-give * 0.3)},
         soft=soft,
-        neck=0.14,
+        neck=0.25,
         arms=0.2,
         back=0.55,
     )
@@ -112,7 +113,7 @@ def heavy(who, side):
     """The head goes, the back follows it, and then he's hurt: chin down, shoulders up, finding his hands."""
     e, give = 1.05, 0.18 if who == "boone" else 0.15
     way = lambda v: [(0, 0), (0.03, v * 0.02), (0.24, v), (0.56, v * 0.85), (e, 0)]
-    push, chest, soft = (39, 24, 0.36) if who == "boone" else (52, 24, 0.50)
+    push, chest, soft = (27, 26, 0.36) if who == "boone" else (38, 28, 0.50)
     hips = {
         "x": way(-side * give * 0.55),
         "z": way(-give),
@@ -125,7 +126,7 @@ def heavy(who, side):
     hurt.torso(nod=15 * w, turn=-side * 7 * w, tilt=side * 4 * w).bend("Head", nod=10 * w)
     for s, x in (("L", 1), ("R", -1)):
         hurt.bend(f"{s} Clavicle", tilt=-9 * x * w)
-    return shaken(who, e, punch(side, push, chest), hips, soft=soft, neck=0.09, arms=0.10, back=0.60, goal=hurt)
+    return shaken(who, e, punch(side, push, chest), hips, soft=soft, neck=0.14, arms=0.10, back=0.60, goal=hurt)
 
 
 def stagger(who):
@@ -139,14 +140,14 @@ def stagger(who):
         "tilt": [(0, 0), (0.22, 8), (0.50, -9), (0.80, 5), (e, 0)],
         "turn": [(0, 0), (0.25, -14), (0.60, 10), (e, 0)],
     }
-    return shaken(who, e, punch(1, 42 * k, 24 * k), hips, soft=soft, neck=0.08, arms=0.05, back=0.62)
+    return shaken(who, e, punch(1, 28 * k, 28 * k), hips, soft=soft, neck=0.12, arms=0.05, back=0.62)
 
 
 def to_body(who):
     """The air goes out of him: he folds over it, elbows in."""
     e, k = 0.70, HEFT[who]
     way = lambda v: [(0, 0), (0.12, v), (0.28, v * 0.85), (e, 0)]
-    fold = 30 if who == "boone" else 20
+    fold, dip = (30, 0.05) if who == "boone" else (42, 0.08)
     curl = HOME[who](e)
     w = curl.c(way(1.0))
     curl.torso(nod=fold * w, turn=6 * w)
@@ -156,7 +157,7 @@ def to_body(who):
         who,
         e,
         [("belly", 0.0, 0.05, (0, 6, -48 * k), (0.05, 0.12, 0.03))],
-        {"z": way(-0.09), "y": way(-0.05), "nod": way(9)},
+        {"z": way(-0.09), "y": way(-dip), "nod": way(180 * dip)},
         soft=0.6,
         neck=0.3,
         arms=0.6,
@@ -179,7 +180,7 @@ def from_behind(who):
         [("chest", 0.0, 0.10, (0, 0, 72 * k), (0.06, -0.12, 0))],
         {"z": way(0.17), "y": way(-0.05), "nod": way(8)},
         soft=0.35,
-        neck=0.07,
+        neck=0.28,
         arms=0.22,
         back=0.5,
         goal=out,
@@ -187,11 +188,11 @@ def from_behind(who):
 
 
 def on_the_guard():
-    """Boone takes it on the forearms: his own gloves come back at him and it moves all of him."""
+    """Boone takes it on the forearms: his own gloves come back at him and it moves all of him, but his chin stays covered."""
     e = 0.55
     way = lambda v: [(0, 0), (0.10, v), (e, 0)]
-    blows = [(f"{s} forearm", 0.0, 0.03, (0, 2, -15), (0.18, 0, 0)) for s in "LR"] + [
-        ("head", 0.012, 0.03, (0, 1, -14), JAW[0]),
+    blows = [(f"{s} forearm", 0.0, 0.03, (0, 0.5, -5), (0.20, 0, 0)) for s in "LR"] + [
+        ("head", 0.012, 0.03, (0, 1, -5), JAW[0]),
         ("chest", 0.01, 0.05, (0, 0, -34), (0.08, 0.05, 0)),
     ]
     return shaken(
@@ -199,11 +200,12 @@ def on_the_guard():
         e,
         blows,
         {"z": way(-0.09), "y": way(-0.03), "nod": way(-3)},
-        soft=0.30,
-        neck=0.25,
-        arms=0.30,
-        back=0.5,
+        soft=0.35,
+        neck=0.8,
+        arms=1.3,
+        back=0.45,
         stance=boone.shell,
+        gloves=True,
     )
 
 

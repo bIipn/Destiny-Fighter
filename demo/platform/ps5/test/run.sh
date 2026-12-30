@@ -10,9 +10,9 @@ fresh() { rm -rf download0 data usb0; mkdir -p download0 data usb0; rm -f app0; 
 # try <name> <what the log or the TV messages must contain, split by |> VAR=value ...
 try() {
   local name=$1 want=$2 part ok=1; shift 2; rm -rf "out/$name"; mkdir -p "out/$name"
-  env FAKE_OUT="$fake/out/$name" FAKE_SPEED=0.15 "$@" timeout 280 nice -n 10 ./headlights-fake > "out/$name/console.txt" 2>&1; echo "exit $?" >> "out/$name/console.txt"
+  { env FAKE_OUT="$fake/out/$name" FAKE_SPEED=0.15 "$@" timeout 280 nice -n 10 ./headlights-fake > "out/$name/console.txt" 2>&1; echo "exit $?" >> "out/$name/console.txt"; } 2> /dev/null      # one of them crashes on purpose
   cat data/headlights.log download0/headlights.log > "out/$name/log.txt" 2>/dev/null
-  local IFS='|'; for part in $want; do cat "out/$name/console.txt" "out/$name/log.txt" | grep -qF -- "$part" || { ok=0; echo "  $name: nowhere to be seen: $part"; }; done
+  local IFS='|'; for part in $want; do grep -qF -- "$part" "out/$name/console.txt" "out/$name/log.txt" || { ok=0; echo "  $name: nowhere to be seen: $part"; }; done
   (( ok )) && echo "ok   $name" || { echo "FAIL $name"; bad=$((bad + 1)); }
 }
 wanted() { [[ -z $only || $only == "$1" ]]; }
@@ -34,6 +34,7 @@ wanted textfiles && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/p
   try textfiles 'missing: assets/refused.txt|Transfer type > Binary' FAKE_BUTTONS=2:CROSS FAKE_SECONDS=6; rm -r app0; }
 wanted nosound && { fresh; try nosound 'the game will be silent|first picture drawn' FAKE_BREAK=sound FAKE_SIZE=640x360 FAKE_SECONDS=8; }
 wanted secondport && { fresh; try secondport 'opening the output for the system user failed|48 kHz stereo' FAKE_BREAK=port FAKE_SIZE=640x360 FAKE_SECONDS=4; }
+wanted nomemory && { fresh; try nomemory '512 MB for the game|first picture drawn' FAKE_BREAK=memory FAKE_SIZE=640x360 FAKE_SECONDS=8; }
 wanted nopad && { fresh; try nopad 'the controller service did not start|first picture drawn' FAKE_BREAK=pad FAKE_SIZE=640x360 FAKE_SECONDS=8; }
 wanted swapfails && { fresh; try swapfails 'The console stopped showing our pictures|plain picture|cannot go on without a picture|closed normally' FAKE_BREAK=swap FAKE_SIZE=640x360 FAKE_BUTTONS=11:CROSS FAKE_SECONDS=20; }
 wanted nothing && { fresh; try nothing 'FAILED after|plain screen: opening the TV output failed|MESSAGE ON THE TV' FAKE_BREAK='egl video' FAKE_BUTTONS=6:CROSS FAKE_SECONDS=8; }

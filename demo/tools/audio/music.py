@@ -21,7 +21,8 @@ def _third(note, chord):
     names = {"GABCDEF#": ("G", "A", "B", "C", "D", "E", "F#"), "CDEFGAB": ("C", "D", "E", "F", "G", "A", "B")}[SCALE[chord]]; m = number(note); at = sorted(number(n + str(o)) for n in names for o in range(2, 8)); return at[max(0, np.searchsorted(at, m) - 2)]
 
 def polka(r):
-    bars = VERSE + TURN + BRIDGE + VERSE + TURN[8:]; beat = 60 / 121; step = beat / 4; total = len(bars) * 2 * beat; n = n_of(total); band_ = np.zeros(n + n_of(2)); box_ = np.zeros(n + n_of(2)); swing = 0.16; push = slow(total, r, 0.12, -0.006, 0.006)
+    """The whole tune. Its last two notes walk back up into its first, so nobody hears it start again."""
+    bars = VERSE + TURN + BRIDGE + VERSE + TURN[8:-1] + (("G", "+G5:3 D5:1 +G5:2 G4:1 A4:1"),); beat = 60 / 121; step = beat / 4; total = len(bars) * 2 * beat; n = n_of(total); band_ = np.zeros(n + n_of(2)); box_ = np.zeros(n + n_of(2)); swing = 0.16; push = slow(total, r, 0.12, -0.006, 0.006)
     def when(bar, s): t = bar * 2 * beat + s * step + (swing * step if s % 2 else 0); return max(0, t + push[min(n - 1, n_of(t))] + r.normal(0, 0.0045))
     for b, (chord, line) in enumerate(bars):
         s = 0; root, fifth, strings = SHAPES[chord]; fill = b % 8 == 7; phrase = 0.84 + 0.16 * np.sin(np.pi * ((b % 4) + 0.5) / 4)                                                                    # every four bars lean in and ease off
@@ -64,12 +65,14 @@ TUNE = ((0, "A1", 7.5, 0.9, 0), (0.98, "E2", 6, 0.5, 0), (1.5, "A2", 6, 0.55, 0)
         (48, "D1", 8, 0.8, 0), (49.5, "D3", 6, 0.5, 0), (51, "F3", 5, 0.75, 0), (51.5, "E3", 7, 0.85, 0), (56, "A1", 9, 0.9, 0), (57, "E2", 8, 0.45, 0), (57.5, "A2", 8, 0.45, 0), (59, "E3", 8, 0.5, 0))
 
 def baritone(note, seconds, hard, r, slide=0, wobble=1.0):
-    f = hz(note); t = clock(seconds); bend = np.exp(-np.maximum(t - 0.05, 0) / 0.055) * (t >= 0.05) + (t < 0.05); shake = 0.0035 * wobble * np.sin(2 * np.pi * 5.1 * t) * np.clip((t - 0.5) / 0.6, 0, 1) if slide else 0.0008 * np.sin(2 * np.pi * 4.2 * t) * np.clip((t - 0.7) / 0.8, 0, 1)
-    x = pluck(seconds, f * 2 ** (-slide * bend / 12) * (1 + shake) * (1 + 0.0016 * hard * np.exp(-t / 0.09)), r, min(11, 1100 / f), 0.2 + 0.14 * (1 - hard), r.uniform(0.13, 0.2), 0.0011 - 0.0006 * hard, 0.23, 0.12, 0.06 + 0.06 * hard)
-    x = x / (np.abs(x[:n_of(0.3)]).max() + 1e-9) * hard; squeak = band(white(0.09, r), 1500, 4200, 1) * np.sin(np.pi * clock(0.09) / 0.09) ** 2 * 0.012 if slide else np.zeros(1); x[n_of(0.05):n_of(0.05) + len(squeak)] += squeak; return x * np.clip((seconds - t) / 0.4, 0, 1)
+    """A low-tuned electric guitar. slide = semitones it comes up from, wobble = how much the hand shakes the note."""
+    f = hz(note); t = clock(seconds); shake = (0.06 * wobble * np.sin(2 * np.pi * 5.1 * t) if slide else 0.014 * np.sin(2 * np.pi * 4.2 * t)) * np.clip((t - 0.5) / 0.6, 0, 1); bend = -slide * np.exp(-np.maximum(t - 0.05, 0) / 0.055)
+    x = shelf(low(high(real(CLEAN, note, seconds, r, 1, 0.4, 0, bend + shake, 12), 0.8 * f, 1), 1500 + 5000 * hard ** 1.5, 1), 1200, 9); return x / np.sqrt(np.mean(x[:SR] ** 2)) * 0.22 * hard * min(1, (f / 110) ** 0.8)
 
 def amp(x, tremble=0.0, speed=4.3):
-    y = drive(high(x, 48), 1.25); y = low(bell(bell(y, 140, 3, 0.8), 2300, 4, 1.0), 4300, 2); return y * (1 - tremble * (0.5 + 0.5 * np.sin(2 * np.pi * speed * clock(len(y) / SR))))
+    """An old amplifier a little past clean, breathing."""
+    y = low(bell(bell(drive(high(x, 60), 1.6), 180, 2, 0.8), 2500, 6, 0.9), 5200, 2); return y * (1 - tremble * (0.5 + 0.5 * np.sin(2 * np.pi * speed * clock(len(y) / SR))))
+
 
 def pumpjack(r):
     """One stroke of a pumpjack across the pasture: a slow push you feel, and iron complaining far off."""
@@ -102,10 +105,10 @@ def win_theme(r):
 
 def payday(r):
     """Money in hand: one big strum, the baritone sliding up into it, and the accordion next door grinning."""
-    x = np.zeros(n_of(3.6)); y = np.zeros(n_of(3.6)); z = np.zeros(n_of(3.6)); place(x, baritone("A1", 3.2, 0.9, r), 0); place(x, baritone("E3", 2.8, 0.8, r, 2), 0.34)
-    for k, note in enumerate(("A2", "E3", "A3", "C#4", "E4", "A4")): place(y, real(STEEL, note, 2.6, r, 0.5, 0.8), 0.012 + 0.021 * k)
-    for t, note, d in ((0.40, "C#5", 0.1), (0.51, "D5", 0.1), (0.62, "E5", 0.16), (0.83, "A5", 0.75)): [place(z, squeeze(number(note) + k, d, r, g), t) for k, g in ((0, 0.5), (-3, 0.35))]
-    g = amp(x) + 0.8 * y + 0.35 * bell(z, 1800, 4, 0.8); sky = bigsky(2.4, r); return edges(spread(g, 0) + 0.2 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.7)
+    x, y, z = np.zeros((3, n_of(3.6))); place(x, baritone("A1", 3.2, 0.9, r), 0); place(x, baritone("E3", 2.8, 0.8, r, 2), 0.34)
+    for k, note in enumerate(("A2", "E3", "A3", "C#4", "E4", "A4")): place(y, real(STEEL, note, 2.6, r, 0.5, 0.8), 0.004 + 0.014 * k); place(y, real(STEEL, note, 2.0, r, 0.3, 0.8), 0.83 + 0.011 * (5 - k))
+    for t, note, d in ((0.40, "C#5", 0.09), (0.51, "D5", 0.09), (0.62, "E5", 0.17), (0.83, "A5", 0.8)): [place(z, squeeze(number(note) + k, d, r, g), t) for k, g in ((0, 0.5), (-3, 0.35))]
+    g = 0.2 * amp(x) + 1.4 * y + 0.3 * drive(bell(high(z, 300, 1), 1800, 5, 0.8) * 2, 1.0); sky = bigsky(2.4, r); return edges(spread(g, 0) + 0.2 * np.stack([fold(g, sky[:, c])[:len(g)] for c in (0, 1)], 1), 0.001, 0.7)
 
 def failed(r):
     """A low string let down two turns, and a note beside it that does not belong."""

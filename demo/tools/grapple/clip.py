@@ -79,10 +79,12 @@ class Clip:
         for i, w in enumerate(WHO):
             out[w] = {}
             for s in "LR":
-                ks = [(k[0], k[1].hands.get((w, s), "easy")) for k in self.sorted if (i, J[f"{s} Hand"]) in k[3]]; ks += [(b, n) for a, c, b, n in self.hand_keys if (a, c) == (w, s)]; ks = sorted(ks); C, sw = shape(ks[0][1]); curl, swing = np.tile(C, (F + 1, 1)), np.full(F + 1, sw)
-                for (a, n0), (b, n1) in zip(ks[:-1], ks[1:]):
+                grips = lambda p: any(isinstance(h, Touch) and h.slot == f"{w} {s} hand" for h in p.holds)
+                ks = [(k[0], k[1].hands.get((w, s), "easy"), grips(k[1])) for k in self.sorted if (i, J[f"{s} Hand"]) in k[3]]; ks += [(b, n, False) for a, c, b, n in self.hand_keys if (a, c) == (w, s)]; ks = sorted(ks); C, sw = shape(ks[0][1]); curl, swing = np.tile(C, (F + 1, 1)), np.full(F + 1, sw)
+                for (a, n0, g0), (b, n1, g1) in zip(ks[:-1], ks[1:]):
                     if n0 == n1: r = f >= b; c, q = shape(n1); curl[r] = c; swing[r] = q; continue
-                    (c0, q0), (c1, q1) = shape(n0), shape(n1); w8 = min(b - a, 9); u = smooth((f - (b - w8)) / max(w8, 1)); r = f >= a; stag = np.repeat(np.array([0, 0, .6, 1.2, 1.8]), 3) if w8 > 5 else np.zeros(15); U = smooth((f[:, None] - (b - w8) - stag) / max(w8 - 1.8, 1)); curl[r] = (c0 + (c1 - c0) * U)[r]; swing[r] = (q0 + (q1 - q0) * u)[r]
+                    leaves = g0 and not g1; w8 = min(b - a, 4 if leaves else 9); start = a - 1 if leaves and a else b - w8 if not leaves else a          # a hand opens before it leaves, and closes when it arrives
+                    (c0, q0), (c1, q1) = shape(n0), shape(n1); u = smooth((f - start) / max(w8, 1)); r = f >= min(a, start); stag = np.repeat(np.array([0, 0, .6, 1.2, 1.8]), 3) if w8 > 5 else np.zeros(15); U = smooth((f[:, None] - start - stag) / max(w8 - 1.8, 1)); curl[r] = (c0 + (c1 - c0) * U)[r]; swing[r] = (q0 + (q1 - q0) * u)[r]
                 out[w][s] = (curl, swing)
         return out
 
@@ -105,7 +107,7 @@ class Clip:
         return root, exp(add) @ R
 
     # ------------------------------------------------------------ 3. contact
-    def holds(self, k):
+    def holds(self):
         """Every hold in the keys, with how strong it is in each frame."""
         F = self.F; f = np.arange(F + 1); out = []
         def same(a, b):
@@ -139,24 +141,28 @@ class Clip:
         for h, a, b, ramp in self.extra: out.append((h, np.where(f < a, smooth(1 - (a - f) / ramp), 1) * np.where(f > b, smooth(1 - (f - b) / ramp), 1)))
         # A hold is met in the clip exactly as well as in its key poses (a palm that rests 2 cm off stays 2 cm off), blended from key to key.
         import copy
-        done = []
+        done = []; K, kk = self.as_solved()
         for h, w in out:
-            h = copy.copy(h); h.w = w; at = [(a, h2) for a, p, _, _ in self.sorted for h2 in p.holds if (h2 is h or same(h2, h)) and w[a] > .99 and h.lasting]; vals = [(a, h.miss(k, self.S, a)) for a, _ in at]
+            h = copy.copy(h); h.w = w; at = [(a, n) for n, (a, p, _, _) in enumerate(self.sorted) if w[a] > .99 and h.lasting and any(h2 is h or same(h2, h) for h2 in p.holds)]; vals = [(a, h.miss(kk, K, n)) for a, n in at]
             if vals and vals[0][1] is not None: t, v = np.array([a for a, _ in vals], float), np.stack([m for _, m in vals]); h.off = h.between(f, t, v)
             done.append(h)
         return done
-    def leeway(self, k):
+    def as_solved(self):
+        """The key poses just as they were solved, one after the other: breathing, trembling and trailing have not moved anything yet."""
+        P = [p for _, p, _, _ in self.sorted]; K = Solver(np.stack([p.root for p in P]), np.stack([p.R for p in P])); return K, K.kin(K.e)
+    def leeway(self):
         """Skin that is pressed in or dug in at a key pose may be so on the way to and from it as well."""
-        S = self.S; f = np.arange(self.F + 1, dtype=float); T = np.array(sorted({k_[0] for k_ in self.sorted})); gap = S.hits(k)[0][T] ; base = S.allow(); S.room = np.maximum(base, np.stack([np.interp(f, T, np.maximum(-gap[:, p], 0)) for p in range(gap.shape[1])], 1) + .001)
-        over = lambda v: np.stack([np.interp(f, T, v[T][:, p]) for p in range(v.shape[1])], 1)
+        S = self.S; K, k = self.as_solved(); f = np.arange(self.F + 1, dtype=float); at = np.array([a for a, _, _, _ in self.sorted]); T = np.unique(at)
+        over = lambda v: np.stack([np.interp(f, T, c) for c in np.stack([v[at == t].max(0) for t in T], 1)], 1)      # v: one row per key pose
+        S.room = np.maximum(S.allow(), over(np.maximum(-K.hits(k)[0], 0)) + .001)
         for i, w in enumerate(WHO):
-            S.sink[i] = np.maximum(.004, over(np.maximum(-S.low(k, i), 0)) + .001)
+            S.sink[i] = np.maximum(.004, over(np.maximum(-K.low(k, i), 0)) + .001)
             for s in "LR": S.sink[i][:, man(w).gp_tip[s]] += np.clip(self.hands[w][s][0][:, 3:].mean(1) / DEG - 12, 0, 60)[:, None] / 60 * .3
-            past = np.abs(S.past(k, i)[1]); S.give[i] = over(past.reshape(len(past), -1)).reshape(past.shape) + .01
+            past = np.abs(K.past(k, i)[1]); S.give[i] = over(past.reshape(len(past), -1)).reshape((len(f),) + past.shape[1:]) + .01
 
     def build(self, steps=14, say=False):
         root, R = self.curves(); self.hands = self.fingers(); root, R = self.alive(root, R); F = self.F; self.ref = root.copy(), R.copy()
-        S = self.S = Solver(root, R); S.soft = {a: b for _, p, _, _ in self.sorted for a, b in p.soft.items()} | self.soft; k = S.kin(S.e); S.tasks = self.holds(k); self.leeway(k); S.w_ref[..., :3] = 1 / .10; S.w_ref[..., 3:] = np.repeat(1 / looseness(), 3); S.w_smooth[..., :3] = 1 / .0025; S.w_smooth[..., 3:] = 1 / .014
+        S = self.S = Solver(root, R); S.soft = {a: b for _, p, _, _ in self.sorted for a, b in p.soft.items()} | self.soft; S.tasks = self.holds(); self.leeway(); S.w_ref[..., :3] = 1 / .10; S.w_ref[..., 3:] = np.repeat(1 / looseness(), 3); S.w_smooth[..., :3] = 1 / .0025; S.w_smooth[..., 3:] = 1 / .014
         S.w_ref[[0, F]] = 3e3; S.w_hit *= .8
         for i, f, r in [(i, f, 0) for i, f0, _, _ in self.thuds for f in range(max(f0 - 2, 1), min(f0 + 4, F))]: S.w_smooth[f, i] *= .35
         S.run(steps, damp=1e-3, tol=2e-3, say=say); held = {(w, s): self.holding(w, s) for w in WHO for s in "LR"}

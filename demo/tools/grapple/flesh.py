@@ -19,6 +19,11 @@ def inside(dist, side):
     ok = ((side < -.001) & (-side > .85 * dist - .012)).sum(1) >= 4; return np.where(ok, np.minimum(dist[:, 0], -np.median(side, 1)), -dist[:, 0])
 
 
+def tree(V, keep):
+    """A search tree over the chosen points only, and what they were called before. (Most of a body is nowhere near the other man.)"""
+    c = np.nonzero(keep)[0]; return cKDTree(V[c], balanced_tree=False, compact_nodes=False), np.append(c, 0)      # the last one stands for "nothing near"
+
+
 class Skin:
     """One man's skin with his fingers in the shape a clip gives them."""
     def __init__(self, who, hands):
@@ -49,11 +54,12 @@ class Skin:
 
 class Flesh:
     """fingers: whether they count as well. Not at first, because they are fitted to whatever the hand ends up on (see wrap)."""
-    def __init__(self, S, hands, every=1, fingers=False): self.S, self.skins, self.every, self.fingers, self.w, self.set = S, [Skin(w, hands[w]) for w in WHO], every, fingers, 280.0, None; self.owed = {}
+    def __init__(self, S, hands, every=1, fingers=False): self.S, self.skins, self.every, self.fingers, self.w, self.set = S, [Skin(w, hands[w]) for w in WHO], every, fingers, 280.0, None; self.owed = {}; self.turn = 0
     def find(self, k):
         """Lists every place that is too deep: which man and bone, where on it, against which man and bone (or the ground)."""
         S = self.S; out = []; worst = 0.0; soft = lambda j: SOFT.get(CORE[j].split()[-1], 0)
-        for f in range(0, S.F, self.every):
+        frames = sorted({0, S.F - 1, *range(self.turn % self.every, S.F, self.every)}); self.turn += 1             # the odd frames in one round, the even ones in the next
+        for f in frames:
             skin = [s.pose(k["X"][f, i], k["D"][f, i], f) for i, s in enumerate(self.skins)]; X, D = k["X"][f], k["D"][f]
             for i, s in enumerate(self.skins):
                 y = skin[i][0][:, 1]; low = np.nonzero(y < .012)[0]; low = low[np.argsort(y[low])]
@@ -61,7 +67,9 @@ class Flesh:
             for a, b in ((0, 1), (1, 0)):
                 A, C = self.skins[a], self.skins[b]; (Va, _), (Vb, Nb) = skin[a], skin[b]; p = A.probe[self.fingers]; q = Va[p]; p = p[((q > Vb.min(0)) & (q < Vb.max(0))).all(1)]
                 if not len(p): continue
-                d, near = cKDTree(Vb).query(Va[p], k=5, distance_upper_bound=.14); ok = np.isfinite(d[:, 4]); p, d, near = p[ok], d[ok], near[ok]; side = np.einsum("pkj,pkj->pk", Va[p][:, None] - Vb[near], Nb[near]); deep = inside(d, side); r = np.nonzero(deep > -.006)[0]; r = r[np.argsort(-deep[r])]
+                q = Va[p]; t, name = tree(Vb, ((Vb > q.min(0) - .14) & (Vb < q.max(0) + .14)).all(1))
+                if t.n < 5: continue
+                d, near = t.query(q, k=5, distance_upper_bound=.14); near = name[near]; ok = np.isfinite(d[:, 4]); p, d, near = p[ok], d[ok], near[ok]; side = np.einsum("pkj,pkj->pk", Va[p][:, None] - Vb[near], Nb[near]); deep = inside(d, side); r = np.nonzero(deep > -.006)[0]; r = r[np.argsort(-deep[r])]
                 p, near, deep = p[r], near[r, 0], deep[r]; pick = self._spread(np.arange(len(p)), A.main[p] * NJ + C.main[near], Va[p], A.main[p])
                 for n in pick:
                     v, c = p[n], near[n]; j, l = A.main[v], C.main[c]; allowed = BASE + soft(j) + soft(l); worst = max(worst, deep[n] - allowed); out.append((f, a, j, D[a, j].T @ (Va[v] - X[a, j]), b, l, D[b, l].T @ (Vb[c] - X[b, l]), D[b, l].T @ Nb[c], allowed))
@@ -141,13 +149,15 @@ def wrap(S, k, hands, holding, every=2):
             grid[i, s] = pts; fit[i, s] = np.zeros((len(frames), 6))
     asked = {(i, s): ((hands[w][s][0].reshape(-1, 5, 3) - flat.reshape(5, 3)) / span.reshape(5, 3)).mean(2) for i, w in enumerate(WHO) for s in "LR"}; hold = {(i, s): holding(w, s) for i, w in enumerate(WHO) for s in "LR"}
     for n, f in enumerate(frames):
-        skin = [s.pose(k["X"][f, i], k["D"][f, i], f) for i, s in enumerate(skins)]; tree = [cKDTree(v[0]) for v in skin]
+        skin = [s.pose(k["X"][f, i], k["D"][f, i], f) for i, s in enumerate(skins)]; at = np.stack([k["X"][f, i, J[f"{s} Hand"]] for i in (0, 1) for s in "LR"]); trees = [tree(v[0], (((v[0][:, None] - at) ** 2).sum(2) < .32 ** 2).any(1)) for v in skin]
         for (i, s), pts in grid.items():
             want = asked[i, s][f]; swing = hands[WHO[i]][s][1][f]; h = J[f"{s} Hand"]; H, T = k["D"][f, i, h], k["X"][f, i, h]; own = np.isin(skins[i].main, [h, J[f"{s} Forearm"]]); best = np.append(want, swing); closing = hold[i, s][f] > .5; thumb = []
             for (a, w), local in pts.items():
                 p = T + local @ H.T; far = np.full(p.shape[:2], .1); flatp = p.reshape(-1, 3)
                 for o in (0, 1):
-                    d, c = tree[o].query(flatp, k=4, distance_upper_bound=.05); ok = np.isfinite(d[:, 3]) & (~own[np.where(d < 1, c, 0)].any(1) if o == i else True); side = np.einsum("pkj,pkj->pk", flatp[ok][:, None] - skin[o][0][c[ok]], skin[o][1][c[ok]]); g = np.full(len(flatp), .1); g[ok] = np.median(side, 1); far = np.minimum(far, g.reshape(far.shape))
+                    t, name = trees[o]
+                    if t.n < 4: continue
+                    d, c = t.query(flatp, k=4, distance_upper_bound=.05); c = name[c]; ok = np.isfinite(d[:, 3]) & (~own[np.where(d < 1, c, 0)].any(1) if o == i else True); side = np.einsum("pkj,pkj->pk", flatp[ok][:, None] - skin[o][0][c[ok]], skin[o][1][c[ok]]); g = np.full(len(flatp), .1); g[ok] = np.median(side, 1); far = np.minimum(far, g.reshape(far.shape))
                 room = np.minimum(far, p[..., 1]).min(1) + .004; stop = np.nonzero(room < 0)[0]; free = 1.0 if not len(stop) else U[np.argmax(room[:4])] if stop[0] == 0 else U[stop[0] - 1] + (U[1] - U[0]) * room[stop[0] - 1] / (room[stop[0] - 1] - room[stop[0]])
                 got = min(free, max(want[a], .12) + .45) if closing and len(stop) else min(want[a], free)
                 if a: best[a] = got

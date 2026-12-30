@@ -17,8 +17,8 @@ def texan(text):
     s = engine().tokenizer.phonemize(text, "en-us"); return " ".join(_word(re.match(r"^(.*?)([.,!?;:…]*)$", w)[1]) + re.match(r"^(.*?)([.,!?;:…]*)$", w)[2] for w in s.split())
 
 
-DROPS = {"get": "git", "ten": "tin", "twenty-four": "twenny-four", "fires": "fahrs", "environment": "envahrnment"}
-AHS = {"i": "ah", "i'm": "ahm", "i'd": "ahd", "my": "mah", "right": "raht", "time": "tahm", "like": "lahk", "9": "nahn", "five": "fahv", "side": "sahd", "private": "prahvate", "minus": "mahnus", "popularized": "popular-ahzed", "signed": "sahned", "climb": "clahmb", "mind": "mahnd", "fair": "fay-er"}
+DROPS = {"9": "nine", "get": "git", "ten": "tin", "twenty-four": "twenny-four", "fires": "fahrs", "environment": "envahrnment"}
+AHS = {"i": "ah", "i'm": "ahm", "i'd": "ahd", "my": "mah", "right": "raht", "time": "tahm", "like": "lahk", "five": "fahv", "side": "sahd", "private": "prahvate", "minus": "mahnus", "popularized": "popular-ahzed", "signed": "sahned", "climb": "clahmb", "mind": "mahnd", "fair": "fay-er"}
 
 def drawl(text, thick=True):
     """Respell a line for the engine that reads letters. thick also flattens every "eye" sound, which is truer but not always as easy to follow."""

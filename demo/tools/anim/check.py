@@ -3,6 +3,8 @@
 
     python3 check.py [words]      only clips whose path contains one of these words
 
+The clips in pair/ have a check of their own, in tools/grapple.
+
 slide   how fast a standing foot drifts, average and worst, in metres a second (aim: under 0.05 on average)
 low     the deepest any skin goes below the ground, in millimetres (aim: under 10)
 pop     how far a loop's last frame is from its first (mm), and how much speed jumps there compared with its normal change
@@ -14,6 +16,7 @@ from motion import B, LEG, Clip, Motion, fk, np, qrot, skin
 from sources import DEMO, rig
 
 OUT = os.environ.get("DF_ANIM_OUT", os.path.join(DEMO, "assets", "anim"))
+CAST = ("truck", "lonnie", "strother", "wyatt", "ofelia")  # everyone else moves on Boone's frame
 
 
 def measure(path, who, step=6):
@@ -63,10 +66,9 @@ if __name__ == "__main__":
     for d, _, files in sorted(os.walk(OUT)):
         for f in sorted(files):
             name = os.path.relpath(os.path.join(d, f), OUT)[:-4]
-            if not f.endswith(".dfa") or (words and not any(w in name for w in words)):
+            if not f.endswith(".dfa") or name.startswith("pair/") or (words and not any(w in name for w in words)):
                 continue
-            big = name.startswith("truck/") or "/truck_" in name or name.endswith("_t")
-            m = measure(os.path.join(d, f), "truck" if big else "boone")
+            m = measure(os.path.join(d, f), next((who for who in CAST if who in name), "boone"))
             flags = []
             if m["slide"] > 0.05:
                 flags.append("SLIDES")

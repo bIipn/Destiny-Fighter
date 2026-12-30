@@ -3,7 +3,7 @@
 
 namespace game {
 using namespace fight;
-Bot::Bot(const char* s, int seed) : r_(u32(seed) * 77 + 5) { if (!strcmp(s, "good")) react_ = 0.16f, sloppy_ = 0.02f; else if (!strcmp(s, "bad")) react_ = 0.42f, sloppy_ = 0.45f; }
+Bot::Bot(const char* s, int seed) : r_(u32(seed) * 77 + 5) { if (!strcmp(s, "good")) react_ = 0.16f, sloppy_ = 0.02f; else if (!strcmp(s, "bad")) react_ = 0.42f, sloppy_ = 0.45f; else if (!strcmp(s, "shoots")) shoots_ = true; }
 
 PadState Bot::play(Game& g, float dt) {
   PadState p; p.connected = true; p.kind = PadKind::PlayStation; t_ += dt; if (hold_ > 0) { hold_ -= dt; if (hold_ > 0) p.buttons |= held_; } auto stick = [&](vec3 w, float k = 1) { vec2 s = g.rig.toScreen(w); float l = length(s); if (l > 0.01f) { s = s * (k / l); p.lx = s.x; p.ly = s.y; } };
@@ -23,6 +23,7 @@ PadState Bot::play(Game& g, float dt) {
     default: break;
   }
   if (together(me.state)) { if ((me.state == P_MOUNT || me.state == P_REST) && next_ < 0) { if (me.stamina < 0.18f) { next_ = 0.2f; p.buttons |= BTN_CROSS; } else { next_ = 0.62f + 0.35f * r_.f(); left_ = !left_; p.buttons |= tap(left_ ? BTN_SQUARE : BTN_TRIANGLE); } } return p; }
+  if (shoots_ && d < 2.6f && next_ < 0) { next_ = 0.9f; p.buttons |= tap(BTN_CROSS); return p; }
   if (big || f.prompt == PR_SLIP) { bool late = him.state == S_ATTACK && him.hitFrame - him.frame < 16; if (ready && will_ && (late || f.prompt == PR_SLIP) && hold_ <= 0 && next_ < 0.4f) { next_ = 0.6f; p.buttons |= tap(BTN_CIRCLE); } return p; }
   if (f.prompt == PR_GUARD || (him.state == S_ATTACK && him.move == MV_PAW && will_)) p.buttons |= BTN_R2;
   float want = f.prompt == PR_JAB ? 1.35f : 1.62f; vec3 mv = right * circle_ + to * clampf((d - want) * 2.2f, -1, 1); if (length(flat(me.pos)) > 3.6f) mv = mv * 0.5f - normalize(flat(me.pos)) * 0.8f; stick(mv, f.prompt == PR_LISTEN ? 0.35f : 0.85f);

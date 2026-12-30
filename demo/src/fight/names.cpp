@@ -16,7 +16,7 @@ const char* moveName(Move m) {
 }
 const char* eventName(Ev e) {
   static const char* const n[] = {"bell", "round_end", "ten_seconds", "swing", "tell", "read", "hit", "block", "whiff", "slipped", "laugh", "winded", "shove",
-    "shot", "land", "stuffed", "choke", "squeeze", "choke_out", "clinch", "clinch_out", "mount", "buck", "save", "thrown", "getup", "elbow", "tap", "let_go", "late", "ko", "choked", "over"};
+    "shot", "land", "stuffed", "choke", "squeeze", "choke_out", "clinch", "clinch_out", "mount", "buck", "save", "thrown", "getup", "elbow", "tap", "let_go", "late", "ko", "choked", "peel", "over"};
   static_assert(sizeof n / sizeof *n == E_OVER + 1); return nameOf(n, e);
 }
 const char* promptName(Prompt p) {

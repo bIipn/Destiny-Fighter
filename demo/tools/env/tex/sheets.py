@@ -2,7 +2,7 @@
 Where each piece sits is written in place/atlas.py. Every name, brand and phone number is made up.
 """
 
-from place.atlas import CELLS, GRID, SIGNS
+from place.atlas import CELLS, GRID, PIECES, SIGNS
 from tex.canvas import *
 
 RUST, MUD = srgb(112, 62, 34), srgb(176, 156, 126)
@@ -278,12 +278,7 @@ def signs():
     )
     boards.append(b.worn(0.4, 0.2, RUST, 0.3))
 
-    b = Board("tank", WHITE, 19)
-    b.border(BLACK, 6, 5).words("CUTTER STATE 14 No. 9", "narrow", 46, 256, 42, BLACK, spacing=2).words(
-        "SORREL COUNTY, TEXAS", "narrow", 28, 256, 88, BLACK, spacing=3
-    ).words("DANGER  POISON GAS  NO SMOKING", "narrow", 30, 256, 142, RED, spacing=2)
-    boards.append(b.worn(0.40, 0.30, RUST, 0.2))
-
+    boards.append(Board("post", srgb(136, 134, 126), 20).worn(0.45, 0.25))  # the back of a road sign and its posts
     boards += [number_plate(i) for i in range(len(PLATES))]
     c, rough = np.full((n, n, 3), 0.05, np.float32), np.full((n, n), 0.7, np.float32)
     for b in boards:
@@ -442,6 +437,101 @@ def phone_art():
     return a.c
 
 
+def note_art(back):
+    """A worn banknote of nobody's money: line work, a pumpjack in an oval, a hundred of something."""
+    h, w = size = (272, 640)
+    ink, paper = srgb(38, 74, 50), srgb(172, 180, 146)
+    a = Art(size, paper)
+    y, x = np.mgrid[0:h, 0:w] + 0.5
+    wave = np.sin(x * 0.16 + 5 * np.sin(y * 0.045)) * np.sin(y * 0.30 + 4 * np.sin(x * 0.028))
+    a.put(step(0.35, 0.9, np.abs(wave)), srgb(116, 140, 104), 0.45)
+    lace = np.sin((x + y) * 0.42) * np.sin((x - y) * 0.42)
+    rim = frame(size, 8, 8, w - 8, h - 8, 6) - frame(size, 40, 34, w - 40, h - 34, 10)
+    a.put(rim * step(-0.5, 0.15, lace), ink, 0.95).put(frame(size, 8, 8, w - 8, h - 8, 6, 3) + frame(size, 40, 34, w - 40, h - 34, 10, 2), ink)
+    mid = 0.5 if back else 0.36
+    r = np.hypot((x - w * mid) / (128 if back else 92), (y - h / 2) / (84 if back else 90))
+    a.put(step(1.02, 0.99, r), srgb(150, 164, 128)).put(step(1.02, 0.99, r) * step(0.1, 0.6, np.sin(y * 1.5 + 1.2 * np.sin(x * 0.05))), ink, 0.55)
+    a.put(step(0.035, 0.015, np.abs(r - 1.0)), ink)
+    cx, cy = w * mid, h / 2 + 46  # the pumpjack
+    at = lambda *q: [(cx + u, cy + v) for u, v in q]
+    for part in (
+        ((-52, 0), (52, 0), (52, 8), (-52, 8)),
+        ((-26, 0), (-4, -66), (4, -66), (26, 0), (18, 0), (0, -52), (-18, 0)),
+        ((-58, -44), (50, -78), (52, -69), (-56, -35)),
+        ((50, -90), (66, -84), (66, -54), (54, -58)),
+        ((-66, -34), (-44, -42), (-38, -12), (-60, -6)),
+        ((60, -60), (62, -60), (62, 0), (60, 0)),
+    ):
+        a.put(shape(size, at(*part)) * step(1.0, 0.98, r), srgb(20, 42, 28))
+    if back:
+        for u in (116, w - 116):
+            a.words("100", "slab", 44, u, h / 2, ink)
+    else:
+        a.words("100", "slab", 66, 460, 116, ink).words("ONE HUNDRED", "narrow", 25, 460, 176, ink, spacing=3, fit=200)
+        a.put(frame(size, 362, 198, 558, 201), ink)
+    for u, v in ((62, 28), (w - 62, 28), (62, h - 28), (w - 62, h - 28)):
+        a.put(frame(size, u - 34, v - 18, u + 34, v + 18, 8), paper).words("100", "slab", 25, u, v, ink)
+    # Years in pockets: folds, soft corners, grease.
+    fold = sum(np.exp(-(((x - w * k + 3 * np.sin(y * 0.05 + k * 9)) / 2.2) ** 2)) for k in (0.26, 0.5, 0.735)) + np.exp(-(((y - h * 0.5) / 2.0) ** 2))
+    cloud, crease = noise(size, (4, 9), 91 + back, 5, 0.65), step(1.6, 0.3, cells(size, 130, 5 + back)[0])
+    a.c = mix(a.c, srgb(196, 194, 166), clamp(fold * 0.5 + crease * 0.22)) * (0.62 + 0.62 * cloud)[..., None]
+    return mix(a.c, srgb(84, 78, 56), 0.5 * step(0.62, 0.85, noise(size, (3, 6), 71 + back, 4)))
+
+
+def edge_art():
+    """The side of a stack of notes."""
+    y, x = np.mgrid[0:64, 0:640] + 0.5
+    k = noise((64, 640), (40, 3), 12, 2, 0.8)
+    c = np.ones((64, 640, 3), np.float32) * srgb(150, 154, 124)
+    return c * (0.25 + 0.95 * k * (0.7 + 0.3 * np.sin(y * 1.9)))[..., None]
+
+
+def call_art():
+    """A phone with somebody on the line."""
+    size = (272, 128)
+    a = Art(size, srgb(20, 26, 40))
+    y = np.mgrid[0:272, 0:128][0] / 272
+    a.c *= (1.3 - 0.7 * y)[..., None]
+    a.words("HOME", "road", 17, 64, 44, WHITE, weight=600).words("04:12", "road", 11, 64, 68, srgb(150, 160, 176), weight=500)
+    yy, xx = np.mgrid[0:272, 0:128] + 0.5
+    for u in (30, 64, 98):
+        for v in (128, 160):
+            a.put(step(12, 11, np.hypot(xx - u, yy - v)), srgb(70, 80, 100))
+    return a.put(step(16, 15, np.hypot(xx - 64, yy - 222)), srgb(214, 44, 34)).c
+
+
+def case_art():
+    """The back of a phone case after a few years on a rig."""
+    size = (272, 128)
+    a = Art(size, srgb(30, 31, 34))
+    a.put(frame(size, 12, 12, 56, 58, 8), srgb(10, 10, 12)).put(frame(size, 20, 20, 34, 34, 7) + frame(size, 20, 38, 34, 52, 7), srgb(44, 48, 60))
+    rim = 1 - frame(size, 7, 7, size[1] - 7, size[0] - 7, 14)
+    scuff = 0.6 * clamp(streaks(size, 26, 30, 0.3, 4, 20, 70)) + step(0.62, 0.80, noise(size, (9, 5), 5, 5, 0.7) * (0.8 + 0.4 * blur(rim, 4)))
+    a.c = mix(a.c, srgb(92, 91, 88), 0.40 * clamp(scuff))
+    return a.c
+
+
+def felt_art():
+    """Pool table cloth: worn pale where the cue ball breaks, chalk dust along the way."""
+    size = (256, 256)
+    worn = noise(size, (3, 3), 71, 4, 0.6)
+    c = mix(srgb(26, 98, 70), srgb(58, 118, 92), step(0.45, 0.85, worn)) * (1 + 0.10 * grain(size, 0.8, 72))[..., None]
+    return mix(c, srgb(120, 140, 150), 0.25 * specks(size, 0.004, 1.2, 73))
+
+
+def dumpster_art(size):
+    """Green paint on steel that a truck picks up twice a week: scraped to rust, streaked by whatever leaked."""
+    h, w = size
+    cloud = noise(size, (4, 9), 81, 5, 0.6)
+    c = mix(srgb(46, 84, 62), srgb(74, 108, 84), cloud)
+    scraped = step(0.66, 0.72, noise(size, (10, 24), 82, 5, 0.75)) + 0.8 * step(0.35, 0.8, streaks(size, 40, 120, 0.15, 83, 0, 70))
+    c = mix(c, RUST * 0.9, clamp(scraped))
+    runs = clamp(noise(size, (2, 60), 84, 3, 0.7) * 2.2 - 1.1)
+    c = c * (1 - 0.55 * runs)[..., None]
+    low = step(0.72, 1.0, (np.arange(h) / h)[:, None] + 0.25 * (cloud - 0.5))
+    return mix(c, MUD * 0.7, 0.55 * low), clamp(0.55 + 0.35 * scraped + 0.2 * runs), 0.0 * scraped
+
+
 def props():
     s = 256
     n = GRID * s
@@ -463,6 +553,20 @@ def props():
         else:
             col, kind = SWATCHES[name]
             c[at], rough[at], metal[at] = swatch(srgb(*col), i * 7, kind)
+    for name, art, r in (
+        ("note", note_art(False), 0.80),
+        ("note_back", note_art(True), 0.80),
+        ("note_edge", edge_art(), 0.90),
+        ("call", call_art(), 0.10),
+        ("case_back", case_art(), 0.55),
+    ):
+        x0, y0, x1, y1 = PIECES[name]
+        at = (slice(y0, y1), slice(x0, x1))
+        c[at], rough[at] = art, r
+    x0, y0, x1, y1 = PIECES["felt"]
+    c[y0:y1, x0:x1], rough[y0:y1, x0:x1], metal[y0:y1, x0:x1] = felt_art(), 0.95, 0.0
+    x0, y0, x1, y1 = PIECES["dumpster"]
+    c[y0:y1, x0:x1], rough[y0:y1, x0:x1], metal[y0:y1, x0:x1] = dumpster_art((y1 - y0, x1 - x0))
     save_color("props", c, 88)
     save_orm("props", 1.0, clamp(rough), clamp(metal), 80)
 

@@ -14,7 +14,6 @@ WORK = os.environ.get("DF_AUDIO_WORK", os.path.join(tempfile.gettempdir(), "df_a
 def n_of(seconds): return int(round(seconds * SR))
 def rng(seed): return np.random.default_rng(seed)
 def db(x): return 10 ** (x / 20)
-def ramp(seconds, a=0.0, b=1.0): return np.linspace(a, b, n_of(seconds), endpoint=False)
 def clock(seconds): return np.arange(n_of(seconds)) / SR
 
 
@@ -123,7 +122,11 @@ def place(out, x, at, level=1.0):
 
 def drive(x, amount, bias=0.0):
     """Push it into soft overload, at twice the rate so it stays clean."""
-    y = signal.resample_poly(x, 2, 1, axis=0) * amount; y = np.tanh(y + bias) - np.tanh(bias); return signal.resample_poly(y, 1, 2, axis=0)[:len(x)] / np.tanh(max(amount, 1e-3)) * min(1, amount) if amount < 1 else signal.resample_poly(y, 1, 2, axis=0)[:len(x)]
+    y = signal.resample_poly(x, 2, 1, axis=0) * amount; y = signal.resample_poly(np.tanh(y + bias) - np.tanh(bias), 1, 2, axis=0)[:len(x)]; return y if amount >= 1 else y * amount / np.tanh(max(amount, 1e-3))
+
+def felt(x, amount=1.0, lo=45, hi=190):
+    """The overtones of a low thump. A phone speaker can't play the thump, but with these over it your ear fills it in."""
+    y = band(x, lo, hi, 2); y = np.tanh(3.5 * y / (np.abs(y).max() + 1e-9) + 0.35); y = high(low(y, 1100, 2), 260, 2); return amount * y * np.abs(x).max() / (np.abs(y).max() + 1e-9)
 
 def fold(x, ir): return signal.oaconvolve(x, ir)
 
@@ -170,7 +173,7 @@ def peak(x, to=-1.0): return x * db(to) / (np.abs(x).max() + 1e-12)
 
 def squash(x, c, ahead=0.002, back=0.06):
     """Look-ahead peak control."""
-    m = np.abs(x) if x.ndim == 1 else np.abs(x).max(axis=1); a = n_of(ahead); g = np.minimum(1, c / np.maximum(m, 1e-9)); g = -signal.lfilter([1], [1], _hold(-g, 2 * a + 1)); g = _ease(g, np.exp(-1 / (back * SR)))
+    m = np.abs(x) if x.ndim == 1 else np.abs(x).max(axis=1); a = n_of(ahead); g = np.minimum(1, c / np.maximum(m, 1e-9)); g = -_hold(-g, 2 * a + 1); g = _ease(g, np.exp(-1 / (back * SR)))
     g = np.convolve(np.pad(g, a, mode="edge"), np.ones(2 * a + 1) / (2 * a + 1), "valid"); return x * (g[:, None] if x.ndim == 2 else g)
 
 def _hold(x, w):
@@ -198,12 +201,13 @@ def load(path, mono=True):
         g = gcd(SR, sr); x = signal.resample_poly(x, SR // g, sr // g, axis=0)
     return x
 
-def save(name, x, quality=5, loop=False):
-    """Write assets/audio/<name>.ogg whole: nobody ever sees half a file. Loops carry their first 30 ms again at the end; the game blends the two."""
-    if loop: x = np.concatenate([x, x[:n_of(0.03)]])
+def save(name, x, quality=5, loop=False, rate=None):
+    """Write assets/audio/<name>.ogg whole: nobody ever sees half a file. Loops carry their first 30 ms again at the end; the game blends the two.
+    Anything longer than two seconds goes in at 32 kHz, which takes a third less memory on a phone. Nobody can hear the difference in a crowd or a voice."""
+    rate = rate or (32000 if loop or len(x) > 2 * SR else SR); x = np.concatenate([x, x[:n_of(0.03)]]) if loop else x; x = x if rate == SR else signal.resample_poly(x, rate // 16000, 3, axis=0)
     path = os.path.join(OUT, name + ".ogg"); os.makedirs(os.path.dirname(path), exist_ok=True); part = path + ".part"
     raw = np.clip(x, -1, 1).astype("<f4").tobytes(); ch = 1 if x.ndim == 1 else x.shape[1]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(quality), "-f", "ogg", part], input=raw, check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(quality), "-f", "ogg", part], input=raw, check=True)
     os.replace(part, path); return path
 
 

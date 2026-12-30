@@ -8,7 +8,7 @@
 namespace gfx {
 constexpr int MAX_LIGHTS = 24, MAX_GLOWS = 16, MAX_PEOPLE = 80;
 
-struct Quality { float scale = 1; int shadowTile = 1024, shadowTaps = 6, beamSteps = 4, aoSamples = 8; bool lens = true; };
+struct Quality { float scale = 1; int shadowTile = 1024, shadowTaps = 6, beamSteps = 4, aoSamples = 8; bool lens = true; int mostLines = 1440; bool lite = false, extras = true; };      // mostLines: on a sharper screen than this the picture is drawn at this height and enlarged. lite: the phone renderer. extras: glow, beams and motion blur (the player can turn them off)
 
 struct Person {
   int model = -1, key = 0;                                     // key: the same person keeps the same key from frame to frame
@@ -19,11 +19,12 @@ struct Person {
 struct Prop { int model = -1; vec3 pos; quat rot; float scale = 1; vec3 tint{1, 1, 1}; float fade = 1, glow = 1; int light = -1; bool shadow = true; };   // light: the headlights this pickup owns, which it must not block
 struct Light { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 1, gap = 1.4f; bool shadow = true; };
 struct Glow { vec3 pos, color; float radius = 3; };
-struct Sprite { vec3 pos; float size = 0.1f; vec3 color{1, 1, 1}; float alpha = 1; vec3 stretch; int kind = 0; float turn = 0; };            // kind 0: a puff of dust, 1: a drop or grain
+struct Sprite { vec3 pos; float size = 0.1f; vec3 color{1, 1, 1}; float alpha = 1; vec3 stretch; int kind = 0; float turn = 0; };            // kind 0: a puff of dust, 1: a drop or grain, 2: a flash that gives its own light
 struct Camera { vec3 eye{0, 1.4f, 4}, at{0, 1.2f, 0}; float fov = 40 * DEG, roll = 0, focus = 4, aperture = 0; };
-struct Look { float exposure = 1, saturation = 1, vignette = 0.35f, grain = 0.035f, read = 0, hurt = 0, fade = 1, bars = 0, bloom = 0.05f, shutter = 0.5f, dust = 1, stars = 1, bounce = 1, moon = 1; };
+struct Sky { vec3 top, horizon, ground; vec3 sunDir{0.4f, 0.35f, -0.85f}, sunColor{1, 0.85f, 0.65f}; float sunPower = 0; };      // sunPower 0 is night: the renderer's own dark sky with stars and a moon, and none of this is used. Otherwise: light from the sky, and a sun that casts shadows
+struct Look { float exposure = 1, saturation = 1, vignette = 0.35f, grain = 0.035f, read = 0, hurt = 0, fade = 1, bars = 0, bloom = 0.05f, shutter = 0.5f, dust = 1, stars = 1, bounce = 1, moon = 1, wet = 0, blur = 0; };     // wet: puddles, 0 to 1. blur: extra smear for a heavy blow
 struct Frame {
-  Camera cam; Look look; float time = 0; bool cut = false;     // cut: the camera jumped, so don't blend with the last picture
+  Camera cam; Look look; Sky sky; float time = 0; bool cut = false;     // cut: the camera jumped, so don't blend with the last picture
   std::vector<Person> people; std::vector<Prop> props; std::vector<Light> lights; std::vector<Glow> glows; std::vector<Sprite> sprites;
   vec3 flareDir{0.5f, 0.06f, -0.86f}, flareColor{1.0f, 0.42f, 0.10f};
 };

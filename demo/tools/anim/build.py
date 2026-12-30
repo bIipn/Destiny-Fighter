@@ -142,9 +142,9 @@ CLIPS = {
     "scene/strother_stop": (False, scene.strother_stop),
     "scene/wyatt_talk": (True, scene.wyatt_talk),
     "scene/wyatt_nod": (False, scene.wyatt_nod),
-    "scene/ofelia_talk": (True, lambda: loop("rbx/f_gestic_talk_angry_01", 4.6, 6.0, hands=("half", "open"))),
+    "scene/ofelia_talk": (True, lambda: loop("rbx/f_gestic_talk_angry_01", 4.6, 6.0, hands=("half", "open"), who="ofelia")),
     "scene/ofelia_hold": (True, scene.ofelia_hold),
-    "scene/ofelia_arms": (True, lambda: loop("rbx/m_idle_neutral_08", 23.2, 4.5, mirror=True)),
+    "scene/ofelia_arms": (True, lambda: loop("rbx/m_idle_neutral_08", 23.2, 4.5, mirror=True, who="ofelia")),
 }
 
 
@@ -162,6 +162,8 @@ def build(words):
             traceback.print_exc()
             failed.append(clip)
             continue  # keep the old file and carry on with the rest
+        if not clip.startswith("crowd/") and "/ko_" not in clip:
+            m.off_body(wrap=loops)  # the crowd is too far away to notice, and out_cold() sees to it by itself
         m.save(path, loop=loops)
         kind, events = "loop" if loops else "    ", " ".join(f"{e}@{t:.2f}" for t, e in m.events)
         print(f"{clip:26s} {m.seconds:5.2f} s {kind} {events}  ({time.time() - start:.1f} s to make)", flush=True)

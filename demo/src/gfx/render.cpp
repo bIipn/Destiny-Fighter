@@ -2,28 +2,48 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
-#include <deque>
 #include <unordered_map>
-#include "asset/material.h"
+#include "gfx/shared.h"
 #include "platform/platform.h"
 
 namespace gfx {
-namespace {
-constexpr int BONE_W = NUM_BONES * 3, GROUND_SIZE = 2048, WOUND_SIZE = 1024, SHADOW_COLS = 4, SHADOW_ROWS = 6;
-constexpr float SH_NEAR = 0.30f, SH_FAR = 45.0f, SH_TANH = 1.28f, SH_TANV = 0.64f, CAM_NEAR = 0.08f, CAM_FAR = 900.0f;
+// ---- shared with the phone renderer, see shared.h
+Quality gQ; std::deque<Model> gModels; std::vector<Mat> gMats; GLuint gWhite, gFlat, gBones, gQuad; Target gWounds, gGround; std::vector<Prop> gStatic; int gStaticVersion = 0; std::vector<Scatter> gScatter; std::vector<float> gBoneData; Timing gTime;
+void vertexAttribs(bool person) {
+  const int st = sizeof(Vertex); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, pos)); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, normal)); glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, tangent));
+  glEnableVertexAttribArray(3); glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, uv)); glEnableVertexAttribArray(6); glVertexAttribPointer(6, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, (void*)offsetof(Vertex, color));
+  if (person) { glEnableVertexAttribArray(4); glVertexAttribIPointer(4, 4, GL_UNSIGNED_BYTE, st, (void*)offsetof(Vertex, joints)); glEnableVertexAttribArray(5); glVertexAttribPointer(5, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, (void*)offsetof(Vertex, weights)); }
+}
+void instanceAttribs(GLuint buf, int n, int stride, bool fresh) { glBindBuffer(GL_ARRAY_BUFFER, buf); for (int i = 0; i < n; i++) { glVertexAttribPointer(GLuint(8 + i), 4, GL_FLOAT, GL_FALSE, stride, (void*)(size_t(i) * 16)); if (fresh) { glEnableVertexAttribArray(GLuint(8 + i)); glVertexAttribDivisor(GLuint(8 + i), 1); } } }
+// A lighter set of triangles for shadows: vertices that fall in the same small cube are merged.
+std::vector<u32> lighten(const Mesh& m, float cell) {
+  std::unordered_map<u64, u32> first; std::vector<u32> rep(m.verts.size()), out;
+  for (size_t i = 0; i < m.verts.size(); i++) { const float* p = m.verts[i].pos; u64 k = (u64(u32(i32(floorf(p[0] / cell)) + 4096) & 0x1FFFFF) << 42) | (u64(u32(i32(floorf(p[1] / cell)) + 4096) & 0x1FFFFF) << 21) | u64(u32(i32(floorf(p[2] / cell)) + 4096) & 0x1FFFFF); auto it = first.find(k); if (it == first.end()) { first[k] = u32(i); rep[i] = u32(i); } else rep[i] = it->second; }
+  for (size_t i = 0; i + 2 < m.indices.size(); i += 3) { u32 a = rep[m.indices[i]], b = rep[m.indices[i + 1]], c = rep[m.indices[i + 2]]; if (a != b && b != c && a != c) { out.push_back(a); out.push_back(b); out.push_back(c); } }
+  return out;
+}
+void rows(const vec3& p, const quat& q, float s, float* r0, float* r1, float* r2) { mat3 m = toMat3(q); for (int c = 0; c < 3; c++) { r0[c] = m.c[c].x * s; r1[c] = m.c[c].y * s; r2[c] = m.c[c].z * s; } r0[3] = p.x; r1[3] = p.y; r2[3] = p.z; }
+vec3 eyeOf(const Model& m) { return m.mesh.invBind.size() > size_t(B_FACE0 + 1) ? inverse(m.mesh.invBind[size_t(B_FACE0 + 1)]).p : vec3{}; }      // the left eye of the resting body
+void updateFace(Model& m, const float* w) {
+  if (!m.face) return;
+  bool any = false; for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (w && fabsf(w[i]) > 0.002f) any = true;
+  if (!any && !m.faceOn) return;
+  std::fill(m.faceD.begin(), m.faceD.end(), vec3{}); if (any) for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (fabsf(w[i]) > 0.002f) for (auto& d : m.mesh.morphs[i].deltas) { vec3& o = m.faceD[d.vertex]; o.x += d.dpos[0] * w[i]; o.y += d.dpos[1] * w[i]; o.z += d.dpos[2] * w[i]; }
+  m.faceOn = any; glBindBuffer(GL_ARRAY_BUFFER, m.face); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
+}
 
-struct Mat { MaterialDef d; GLuint alb = 0, nrm = 0, orm = 0; float head = 0, part = -1; };      // part: which half of the wound map it is painted on. 0 body, 1 head, -1 not at all (hair, caps)
-struct Model { Mesh mesh; GLuint vao = 0, shVao = 0, vbo = 0, ibo = 0, shIbo = 0, inst = 0, shInst = 0, face = 0; int shCount = 0; std::vector<int> mats; bool faceOn = false; vec3 center; float radius = 1; std::vector<vec3> faceD; std::vector<u8> faceTouched; };
+namespace {
+constexpr int SHADOW_COLS = 4, SHADOW_ROWS = 6;
+constexpr float SH_NEAR = 0.30f, SH_FAR = 45.0f, SH_TANH = 1.28f, SH_TANV = 0.64f;
+
 struct PersonInst { float a[4], b[4], c[4], d[4]; };
-struct PropInst { float r0[4], r1[4], r2[4], tint[4], misc[4]; };
 struct ShPerson { float a[4]; };
 struct ShProp { float r0[4], r1[4], r2[4], a[4]; };
-struct Scatter { int model; GLuint buf; int count; };
 
-Quality gQ; std::deque<Model> gModels; std::unordered_map<std::string, MaterialDef> gDefs; std::vector<Mat> gMats; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex;
+std::unordered_map<std::string, MaterialDef> gDefs; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex;
 Shader sPerson, sProp, sShPerson, sShProp, sHalf, sAo, sBeams, sBlur, sLight, sSprite, sGlare, sTaa, sLens, sDown, sUp, sFinal, sStamp, sMark;
-GLuint gWhite, gFlat, gBones, gNoise, gQuad, gQuadVao[3], gQuadInst[2]; Target gG, gHdr, gHalf, gAo[2], gBeam[2], gHist[2], gLens, gBloom[7], gWounds, gGround; GLuint gHdrDepthFbo = 0, gStaticDepth = 0, gShadowDepth = 0, gStaticFbo = 0, gShadowFbo = 0;
-int gW = 0, gH = 0, gFrame = 0, gShTile = 0, gHistIdx = 0; bool gStaticDirty = true, gHistValid = false; std::vector<Prop> gStatic; std::vector<Scatter> gScatter; std::unordered_map<int, std::vector<float>> gPrev; mat4 gPrevVP; std::vector<float> gBoneData; Timing gTime; u64 gLightHash = 0;
+GLuint gNoise, gQuadVao[3], gQuadInst[2]; Target gG, gHdr, gHalf, gAo[2], gBeam[2], gHist[2], gLens, gBloom[7]; GLuint gHdrDepthFbo = 0, gStaticDepth = 0, gShadowDepth = 0, gStaticFbo = 0, gShadowFbo = 0;
+int gW = 0, gH = 0, gFrame = 0, gShTile = 0, gHistIdx = 0; bool gStaticDirty = true, gHistValid = false; std::unordered_map<int, std::vector<float>> gPrev; mat4 gPrevVP; u64 gLightHash = 0;
 
 GLuint tex(const std::string& p, u32 fl, GLuint none) { if (p.empty()) return none; std::string k = p + char('0' + fl); auto it = gTex.find(k); if (it != gTex.end()) return it->second; GLuint t = loadTexture((std::string(plat::assetRoot()) + p).c_str(), fl); return gTex[k] = t ? t : none; }
 int material(const std::string& n) {
@@ -33,22 +53,6 @@ int material(const std::string& n) {
   m.head = n.find("head") != std::string::npos || n.find("hair") != std::string::npos || n.find("beard") != std::string::npos ? 1.0f : 0.0f; m.part = n.size() > 5 && n.compare(n.size() - 5, 5, "_head") == 0 ? 1.0f : n.size() > 5 && n.compare(n.size() - 5, 5, "_body") == 0 ? 0.0f : -1.0f; gMats.push_back(m); return gMatIdx[n] = int(gMats.size()) - 1;
 }
 
-void vertexAttribs(bool person) {
-  const int st = sizeof(Vertex); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, pos)); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, normal)); glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, tangent));
-  glEnableVertexAttribArray(3); glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, st, (void*)offsetof(Vertex, uv)); glEnableVertexAttribArray(6); glVertexAttribPointer(6, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, (void*)offsetof(Vertex, color));
-  if (person) { glEnableVertexAttribArray(4); glVertexAttribIPointer(4, 4, GL_UNSIGNED_BYTE, st, (void*)offsetof(Vertex, joints)); glEnableVertexAttribArray(5); glVertexAttribPointer(5, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, (void*)offsetof(Vertex, weights)); }
-}
-void instanceAttribs(GLuint buf, int n, int stride, bool fresh = true) { glBindBuffer(GL_ARRAY_BUFFER, buf); for (int i = 0; i < n; i++) { glVertexAttribPointer(GLuint(8 + i), 4, GL_FLOAT, GL_FALSE, stride, (void*)(size_t(i) * 16)); if (fresh) { glEnableVertexAttribArray(GLuint(8 + i)); glVertexAttribDivisor(GLuint(8 + i), 1); } } }
-
-// A lighter set of triangles for shadows: vertices that fall in the same small cube are merged.
-std::vector<u32> lighten(const Mesh& m, float cell) {
-  std::unordered_map<u64, u32> first; std::vector<u32> rep(m.verts.size()), out;
-  for (size_t i = 0; i < m.verts.size(); i++) { const float* p = m.verts[i].pos; u64 k = (u64(u32(i32(floorf(p[0] / cell)) + 4096) & 0x1FFFFF) << 42) | (u64(u32(i32(floorf(p[1] / cell)) + 4096) & 0x1FFFFF) << 21) | u64(u32(i32(floorf(p[2] / cell)) + 4096) & 0x1FFFFF); auto it = first.find(k); if (it == first.end()) { first[k] = u32(i); rep[i] = u32(i); } else rep[i] = it->second; }
-  for (size_t i = 0; i + 2 < m.indices.size(); i += 3) { u32 a = rep[m.indices[i]], b = rep[m.indices[i + 1]], c = rep[m.indices[i + 2]]; if (a != b && b != c && a != c) { out.push_back(a); out.push_back(b); out.push_back(c); } }
-  return out;
-}
-
-void rows(const vec3& p, const quat& q, float s, float* r0, float* r1, float* r2) { mat3 m = toMat3(q); for (int c = 0; c < 3; c++) { r0[c] = m.c[c].x * s; r1[c] = m.c[c].y * s; r2[c] = m.c[c].z * s; } r0[3] = p.x; r1[3] = p.y; r2[3] = p.z; }
 
 void setLights(Shader& s, const std::vector<Light>& L) {
   vec4 a[MAX_LIGHTS], b[MAX_LIGHTS], c[MAX_LIGHTS], d[MAX_LIGHTS]; int n = int(L.size()) < MAX_LIGHTS ? int(L.size()) : MAX_LIGHTS;
@@ -71,7 +75,7 @@ void ensureShadows() {
   gShTile = gQ.shadowTile; int w = gShTile * SHADOW_COLS, h = gShTile / 2 * SHADOW_ROWS; gStaticDepth = depthTex(w, h, false); gShadowDepth = depthTex(w, h, true); gStaticFbo = depthFbo(gStaticDepth); gShadowFbo = depthFbo(gShadowDepth); gStaticDirty = true;
 }
 void ensureSize(int w, int h) {
-  int W = int(w * gQ.scale + 0.5f), H = int(h * gQ.scale + 0.5f); W = W < 64 ? 64 : W; H = H < 64 ? 64 : H; if (W == gW && H == gH) return;
+  float k = minf(gQ.scale, float(gQ.mostLines) / float(h)); int W = int(w * k + 0.5f), H = int(h * k + 0.5f); W = W < 64 ? 64 : W; H = H < 64 ? 64 : H; if (W == gW && H == gH) return;
   gW = W; gH = H; int hw = (W + 1) / 2, hh = (H + 1) / 2; gG.create(W, H, {GL_RGBA8, GL_RGB10_A2, GL_RGBA8, GL_RGBA16F}, true, GL_NEAREST); gHdr.create(W, H, {GL_RGBA16F}); gHalf.create(hw, hh, {GL_RGBA32F}, false, GL_NEAREST);
   for (int i = 0; i < 2; i++) { gAo[i].create(hw, hh, {GL_RGBA8}); gBeam[i].create(hw, hh, {GL_RGBA16F}); gHist[i].create(W, H, {GL_RGBA16F}); } gLens.create(W, H, {GL_RGBA16F});
   int bw = W, bh = H; for (auto& b : gBloom) { bw = bw / 2 > 2 ? bw / 2 : 2; bh = bh / 2 > 2 ? bh / 2 : 2; b.create(bw, bh, {GL_RGBA16F}); }
@@ -79,7 +83,6 @@ void ensureSize(int w, int h) {
   glGenFramebuffers(1, &gHdrDepthFbo); glBindFramebuffer(GL_FRAMEBUFFER, gHdrDepthFbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gHdr.color[0], 0); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, gG.depth, 0); GLenum b0 = GL_COLOR_ATTACHMENT0; glDrawBuffers(1, &b0); gHistValid = false; logf("picture size %dx%d", W, H);
 }
 
-vec3 eyeOf(const Model& m) { return m.mesh.invBind.size() > size_t(B_FACE0 + 1) ? inverse(m.mesh.invBind[size_t(B_FACE0 + 1)]).p : vec3{}; }      // the left eye of the resting body
 void drawModel(Model& m, int count, bool person, Shader& s) {
   if (person) s.v3("uFace", eyeOf(m));
   for (size_t i = 0; i < m.mesh.subs.size(); i++) {
@@ -124,7 +127,7 @@ int addModel(const char* path) {
   std::vector<u32> li = lighten(m.mesh, person ? 0.024f : maxf(m.radius * 0.02f, 0.01f)); m.shCount = int(li.size()); glBindVertexArray(m.shVao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); vertexAttribs(person); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(li.size() * 4), li.data(), GL_STATIC_DRAW);
   glBindBuffer(GL_ARRAY_BUFFER, m.shInst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.shInst, person ? 1 : 4, person ? int(sizeof(ShPerson)) : int(sizeof(ShProp))); glBindVertexArray(0); gModels.push_back(std::move(m)); return int(gModels.size()) - 1;
 }
-void setStatic(const std::vector<Prop>& p) { gStatic = p; gStaticDirty = true; }
+void setStatic(const std::vector<Prop>& p) { gStatic = p; gStaticDirty = true; gStaticVersion++; }
 void scatter(int model, const std::vector<vec4>& at) {
   if (model < 0 || at.empty()) return;
   std::vector<PropInst> v; Rng r(77); for (auto& a : at) { PropInst i{}; quat q = yawQuat(r.range(0, TAU)) * axisAngle({1, 0, 0}, r.range(-0.6f, 0.6f)); rows(xyz(a), q, a.w, i.r0, i.r1, i.r2); float t = r.range(0.7f, 1.15f); i.tint[0] = t; i.tint[1] = t * 0.98f; i.tint[2] = t * 0.95f; i.tint[3] = 1; v.push_back(i); }
@@ -142,14 +145,6 @@ void wound(int who, int model, vec3 at, float radius, vec4 amt, float seed, floa
 }
 void groundMark(float x, float z, float hw, float hl, float turn, vec4 amt, int shape, float seed) {
   gGround.bind(); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); sMark.use(); sMark.v4("uAt", {x, z, hw, hl}); sMark.f("uTurn", turn); sMark.v4("uAmount", amt); sMark.i("uShape", shape); sMark.f("uSeed", seed); glBindVertexArray(gQuadVao[2]); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); glDisable(GL_BLEND);
-}
-
-static void updateFace(Model& m, const float* w) {
-  if (!m.face) return;
-  bool any = false; for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (w && fabsf(w[i]) > 0.002f) any = true;
-  if (!any && !m.faceOn) return;
-  std::fill(m.faceD.begin(), m.faceD.end(), vec3{}); if (any) for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (fabsf(w[i]) > 0.002f) for (auto& d : m.mesh.morphs[i].deltas) { vec3& o = m.faceD[d.vertex]; o.x += d.dpos[0] * w[i]; o.y += d.dpos[1] * w[i]; o.z += d.dpos[2] * w[i]; }
-  m.faceOn = any; glBindBuffer(GL_ARRAY_BUFFER, m.face); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
 }
 
 void draw(const Frame& f, int w, int h, GLuint target) {
@@ -223,7 +218,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   GLuint src = gLens.color[0]; vec2 sp{px}; int first = 1; for (auto& b : gBloom) { screenPass(sDown, b); sDown.tex("uTex", 0, src); sDown.v2("uPx", sp); sDown.f("uFirst", first ? 1.0f : 0.0f); first = 0; drawFullscreen(); src = b.color[0]; sp = {1.0f / b.w, 1.0f / b.h}; }
   glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); for (int i = 5; i >= 0; i--) { screenPass(sUp, gBloom[i]); sUp.tex("uTex", 0, gBloom[i + 1].color[0]); sUp.v2("uPx", {1.0f / gBloom[i + 1].w, 1.0f / gBloom[i + 1].h}); sUp.f("uGain", 0.85f); drawFullscreen(); } glDisable(GL_BLEND);
   // ---- the film
-  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", L.bloom); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.f("uHurt", L.hurt); sFinal.f("uAspect", asp); sFinal.v2("uPx", px); drawFullscreen();
+  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", L.bloom); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.f("uHurt", L.hurt); sFinal.f("uPunch", L.blur); sFinal.f("uAspect", asp); sFinal.v2("uPx", px); drawFullscreen();
   glDepthMask(GL_TRUE); gTime.ms = float((plat::seconds() - t0) * 1000);
 }
 }  // namespace gfx

@@ -160,6 +160,7 @@ def main():
         done = subprocess.run([str(toolchain / "host/ps5-native-tool"), "self", "--extract", "--file", str(app / "eboot.bin"), "--out", str(plain)], capture_output=True, text=True)
         check(done.returncode == 0, "it can be unwrapped again"); elf = Elf(plain.read_bytes())
     check_elf(elf); check_imports(imports(elf, toolchain / "sdk/target/lib"))
+    named = [str(f) for f in (toolchain, HERE.parents[2]) if str(f).encode() in elf.data]; check(not named, "no folder names of this computer inside", f"it gives away folder names of this computer: {named}")
     check_param(app / "sce_sys/param.json"); check_pictures(app / "sce_sys"); check_files(app)
     print("All good." if not bad else f"{bad} BAD"); sys.exit(bad != 0)
 

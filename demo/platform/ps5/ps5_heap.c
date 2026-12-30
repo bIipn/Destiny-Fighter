@@ -31,7 +31,7 @@ int32_t sceKernelMapDirectMemory(void** address, size_t size, int protection, in
 int32_t sceKernelReleaseDirectMemory(int64_t physical, size_t size);
 
 #define MB (1024u * 1024u)
-enum { MAX_ARENAS = 32, FIRST = 512, SMALL = 128, NEXT = 64 };             // sizes in MB. The game needs about 170, more while it loads
+enum { MAX_ARENAS = 32, FIRST = 512, SMALL = 128, NEXT = 64 };             // sizes in MB. The game needs about 200 while it loads
 
 typedef struct { uintptr_t base; size_t size; void* space; } Arena;
 static Arena arenas[MAX_ARENAS];

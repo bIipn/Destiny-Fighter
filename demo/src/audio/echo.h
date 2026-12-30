@@ -24,6 +24,7 @@ class LotEcho {
   }
 
  public:
+  void clear() { memset(line, 0, sizeof line); memset(tapState, 0, sizeof tapState); memset(tail, 0, sizeof tail); memset(damp, 0, sizeof damp); low = 0; }
   void add(const float* in, float* outL, float* outR, int n) {
     if (!ready) prepare();
     const float hp = onePole(180), dampK = onePole(3200);

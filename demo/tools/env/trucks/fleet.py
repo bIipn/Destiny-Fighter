@@ -2,7 +2,8 @@
 
 from types import SimpleNamespace
 from kit import *
-from trucks import bed, cabin, cargo, fronts, wheels
+from place.atlas import sign
+from trucks import bed, cabin, cargo, fronts, sides, wheels
 from trucks.atlas import TAIL_AMBER
 from trucks.body import Body
 
@@ -23,6 +24,7 @@ BASE = dict(
     plate=(0.0, -0.010, 0.004),  # the front number plate: across, up and out from the bumper's middle
     dirty=1.0,
     lights=True,
+    window=False,
     glass="truck_glass",
     buckets=False,
     chrome=True,
@@ -43,6 +45,8 @@ BASE = dict(
     mirror="arm",
     rim="steel",
     band=(0, 0),
+    drip=None,  # material of the gutter round the roof
+    strips=[],  # mouldings along the side: height, width, material, doors only
     extra=lambda b: None,
 )
 
@@ -110,6 +114,8 @@ SPECS = {
         lamp=(0.735, 0.845),
         hood_cols=[0.30, 0.40],
         bulge=bump(0.30, 0.40, 0.012),
+        drip="truck_chrome",
+        strips=[(0.90, 0.020, "truck_chrome")],
         wavy=0.0009,
         dents=[(1.05, 0.72, 0.09, 0.010), (-2.2, 0.85, 0.12, 0.014)],
     ),
@@ -120,6 +126,8 @@ SPECS = {
         plate=(0.0, -0.012, 0.014),
         seed=2.2,
         band=(0.60, 0.915),
+        drip="truck_chrome",
+        strips=[(0.915, 0.020, "truck_chrome"), (0.60, 0.018, "truck_chrome")],
         axle_f=1.67,
         axle_r=-1.67,
         nose=2.42,
@@ -343,9 +351,9 @@ SPECS = {
         rim="mesh",
         mirror="body",
         buckets=True,
-        extra=lambda b: (b.decal("door_strother", 0.66), cargo.cargo_light(b)),
+        extra=lambda b: (b.decal("door_strother", 0.66), cargo.cargo_light(b), cabin.passenger(b)),
         dirty=0.12,
-        lights=False,
+        window=True,
         glass="truck_glass_dark",
         tail="down",
         chrome=False,
@@ -495,17 +503,45 @@ def build(name):
     bed.chassis(b)
     cabin.cabin(b)
     cabin.mirrors(b)
+    sides.sides(b)
     s.front(b)
     s.extra(b)
     wheels.wheel(m, s, s.track, s.axle_f)
     wheels.wheel(m, s, s.track, s.axle_r, low=True)
+    if name == "strother_truck":  # the others get theirs in scene.py, but this one drives away with his
+        for x, y, z, turn_ in plates(name):
+            m.add("signs", card(0.305, 0.152, sign("plate_8")).turned("y", turn_).at(x, y, z))
     m.build({"truck_paint": paint_layout(s), "truck_glass": box_layout(1.5)}, rays=40, reach=0.9, ground=0.45, dust=dirt(s), tint=color(s))
-    swap = {} if s.lights else {"truck_lens": "truck_lens_off", "truck_marker": "truck_tail"}
+    m.trim(around(m))
+    swap = {} if s.lights else {"truck_lamps": "truck_lamps_off"}
     if name == "strother_truck":
-        swap["truck_paint"] = "truck_paint_clean"
+        swap = {"truck_paint": "truck_paint_clean"}
     for sub in m.mesh.subs:
         sub[0] = swap.get(sub[0], sub[0])
     return m
+
+
+def cab_light(name):
+    """For a pickup_square whose driver sits inside with the roof lamp on."""
+    m = Model(name)
+    b = Body(spec("pickup_square"), Model("cab"))
+    b.cab()
+    for mat, g in sides.lit_glass(b, "cab_light"):
+        m.add(mat, g)
+    return m.build({}, rays=0)
+
+
+def window(name):
+    """The front passenger window of strother_truck, in the truck's own space, with the pale ground edge that shows once it is down."""
+    s, m = spec("strother_truck"), Model(name)
+    b = Body(s, Model("cab"))
+    b.cab()
+    g = b.passenger_glass
+    top = g.p[g.p[:, 1] > g.p[:, 1].max() - 0.003]
+    top = top[np.argsort(top[:, 2])] - (0.0015, 0, 0)
+    edge = oriented(np.concatenate([top, top - (0, 0.006, 0)]), np.tile([-1.0, 0.3, 0], (2 * len(top), 1)), quads(2, len(top)))
+    m.add(s.glass, g, edge.mapped_flat(0.995, 0.99))
+    return m.build({}, rays=0)
 
 
 # ---------------------------------------------------------------- things that follow the metal of one model

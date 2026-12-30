@@ -1,5 +1,6 @@
 """Gets the open recordings the sounds are built from. Most are CC0 (no strings). The CC BY ones may be used and sold too, but the game has to name who made them.
-    python fetch.py            into $DF_AUDIO_WORK/open
+    python fetch.py            the recordings, 25 MB, into $DF_AUDIO_WORK/open
+    python fetch.py speech     what voices.py and listen.py need, 1.3 GB, into $DF_AUDIO_WORK/speech
     python fetch.py credits    prints who made what
 """
 import os, subprocess, sys
@@ -9,7 +10,14 @@ ESC = "https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/"      
 MT = "https://raw.githubusercontent.com/luanti-org/minetest_game/master/mods/default/sounds/"
 CC = "https://raw.githubusercontent.com/Fris0uman/CDDA-Soundpacks/02b65460a808624b500013d4b9aa71dccd968817/sound/CC-Sounds/"      # the same, a credits file in every folder
 BL = "https://raw.githubusercontent.com/rafaelmardojai/blanket/master/data/resources/sounds/"      # a listening app that lists the source and licence of each of its recordings
-OPEN = os.path.join(WORK, "open")
+KO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+SH = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+OPEN = os.path.join(WORK, "open"); SPEECH = os.path.join(WORK, "speech")
+ENGINES = {                                                                                # in the game you hear the first three; the last two only listen
+    "kokoro-v1.0.onnx": KO + "kokoro-v1.0.onnx", "voices-v1.0.bin": KO + "voices-v1.0.bin",     # Kokoro, Apache-2.0
+    "pocket": SH + "tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2",                 # Pocket TTS by Kyutai, CC BY 4.0: has to be named in the credits
+    "listener": SH + "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2", "ears": SH + "audio-tagging-models/sherpa-onnx-ced-base-audio-tagging-2024-04-19.tar.bz2",
+}
 CLIPS = {                                                                                  # our name: (address, who recorded it, its number on freesound.org or its page, licence)
     "stones1": (MT + "default_gravel_dug.1.ogg", "lolamadeus", 179341, "CC0"),
     "stones2": (MT + "default_gravel_dug.2.ogg", "lolamadeus", 179341, "CC0"),
@@ -35,13 +43,9 @@ CLIPS = {                                                                       
     "throat3": (ESC + "5-184871-A-24.wav", "Eelke", 184871, "CC0"),
     "throat4": (ESC + "2-123896-A-24.wav", "Sempoo", 123896, "CC0"),
     "throat5": (ESC + "5-204604-A-24.wav", "pikachu09", 204604, "CC0"),
-    "throat6": (ESC + "3-146873-A-24.wav", "tgfcoder", 146873, "CC0"),
     "laugh1": (ESC + "5-263775-A-26.wav", "scottemoil", 263775, "CC0"),
     "laugh2": (ESC + "5-263775-B-26.wav", "scottemoil", 263775, "CC0"),
     "laugh3": (ESC + "3-119459-A-26.wav", "Eneasz", 119459, "CC0"),
-    "snore1": (ESC + "1-20545-A-28.wav", "sirplus", 20545, "CC0"),
-    "snore2": (ESC + "3-151557-A-28.wav", "Erik Pritzens", 151557, "CC0"),
-    "snore3": (ESC + "5-244459-A-28.wav", "milton.", 244459, "CC0"),
     "cheer1": (ESC + "5-221567-A-22.wav", "AlaskaRobotics", 221567, "CC0"),
     "cheer2": (ESC + "5-221568-A-22.wav", "AlaskaRobotics", 221568, "CC0"),
     "crowd1": (ESC + "4-189830-A-22.wav", "klankbeeld", 189830, "CC BY 3.0"),
@@ -55,7 +59,6 @@ CLIPS = {                                                                       
     "laugh4": (ESC + "1-36164-B-26.wav", "sagetyrtle", 36164, "CC0"),
     "laugh5": (ESC + "1-73123-A-26.wav", "sagetyrtle", 73123, "CC0"),
     "laugh6": (ESC + "5-244526-A-26.wav", "smartxxd", 244526, "CC0"),
-    "laugh7": (ESC + "4-181599-A-26.wav", "JulieBaka", 181599, "CC0"),
     "room_talk": (BL + "coffee-shop.ogg", "stephan", "https://soundbible.com/1664-Restaurant-Ambiance.html", "Public domain"),
     "summer_night": (BL + "summer-night.ogg", "Lisa Redfern", "https://soundbible.com/2083-Crickets-Chirping-At-Night.html", "Public domain"),
     "wind": (BL + "wind.ogg", "felix.blume", 217506, "CC0"),
@@ -85,16 +88,13 @@ CLIPS = {                                                                       
     "hurt3": (CC + "deal_damage/hurt_m/hurt_m_3.ogg", "micahlg", 413184, "CC0"),
     "hurt4": (CC + "deal_damage/hurt_m/hurt_m_4.ogg", "micahlg", 413185, "CC0"),
     "breath_man": (CC + "speech/ferals/male_heavy_breathing_1.ogg", "Teebee_Deael", 620932, "CC0"),
-    "night1": (CC + "environment/weather/night/clear_night_3.ogg", "rsn267", 209804, "CC0"),
-    "night2": (CC + "environment/weather/night/clear_night_2.ogg", "GiovanniProvenzale", 237161, "CC BY 4.0"),
     "panel1": (CC + "smash_success/hit_vehicle/hit_vehicle1.ogg", "Halleck", 121621, "CC BY"),
     "panel2": (CC + "smash_success/hit_vehicle/hit_vehicle2.ogg", "Halleck", 121621, "CC BY"),
     "panel3": (CC + "smash_success/hit_vehicle/hit_vehicle3.ogg", "Halleck", 121621, "CC BY"),
     "panel4": (CC + "smash_success/hit_vehicle/hit_vehicle4.ogg", "Halleck", 121621, "CC BY"),
     "door": (CC + "vehicle_close/door/close_car_door.ogg", "monotraum", 208695, "CC0"),
     "trunk": (CC + "vehicle_close/trunk/close_car_trunk.ogg", "jackthemurray", 433591, "CC0"),
-    "engine_start": (CC + "engine_start/combustion/engine_start_combustion.ogg", "Frederik_Sunne", 324138, "CC BY"),
-    "engine_run": (CC + "engine_working_external/combustion/engine_working_external_combustion.ogg", "Frederik_Sunne", 324138, "CC BY"),
+    "clink": (CC + "smash_fail/glass/smash_fail_glass_1.ogg", "Sheyvan", 523254, "CC0"),
     "curtain1": (CC + "open_door/window/open_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
     "curtain2": (CC + "close_door/window/close_curtain.ogg", "cmusounddesign", 84708, "CC BY 3.0"),
     "crickets1": (ESC + "4-202749-A-13.wav", "rayjensen", 202749, "CC0"),
@@ -116,9 +116,19 @@ def fetch():
         if os.path.exists(p): continue
         subprocess.run(["curl", "-sS", "-f", "-L", "-m", "90", "-o", p + ".part", address], check=True); os.replace(p + ".part", p); print(name, "by", who)
 
+def speech():
+    os.makedirs(SPEECH, exist_ok=True)
+    for name, address in ENGINES.items():
+        p = os.path.join(SPEECH, name)
+        if os.path.exists(p): continue
+        subprocess.run(["curl", "-sS", "-f", "-L", "-o", p + ".part", address], check=True)
+        if address.endswith("bz2"): os.makedirs(p + ".new", exist_ok=True); subprocess.run(["tar", "xjf", p + ".part", "-C", p + ".new", "--strip-components=1"], check=True); os.remove(p + ".part"); os.replace(p + ".new", p)
+        else: os.replace(p + ".part", p)
+        print(name)
+
 def credits():
     seen = {}
     for name, (address, who, number, licence) in CLIPS.items(): seen.setdefault((licence, who, number), []).append(name)
     for (licence, who, number), names in sorted(seen.items(), key=lambda c: (not c[0][0].startswith("CC BY"), c[0][0], c[0][1].lower())): print(f"{licence:14} {who:22} {number if isinstance(number, str) else f'https://freesound.org/s/{number}/'}   ({', '.join(names)})")
 
-if __name__ == "__main__": credits() if "credits" in sys.argv[1:] else fetch()
+if __name__ == "__main__": {"credits": credits, "speech": speech}.get(sys.argv[1] if len(sys.argv) > 1 else "", fetch)()

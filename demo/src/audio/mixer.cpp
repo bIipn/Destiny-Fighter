@@ -38,7 +38,8 @@ void Mixer::apply(const Cmd& c) {
 void Mixer::reset() {
   for (int i = 0; i < SLOTS; i++) { voices[i] = Voice(); finished[i] = 0; loudness[i] = 0; reached[i] = 0; }
   for (Voice& v : beds) v = Voice();
-  head = 0; tail = 0; energy = energyTo = mood = moodTo = 0; focus = focusTo = slam = 0; volume = volumeTo = 1;
+  head = 0; tail = 0; energy = energyTo = mood = moodTo = wander = 0; focus = focusTo = slam = 0; worldGain = 1; cutoff = 18000; memset(ic, 0, sizeof ic);
+  volume = volumeTo = 1; talk = hit = popL = popR = 0; ears = Ears(); echo.clear(); limiter.clear();
 }
 
 // ---- One voice

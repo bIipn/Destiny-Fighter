@@ -450,10 +450,15 @@ class Body:
         q = lambda a, b: self.glasshouse(a, b, -0.014)
         v, f = fill(hole, (), inset_points(hole, 0.2))
         uv = np.stack([(v[:, 0] - v[:, 0].min()) / 1.2, (v[:, 1].max() - v[:, 1]) / 0.8], -1)
-        m.add(s.glass, oriented(q(v[:, 0], v[:, 1]), surf_normals(q, v[:, 0], v[:, 1], np.array([1, 0.2, 0])), f, uv_glass(uv, True)), both=True)
+        glass = oriented(q(v[:, 0], v[:, 1]), surf_normals(q, v[:, 0], v[:, 1], np.array([1, 0.2, 0])), f, uv_glass(uv, True))
+        m.add(s.glass, glass)
+        if i == 0 and s.window:  # the front passenger's glass is a model of its own, so that the game can wind it down
+            self.passenger_glass = glass.mirrored()
+        else:
+            m.add(s.glass, glass.mirrored())
         z = np.linspace(zf - 0.01, zr + 0.01, 9)
         m.add(
-            "truck_trim",
+            "truck_chrome" if s.chrome else "truck_trim",
             sweep(rect(0.012, 0.016, 0.004, 1), np.stack([self.half(z, np.full(9, s.belt)) - 0.014, np.full(9, s.belt + 0.004), z], -1)),
             both=True,
         )

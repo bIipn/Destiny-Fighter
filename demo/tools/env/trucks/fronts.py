@@ -181,7 +181,7 @@ def light_bar(b, w, x, y, z):
         *[box(0.012, 0.09, 0.06, 0).at(x + k * (w / 2 + 0.012), y, z - 0.03) for k in (1, -1)]
     )
     b.m.add(T, *[box(0.02, 0.10, 0.02, 0).at(x + k * w * 0.36, y - 0.07, z - 0.04) for k in (1, -1)])
-    b.m.add(L, card(w - 0.012, 0.058, (LENS_LED[0], 0.76, LENS_LED[2], 0.98), max(1, int(w / 0.27))).at(x, y, z + 0.001))
+    b.m.add(L, card(w - 0.012, 0.058, LED_ROW, max(1, int(w / 0.27))).at(x, y, z + 0.001))
 
 
 # ---------------------------------------------------------------- the square-shouldered one

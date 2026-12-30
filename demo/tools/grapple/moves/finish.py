@@ -21,10 +21,12 @@ def release():
     P = tapping(); E = risen(); c = Clip("release", 132)
     lower = P.but(*B_.hips(0, .53, .07, turn=-4, lean=8, w=.4, w_turn=1), *B_.chest(-8, 18), *B_.hand("R", -.24, .80, .34, palm=(.3, -.8, .3), fingers=(.2, .1, 1)), *B_.elbow("R", -.40, .82, .10), *T_.hand("R", .80, .02, .42, palm=(0, -1, 0), fingers=(.95, 0, .2)), *T_.head(-12, -82), hands={"boone R": "open", "truck R": "easy"})
     breath = lower.but(*B_.hips(0, .53, .07, turn=0, lean=14, w=.4, w_turn=1), *B_.chest(0, 34), *B_.head(0, 52), *B_.touch("R palm", "truck L pec", .6, slip=.04), *T_.touch("L inner forearm", "truck forehead", .5, slip=.05, flat=.2), *T_.head(0, -84), hands={"boone R": "flat", "truck L": "easy"})
-    lift = breath.but(*B_.hips(-.14, .66, -.04, turn=6, lean=46), *B_.chest(6, 58), *B_.foot("R", -.52, .10, turn=10), *B_.ankle("L", .20, .34, -.40, toe=(0, -.4, -1)), *B_.look("truck chest"), drop=("boone L knee", "boone R knee"), loose=1.5)
-    f = B_.frame(-.60, -.20, 40)
-    off = lift.but(*B_.hips(-.58, .70, -.16, turn=34, lean=46), *B_.chest(38, 54), *B_.foot("R", -.62, .02, turn=40), *B_.foot("L", *f(.10, 0, -.26)[::2], turn=30, kind=.6), *B_.touch("R palm", "boone R thigh", .7, slip=.04), *B_.hand("L", *f(.22, .56, .36), palm=(0, -1, 0), fingers=f.way(0, -.4, 1)), *B_.look("truck face"), hands={"boone R": "cup", "boone L": "open"}, loose=1.6)
-    c.key(0, P).key(34, lower).key(56, breath).key(78, lift).key(100, off).key(132, E, (1, 0))
+    f = B_.frame(-.74, -.36, 48); far = dict(x=-.56, z=.06)                              # where he will stand, and where the right foot is posted
+    lift = breath.but(*B_.hips(-.12, .64, -.02, turn=4, lean=46), *B_.chest(4, 58), *B_.foot("R", **far, turn=14, kind=.3), *B_.ankle("L", .22, .26, -.38, toe=(0, -.4, -1)), *B_.look("truck chest"), drop=("boone L knee", "boone R knee"), loose=1.5)
+    swing = lift.but(*B_.hips(-.36, .72, -.08, turn=18, lean=50), *B_.chest(18, 60), *B_.foot("R", **far, turn=22, kind=.2), *B_.knee("L", .00, .20, y=.70), *B_.ankle("L", -.02, .60, -.22, toe=(-.2, -.2, -1)))
+    across = swing.but(*B_.hips(-.49, .74, -.13, turn=30, lean=48), *B_.chest(28, 56), *B_.knee("L", -.27, .17, y=.68), *B_.ankle("L", -.31, .62, -.17, toe=(-.2, -.5, -1)))      # the foot goes over Truck's thigh
+    off = across.but(*B_.hips(-.60, .70, -.18, turn=40, lean=44), *B_.chest(40, 50), *B_.foot("R", **far, turn=36, kind=.5), *B_.foot("L", *f(.13, 0, .16)[::2], turn=44, kind=.2), *B_.touch("R palm", "boone R thigh", .7, slip=.04), *B_.hand("L", *f(.24, .52, .42), palm=(0, -1, 0), fingers=f.way(0, -.4, 1)), *B_.look("truck face"), drop=("boone L knee",), hands={"boone R": "cup", "boone L": "open"}, loose=1.6)
+    c.key(0, P).key(32, lower).key(52, breath).key(68, lift).key(83, swing).key(91, across).key(101, off).key(132, E, (1, 0)).step("boone", "R", 54, 67, .15).step("boone", "R", 106, 124, .06).event("step", 101).event("step", 124)
     return c.breathe("truck", 1.1, 2.0).breathe("boone", 1.3, 1.2)
 
 

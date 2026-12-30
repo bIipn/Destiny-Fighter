@@ -28,6 +28,33 @@ PASSES = [
     ([(14.5, 9.0), (9.0, 6.6), (4.9, 3.9), (4.3, -0.6), (6.6, -5.0), (12.5, -9.5)], 1.70),
     ([(-17, 11.0), (-9.5, 7.6), (-4.4, 5.2), (0.6, 5.4), (6.2, 9.0), (9.5, 16.0)], 1.58),
 ]
+# Where people walked since then, on and off the lot.
+WALKS = [
+    [(1.6, -7.0), (0.7, -5.4), (0.2, -3.8), (0.0, -2.2)],  # out of both corners to the middle
+    [(-1.4, 7.0), (-0.3, 5.5), (0.1, 3.9), (0.1, 2.3)],
+    [(-4.6, -5.4), (-2.6, -4.7), (-0.6, -4.9), (1.6, -4.6), (4.0, -5.2)],  # to the cooler and past it
+    [(6.3, 2.6), (4.6, 2.4), (3.4, 1.0), (4.4, -1.4), (6.0, -2.2)],  # round the edge, collecting bets
+    [(-6.2, 1.8), (-4.4, 1.9), (-3.0, 3.0), (-2.6, 5.4)],
+]
+# Ground trodden bare, in the picture's two shapes: (x, z), size, turn, which shape.
+BARE = [
+    ((0.15, -0.20), 1.45, 20, 0),
+    ((1.30, 0.95), 1.15, 250, 1),
+    ((-1.20, 0.90), 1.05, 130, 0),
+    ((-0.95, -1.35), 1.20, 310, 1),
+    ((1.15, -1.45), 0.95, 75, 0),
+    ((0.10, 2.35), 1.15, 190, 1),
+    ((2.75, -0.35), 1.00, 340, 0),
+    ((-2.65, 0.15), 1.10, 95, 1),
+    ((0.25, -3.10), 1.10, 230, 0),
+    ((-2.00, 2.70), 0.85, 15, 1),
+    ((2.45, 2.75), 0.90, 160, 0),
+    ((-2.90, -2.50), 0.90, 280, 1),
+    ((0.05, 4.40), 1.15, 55, 0),
+    ((0.10, -4.70), 1.25, 145, 1),
+    ((-4.30, -0.90), 0.80, 205, 0),
+    ((3.55, -2.95), 0.85, 325, 1),
+]
 # Water: (x, z), size, how far it ran, which way (degrees).
 WET = [
     ((-0.34, -5.02), 0.30, 0.5, 20),  # ice melting out of Boone's cooler
@@ -167,7 +194,8 @@ def build(name):
 
 
 def desert(name):
-    """Flat land out to 600 m with a low roll to it. A square hole in the middle leaves room for the lot."""
+    """Flat land out to 600 m with a low roll to it. A square hole in the middle leaves room for the lot.
+    A model of its own, because the phone's small meshes store points as fractions of the whole model's size."""
     m = Model(name)
     e = SIZE
     rings = np.r_[e, 21, 23, 26, 30, 36, 44, 56, 74, 100, 140, 200, 290, 420, 600]
@@ -217,22 +245,65 @@ def _tone(x, z):
     return total
 
 
+def footprints():
+    """Every boot print: (middle, which way the toes point in degrees, left or right foot, which of the four pictures)."""
+    rng = np.random.default_rng(61)
+    for way in WALKS:
+        p = np.array(way, float)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        line = CubicSpline(s, p)
+        for i, q in enumerate(np.arange(0.1, s[-1], 0.70)):
+            d, foot = unit(line(q, 1)), (-1, 1)[i % 2]
+            yield line(q) + 0.09 * foot * np.array([-d[1], d[0]]) + rng.normal(0, 0.02, 2), np.degrees(
+                np.arctan2(*d)
+            ) - 7 * foot + rng.normal(0, 4), foot, rng.choice(4, p=(0.45, 0.35, 0.12, 0.08))
+    for _ in range(34):  # people who stood and watched
+        a, r = rng.uniform(0, 2 * np.pi), rng.uniform(5.0, 6.7)
+        turn_ = np.degrees(a) + 180 + rng.normal(0, 14)
+        for foot in (-1, 1):
+            side = np.array([np.cos(np.radians(turn_)), -np.sin(np.radians(turn_))]) * -foot * rng.uniform(0.10, 0.17)
+            yield np.array([np.sin(a), np.cos(a)]) * r + side, turn_ - 12 * foot + rng.normal(0, 6), foot, rng.choice(4, p=(0.25, 0.40, 0.30, 0.05))
+
+
 def tracks(name):
-    """Fresh tyre prints: ragged strips a few millimetres above the ground. One picture covers 0.36 x 0.80 m.
+    """Fresh tyre and boot prints: ragged strips a few millimetres above the ground. The left half of the picture is
+    a tyre's, 0.36 x 0.80 m, the right half four boots.
 
     Blue vertex colour carries the ground's own light and dark; scene.py gives them the matching tint."""
     m = Model(name)
+    above = lambda x, z: height(x, z) + lerp(0.0025, 0.005, smooth(4.5, 7.0, np.hypot(x, z)))
+    for at, turn_, foot, k in footprints():
+        ahead = np.array([np.sin(np.radians(turn_)), np.cos(np.radians(turn_))])
+        right = np.array([-ahead[1], ahead[0]]) * foot  # the picture shows a right foot
+        q = np.array([at + right * a + ahead * b for b in (0.19, 0, -0.19) for a in (-0.095, 0.095)])
+        u, v = 0.5 + 0.25 * (k % 2), 0.5 * (k // 2)
+        uv = np.array([(u + a, v + b) for b in (0, 0.25, 0.5) for a in (0, 0.25)])
+        x, z = q.T
+        m.add("tracks", oriented(np.stack([x, above(x, z) + 0.0007, z], -1), normal(x, z), quads(3, 2), uv))
     across = np.linspace(-0.18, 0.18, 5)
     for k in range(len(PASSES)):
         for side, (p, c) in enumerate(pass_lines(k)):
             p, c = p[::2], c[::2]
             q = p[:, None] + across[None, :, None] * c[:, None]
             x, z = q[..., 0].ravel(), q[..., 1].ravel()
-            v = np.stack([x, height(x, z) + lerp(0.0025, 0.005, smooth(4.5, 7.0, np.hypot(x, z))), z], -1)
+            v = np.stack([x, above(x, z), z], -1)
             along = np.repeat(np.arange(len(p)) * 0.20 / 0.80 + 0.37 * k + 0.5 * side, 5)
-            uv = np.stack([np.tile(np.linspace(0, 1, 5), len(p)), along], -1)
+            uv = np.stack([np.tile(np.linspace(0, 0.5, 5), len(p)), along], -1)
             m.add("tracks", oriented(v, normal(x, z), quads(len(p), 5), uv))
     return m.build({}, rays=0, tint=lambda p, n, mat: 1 - _tone(p[:, 0], p[:, 2]))
+
+
+def worn(name):
+    """Ground trodden bare. It is a ground material like the lot itself, so blood and new scuffs show on it too."""
+    m = Model(name)
+    g = np.linspace(-0.5, 0.5, 10)
+    a, b = (q.ravel() for q in np.meshgrid(g, g, indexing="ij"))
+    for i, ((x, z), size, turn_, k) in enumerate(BARE):
+        c, s = np.cos(np.radians(turn_)) * size * 1.3, np.sin(np.radians(turn_)) * size * 1.3
+        px, pz = x + a * c + b * s, z - a * s + b * c
+        v = np.stack([px, height(px, pz) + 0.0020 + 0.0002 * (i % 6), pz], -1)
+        m.add("worn", oriented(v, normal(px, pz), quads(10, 10), np.stack([(a + 0.5 + k) / 2, b + 0.5], -1)))
+    return m.build({}, rays=0)
 
 
 def wet(name):
@@ -276,4 +347,4 @@ def rock(name, size, corners, seed, split=True):
 
 # Loose stones: (size, corners). The game scatters the pebbles by the hundred; scene.py puts the rocks.
 PEBBLES = [(0.012, 14), (0.019, 16), (0.027, 20)]
-ROCKS = [(0.034, 22), (0.042, 26), (0.052, 30), (0.064, 38), (0.085, 46)]
+ROCKS = [(0.034, 22), (0.052, 30), (0.085, 46)]

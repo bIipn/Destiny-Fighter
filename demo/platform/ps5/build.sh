@@ -30,7 +30,7 @@ build=$(date -u +%Y%m%d-%H%M%S)                                              # t
 
 # ---------------------------------------------------------------- how to compile it
 target="-target x86_64-sie-ps5 -fvisibility-nodllstorageclass=default -isysroot $sdk -isystem $sdk/target/include/c++/v1 -isystem $sdk/target/include -fno-stack-protector -fno-plt -femulated-tls"
-common="-O2 -g1 -ffunction-sections -fdata-sections -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-misleading-indentation -Wno-missing-braces -Wframe-larger-than=262144"
+common="-O2 -g1 -ffile-prefix-map=$out=build -ffile-prefix-map=$T=toolchain -ffile-prefix-map=$demo/= -ffunction-sections -fdata-sections -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-misleading-indentation -Wno-missing-braces -Wframe-larger-than=262144"
 defines="-DDF_PS5=1"; (( game )) || defines+=" -DDF_NO_GAME=1"
 include="-I$gl/include -I$demo/src -I$demo/third_party -I$here"
 wraps="malloc calloc realloc free posix_memalign malloc_usable_size fopen printf vprintf fprintf vfprintf puts putchar fputs fputc fwrite fflush perror exit _Exit abort"

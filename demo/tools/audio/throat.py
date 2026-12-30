@@ -1,9 +1,9 @@
 """Speaking voices: the speech engine, blending of its voices into new people, and an effort control that turns talk into hollering."""
 import functools, os
 import numpy as np, pyworld
+import fetch
 from finish import *
 
-SPEECH = os.path.join(WORK, "speech")                                                       # kokoro-v1.0.onnx and voices-v1.0.bin (Apache-2.0), see README.md
 MEN = ("am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck")
 WOMEN = ("af_bella", "af_heart", "af_kore", "af_nicole", "af_nova", "af_sarah", "af_sky", "af_alloy")
 
@@ -13,7 +13,7 @@ def engine():
     import onnxruntime as ort
     from kokoro_onnx import Kokoro
     o = ort.SessionOptions(); o.intra_op_num_threads = int(os.environ.get("DF_THREADS", 2)); o.inter_op_num_threads = 1
-    return Kokoro.from_session(ort.InferenceSession(os.path.join(SPEECH, "kokoro-v1.0.onnx"), o, providers=["CPUExecutionProvider"]), os.path.join(SPEECH, "voices-v1.0.bin"))
+    return Kokoro.from_session(ort.InferenceSession(os.path.join(fetch.SPEECH, "kokoro-v1.0.onnx"), o, providers=["CPUExecutionProvider"]), os.path.join(fetch.SPEECH, "voices-v1.0.bin"))
 
 def person(**blend):
     """A new person: a weighted blend of the engine's voices, person(am_puck=0.6, am_liam=0.4)."""

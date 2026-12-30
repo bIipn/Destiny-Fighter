@@ -26,7 +26,6 @@ def cry(piece, r, seconds, pitch, size=1.0, rough=0.5, air=0.35, shut=0.0, push=
 # ---- Who makes which noise.  Pieces: (recording, start, length) of a moment where the voice is sounding
 
 HEAVE = (("laugh1", 3.01, .16), ("throat5", .66, .16), ("laugh3", .36, .21), ("laugh1", 1.53, .19), ("throat1", 4.84, .15))
-SHOCK = (("throat2", .27, .33), ("throat3", .23, .24), ("throat4", 1.82, .28), ("throat2", .60, .24), ("laugh1", 3.01, .16))
 GUSTS = (("breath_fast", .02, .30), ("breath_fast", 1.12, .30), ("breath_fast", 2.12, .30), ("breath_mid", .14, .36), ("breath_mid", 2.44, .36), ("breath_fast", 3.12, .30))
 
 def some(r, *line, by=0.05): k = r.uniform(1 - by, 1 + by); return tuple(p * k * r.uniform(0.98, 1.02) for p in line)

@@ -1,7 +1,7 @@
 """The Flare Stack Icehouse, seen from the back lot. The wall we see faces +Z with its foot on z = 0; +X is to the viewer's right."""
 
 from kit import *
-from place import neon
+from place import ground, neon, props
 from place.atlas import sign, sign_size
 from place.props import paint, plank_layout
 
@@ -260,18 +260,55 @@ def outside(m):
     m.add("steel", rod((3.55, 0.1, 0.06), (3.55, H - 0.1, 0.06), 0.04, 8))
 
 
+# ---------------------------------------------------------------- along the wall and in front of it
+def lot(x, z):
+    """The height of the ground under a point in front of the wall."""
+    s, c = np.sin(np.radians(SPOT[0])), np.cos(np.radians(SPOT[0]))
+    return float(ground.height(SPOT[1] * s - x * c - z * s, SPOT[1] * c + x * s - z * c))
+
+
+def bulb_string(length=8.0, count=9):
+    """A sagging cord of bare bulbs along +X from the origin."""
+    m = Model("")
+    t = np.linspace(0, 1, 25)
+    sag = 0.16
+    cord = np.stack([length * t, -sag * 4 * t * (1 - t), 0 * t], -1)
+    m.add("cable", tube(cord, 0.006, 5, caps=False))
+    for f in (np.arange(count) + 0.5) / count:
+        x, y = length * f, -sag * 4 * f * (1 - f)
+        m.add("cable", lathe([(0.0, -0.075), (0.017, -0.075), (0.017, -0.02), (0.006, 0.0)], 8).at(x, y, 0))
+        m.add("bulb", lathe([(0.0, -0.165), (0.018, -0.160), (0.030, -0.135), (0.026, -0.105), (0.014, -0.075)], 10, 60).at(x, y, 0))
+    return m
+
+
+def yard(m):
+    for thing, x, z, turn, up in (
+        (props.ice_machine(), 4.75, 0.45, 0, 0),
+        (props.propane_cage(), 6.55, 0.42, 0, 0),
+        (props.picnic_table(), -4.2, 1.75, 6, 0),
+        (props.dumpster(), 9.6, 0.3, 14, 0),
+        (props.pallet(), 8.1, 1.1, 20, 0),
+        (props.pallet(), 8.13, 1.08, 27, 0.14),
+    ):
+        m.merge(thing, x, lot(x, z) + up, z, turn)
+    for x in (-7.2, 0.0):
+        m.merge(bulb_string(), x, 3.92, 0.80)
+
+
 def build(name):
     m = Model(name)
-    for part in (walls, roof, roof_sign, neon_words, room, outside):
+    for part in (walls, roof, roof_sign, neon_words, room, outside, yard):
         part(m)
 
     def lighter_inside(p, n, shade):
         return np.where((p[:, 2] < -0.1) & (np.abs(p[:, 0]) < W / 2 - 0.1), 0.45 + 0.55 * shade, shade)
 
-    def dirt(p, n, shade, mat):
-        return 0.35 * smooth(0.25, 0.0, p[:, 1]) * (p[:, 2] > -0.05) if mat not in ("signs", "block", "concrete") else 0 * shade
+    def dirt(p, n, shade, mat):  # splashed up from the lot, and lying on whatever is flat
+        if mat in ("signs", "block", "concrete"):
+            return 0 * shade
+        return (p[:, 2] > -0.05) * (0.35 * smooth(0.25, 0.0, p[:, 1]) + 0.15 * smooth(0.6, 1.0, n[:, 1]) * (p[:, 1] < 2.5))
 
-    return m.build(
+    m.build(
         {"block": box_layout(4.0), "wood": plank_layout(1.0), "concrete": box_layout(1.5), "*": box_layout(1.0)},
         rays=32,
         reach=1.6,
@@ -280,3 +317,16 @@ def build(name):
         dust=dirt,
         tint=lambda p, n, mat: np.zeros(len(p)),
     )
+    return m.trim(eyes())
+
+
+def eyes():
+    """Where somebody may stand and look at the house: anywhere on the lot, and along the front."""
+    s, c = np.sin(np.radians(SPOT[0])), np.cos(np.radians(SPOT[0]))
+    at = [(0.0, SPOT[1])]
+    for r in (4.0, 8.0, 12.0, 15.0):
+        for a in np.arange(16) * np.pi / 8:
+            x, z = SPOT[1] * s - r * np.sin(a), SPOT[1] * c - r * np.cos(a)
+            at.append((x * c - z * s, x * s + z * c))
+    at += [(x, z) for x in np.linspace(-W / 2 - 4, W / 2 + 4, 9) for z in (1.4, 3.0)]
+    return [(x, y, z) for x, z in at if z > 1.0 for y in (0.35, 1.2, 2.2, 5.0)]

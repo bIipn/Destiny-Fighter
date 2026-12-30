@@ -8,6 +8,7 @@ import cv2
 import numba
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 import mesh as mx
 
@@ -36,12 +37,22 @@ def avatar_textures(name, piece, size):
     if os.path.exists(p + "specular.tga"): out["gloss"] = load(p + "specular.tga", size, "L")
     return out
 
-def save_jpg(path, a, quality):
-    """Written under another name first, then moved into place, so nobody ever reads half a file."""
-    a = np.clip(np.nan_to_num(a), 0, 1); im = Image.fromarray((a * 255 + 0.5).astype(np.uint8).squeeze()); im.save(path + ".part", "JPEG", quality=quality, optimize=True, subsampling=0 if quality > 90 else 2); os.replace(path + ".part", path)
+def fill_out(c, cover):
+    """Carry strand colour into the empty gaps so nothing pale shows at the edges."""
+    w = (cover > 0.3).astype(np.float32); a, k = c * w[..., None], w
+    for r in (2, 5, 12, 40): b, n = cv2.GaussianBlur(a, (0, 0), r), cv2.GaussianBlur(k, (0, 0), r); e = np.clip(k, 0, 1)[..., None]; a = a * e + b / np.maximum(n, 1e-4)[..., None] * (1 - e) * (n > 1e-3)[..., None]; k = np.maximum(k, (n > 1e-3).astype(np.float32))
+    return a
 
-def save_png(path, a):
-    im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); im.save(path + ".part", "PNG", optimize=True); os.replace(path + ".part", path)
+def save_jpg(path, a, quality, shrink=1):
+    """Written under another name first, then moved into place, so nobody ever reads half a file."""
+    a = np.clip(np.nan_to_num(a), 0, 1); a = cv2.resize(a, None, fx=1 / shrink, fy=1 / shrink, interpolation=cv2.INTER_AREA) if shrink > 1 else a; im = Image.fromarray((a * 255 + 0.5).astype(np.uint8).squeeze()); im.save(path + ".part", "JPEG", quality=quality, optimize=True, subsampling=0 if quality > 90 else 2); os.replace(path + ".part", path)
+
+def save_png(path, a, colours=255):
+    """Cut-outs, with a palette of 255 colours and transparencies: a quarter of the size, and between strands of hair nobody can tell. What can never be seen is one flat colour."""
+    a = np.concatenate([fill_out(a[..., :3], a[..., 3]), a[..., 3:]], -1); q = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8); near = cv2.dilate((q[..., 3] > 4).astype(np.uint8), np.ones((17, 17), np.uint8)) > 0; q[~near] = (*q[near][:, :3].mean(0).astype(np.uint8), 0) if near.any() else 0
+    weight = np.array([1, 1, 1, 0.8], np.float32); px = q[near].astype(np.float32) * weight; cv2.setRNGSeed(1); _, _, mids = cv2.kmeans(px[:: max(len(px) // 60000, 1)], min(colours, len(px)), None, (3, 25, 0.5), 1, cv2.KMEANS_PP_CENTERS)
+    lab = np.full(q.shape[:2], len(mids), np.uint8); lab[near] = cKDTree(mids).query(px, workers=2)[1]; table = np.vstack([np.clip(mids / weight + 0.5, 0, 255), q[~near][:1] if (~near).any() else np.zeros((1, 4))]).astype(np.uint8)
+    im = Image.fromarray(lab, "P"); im.putpalette(table[:, :3].tobytes()); im.save(path + ".part", "PNG", optimize=True, transparency=table[:, 3].tobytes()); os.replace(path + ".part", path)
 
 
 # ---------------------------------------------------------------- the mesh laid flat in texture space
@@ -173,6 +184,10 @@ def strokes(mask, angle, length, width=0.7, per=16.0, seed=1, messy=0.25, bend=0
     Returns how covered each texel is and a random tone per hair (about 0.6 to 1.4)."""
     s = mask.shape[0]; r = np.random.default_rng(seed); n = int(s * s / per); x, y = r.random(n) * s, r.random(n) * s; q = (y.astype(int), x.astype(int)); ok = r.random(n) < mask[q]; x, y = x[ok], y[ok]; q = (y.astype(int), x.astype(int)); a = (angle[q] if np.ndim(angle) else np.full(len(x), float(angle))) + r.normal(0, messy, len(x)); L = (length[q] if np.ndim(length) else length) * r.uniform(0.6, 1.3, len(x)); b = (bend[q] if np.ndim(bend) else bend) + r.normal(0, messy, len(x)); out, tone = np.zeros((s, s), np.float32), np.ones((s, s), np.float32)
     _strokes(out, tone, x, y, a, L, width * r.uniform(0.7, 1.3, len(x)), np.clip(r.normal(1, 0.2, len(x)), 0.5, 1.6), b, float(fade)); return out, tone
+
+def ramp(tones, x):
+    """Colour between a few given colours (0-255) at x = 0..1."""
+    T = np.array(tones, np.float32) / 255; x = np.clip(x, 0, 1) * (len(T) - 1); a = np.minimum(x.astype(int), max(len(T) - 2, 0)); f = (x - a)[..., None]; return T[a] * (1 - f) + T[np.minimum(a + 1, len(T) - 1)] * f
 
 def region(size, points, soft=0.006):
     """Filled outline on a picture; points are fractions of its size."""

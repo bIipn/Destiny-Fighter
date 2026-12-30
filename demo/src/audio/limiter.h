@@ -10,6 +10,7 @@ class Limiter {
   static float knee(float x) { float a = fabsf(x); if (a < 0.75f) return x; float o = a - 0.75f; return (x < 0 ? -1.0f : 1.0f) * (0.75f + o / (1 + o * 0.45f)); }   // big hits get thick before they get turned down
 
  public:
+  void clear() { *this = Limiter(); }
   float reduction = 1;                                                      // how hard it is working right now (1 = not at all)
   void run(float* stereo, int frames, float ceiling = 0.89f) {
     if (!ready) { for (float& h : held) h = 1; sum = AHEAD; ready = true; }

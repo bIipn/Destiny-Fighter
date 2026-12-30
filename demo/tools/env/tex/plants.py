@@ -1,5 +1,6 @@
-"""Desert plants as cut-out cards, and bark. Where each plant sits on the sheet: place/far.py, LEAVES."""
+"""Desert plants as cut-out cards, and bark. Where each sits on the sheet: place/atlas.py, LEAVES and STEMS."""
 
+from place.atlas import STEMS
 from tex.canvas import *
 
 SOFT = 3  # everything is drawn three times larger, then shrunk
@@ -134,27 +135,23 @@ def twigs():
     return k.done()
 
 
+def stems(n, wide):
+    """A strip of bark for stems and trunks; the grain runs up the picture, and it repeats that way."""
+    ridge = noise((n, wide), (14, 10), 1, 4, 0.7)
+    split = clamp(streaks(n, 260, 200, 0.6, 2, 90, 3)[:, :wide] * 1.3)
+    c = mix(srgb(120, 102, 82), srgb(146, 134, 116), noise((n, wide), (8, 2), 3, 4)) * (0.55 + 0.75 * ridge)[..., None]
+    return mix(c, srgb(44, 34, 26), split * 0.85)
+
+
 def plants():
+    """Four cards of leaves, and at the right a strip of bark."""
     parts = [creosote(), mesquite(), grass(), twigs()]
     join = lambda i: np.concatenate([np.concatenate([parts[0][i], parts[1][i]], 1), np.concatenate([parts[2][i], parts[3][i]], 1)], 0)
-    c, a = join(0), join(1)
-    a = clamp(a * 1.35)  # thin twigs would vanish at a distance
-    im = Image.fromarray(np.concatenate([clamp(c, 0, 255), a[..., None] * 255], -1).astype(np.uint8), "RGBA")
-    path = os.path.join(OUT, "plants.png")
-    im.save(path + ".tmp", "PNG", optimize=True)
-    os.replace(path + ".tmp", path)
-    print("%-26s %d x %d   %4d KB" % ("plants.png", *im.size, os.path.getsize(path) // 1024))
+    n, wide = 1024, STEMS[1] - STEMS[0]
+    squeeze = lambda q: ndimage.zoom(q, (1, STEMS[0] / n) + (1,) * (q.ndim - 2), order=1, grid_mode=True, mode="nearest")
+    c = np.concatenate([squeeze(srgb(*clamp(join(0), 0, 255))), stems(n, wide)], 1)
+    a = np.concatenate([squeeze(clamp(join(1) * 1.35)), np.ones((n, wide))], 1)  # thin twigs would vanish at a distance
+    save_color("plants", c, alpha=a, colours=256)
 
 
-def bark():
-    """Old pole wood and brush stems; the grain runs up the picture."""
-    n = 512
-    ridge = noise((n, n), (7, 70), 1, 4, 0.7)
-    split = clamp(streaks(n, 130, 200, 0.6, 2, 90, 3) * 1.3)
-    c = mix(srgb(120, 102, 82), srgb(146, 134, 116), noise(n, 5, 3, 4)) * (0.55 + 0.75 * ridge)[..., None]
-    c = mix(c, srgb(44, 34, 26), split * 0.85)
-    save_color("bark", c, 82)
-    save_normal("bark", normals(blur(ridge * 2.6 - split * 2.0, 0.5), 1.5, 1.0, 1.5), 84)
-
-
-PICTURES = [plants, bark]
+PICTURES = [plants]

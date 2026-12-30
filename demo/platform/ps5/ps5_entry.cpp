@@ -25,7 +25,7 @@ int gameMain(int argc, char** argv);                                       // sr
 
 namespace ps5 {
 namespace {
-std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0}; int gArgc = 0; char** gArgv = nullptr;
+std::atomic<bool> gDone{false}; std::atomic<double> gAlive{0};
 constexpr u32 TEST_PAGE = BTN_L1 | BTN_R1;                                 // held while the app starts
 
 // If the last start died in one of these steps, leave that step out this time: a silent game is better than none.
@@ -37,7 +37,7 @@ void checkMemory() {
 }
 
 // build.sh writes a list of every file with its size. Copying over a network often leaves files out or half done, and this finds them.
-const char* gFilesHelp = "Some of the game's files are missing or damaged. Please copy the whole folder to the console again. The list is below.";
+double gAllBytes = 0; const char* gFilesHelp = "Some of the game's files are missing or damaged. Please copy the whole folder to the console again. The list is below.";
 void checkFiles() {
   stepBegin(S_FILES); FILE* f = fopen(PS5_APP0 "/assets/files.list", "rb"); if (!f) { stepEnd(S_FILES, FAILED, "the list of files is missing: was the whole folder copied?"); return; }
   char row[400], first[200] = ""; int all = 0, bad = 0, textFiles = 0; double bytes = 0;
@@ -49,7 +49,7 @@ void checkFiles() {
     if (bad == 1) snprintf(first, sizeof first, "%s", name);
     if (size_t n = strlen(name); n > 4 && !strcmp(name + n - 4, ".txt")) textFiles++;
   }
-  fclose(f); if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
+  fclose(f); gAllBytes = bytes; if (!bad) { stepEnd(S_FILES, GOOD, "%d files, %.0f MB, all complete", all, bytes / 1e6); return; }
   // nexHEN's network server refuses everything that is sent "as text", which FileZilla does by itself with files called .txt.
   if (textFiles == bad) gFilesHelp = "Only .txt files are missing or damaged, so the copying program sent them in text mode. In FileZilla choose Transfer > Transfer type > Binary, then copy the whole folder again.";
   stepEnd(S_FILES, FAILED, "%d of %d missing or damaged, first: %.50s", bad, all, first);
@@ -99,9 +99,10 @@ const char* const kQuality[] = {"low", "normal", "high", nullptr}; int gQuality 
 constexpr bool TEST_ONLY = true; int playGame() { return 0; }
 #else
 constexpr bool TEST_ONLY = false;
-int playGame() {
-  graphicsLoading(true); if (gQuality == 1) return gameMain(gArgc, gArgv);
-  static char name[] = "headlights", low[] = "--low", high[] = "--high"; char* args[] = {name, gQuality ? high : low, nullptr}; logf("picture quality chosen on the test page: %s", kQuality[gQuality]); return gameMain(2, args);
+int playGame() {                                                           // the game gets its options from us, never from whatever started the app
+  static char name[] = "headlights", low[] = "--low", high[] = "--high"; char* args[] = {name, gQuality == 0 ? low : gQuality == 2 ? high : nullptr, nullptr};
+  if (args[1]) logf("picture quality chosen on the test page: %s", kQuality[gQuality]);
+  graphicsLoading(true, gAllBytes); return gameMain(args[1] ? 2 : 1, args);
 }
 #endif
 
@@ -174,9 +175,9 @@ extern "C" [[noreturn]] void ps5_stopped(const char* how, int status) {
 }
 }
 
-int main(int argc, char** argv) {
+int main() {
   using namespace ps5;
-  gArgc = argc; gArgv = argv; logOpen(); knowStack(); catchCrashes(); stepBegin(S_LOG);
+  logOpen(); knowStack(); catchCrashes(); stepBegin(S_LOG);
   char where[80]; snprintf(where, sizeof where, "%s", logWhere()); stepEnd(S_LOG, where[0] == 'n' ? WARNING : GOOD, "%s", where);
   if (!startGame()) { logf("no thread could be made, so the game runs on the first one"); gameThread(nullptr); quit("the game is over"); }
   keepHouse();

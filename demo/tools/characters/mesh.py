@@ -12,9 +12,9 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import dfio  # noqa: E402
-from dfio import B, BONES, DELTA, VERTEX, Mesh, fk, to_mat  # noqa: E402
+from dfio import B, BONES, DELTA, VERTEX, Mesh, to_mat  # noqa: E402
 
-WORK = os.environ.get("CHAR_WORK", "/tmp/characters")               # downloaded avatars and half-finished files
+WORK = os.environ.get("CHAR_WORK", os.path.join(HERE, "../../assets_raw/characters"))     # original avatars and half-finished files
 DFPACK = os.environ.get("DFPACK", "dfpack")
 
 # The face shapes the named cast carries: fifteen mouth shapes for speech, and the expressions the scenes use.
@@ -89,10 +89,6 @@ def set_weights(m, w, ids=None):
     ids = np.arange(len(m.verts)) if ids is None else ids; j = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, j, 1); v = v / np.maximum(v.sum(1, keepdims=True), 1e-9); q = np.round(v * 255).astype(int); q[:, 0] += 255 - q.sum(1)
     m.verts["joints"][ids] = j; m.verts["weights"][ids] = q
 
-def on_bones(m, names):
-    """How strongly each point follows any of these bones, 0 to 1."""
-    w = weights(m); return w[:, [B[n] for n in names]].sum(1)
-
 
 # ---------------------------------------------------------------- normals
 def smooth_normals(m, pos=None):
@@ -106,6 +102,19 @@ def smooth_normals(m, pos=None):
 def move(m, new_pos):
     """Move the points and turn the stored normals along with the surface."""
     old, new = smooth_normals(m), smooth_normals(m, new_pos); q = dfio.from_to(old, new); n = dfio.qrot(q, m.verts["normal"].astype(float)); m.verts["normal"] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); m.verts["pos"] = new_pos
+
+
+def single_cards(m, name="_hair", over="_head", melt=0.6):
+    """The avatars' hair cards are doubled, one sheet for each side; the game lights both sides of one sheet, so keep the outer one.
+    melt: how much of its direction each card takes from the head beneath, so that single cards do not glitter."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    T = tris(m, name).astype(int)
+    if not len(T): return m
+    p = m.verts["pos"].astype(float); n = len(p); under = np.unique(tris(m, over)).astype(int); tree = cKDTree(p[under]); below = lambda q: m.verts["normal"][under[tree.query(q)[1]]].astype(float)
+    g = np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]); sheet = connected_components(coo_matrix((np.ones(len(T) * 2), (T[:, [0, 1]].ravel(), T[:, [1, 2]].ravel())), shape=(n, n)), directed=False)[1][T[:, 0]]
+    score = np.bincount(sheet, (g * below(p[T].mean(1))).sum(1), n)[sheet]; order = np.lexsort((np.arange(len(T)), -score)); _, first = np.unique(np.sort(weld(p)[T], 1)[order], axis=0, return_index=True); keep_ = np.sort(order[first])
+    m = with_tris(m, {s[0]: tris(m, s[0])[keep_] if s[0].endswith(name) else tris(m, s[0]) for s in m.subs}); ids = np.unique(tris(m, name)).astype(int); base = below(m.verts["pos"][ids].astype(float)); own = smooth_normals(m)[ids]; own *= np.where((own * base).sum(1) < 0, -1, 1)[:, None]; own = own * (1 - melt) + base * melt; m.verts["normal"][ids] = own / np.linalg.norm(own, axis=1, keepdims=True); return m
 
 
 # ---------------------------------------------------------------- one head on another body
@@ -228,11 +237,11 @@ def sparse(dense, eps=4e-5):
     """Face shape from a full table of offsets: leave out what moves less than a hair's width."""
     i = np.nonzero(np.linalg.norm(dense, axis=1) > eps)[0]; d = np.zeros(len(i), DELTA); d["vertex"] = i; d["dpos"] = dense[i]; return d
 
-def follow(m, ids, src_pos, src_ids, n=4, strength=1.0, at=None):
-    """Give new points the bone weights and face shapes of the nearest points of the face beneath them (or beneath the places `at`)."""
+def follow(m, ids, src_pos, src_ids, n=4, strength=1.0, at=None, least=2.5e-4):
+    """Give new points the bone weights and face shapes of the nearest points of the face beneath them (or beneath the places `at`). Moves shorter than `least` are left out."""
     ids = np.asarray(ids); d, near = cKDTree(src_pos).query(m.verts["pos"][ids] if at is None else at, k=n); k = 1 / np.maximum(d, 1e-4); k /= k.sum(1, keepdims=True); near = np.asarray(src_ids)[near]; full = weights(m); set_weights(m, np.einsum("nk,nkj->nj", k, full[near]), ids); s = np.broadcast_to(np.asarray(strength, float), (len(ids),))[:, None]
     for name, dl in m.morphs.items():
-        dense = np.zeros((len(m.verts), 3)); dense[dl["vertex"]] = dl["dpos"]; dense[ids] = np.einsum("nk,nkj->nj", k, dense[near]) * s; m.morphs[name] = sparse(dense)
+        dense = np.zeros((len(m.verts), 3)); dense[dl["vertex"]] = dl["dpos"]; own = np.einsum("nk,nkj->nj", k, dense[near]) * s; dense[ids] = own * (np.linalg.norm(own, axis=1, keepdims=True) > least); m.morphs[name] = sparse(dense)
 
 
 # ---------------------------------------------------------------- baked shade
@@ -250,9 +259,11 @@ def occlusion(m, pos, nrm, dist=0.35, rays=64, skip=(), chunk=400000):
         for a in range(0, len(pos), chunk): h = scene.run(o[a:a + chunk], r[a:a + chunk], query="DISTANCE"); out[a:a + chunk] += np.clip(h / dist, 0, 1) ** 0.7
     return out / rays
 
-def shade_verts(m, dist=0.35, rays=96, floor=0.25):
-    """Write baked shade into the red of every point; points at the same place agree. What red already held (dark hair roots) stays in."""
-    w = weld(m.verts["pos"]); first = np.unique(w, return_index=True)[1]; n = m.verts["normal"].astype(float); o = occlusion(m, m.verts["pos"][first].astype(float), n[first], dist, rays, skip=("_hair", "_beard")); m.verts["color"][:, 0] = np.clip((floor + (1 - floor) * o[w]) * m.verts["color"][:, 0], 0, 255)
+def shade_verts(m, dist=0.35, rays=96, floor=0.25, hair=0.62):
+    """Write baked shade into the red of every point; points at the same place agree. What red already held (dark hair roots) stays in.
+    hair: hair cards never get darker than this, because many of their points lie buried in the head's own hair."""
+    w = weld(m.verts["pos"]); first = np.unique(w, return_index=True)[1]; n = m.verts["normal"].astype(float); o = floor + (1 - floor) * occlusion(m, m.verts["pos"][first].astype(float), n[first], dist, rays, skip=("_hair", "_beard"))[w]
+    ids = np.unique(tris(m, "_hair")).astype(int); o[ids] = np.maximum(o[ids], hair); m.verts["color"][:, 0] = np.clip(o * m.verts["color"][:, 0], 0, 255)
 
 
 # ---------------------------------------------------------------- texture islands

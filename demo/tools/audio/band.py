@@ -1,4 +1,4 @@
-"""The instruments. The baritone guitar is a model of a plucked string, so it can slide and shake; accordion, bajo sexto, bass and drums are played from real recordings (FluidR3, MIT licence)."""
+"""The instruments, played from real recordings of single notes (FluidR3, MIT licence), and the big empty space around them."""
 import functools, os, struct
 from kit import *
 
@@ -11,35 +11,16 @@ def hz(note):
 
 def number(note): return round(69 + 12 * np.log2(hz(note) / 440)) if isinstance(note, str) else note
 
-@njit(cache=True)
-def _string(n, f, exc, t60, dull, stiff):
-    """One string: a loop of delay with a little loss each time round. f can move, so it can be bent and slid."""
-    size = 4096; line = np.zeros(size); out = np.zeros(n); w = 0; z = 0.0; ap = np.zeros(4); m = len(exc)
-    for i in range(n):
-        d = SR / f[i] - dull - 1.0 - 4 * (1 - stiff) / (1 + stiff) * (1 if stiff > 0 else 0); j = int(d); u = d - j; a, b, c, e = line[(w - j + 1) % size], line[(w - j) % size], line[(w - j - 1) % size], line[(w - j - 2) % size]
-        x = b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - e + u * (3 * (b - c) + e - a))); y = (1 - dull) * x + dull * z; z = x
-        if stiff > 0:
-            for k in range(4): v = stiff * y + ap[k]; ap[k] = y - stiff * v; y = v
-        y *= 10 ** (-3 / (f[i] * t60)); y += exc[i] if i < m else 0.0; w = (w + 1) % size; line[w] = y; out[i] = y
-    return out
-
-def pluck(seconds, f, r, t60=4.0, dull=0.25, where=0.18, pick=0.0006, pickup=0.0, stiff=0.0, grit=0.12):
-    """A plucked string. dull 0..0.5 = how fast the brightness dies, where = how far along it is plucked, pick = seconds of contact (short is bright), pickup = where an electric pickup listens (0 = none)."""
-    n = n_of(seconds); f = np.broadcast_to(np.asarray(f, float), n).copy(); f0 = f[0]; m = int(SR / f0); w = max(3, int(pick * SR)); e = np.zeros(2 * m + w); e[:w] += np.hanning(w + 2)[1:-1]; k = max(1, int(where * m)); e[k:k + w] -= np.hanning(w + 2)[1:-1]
-    e[:m] += grit * low(r.standard_normal(m), min(9000, 1.5 / pick)) * np.exp(-np.arange(m) / (0.4 * m)); a = _string(n, f * 1.00012, e, t60, dull, stiff); b = _string(n, f * (1 - 0.00035), e, t60 * 0.45, dull, stiff); x = 0.62 * a + 0.38 * b
-    if pickup: d = int(pickup * SR / f0); x = x - 0.85 * np.concatenate([np.zeros(d), x[:-d]])
-    return high(x, 0.55 * f0, 1)
-
-
-# ---- Real instruments, one recorded note every few semitones
+# ---- One recorded note every few semitones
 
 ACCORDION = {60: "Accordian C5(L)", 66: "Accordian F#5(L)", 72: "Accordian C6(L)", 78: "Accordian F#6(L)", 84: "Accordian C7(L)", 90: "Accordian F#7(L)"}
+CLEAN = {40: "Clean F10", 45: "Clean F20", 50: "Clean F30", 55: "Clean F40", 59: "Clean F50", 64: "Clean F60", 69: "Clean F65", 71: "Clean F67"}
 STEEL = {40: "Steel E3", 45: "Steel A3", 50: "Steel D4", 55: "Steel G4", 59: "Steel B4", 64: "Steel E5", 69: "Steel A5", 71: "Steel B6"}
 UPRIGHT = {28: "Acoustic Bass E2", 36: "Acoustic Bass C3", 41: "Acoustic Bass F3", 46: "Acoustic Bass A#3", 54: "Acoustic Bass F#4"}
 
 @functools.lru_cache(None)
 def _font():
-    """Where every recording sits inside the instrument file: {name: (first, last, rate)}, and all the samples."""
+    """Where every recording sits inside the instrument file: {name: (first, last, start and end of the part that can go round, rate)}, and all the samples."""
     path = next((p for p in (os.path.join(WORK, "open", "FluidR3_GM.sf2"), "/usr/share/sounds/sf2/FluidR3_GM.sf2") if os.path.exists(p)), None)
     if not path: raise SystemExit("the sampled instruments are missing: see README.md")
     data = np.memmap(path, np.uint8, "r"); names = {}; samples = None; at = 12
@@ -49,18 +30,22 @@ def _font():
             kind = bytes(data[inner:inner + 4]); n = struct.unpack("<I", data[inner + 4:inner + 8].tobytes())[0]; body = data[inner + 8:inner + 8 + n]; inner += 8 + n + (n & 1)
             if kind == b"smpl": samples = body.view("<i2")
             if kind == b"shdr":
-                for row in struct.iter_unpack("<20sIIIIIBbHH", body.tobytes()): names[row[0].split(b"\0")[0].decode("latin1").strip()] = (row[1], row[2], row[5])
+                for row in struct.iter_unpack("<20sIIIIIBbHH", body.tobytes()): names[row[0].split(b"\0")[0].decode("latin1").strip()] = row[1:6]
         at += 8 + size + (size & 1)
     return names, samples
 
 @functools.lru_cache(None)
-def recorded(name):
-    """One recording, at our rate."""
-    names, samples = _font(); a, b, rate = names[name]; x = samples[a:b].astype(float) / 32768; return x if rate == SR else signal.resample_poly(x, 480, rate // 100)
+def recorded(name, seconds=0):
+    """One recording, at our rate. Asked for longer than it lasts, it rings on: its last moment goes round, getting quieter and duller the way a string does."""
+    names, samples = _font(); a, b, c, d, rate = names[name]; x = samples[a:b].astype(float) / 32768
+    if seconds * rate > len(x) and d - c > 40:
+        at = lambda u: np.sqrt(np.mean(x[int(u * len(x)):int(u * len(x)) + rate // 12] ** 2)); dying = max(1.2, np.log(at(0.3) / at(0.88)) / (0.58 * len(x) / rate)); n = int(seconds * rate) - (d - a); t = np.arange(n) / rate; round_ = np.tile(x[c - a:d - a], n // (d - c) + 1)[:n]; dull = signal.sosfilt(signal.butter(1, 700, "low", fs=rate, output="sos"), round_); u = np.exp(-t / 1.5)
+        x = np.concatenate([x[:d - a], (u * round_ + (1 - u) * dull) * np.exp(-dying * t)])
+    return x if rate == SR else signal.resample_poly(x, 480, rate // 100)
 
-def real(kind, note, seconds, r, loud=1.0, damp=0.03, start=0.0, sag=None):
-    """One note of a recorded instrument, tuned from the nearest one there is, stopped by a hand after so many seconds. sag = a pitch curve in semitones, one value per sample."""
-    m = number(note); near = min(kind, key=lambda k: abs(k - m)); x = recorded(kind[near]); step = 2 ** ((m - near + r.normal(0, 0.03)) / 12); at = n_of(start) + (np.arange(n_of(seconds + damp)) * step if sag is None else np.cumsum(step * 2 ** (sag[:n_of(seconds + damp)] / 12))); at = at[at < len(x) - 2]; n = len(at); y = np.interp(at, np.arange(len(x)), x)
+def real(kind, note, seconds, r, loud=1.0, damp=0.03, start=0.0, sag=None, ring=0):
+    """One note of a recorded instrument, tuned from the nearest one there is, stopped by a hand after so many seconds. sag = a pitch curve in semitones, one value per sample. ring = how long the recording should be able to last."""
+    m = number(note); near = min(kind, key=lambda k: abs(k - m)); x = recorded(kind[near], ring); step = 2 ** ((m - near + r.normal(0, 0.03)) / 12); at = n_of(start) + (np.arange(n_of(seconds + damp)) * step if sag is None else np.cumsum(step * 2 ** (sag[:n_of(seconds + damp)] / 12))); at = at[at < len(x) - 2]; n = len(at); y = np.interp(at, np.arange(len(x)), x)
     d = min(n_of(damp), n); y[n - d:] *= np.cos(np.linspace(0, np.pi / 2, d)) ** 2; return y * loud
 
 def squeeze(note, seconds, r, loud=1.0, soft=0.0):

@@ -36,7 +36,7 @@ def heart(r):
     """Your own pulse, from the inside: eight real beats, brought closer together."""
     x = high(load(fetch.path("heart")), 28, 2); starts = [0.17 + 1.0 * k for k in range(8)]; every = 0.70; out = np.zeros(n_of(8 * every) + n_of(0.6))
     for k, i in enumerate(r.permutation(8)): b = x[n_of(starts[i]):n_of(starts[i] + 0.62)]; place(out, edges(b, 0.02, 0.08), k * every + 0.02 + r.uniform(-0.008, 0.008), r.uniform(0.92, 1.05) / np.abs(b).max())
-    n = n_of(8 * every); out[:n_of(0.6)] += out[n:]; return low(drive(bell(out[:n], 58, 6, 0.9), 1.4), 700, 1)
+    n = n_of(8 * every); out[:n_of(0.6)] += out[n:]; x = drive(bell(out[:n], 58, 6, 0.9), 1.4); return low(x + felt(x, 0.8, 28, 120), 900, 1)
 
 def ringing(r):
     """What is left in your ears after a big one."""

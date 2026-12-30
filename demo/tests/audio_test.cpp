@@ -79,6 +79,11 @@ int main(int argc, char** argv) {
   check(mouthMost > 0.3f, "Lonnie's mouth moves", mouthMost); check(!aud::playing(gLine), "his line ended"); check(!aud::playing(0) && !aud::playing(-5) && !aud::playing(123456), "nonsense handles are harmless");
   const aud::Line* a = aud::pick("coach_circle"); const aud::Line* b = aud::pick("coach_circle"); check(a && b && a != b, "pick() never repeats itself"); check(aud::play("no_such_sound", {}) == 0, "an unknown name returns 0");
 
+  // The game starts its loops silent and turns them up when it needs them.
+  auto heard = [&](float seconds) { double sum = 0; int n = int(seconds * 48000 / CHUNK); for (int i = 0; i < n; i++) { aud::mix(buffer, CHUNK, nullptr); for (float x : buffer) sum += double(x) * x; } return sum / (double(n) * CHUNK * 2); };
+  aud::shutdown(); aud::init(env ? env : "assets/"); int hum = aud::loop("neon", {}, 0, false); double silent = heard(0.5f); aud::gain(hum, 0.5f, 0.1f); heard(0.5f); double up = heard(1); check(silent < 1e-9 && up > 1e-8, "a loop that starts silent can be turned up", up);
+  aud::stop(hum, 0); heard(0.2f); hum = aud::loop("neon", {}, 0.5f, false); heard(0.5f); double begun = heard(1); aud::gain(hum, 0.5f); heard(0.5f); double same = heard(1); check(fabs(same / begun - 1) < 0.2 && fabs(up / begun - 1) < 0.2, "and gain() means the same however the loop began", same / begun);
+
   // Flood it: far more sounds than there are voices, with nobody listening to the result.
   for (int i = 0; i < 400; i++) aud::play("punch_light", {float(i % 7) - 3, 1, float(i % 5) - 2});
   double worst = 0; for (int i = 0; i < 20; i++) { double t = worked(); aud::mix(buffer, CHUNK, nullptr); worst = std::max(worst, worked() - t); } check(worst < 4, "worst mix with every voice busy, ms", worst);

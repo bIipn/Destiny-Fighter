@@ -81,6 +81,21 @@ def cabin(b):
         m.add(I, box(0.36, 0.012, 0.15, 0.005).turned("x", -20).at(q[0], q[1] - 0.035, q[2] - 0.10))
 
 
+def passenger(b):
+    """Somebody in the passenger seat, as far as an inch of open window gives him away: a pale felt hat and a shoulder."""
+    s, m = b.s, b.m
+    x, z = -0.47, s.door_r + 0.13
+    y = float(b.roof(np.array([x]), np.array([z]))[0][1]) - 0.045 - 0.135  # the crown just clears the lining
+    crown = lathe([(0.088, 0.0), (0.090, 0.012), (0.083, 0.070), (0.070, 0.104), (0.040, 0.112), (0, 0.098)], 20, 50).scaled(0.92, 1, 1.18)
+    a = np.linspace(0, 2 * np.pi, 25)
+    rim = lambda r, up: np.stack([r * 0.88 * np.sin(a), up + 0.030 * np.sin(a) ** 2 * (r / 0.17) ** 2, r * 1.12 * np.cos(a)], -1)
+    p = np.concatenate([rim(0.080, 0.004), rim(0.13, 0.002), rim(0.170, 0.004)])
+    m.add("truck_felt", crown.at(x, y, z), soft_normals(p, quads(3, 25), 80).at(x, y, z))
+    head = lathe([(0, -0.23), (0.05, -0.22), (0.075, -0.14), (0.085, -0.03), (0.080, 0.01)], 14, 60).scaled(0.9, 1, 1.1)
+    body = [(0, -0.36), (0.20, -0.36), (0.24, -0.22), (0.20, -0.06), (0.08, 0.0), (0, 0.02)]
+    m.add("truck_interior", head.at(x, y, z), lathe(body, 14, 60).scaled(1, 1, 0.62).at(x, y - 0.25, z - 0.03))
+
+
 def mirrors(b):
     s, m = b.s, b.m
     z = s.door_f - 0.20

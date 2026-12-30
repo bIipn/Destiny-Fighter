@@ -1,7 +1,8 @@
-"""Small things lying about the lot. Each function returns a finished model standing on the ground at the origin."""
+"""Things standing or lying about the lot, on the ground at the origin. A function with a name returns a finished model,
+one without returns parts that become part of something bigger (the icehouse)."""
 
 from kit import *
-from place.atlas import cell, sign
+from place.atlas import cell, piece, sign
 
 P = "props"
 
@@ -84,16 +85,18 @@ def bottles(name, art, glass="brown_glass", lying=False):
     return finish(m, reach=0.12)
 
 
-def can_shape():
-    side = lathe([(0.0245, 0.000), (0.0265, 0.004), (0.0330, 0.012), (0.0332, 0.108), (0.0270, 0.119)], 16, 40, uv=(1, 1, 0))
-    top = lathe([(0.0270, 0.119), (0.0272, 0.1215), (0.0255, 0.1215), (0.0245, 0.1165), (0.0, 0.1165)], 16, 40)
+def can_shape(n=14, rows=2):
+    """rows: how many rings of points the wall gets, for cans that are bent afterwards."""
+    wall = [(0.0332, y) for y in np.linspace(0.012, 0.108, rows)]
+    side = lathe([(0.0245, 0.000), (0.0265, 0.004), *wall, (0.0270, 0.119)], n, 40, uv=(1, 1, 0))
+    top = lathe([(0.0270, 0.119), (0.0272, 0.1215), (0.0255, 0.1215), (0.0245, 0.1165), (0.0, 0.1165)], n, 40)
     tab = plate(rect(0.014, 0.024, 0.006), 0.0015, 0.0004).turned("x", -90).at(0, 0.1185, 0.004)
     return side, top, tab
 
 
 def can(name, art, crushed=False):
     m = Model(name)
-    side, top, tab = can_shape()
+    side, top, tab = can_shape(rows=5 if crushed else 2)
     parts = [label(side, art), paint(top, "alu"), paint(tab, "alu")]
     if crushed:
 
@@ -149,8 +152,8 @@ def folding_chair(name):
     return finish(m)
 
 
-def pallet(name):
-    m = Model(name)
+def pallet():
+    m = Model("")
     rng = np.random.default_rng(4)
     for i, z in enumerate(np.linspace(-0.45, 0.45, 7)):
         m.add("wood", box(1.20, 0.019, 0.098, 0.0025).turned("y", rng.uniform(-0.8, 0.8)).at(rng.uniform(-0.006, 0.006), 0.1305, z))
@@ -158,7 +161,7 @@ def pallet(name):
         m.add("wood", box(0.040, 0.092, 1.0, 0.003).at(x, 0.075, 0))
     for z in (-0.45, 0, 0.45):
         m.add("wood", box(1.20, 0.017, 0.098, 0.0025).at(0, 0.0195, z))
-    return m.build({"wood": plank_layout(0.9)}, rays=32, reach=0.4, ground=0.7)
+    return m
 
 
 def plank_layout(size):
@@ -218,10 +221,10 @@ def gloves(name):
     return finish(m, reach=0.10)
 
 
-def dumpster(name):
-    m = Model(name)
+def dumpster():
+    m = Model("")
     w, d, h = 1.83, 1.20, 1.25
-    S = "steel"
+    S = "bin"
     for z, hh, n in ((d / 2, 1.05, 1), (-d / 2, h, -1)):
         m.add(S, box(w, hh, 0.02, 0.006).at(0, 0.12 + hh / 2, z))
         for x in np.linspace(-w / 2 + 0.25, w / 2 - 0.25, 4):
@@ -241,7 +244,10 @@ def dumpster(name):
             ),
         )
     m.add(S, box(w - 0.04, 0.02, d - 0.04, 0.004).at(0, 0.13, 0))
-    return m.build({S: box_layout(1.5)}, rays=40, reach=0.9, ground=0.6, tint=lambda p, n, mat: np.full(len(p), float(mat == S)))
+    u0, v0, u1, v1 = piece("dumpster")
+    paint_on = lambda g: g.mapped(np.stack([lerp(u0, u1, 0.5 + (g.p[:, 0] + g.p[:, 2] * 0.55) / 2.7), lerp(v1, v0, g.p[:, 1] / 1.45)], -1))
+    m.add("props", *[paint_on(g) for g in m.parts.pop(S)])
+    return m
 
 
 def number_plate(name):
@@ -251,8 +257,8 @@ def number_plate(name):
     return m.build({}, rays=0, dust=lambda p, n, shade, mat: 0.25 * smooth(0.05, -0.076, p[:, 1]))
 
 
-def picnic_table(name):
-    m = Model(name)
+def picnic_table():
+    m = Model("")
     W = "wood"
     for i in range(5):
         m.add(W, box(1.83, 0.038, 0.14, 0.004).at(0, 0.735, (i - 2) * 0.148))
@@ -263,12 +269,12 @@ def picnic_table(name):
         m.add(W, box(0.038, 0.09, 1.62, 0.004).at(x, 0.375, 0), box(0.038, 0.09, 0.72, 0.004).at(x, 0.670, 0))
         for t in (1, -1):
             m.add(W, box(0.038, 0.82, 0.09, 0.004).turned("x", -32 * t).at(x + 0.04 * s, 0.358, t * 0.46))
-    return m.build({W: plank_layout(0.9)}, rays=40, reach=0.6, ground=0.6)
+    return m
 
 
-def ice_machine(name):
+def ice_machine():
     """The big white ice chest that stands outside every shop in Texas."""
-    m = Model(name)
+    m = Model("")
     w, d, h = 1.85, 0.80, 2.05
     m.add("props", paint(box(w, h - 0.12, d, 0.025, 1).at(0, 0.12 + (h - 0.12) / 2, 0), "white"))
     m.add("signs", card(w - 0.10, 0.42, sign("ice_head")).at(0, h - 0.25, d / 2 + 0.002))
@@ -297,11 +303,11 @@ def ice_machine(name):
         )
         m.add("signs", card(0.58, 0.58, sign("ice_front")).at(s * w / 4, 1.05, d / 2 + 0.043))
     m.add("props", paint(box(w - 0.06, 0.12, d - 0.08, 0.004).at(0, 0.06, -0.01), "black"))
-    return finish(m, rays=40, reach=0.7)
+    return m
 
 
-def propane_cage(name):
-    m = Model(name)
+def propane_cage():
+    m = Model("")
     w, d, h = 1.40, 0.55, 1.65
     for x in (-w / 2, 0, w / 2):
         for z in (-d / 2, d / 2):
@@ -326,7 +332,7 @@ def propane_cage(name):
             if rng.random() < 0.85:
                 m.add("props", *[paint(g.turned("y", rng.uniform(0, 360)).at(x, y, 0), "white") for g in bottle])
     m.add("signs", card(0.72, 0.36, sign("propane")).at(0, h - 0.27, d / 2 + 0.024))
-    return m.build({"steel": box_layout(1.0)}, rays=32, reach=0.6, ground=0.5)
+    return m
 
 
 def spare_tire(name):

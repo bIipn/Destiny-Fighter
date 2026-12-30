@@ -118,20 +118,4 @@ def steel():
 STEEL = srgb(165, 163, 158)
 
 
-def tank():
-    """The side of an oil tank: a third of the way round, foot at the bottom. Tan paint, black runs from the hatch, rust at the seams."""
-    n = 512
-    y = 1 - (np.arange(n)[:, None] + 0.5) / n * np.ones((1, n))
-    x = (np.arange(n)[None, :] + 0.5) / n * np.ones((n, 1))
-    c = np.full((n, n, 3), 1.0) * srgb(176, 158, 124) * (0.88 + 0.2 * noise(n, 5, 1, 4))[..., None]
-    runs = clamp(noise((n, n), (2, 50), 2, 3) * 2.2 - 1.0) * step(0.2, 1.0, y)
-    c = c * (1 - 0.55 * runs)[..., None]
-    spill = np.exp(-(((x - 0.5 + 0.02 * np.sin(y * 9)) / (0.025 + 0.05 * (1 - y))) ** 2)) * step(0.15, 0.8, y)
-    c = mix(c, srgb(28, 24, 20), clamp(spill * 0.9))
-    seam = sum(np.exp(-(((y - s) / 0.006) ** 2)) for s in (0.33, 0.66)) + np.exp(-(((x - 0.02) / 0.004) ** 2))
-    c = mix(c, RUST, clamp(seam * 0.6 + step(0.72, 0.85, noise(n, 12, 3, 4, 0.7))))
-    c = mix(c, MUD * 0.7, step(0.14, 0.0, y + 0.1 * (noise((n, n), (3, 14), 4, 3) - 0.5)) * 0.7)
-    save_color("tank", c, 84)
-
-
-PICTURES = [block, concrete, tin, wood, steel, tank]
+PICTURES = [block, concrete, tin, wood, steel]

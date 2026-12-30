@@ -30,6 +30,13 @@ def head_space(m, x, y, z):
     return P[:, B["Neck"]] + sum(m._face(Q, k, a) * np.asarray(v)[..., None] for a, v in zip(np.eye(3), (x, y, z)))
 
 
+def on_thigh(m, s, along, out, up, forward):
+    """A spot on top of his thigh: this far from the knee (0) to the hip (1), then metres outward, up and forward."""
+    P, _ = m.world()
+    knee, hip = P[:, B[f"{s} Calf"]], P[:, B[f"{s} Thigh"]]
+    return knee + along * (hip - knee) + [out if s == "L" else -out, up, forward]
+
+
 def steps(m, home, moves):
     """Feet that leave the home stance and come back.
     moves: {side: dict of curves added to x, z, yaw (degrees), pitch, roll, lift}."""
@@ -111,15 +118,15 @@ def knocked(name, home, keys, moves=None, back=0.5):
     return steps(m.mix(home(e), w), home(), moves or {})
 
 
-def out_cold(name, limp=0.35, belly=0.0):
+def out_cold(name, limp=0.35, belly=0.0, free=None):
     """A simulated knockout made into a clip: the fists come open, nothing sinks into the ground (but a soft belly, which
-    flattens), and at the end he lies still."""
+    flattens), and at the end he lies still. free: until this moment his arms are kept outside his own body; from then on he may
+    be lying on them."""
     m = take("own/" + name, name.split("_")[0])
     e = m.seconds
     P, _ = m.world()
     y = P[:, [B["Pelvis"], B["Spine2"]], 1].mean(1)
     fall = np.gradient(np.gradient(blur(y, 1))) * m.fps**2
-    m.hands([(0, "fist"), (limp, "relaxed")], [(0, "fist"), (limp, "relaxed")]).floor(0.25, belly=belly).mix(
-        m.still(e), ease((m.t - e + 0.6) / 0.55)
-    )
+    m.hands([(0, "fist"), (limp, "relaxed")], [(0, "fist"), (limp, "relaxed")])
+    m.off_body(until=free).floor(0.25, belly=belly).mix(m.still(e), ease((m.t - e + 0.6) / 0.55))
     return m.event(m.t[np.argmax(fall)], "land")

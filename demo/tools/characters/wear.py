@@ -60,7 +60,7 @@ def belt(p, rgb=None, y=0.030):
 def grease(p, amount=0.6, seed=23):
     """A rig hand's day: drilling mud and crude wiped off on the thighs and the front, smudges on sleeves and hands."""
     t = p.t["body"]; cv = p.canvas(); q = cv.pos; x, y = np.abs(q[..., 0]), q[..., 1]; front = pt.smooth(0.0, 0.6, cv.nrm[..., 2]); n = pt.noise3(q, 0.07, 3, seed); drag = pt.noise3(q * [1, 0.16, 1], 0.009, 3, seed + 1); fine = pt.noise3(q, 0.012, 3, seed + 2)
-    wiped = np.exp(-((x - 0.125) / 0.045) ** 2 - ((y - 0.80) / 0.11) ** 2) * front + 0.7 * np.exp(-((x - 0.09) / 0.06) ** 2 - ((y - 1.20) / 0.09) ** 2) * front; spots = pt.smooth(0.55, 0.85, n * 0.6 + fine * 0.7) * (y < 1.35) * 0.55; arm = cv.bones("L Forearm", "R Forearm") * pt.smooth(0.0, 0.6, n) * 0.5; hand = cv.bones(*[b for b in mx.BONES if "Hand" in b or "Finger" in b]) * pt.smooth(-0.1, 0.7, n + 0.5 * fine) * 0.45
+    wiped = np.exp(-((x - 0.125) / 0.045) ** 2 - ((y - 0.80) / 0.11) ** 2) * front + 0.7 * np.exp(-((x - 0.09) / 0.06) ** 2 - ((y - 1.20) / 0.09) ** 2) * front; spots = pt.smooth(0.70, 1.0, n * 0.7 + fine * 0.6) * (y < 1.30) * 0.40; arm = cv.bones("L Forearm", "R Forearm") * pt.smooth(0.0, 0.6, n) * 0.5; hand = cv.bones(*[b for b in mx.BONES if "Hand" in b or "Finger" in b]) * pt.smooth(-0.1, 0.7, n + 0.5 * fine) * 0.45
     k = np.clip((wiped * (0.75 + 0.7 * n) + arm) * (0.62 + 0.75 * drag) + spots + hand, 0, 1) * amount * cv.on; t["color"] = pt.mix(t["color"], t["color"] * np.array([0.30, 0.26, 0.22], np.float32) + np.array([0.030, 0.024, 0.018], np.float32), k); t["rough"] = pt.mix(t["rough"], np.full_like(t["rough"], 0.62), k * 0.5)
 
 def crease(p, amount=0.16):
@@ -118,7 +118,7 @@ def roll_sleeves(p, donor="Male_Adult_09", cut=0.24, deep=0.052):
 # ---------------------------------------------------------------- tape
 def hand_frame(p, side):
     """Axes of one hand at rest: wrist, direction to the knuckles, direction across from little finger to first finger, back of the hand."""
-    P = p.m.bind_world()[0][0]; b = lambda n: P[mx.B[f"{side} {n}"]]; wrist = b("Hand"); a = (b("Finger2") + b("Finger3")) / 2 - wrist; long = np.linalg.norm(a); a = a / long; x = b("Finger1") - b("Finger4"); x = x - a * np.dot(x, a); x /= np.linalg.norm(x); back = np.cross(x, a); up = b("Finger2") - b("Finger21"); back = back if np.dot(back, [np.sign(wrist[0]), 0.35, 0]) > 0 else -back; return wrist, a, x, back, long, P
+    P = p.m.bind_world()[0][0]; b = lambda n: P[mx.B[f"{side} {n}"]]; wrist = b("Hand"); a = (b("Finger2") + b("Finger3")) / 2 - wrist; long = np.linalg.norm(a); a = a / long; x = b("Finger1") - b("Finger4"); x = x - a * np.dot(x, a); x /= np.linalg.norm(x); back = np.cross(x, a); back = back if np.dot(back, [np.sign(wrist[0]), 0.35, 0]) > 0 else -back; return wrist, a, x, back, long, P
 
 def tape(p, width=0.0185, seed=21):
     """Black vinyl tape round wrists, palms, knuckles and the first joint of each finger. The strips are drawn into the picture and the mesh is

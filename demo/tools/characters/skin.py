@@ -51,12 +51,17 @@ def shine(p):
     t = p.t["head"]; h = p.head; s = p.size["head"]; r = np.full((s, s), 0.56, np.float32); g = t.get("gloss")
     oily = np.maximum.reduce([blob(s, (0.5, 0.19), 0.12, 0.07, 0.8), blob(s, NOSE, 0.035, 0.09, 0.7), blob(s, (0.5, 0.455), 0.05, 0.03, 0.8) * 0.5]); r -= 0.16 * oily
     if g is not None: g = g[..., 0]; w = h["skin"]; r -= np.clip((g - pt.blur_in(g, w, s / 30)) * 2.0, -0.08, 0.12) * w
-    r = pt.mix(r, np.full_like(r, 0.36), blob(s, LIPS, 0.055, 0.024, 0.5)); r = pt.mix(r, np.full_like(r, 0.80), h["hair"]); r = pt.mix(r, np.full_like(r, 0.08), h["eyes"]); r = pt.mix(r, np.full_like(r, 0.22), h["mouth"]); r = pt.mix(r, np.full_like(r, 0.88), h["other"])
-    t["rough"] = r; t["skin"] = np.maximum(h["skin"], h["mouth"])
+    r = pt.mix(r, np.full_like(r, 0.36), blob(s, LIPS, 0.055, 0.024, 0.5)); r = pt.mix(r, np.full_like(r, 0.80), h["hair"]); r = pt.mix(r, np.full_like(r, 0.08), h["eyes"]); r = pt.mix(r, np.full_like(r, 0.50), h["mouth"]); r = pt.mix(r, np.full_like(r, 0.88), h["other"])
+    lids = np.maximum(*(blob(s, (x, 0.284), 0.056, 0.040, 0.6) for x in (0.428, 0.572))) * (1 - h["eyes"]); t["rough"] = pt.mix(r, np.maximum(r, 0.62), lids); t["skin"] = np.maximum(h["skin"] * (1 - 0.3 * lids), h["mouth"] * 0.45)
 
-def basic(p, rgb=None, amount=1.0, bare="skin"):
+def teeth(p, rgb=(184, 169, 144)):
+    """Plain teeth of one colour, a little darker toward the back; the photographs have a flash on the front ones and soot on the rest."""
+    t = p.t["head"]; c = t["color"]; s = p.size["head"]; x, y = grid(s); tooth = p.head["mouth"] * pt.smooth(0.60, 0.76, c[..., 1] / np.maximum(c[..., 0], 0.02)) * (x < 0.15) * (np.abs(y - 0.81) < 0.085); tooth = pt.blur(tooth, s / 2048)
+    L = pt.luma(c); relief = np.clip(L / np.maximum(pt.blur_in(L, tooth, s / 170), 0.02), 0.55, 1.25) ** 0.8; back = 1 - 0.35 * pt.smooth(0.015, 0.075, np.abs(y - 0.81)); t["color"] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * (relief * back)[..., None], 0, 1), tooth)
+
+def basic(p, rgb=None, amount=1.0, bare="skin", ivory=(184, 169, 144)):
     """The usual treatment in one go."""
-    find(p); delight(p)
+    find(p); delight(p); teeth(p, ivory)
     if rgb is not None: tone(p, rgb, amount)
     if (p.where("skin") > 0.5).any(): hands(p, bare=bare)
     shine(p)
@@ -80,10 +85,10 @@ def pores(p, strength=1.0, lumps=1.0, seed=2):
     pit = np.minimum(pt.grain(s, seed, 0.62 * z, 1.5 * z), 0) * 0.8 + pt.grain(s, seed + 1, 1.3 * z, 3.2 * z) * 0.35; soft = pt.noise(s, 30 * z, seed + 2, 3) * 0.55 * lumps; lips = blob(s, LIPS, 0.058, 0.026, 0.4); lines = pt.cv2.GaussianBlur(np.random.default_rng(seed).normal(size=(s, s)).astype(np.float32), (0, 0), sigmaX=1.1 * z, sigmaY=9 * z) * 7
     h = (pit * area * strength * 0.55 * (1 - lips) + soft) + lines * lips * 0.5; t["normal"] = pt.add_normal(t["normal"], pt.bump(h.astype(np.float32), 1.5), k); t["rough"] = np.clip(t["rough"] + k * (-pit * area * 0.10 + soft * 0.03), 0.05, 1); t["color"] = np.clip(t["color"] * (1 + k * (pit * area * 0.045 * strength))[..., None], 0, 1); t["cavity"] = np.clip(1 + pit * k * area * 0.10, 0, 1)
 
-def stubble(p, rgb, amount=0.5, length=4.0, seed=4, zone=None, per=13.0):
+def stubble(p, rgb, amount=0.5, length=4.0, seed=4, zone=None, per=10.0):
     """Short beard hair painted into the skin, each one also a tiny bump."""
     t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = grid(s); m = (beard_zone(s) if zone is None else zone) * np.maximum(p.head["skin"], 0.0); patch = np.clip(0.75 + 0.5 * pt.noise(s, 60 * z, seed, 3), 0.2, 1); a, tone = pt.strokes(m * patch, np.pi / 2 + (0.5 - x) * 2.2, length * z, 0.62 * max(z, 0.6), per * z * z, seed)
-    c = t["color"]; under = c * (1 - (1 - np.array([0.86, 0.87, 0.90], np.float32)) * (m * amount)[..., None]); t["color"] = pt.mix(under, np.array(rgb, np.float32) / 255 * tone[..., None], a * min(amount * 1.5, 0.95)); t["normal"] = pt.add_normal(t["normal"], pt.bump(a * 0.8, 1.0), 0.7 * m); t["rough"] = np.clip(t["rough"] + 0.07 * m * amount, 0, 1)
+    c = t["color"]; under = c * (1 - (1 - np.array([0.86, 0.87, 0.90], np.float32)) * (m * amount)[..., None]); t["color"] = pt.mix(under, np.array(rgb, np.float32) / 255 * tone[..., None], a * min(amount * 1.3, 0.95)); t["normal"] = pt.add_normal(t["normal"], pt.bump(a * 0.8, 1.0), 0.7 * m); t["rough"] = np.clip(t["rough"] + 0.07 * m * amount, 0, 1)
 
 def brows(p, rgb, amount=0.8, length=13, thick=1.0, gap=None, seed=6, per=7.0, shape=BROW):
     """Thicken and darken the eyebrows with single hairs. gap: (start, end, width) of a scar with no hair, on the texture."""
@@ -130,7 +135,7 @@ def arms(p, hair=(60, 44, 36), hairy=0.35, vein=1.0, seed=31):
     """Forearms and hands close up: veins, pores, fine hair, uneven colour, darker knuckle creases, clean nails."""
     t = p.t["body"]; s = p.size["body"]; z = s / 2048; cv = p.canvas(); q = cv.pos; k = p.where("skin", soft=0.8) * cv.on; P = p.m.bind_world()[0][0]; r = np.random.default_rng(seed); lump = np.zeros((s, s), np.float32); fuzz = np.zeros((s, s), np.float32); ang = np.zeros((s, s), np.float32)
     for side in "LR":
-        A, H = P[mx.B[side + " Forearm"]], P[mx.B[side + " Hand"]]; K = (P[mx.B[side + " Finger2"]] + P[mx.B[side + " Finger3"]]) / 2; own = (q[..., 0] * np.sign(A[0]) > 0.2) & cv.on; d = H - A; L = np.linalg.norm(d); d /= L; x = P[mx.B[side + " Finger1"]] - P[mx.B[side + " Finger4"]]; x = x - d * np.dot(x, d); x /= np.linalg.norm(x); b = np.cross(x, d); b = b if b[0] * np.sign(A[0]) > 0 else -b
+        A, H = P[mx.B[side + " Forearm"]], P[mx.B[side + " Hand"]]; own = (q[..., 0] * np.sign(A[0]) > 0.2) & cv.on; d = H - A; L = np.linalg.norm(d); d /= L; x = P[mx.B[side + " Finger1"]] - P[mx.B[side + " Finger4"]]; x = x - d * np.dot(x, d); x /= np.linalg.norm(x); b = np.cross(x, d); b = b if b[0] * np.sign(A[0]) > 0 else -b
         v = q - A; u = (v @ d) / L; rad = v - (v @ d)[..., None] * d; th = np.arctan2(rad @ x, rad @ b); R = np.linalg.norm(rad, axis=-1)                   # th 0: back of the arm, + toward the thumb
         for th0, u0, u1, w, a in ((0.55, 0.30, 1.25, 0.0030, 1.0), (-0.35, 0.45, 1.30, 0.0026, 0.8), (1.25, 0.10, 0.95, 0.0030, 0.9), (2.55, 0.15, 0.90, 0.0026, 0.7), (-2.75, 0.30, 0.95, 0.0022, 0.6), (0.10, 0.80, 1.35, 0.0022, 0.8)):
             ph = r.uniform(0, 6.28, 3); c = th0 + 0.20 * np.sin(u * 7 + ph[0]) + 0.10 * np.sin(u * 17 + ph[1]) + 0.05 * np.sin(u * 41 + ph[2]); dd = np.abs(np.angle(np.exp(1j * (th - c)))) * R; lump += (np.exp(-(dd / w) ** 2) * pt.smooth(u0 - 0.08, u0 + 0.08, u) * pt.smooth(u1 + 0.08, u1 - 0.08, u) * a * own).astype(np.float32)
@@ -147,13 +152,16 @@ def rehair(p, tones, zone, solid=None, seed=12, thin=0.86):
     """Recolour photographed hair (beard, brows, nape) inside `zone`: every texel is part skin, part hair. tones: hair colours from dark to light (0-255).
     solid: where the hair hides the skin completely; new strands are painted there."""
     t = p.t["head"]; s = p.size["head"]; z = s / 2048; c = t["color"]; L = pt.luma(c); mid = np.median(c[p.head["skin"] > 0.9], axis=0); light = pt.luma(mid) * thin; f = (zone > 0.8) & (p.head["hair"] > 0.7); dark = np.percentile(L[f], 25) if f.any() else light * 0.35; a = np.clip((light - L) / max(light - dark, 0.05), 0, 1); fine = np.clip(L / np.maximum(pt.blur(L, s / 200), 0.01), 0.4, 2.2); drift = 0.22 * pt.noise(s, s / 45, seed, 3)
-    new = mid * (1 - a)[..., None] + hair_ramp(tones, 0.42 + 0.55 * (fine - 1) + drift) * a[..., None]
-    if solid is not None: x, y = grid(s); cover, tone = pt.strokes(solid, np.pi / 2 + (0.5 - x) * 2.4, 34 * z, 0.95 * z, 9 * z * z, seed, 0.28, 0.0, 0.5); under = hair_ramp(tones, 0.15 + drift * 0.5) * 0.75; full = pt.mix(under, hair_ramp(tones, (tone - 0.5) + drift), cover); new = pt.mix(new, full, solid); a = np.maximum(a, solid); t["normal"] = pt.add_normal(t["normal"], pt.bump(cover * tone * 1.6, 1.0), solid)
+    new = mid * (1 - a)[..., None] + pt.ramp(tones, 0.42 + 0.55 * (fine - 1) + drift) * a[..., None]
+    if solid is not None: x, y = grid(s); cover, tone = pt.strokes(solid, np.pi / 2 + (0.5 - x) * 2.4, 34 * z, 0.95 * z, 9 * z * z, seed, 0.28, 0.0, 0.5); under = pt.ramp(tones, 0.15 + drift * 0.5) * 0.75; full = pt.mix(under, pt.ramp(tones, (tone - 0.5) + drift), cover); new = pt.mix(new, full, solid); a = np.maximum(a, solid); t["normal"] = pt.add_normal(t["normal"], pt.bump(cover * tone * 1.6, 1.0), solid)
     t["color"] = pt.mix(c, np.clip(new, 0, 1), zone); t["skin"] = t["skin"] * (1 - zone * a); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.62, np.float32), zone * a)
 
-def hair_ramp(tones, x):
-    import hair
-    return hair.ramp(tones, x)
+def dye_hair(p, tones, solid=0.0):
+    """New hair colour for the head picture and the hair cards; light and shade between the strands stay. tones: from dark to light (0-255)."""
+    s = p.size["head"]; h = np.clip(p.head["hair"] + p.head["other"], 0, 1); h = np.maximum(np.clip(pt.blur(h, s / 400) * 1.4 - 0.2, 0, 1), pt.smooth(0.42, 0.58, pt.blur(h, s / 32))) * (1 - np.clip(sum(blob(s, (x, 0.287), 0.050, 0.030, 0.3) for x in (0.428, 0.572)) + blob(s, LIPS, 0.07, 0.035, 0.3), 0, 1))
+    for t, m in ((p.t["head"], h), (p.t.get("hair"), None)):
+        if t is None: continue
+        c = t["color"]; m = c[..., 3] if m is None else m; L = pt.luma(c[..., :3]); lo, hi = np.percentile(L[m > 0.6], [8, 96]); c[..., :3] = pt.mix(c[..., :3], pt.ramp(tones, (L - lo) / max(hi - lo, 0.05)), np.minimum(m * 2, 1) if c.shape[-1] == 4 else m)
 
 def hat_line(p, y=0.205, amount=0.10):
     """The pale strip of forehead that a hat or cap has kept out of the sun."""
@@ -173,6 +181,10 @@ FOREHEAD = [([(0.40, 0.205), (0.45, 0.196), (0.50, 0.199)], 0.0030, 0.8), ([(0.3
 FROWN = [([(0.487, 0.228), (0.489, 0.243), (0.484, 0.258)], 0.0026, 0.9)]
 FOLDS = [([(0.462, 0.352), (0.437, 0.376), (0.424, 0.404), (0.427, 0.425)], 0.0042, 1.0), ([(0.440, 0.415), (0.434, 0.436), (0.440, 0.455)], 0.0030, 0.5)]
 NECK = [([(0.36, 0.560), (0.43, 0.575), (0.50, 0.580)], 0.0045, 0.8), ([(0.35, 0.605), (0.43, 0.620), (0.50, 0.624)], 0.0045, 0.7)]
+
+def heal_wrist(p, at, r=0.022):
+    """Paint skin over a watch that was only a picture on the wrist."""
+    s = p.size["body"]; x, y = grid(s); p.scrub(((np.abs(x - at[0]) < r) & (np.abs(y - at[1]) < 0.075)).astype(np.float32))
 
 def lines(p, sets, depth=1.0, shade=0.12):
     """Wrinkles: a soft groove with a slightly darker, redder floor and raised banks."""

@@ -52,7 +52,7 @@ def fit(name, x, change):
     if loud - quiet < 24: notes.append("noisy room: a fridge, a fan, or too far from the phone")
     y = trim(clean(np.pad(x, (n_of(0.1), n_of(0.1)), mode="reflect")), -42, 0.03); y = finish(edges(y, 0.006, 0.06), mood(how)); rows = mouths.shapes(y, text, mouths.width(how)); words = len(mouths.plain(text)); seconds = len(y) / SR
     if seconds > 1.5 + 0.75 * words or seconds < 0.1 * words: notes.append("odd length: are these the right words?")
-    if change: save(os.path.join("voice", name), y, 5); mouths.write(name, rows)
+    if change: save(os.path.join("voice", name), y, 5, rate=32000); mouths.write(name, rows)
     print(f"{name:14} {seconds:5.2f} s   {'; '.join(notes) or 'good'}")
 
 def main(args):

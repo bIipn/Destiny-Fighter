@@ -10,7 +10,7 @@ vec4 A(vec4 c, float a) { c.w *= a; return c; }
 vec4 mix4(vec4 a, vec4 b, float t) { return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t), lerpf(a.w, b.w, t)}; }
 float ease(float t) { return smooth01(t); }
 struct Row { Prompt p; const char* head; const char* sub; };
-const Row kRows[] = {{PR_CIRCLE, "CIRCLE", "Stay off his right hand"}, {PR_JAB, "JAB", "Stick him when he steps in"}, {PR_GUARD, "HANDS UP", ""}, {PR_LISTEN, "LISTEN", ""}, {PR_SLIP, "SLIP", ""}, {PR_SHOOT, "GO UNDER HIM", ""}, {PR_CLIMB, "CLIMB", "Get up on top of him"}, {PR_LEAN, "LEAN", "Don't let him roll you"}, {PR_ELBOW, "SHORT ELBOWS", ""}, {PR_LET_GO, "LET GO", ""}, {PR_PEEL, "PEEL HIS HANDS", ""}, {PR_BREAK, "BREAK IT", "Push off and get out"}};
+const Row kRows[] = {{PR_CIRCLE, "CIRCLE", "Stay off his right hand"}, {PR_JAB, "JAB", "Stick him when he steps in"}, {PR_GUARD, "HANDS UP", ""}, {PR_LISTEN, "LISTEN", ""}, {PR_SLIP, "SLIP", ""}, {PR_SHOOT, "GO UNDER HIM", ""}, {PR_CLIMB, "CLIMB", "Get up on top of him"}, {PR_LEAN, "LEAN", "Don't let him roll you"}, {PR_ELBOW, "SHORT ELBOWS", ""}, {PR_LET_GO, "LET GO", ""}, {PR_PEEL, "PEEL HIS HANDS", ""}, {PR_BREAK, "BREAK IT", ""}};
 }
 
 int Menu::update(const PadState& p, u32 pressed, float dt, bool side) {
@@ -37,13 +37,18 @@ void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
   Btn icon[2] = {Btn(0), Btn(0)}; vec2 st{}; bool stickOn = false; vec3 line = normalize(flat(f.f[TRUCK].pos - f.f[BOONE].pos)); vec3 br = cross(line, {0, 1, 0});
   switch (last_) { case PR_CIRCLE: stickOn = true; st = rig.toScreen(normalize(br + line * 0.15f)); break; case PR_JAB: icon[0] = BTN_SQUARE; break; case PR_GUARD: icon[0] = BTN_R2; break; case PR_SLIP: icon[0] = BTN_CIRCLE; break; case PR_SHOOT: icon[0] = BTN_CROSS; break; case PR_CLIMB: stickOn = true; st = rig.toScreen(yawDir(f.anchorYaw)); break;
     case PR_LEAN: stickOn = true; st = rig.toScreen(rotate(yawQuat(f.anchorYaw), {f.promptDir < 0 ? 1.0f : -1.0f, 0, 0})); break; case PR_ELBOW: icon[0] = BTN_SQUARE; icon[1] = BTN_TRIANGLE; break; case PR_PEEL: icon[0] = BTN_CROSS; break; case PR_BREAK: stickOn = true; st = rig.toScreen(line * -1.0f); icon[0] = BTN_CROSS; break; default: break; }
-  float size = 76, tw = width(HEAD, 66, row->head, 2), iw = 0; if (stickOn) iw += size * 1.7f; for (Btn b : icon) if (b) iw += size + 18; float x = cx - (iw + 18 + tw) / 2; y += in; float pulse = last_ == PR_SHOOT || last_ == PR_SLIP || last_ == PR_LEAN || last_ == PR_PEEL ? 1 + 0.07f * sinf(t_ * 14) : 1;
+  float size = 76, tw = width(HEAD, 66, row->head, 2), iw = 0; if (stickOn) iw += size * 1.7f; for (Btn b : icon) if (b) iw += size + 18; float x = cx - (iw + 18 + tw) / 2; y += in; const bool held = last_ == PR_PEEL || last_ == PR_BREAK; pull_ = maxf(pull_ - dt * 6, 0); float pulse = held ? 1.10f + 0.10f * sinf(t_ * 26) - 0.22f * pull_ : last_ == PR_SHOOT || last_ == PR_SLIP || last_ == PR_LEAN ? 1 + 0.07f * sinf(t_ * 14) : 1;
+  if (held) y -= 34;
   glow(x - 10, y - 40, iw + tw + 38, 68, {0, 0, 0, 0.30f * k}, 80); if (stickOn) { stick(pad, x + size * 0.8f, y - 6, size * pulse, st, k); x += size * 1.7f; } for (Btn b : icon) if (b) { button(b, pad, x + size / 2, y - 6, size * pulse, k); x += size + 18; }
-  text(HEAD, 66, x + 18, y + 17, row->head, A(PAPER, k), LEFT, 2, 0.9f); if (row->sub[0] && f.promptAge > 20) text(BOLD, 30, cx, y + 66, row->sub, A(DIM, k), CENTER); if (last_ == PR_PEEL) { float r = 60; ring(cx, y + 118, r * 0.55f, f.choke, A(mix4(AMBER, RED, f.choke), k)); }
+  text(HEAD, 66, x + 18, y + 17, row->head, A(PAPER, k), LEFT, 2, 0.9f); if (row->sub[0] && f.promptAge > 20) text(BOLD, 30, cx, y + 66, row->sub, A(DIM, k), CENTER);
+  // how far out of the hold he is: every press fills it, full is free
+  out_ += (f.peel - out_) * damp(f.peel < out_ - 0.5f ? 60.0f : 20.0f, dt); if (!held) return;
+  const float w = 600, h = 20, bx = cx - w / 2, by = y + 52; glow(bx, by, w, h, {0, 0, 0, 0.35f * k}, 40); panel(bx - 3, by - 3, w + 6, h + 6, {0, 0, 0, 0.62f * k}, 13); outline(bx - 3, by - 3, w + 6, h + 6, {1, 1, 1, 0.22f * k}, 13);
+  if (out_ > 0.02f) panel(bx, by, maxf(w * sat(out_), h), h, A(mix4(mix4(AMBER, PAPER, out_), {1, 1, 1, 1}, pull_ * 0.7f), k), 10);
 }
 
 void Hud::talk(const Voice& v, bool film) {
-  if (toastT_ > 0) { toastT_ -= 1 / 60.0f; text(BOLD, 34, W / 2, 210, toast_.c_str(), A(PAPER, sat(toastT_ * 2)), CENTER); }
+  if (toastT_ > 0) { toastT_ -= step_; text(BOLD, 34, W / 2, 210, toast_.c_str(), A(PAPER, sat(toastT_ * 2)), CENTER); }
   if (!subtitles) return;
   struct N { const char *id, *name; vec4 c; }; static const N names[] = {{"lonnie", "LONNIE", {0.98f, 0.76f, 0.36f, 1}}, {"boone", "BOONE", {0.95f, 0.93f, 0.88f, 1}}, {"truck", "TRUCK", {0.93f, 0.47f, 0.36f, 1}}, {"ofelia", "OFELIA", {0.50f, 0.82f, 0.74f, 1}}, {"wyatt", "WYATT", {0.60f, 0.76f, 0.95f, 1}}};
   bool named = false; for (auto& s : v.current()) for (auto& n : names) if (!strcmp(n.id, s.line->speaker)) named = true;

@@ -36,7 +36,7 @@ Want it on the console itself? The start message of ShadowMountPlus shows an add
 ## What you should see
 
 1. The Headlights picture while the console opens the game.
-2. The same picture with a list of 13 short lines at the top. That is the game checking the console: all should be green except the last one, **loading the game**. This takes about ten seconds.
+2. The same picture with a list of 13 short lines at the top. That is the game checking the console: all should be green except the last one, **loading the game**. The line at the bottom shows how far it is. We expect about ten seconds.
 3. The title. Press **CROSS** and play.
 
 ## The test page
@@ -53,7 +53,7 @@ If the game did not get through loading last time, it opens this page by itself.
 | **"Can't start the game or app", CE-107750-0** | The console may not open the files. In FileZilla, right-click the folder **PPSA99280**, *File permissions*, enter `777`, tick *Recurse into subdirectories*, OK. Then try again. Or use the USB stick. |
 | **Another CE- code, or straight back to the home screen** | Write down the code. Close the message, start the game once more and let it: it now shows what went wrong. Take a photo. |
 | **HEADLIGHTS ran into a problem** | Take a photo of the page, then press CROSS. If it says that files are missing, close the game and copy the whole folder again. |
-| **The starting page stays for more than a minute** | Take a photo: the last yellow line is where it stopped. Close the game (below) and start it again. |
+| **The starting page stays for more than a minute** | Take a photo: the last line with yellow in it says where it stopped. Close the game (below) and start it again. |
 | **Black screen from the beginning** | Wait half a minute, a message may appear in the corner. Then close the game, start it again, and see whether a page with text comes up. |
 | **No sound** | Try the test page. If the tones are missing there too, check the TV and *Settings > Sound > Audio Output*. |
 | **The controller does nothing** | Press its PS button once. It may connect late. |

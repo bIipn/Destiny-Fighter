@@ -1,0 +1,235 @@
+"""The distance: what stands out there in the dark between the trucks and the stars, all of it one model in the lot's own space.
+
+These things are only a few pixels tall, so they are outlines with lamps on them. The lamps are drawn larger than life: a lens
+would smear them anyway, and anything under two pixels flickers. From inside the ring the trucks hide whatever stands lower than
+about four degrees, so the things that count reach up to between five and fourteen. Azimuths are the scene's: 0 is +Z, 90 is +X,
+where the icehouse stands.
+"""
+
+from kit import *
+from place import icehouse
+
+ROAD = 46.0  # how far off the highway passes, behind the icehouse
+PUMPS = [(262.0, 105.0, 330), (222.0, 190.0, 40)]  # azimuth, distance, turn
+TANKS = (283.0, 120.0)
+GLARE = 1.8  # how much larger than life every lamp is drawn
+D, L = "far_dark", "far_lights"
+SWATCHES = ["sodium", "mercury", "white", "white_dim", "red", "amber_dim", "head", "black"]  # the top half of env/lamps.jpg, 4 across
+POOL_WARM, POOL_COOL, FLAME, WINDOW = (0, 0.5, 0.25, 0.75), (0.25, 0.5, 0.5, 0.75), (0.5, 0.5, 0.75, 1.0), (0.75, 0.5, 1.0, 0.75)
+TOWER = (14.0, 470.0, 96.0)  # the radio mast: azimuth, distance, height
+YARD_LAMPS = [  # single lamps on poles in the lots and lease roads round about: azimuth, distance, height, colour
+    (186.0, 58.0, 9.6, "sodium"),
+    (233.0, 74.0, 9.2, "mercury"),
+    (297.0, 61.0, 9.6, "sodium"),
+    (341.0, 83.0, 9.4, "mercury"),
+    (30.0, 66.0, 9.6, "sodium"),
+]
+
+
+def swatch(g, name):
+    i = SWATCHES.index(name)
+    return g.mapped_flat((i % 4 + 0.5) / 4, (i // 4 + 0.5) / 4)
+
+
+def lamp(x, y, z, size, colour):
+    """A lit ball with few sides."""
+    r = size * GLARE / 2
+    return swatch(lathe([(0, -r), (r * 0.87, -r / 2), (r * 0.87, r / 2), (0, r)], 6, 60).at(x, y, z), colour)
+
+
+def toward(g, az, r, turn=0):
+    """Out to where it stands, its +Z looking back at the lot."""
+    a = np.radians(az)
+    return g.turned("y", az + 180 + turn).at(r * np.sin(a), 0, r * np.cos(a))
+
+
+def lattice(y0, y1, w0, w1, levels, leg, brace):
+    """A four-legged mast with a zigzag in each side."""
+    out = []
+    y = np.linspace(y0, y1, levels + 1)
+    w = np.interp(y, (y0, y1), (w0, w1)) / 2
+    corners = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
+    for i, (sx, sz) in enumerate(corners):
+        out.append(rod((sx * w[0], y0, sz * w[0]), (sx * w[-1], y1, sz * w[-1]), leg, 4))
+        tx, tz = corners[(i + 1) % 4]
+        for k in range(levels):
+            a, b = (sx, sz), (tx, tz)
+            if k % 2:
+                a, b = b, a
+            out.append(rod((a[0] * w[k], y[k], a[1] * w[k]), (b[0] * w[k + 1], y[k + 1], b[1] * w[k + 1]), brace, 3))
+            out.append(rod((sx * w[k], y[k], sz * w[k]), (tx * w[k], y[k], tz * w[k]), brace, 3))
+    return join(out)
+
+
+def ridge(rng):
+    """Low mesas in the west and the south, a mile of nothing in between, and the ragged line of the brush in front of them."""
+    az = np.arange(0, 360, 0.6)
+    wave = lambda n, seed: sum(np.sin(np.radians(az * k) + seed * k * k) / k for k in n)
+    h = 4.0 + 1.6 * wave((3, 5, 8), 1.3) + 0.5 * wave((21, 34, 55), 2.1)
+    for mid, half, top, slope in ((186, 12, 44, 5), (216, 5, 26, 3), (240, 15, 56, 5), (253, 6, 68, 3), (300, 13, 36, 5), (336, 5, 22, 3), (354, 9, 40, 5), (27, 7, 30, 4)):
+        d = np.abs((az - mid + 180) % 360 - 180)
+        h = np.maximum(h, top * smooth(half + slope, half, d) ** 0.8 + 0.5 * wave((40, 73), mid))
+    out = []
+    brush = 1.4 + 0.55 * np.abs(wave((61, 97, 150), 0.7)) + rng.uniform(0, 0.9, len(az)) * (rng.random(len(az)) > 0.45)
+    for r, top, y in ((592, h, -2), (285, brush, -1)):
+        x, z = r * np.sin(np.radians(az)), r * np.cos(np.radians(az))
+        p = np.concatenate([np.stack([x, 0 * x + y, z], -1), np.stack([x * 1.004, top, z * 1.004], -1)])
+        out.append(oriented(p, -unit(p * (1, 0, 1)), quads(2, len(az), False, True)))
+    return out
+
+
+def road(z):
+    """A point z metres along the highway: its azimuth and distance."""
+    a = icehouse.SPOT[0]
+    return a + np.degrees(np.arctan2(z, ROAD)), np.hypot(z, ROAD)
+
+
+def rig(tall=46.0):
+    """A drilling rig: the mast with its string of lights, the floor under floodlights, the sheds at its feet."""
+    dark = [lattice(8, tall, 6.4, 2.6, 9, 0.22, 0.10), box(3.2, 1.3, 3.2, 0.05).at(0, tall + 0.6, 0), box(13, 0.8, 11, 0.05).at(0, 8.0, 0)]
+    for x in (-5.8, 5.8):
+        for z in (-4.8, 4.8):
+            dark.append(rod((x, 0, z), (x, 8, z), 0.35, 4))
+        dark.append(rod((x, 0, -4.8), (x, 8, 4.8), 0.22, 4))
+    dark += [box(5, 3.2, 3, 0.05).at(7.5, 9.9, -2), box(14, 3.4, 4, 0.05).at(-17, 1.7, 3), box(9, 5, 4, 0.05).at(15, 2.5, 4), box(24, 2.4, 3, 0.05).at(4, 1.2, 10)]
+    dark.append(rod((-3, 9, 6), (-13, 1, 12), 0.35, 4))  # the slide up to the floor
+    lit = [lamp(0, tall + 1.9, 0, 0.7, "red")]
+    for k, y in enumerate(np.linspace(12, tall - 1.5, 8)):
+        w = np.interp(y, (8, tall), (3.2, 1.3)) + 0.25
+        lit += [lamp(-w, y, w, 0.42, "white"), lamp(w, y + 1.6, w, 0.42, "white_dim")]
+    lit += [lamp(-6, 11.4, 5.6, 0.6, "white"), lamp(5.2, 12.2, 5.6, 0.7, "sodium"), lamp(-17, 4.4, 5.4, 0.5, "sodium"), lamp(14, 6.2, 6.4, 0.5, "white_dim")]
+    lit += [card(12, 3.0, POOL_WARM).at(0.5, 10.0, 5.4), card(12, 3.2, POOL_COOL).at(-17, 1.8, 5.1), card(9, 4.4, POOL_WARM).at(15, 2.4, 6.1)]
+    return dark, lit
+
+
+def farm():
+    """A frame house with one window still lit, a yard lamp on a pole, a windmill, two trees."""
+    dark = [box(12, 3.2, 7.5, 0.02).at(0, 1.6, 0), plate([(-6.6, 3.1), (6.6, 3.1), (6.0, 5.7), (-6.0, 5.7)], 4.0, 0.02).at(0, 0, 0), box(0.7, 1.8, 0.7, 0.02).at(3.6, 6.0, 0)]
+    dark += [rod((-14, 0, 2), (-14, 8.2, 2), 0.11, 5), rod((-14, 8.1, 2), (-12.6, 8.5, 2.6), 0.06, 4)]
+    dark.append(lattice(0, 11, 3.0, 0.5, 5, 0.07, 0.04).at(17, 0, -4))
+    for a in np.arange(0, 360, 20):
+        dark.append(plate([(-0.16, 0.45), (0.16, 0.45), (0.30, 1.75), (-0.30, 1.75)], 0.03, 0.002).turned("z", a).turned("y", 24).at(17, 11.4, -3.6))
+    dark.append(plate([(0, -0.12), (1.3, -0.5), (2.1, -0.5), (2.1, 0.5), (1.3, 0.5), (0, 0.12)], 0.03, 0.002).turned("y", 114).at(17, 11.4, -4.0))
+    for x, z, r in ((-9.5, -3, 2.7), (10.5, 3.5, 2.1), (24, -8, 2.4)):
+        crown = [(0, -0.75), (0.7, -0.5), (1.0, 0.0), (0.75, 0.5), (0.3, 0.72), (0, 0.75)]
+        dark += [lathe([(r * a, r * b) for a, b in crown], 9, 80).at(x, r * 1.25, z), rod((x, 0, z), (x, r, z), 0.16, 4)]
+    lit = [card(1.3, 1.5, WINDOW).at(-2.3, 1.75, 3.78), lamp(1.3, 2.6, 4.1, 0.34, "amber_dim"), card(4.4, 3.0, POOL_WARM).at(1.3, 1.55, 3.77)]
+    lit += [lamp(-12.5, 8.35, 2.6, 0.55, "mercury"), card(7, 5, POOL_COOL).turned("x", -90).at(-12.5, 0.35, 3.5)]
+    return dark, lit
+
+
+def plant():
+    """A gas plant: columns with a lamp at every landing, a pipe rack, tanks."""
+    dark, lit = [], []
+    for x, h, r in ((-6, 31, 1.25), (-1.5, 23, 0.95), (5, 16, 1.5)):
+        dark.append(lathe([(r, 0), (r, h - 1), (r * 0.6, h), (0, h + 0.2)], 10, 50).at(x, 0, 0))
+        for k, y in enumerate(np.arange(4.5, h, 6.5)):
+            dark.append(box(2 * r + 1.7, 0.18, 2 * r + 1.7, 0).at(x, y - 1.1, 0))
+            lit.append(lamp(x + (1 if k % 2 else -1) * (r + 0.6), y, r + 0.8, 0.70, "white" if k % 3 else "sodium"))
+    for x in np.arange(10, 40, 5.0):
+        dark.append(rod((x, 0, 0), (x, 6.5, 0), 0.18, 4))
+        if x % 10 == 0:
+            lit.append(lamp(x, 7.3, 1.0, 0.62, "sodium"))
+    dark += [box(30, 0.7, 2.4, 0).at(24, 6.0, 0), box(30, 0.5, 2.0, 0).at(24, 4.2, 0)]
+    for x in (-15, -21, -27):
+        dark.append(lathe([(2.6, 0), (2.6, 6.8), (0.3, 7.6), (0, 7.7)], 14, 40).at(x, 0, -2))
+    lit += [lamp(-18, 8.6, 1, 0.62, "white_dim"), card(26, 5.5, POOL_WARM).at(20, 2.6, 1.6), card(18, 7, POOL_COOL).at(-19, 3.0, 1.2), card(9, 12, POOL_COOL).at(-4, 6, 1.8)]
+    return dark, lit
+
+
+def far_flare():
+    """Another gas flare, too far off to light anything."""
+    flame = lathe([(0.25, 0), (0.95, 1.4), (1.15, 2.6), (0.8, 4.2), (0.3, 5.6), (0, 6.3)], 8, 70)
+    u0, v0, u1, v1 = FLAME
+    flame.uv = np.stack([0 * flame.p[:, 0] + (u0 + u1) / 2, lerp(v1 - 0.02, v0 + 0.02, flame.p[:, 1] / 6.3)], -1)
+    bent = flame.bent(lambda p: p + np.stack([0.09 * np.clip(p[:, 1], 0, None) ** 1.6, 0 * p[:, 1], 0 * p[:, 1]], -1)).at(0, 20.2, 0)
+    return [rod((0, 0, 0), (0, 20, 0), 0.28, 5), box(6, 2.6, 3, 0).at(7, 1.3, 0)], [bent, lamp(6, 3.4, 2, 0.8, "sodium")]
+
+
+def town(rng):
+    """Saltcedar, ten miles down the road: a handful of lamps on the line of the horizon and the lamp on the water tower."""
+    tank = lathe([(0, 21), (3.4, 21.6), (4.3, 23.5), (4.3, 26.5), (3.0, 28.4), (0, 29)], 12, 50)
+    dark = [tank, *[rod((3.6 * c, 0, 3.6 * s), (2.9 * c, 22, 2.9 * s), 0.22, 4) for c, s in ((0.7, 0.7), (-0.7, 0.7), (-0.7, -0.7), (0.7, -0.7))], rod((0, 0, 0), (0, 22, 0), 0.5, 5)]
+    lit = [lamp(0, 30.0, 0, 1.1, "red")]
+    for i in range(26):
+        x = rng.normal(0, 34) + (20 if i % 3 else -28)
+        lit.append(lamp(x, rng.uniform(1.5, 5.0) + 6.0 * (i % 9 == 0), rng.uniform(0, 16), rng.uniform(0.75, 1.15), rng.choice(["sodium", "amber_dim", "white_dim", "mercury", "sodium"])))
+    for i in range(7):
+        w = rng.uniform(8, 20)
+        dark.append(box(w, rng.uniform(4, 7.5), 5, 0).at(rng.uniform(-60, 60), 2, -4))
+    return dark, lit
+
+
+def yard_lamp(h, colour, size):
+    """A lamp on a pole and the light it throws on the ground, which from here is only a thin bright line."""
+    dark = [rod((0, -0.8, 0), (0, h, 0), 0.10, 6), rod((0, h - 0.1, 0), (0, h + 0.15, 1.1), 0.04, 4)]
+    pool = card(15, 15, POOL_COOL if colour == "mercury" else POOL_WARM).turned("x", -90).at(0, 0.42, 1.0)
+    return dark, [lamp(0, h + 0.05, 1.15, size, colour), pool]
+
+
+def phone_mast(h=58.0):
+    """A thin mast with a ring of aerials at the top."""
+    dark = [lattice(0, h, 1.7, 0.7, 14, 0.09, 0.045), box(4, 2.6, 3, 0).at(4, 1.3, 0)]
+    for a in range(0, 360, 60):
+        dark.append(box(0.32, 2.2, 0.16, 0).at(0, h - 2.5, 1.5).turned("y", a))
+    return dark, [lamp(0, h + 0.8, 0, 0.75, "red"), lamp(4, 3.2, 1.6, 0.5, "white_dim")]
+
+
+def road_lamp():
+    """A sodium lamp on a bent pole, as they stand where two highways meet."""
+    pole = tube(curve([(0, -0.5, 0), (0, 9.0, 0), (0, 10.2, 1.2), (0, 10.4, 2.8)], 0.8, 3), 0.10, 5)
+    return [pole], [lamp(0, 10.25, 2.9, 0.50, "sodium")]
+
+
+def build(name):
+    m = Model(name)
+    rng = np.random.default_rng(17)
+    m.add(D, *ridge(rng))
+    places = [
+        (rig(), 204.0, 236.0, 20),
+        (rig(38.0), 349.0, 520.0, -35),
+        (farm(), 41.0, 232.0, -12),
+        (plant(), 146.0, 345.0, 18),
+        (far_flare(), 240.0, 560.0, 0),
+        (town(rng), 323.0, 575.0, 0),
+        (phone_mast(), 306.0, 330.0, 10),
+    ]
+    places += [(yard_lamp(h, colour, 0.0045 * r), a, r, 40 * (i % 3 - 1)) for i, (a, r, h, colour) in enumerate(YARD_LAMPS)]
+    places += [(road_lamp(), *road(z), 90 if z > 0 else -90) for z in (118, 152, 186, -112, -150, -188)]
+    (a0, r0, _), (a1, r1, _), (a2, r2) = *PUMPS, TANKS
+    places += [(yard_lamp(6.4, "mercury", 0.40), a0 + 2.6, r0 - 3, 0), (yard_lamp(6.4, "sodium", 0.52), a1 - 1.8, r1 - 3, 0)]
+    places += [(yard_lamp(8.0, "sodium", 0.42), a2 - 4.4, r2 - 4, 0), (yard_lamp(8.6, "white_dim", 0.42), a2 + 3.0, r2 + 3, 0)]
+    for (dark, lit), az, r, turn in places:
+        m.add(D, *[toward(g, az, r, turn) for g in dark])
+        m.add(L, *[toward(g, az, r, turn) for g in lit])
+    az, r, h = TOWER
+    m.add(D, toward(lattice(0, h, 1.5, 1.1, 24, 0.16, 0.07), az, r), toward(box(5, 3, 4, 0).at(6, 1.5, 0), az, r))
+    m.parts[D] = [outline(join(m.parts[D]))]
+    return m.build({}, rays=0)
+
+
+def outline(g):
+    """Only its shape against the sky matters: one point for each corner, no edges."""
+    p, at = np.unique(np.round(g.p, 3), axis=0, return_inverse=True)
+    t = at.ravel()[g.t]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    return soft_normals(p, t, 180).mapped_flat(0.5, 0.5)
+
+
+def tower_lamps(name):
+    """The red lamps of the radio mast, by themselves so that the game can blink them. Origin at the foot of the mast."""
+    m = Model(name)
+    h = TOWER[2]
+    m.add(L, lamp(0, h + 0.6, 0, 1.35, "red"), *[lamp(s * 1.0, y, 0, 0.95, "red") for y in (h * 0.36, h * 0.68) for s in (1, -1)])
+    return m.build({}, rays=0)
+
+
+def car(name):
+    """A car out on the highway, seen from hundreds of metres: two white lamps in front, two red ones behind. Nose toward +Z."""
+    m = Model(name)
+    body = [box(1.8, 0.75, 4.6, 0).at(0, 0.72, 0), box(1.5, 0.6, 2.4, 0).at(0, 1.35, -0.3)]
+    m.add(L, *[swatch(g, "black") for g in body])
+    for s in (1, -1):
+        m.add(L, lamp(s * 0.70, 0.72, 2.33, 0.34, "head"), lamp(s * 0.74, 0.82, -2.33, 0.26, "red"))
+    m.add(L, card(3.4, 7.0, POOL_WARM).turned("x", -90).at(0, 0.02, 6.6))
+    return m.build({}, rays=0)

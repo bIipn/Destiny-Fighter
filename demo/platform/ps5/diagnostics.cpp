@@ -95,7 +95,7 @@ struct Person {
     Pose p; bindPose(mesh, p); if (moves) { Pose c = p; sampleClip(clip, time, c); for (int b = NUM_BODY_BONES; b < NUM_BONES; b++) c.q[b] = p.q[b]; p = c; }      // clips only move the body, not the face
     xform at; at.p = {0, 0, 0}; at.q = axisAngle({0, 1, 0}, time * 0.5f); poseToWorld(mesh, p, at, 1, bones.data()); skinMesh(mesh, bones.data(), 1, nullptr, skin);
     // The person stands in the right third of the page.
-    vec3 eye{0, 1.25f, 4.6f}; mat4 vp = perspective(30 * DEG, float(w) / float(h), 0.1f, 50) * lookAt(eye, {0, 0.98f, 0}, {0, 1, 0}); for (int i = 0; i < 4; i++) vp.m[i * 4] += 0.52f * vp.m[i * 4 + 3];
+    vec3 eye{0, 1.25f, 4.6f}; mat4 vp = perspective(30 * DEG, float(w) / float(h), 0.1f, 50) * lookAt(eye, {0, 0.98f, 0}, {0, 1, 0}); for (int i = 0; i < 4; i++) { vp.m[i * 4] += 0.52f * vp.m[i * 4 + 3]; vp.m[i * 4 + 1] += 0.06f * vp.m[i * 4 + 3]; }      // to the right, and his boots above the line
     vec3 lamps[2] = {{2.2f, 1.6f, 2.6f}, {-2.4f, 2.0f, -1.6f}};
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); shader.use(); shader.m4("uViewProj", vp); shader.v3("uEye", eye); glUniform3fv(shader.loc("uLamp"), 2, &lamps[0].x);
     glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(skin.size() * sizeof(Vertex)), skin.data(), GL_STREAM_DRAW);

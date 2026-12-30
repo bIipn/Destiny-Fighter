@@ -52,6 +52,7 @@ constexpr int F_STUFF = 42, F_CHOKE_LOOP = 90, F_CHOKE_OUT = 54, F_CHOKE_FINISH 
 constexpr int F_CLINCH_IN = 24, F_CLINCH_LOOP = 90, F_CLINCH_OUT = 40;
 constexpr int F_MOUNT_LOOP = 120, F_REST_LOOP = 120, F_ELBOW = 28, F_ELBOW_HIT = 11;
 constexpr int F_BUCK = 45, F_SAVE = 30, F_THROWN = 54, F_GETUP = 66;
+constexpr int HOLD_MOST = 3 * HZ;         // no hold on the feet lasts longer than this, from locking up to breaking apart
 constexpr int F_TAP_LOOP = 60, F_RELEASE = 132, F_LATE = 42, F_LATE_HIT = 10, F_KO_GROUND = 90;
 
 // Where things are, in metres, relative to the anchor. The anchor's +Z runs from Boone to Truck; on the ground, from Truck's feet to his head.
@@ -82,7 +83,9 @@ enum Ev : u8 {
   E_SHOT, E_LAND, E_STUFFED, E_CHOKE, E_SQUEEZE, E_CHOKE_OUT, E_CLINCH, E_CLINCH_OUT,
   E_MOUNT, E_BUCK, E_SAVE, E_THROWN, E_GETUP, E_ELBOW,
   E_TAP,                                  // every slap
-  E_LET_GO, E_LATE, E_KO, E_CHOKED, E_OVER
+  E_LET_GO, E_LATE, E_KO, E_CHOKED,
+  E_PEEL,                                 // one more pull at his hands. power: how far out he is
+  E_OVER
 };
 struct Event { Ev type; Who who; Move move; int dir; float power; vec3 pos; };
 
@@ -117,7 +120,8 @@ struct Fight {
   Prompt prompt = PR_NONE; int promptDir = 0, promptAge = 0;      // PR_LEAN: which way to lean, -1 Boone's left, +1 his right
   float read = 0;                                                 // 0 normal, 1 deep in the Read: sound falls away, colour drains
   float timeScale = 1;                                            // how fast the game should run step(); below 1 is slow motion
-  float base = 1, choke = 0;                                      // Boone's balance on top; how close the choke is to ending it
+  float base = 1, choke = 0;                                      // Boone's balance on top; how hard his neck is being squeezed
+  float peel = 0;                                                 // how far he has worked himself out of the hold he is in: at 1 he is free
   float energy = 0.3f, mood = 0;                                  // crowd: 0 quiet to 1 roaring; -1 for Truck to +1 for Boone
   Corner advice = C_NONE; Stats stats;
   Event ev[32]; int numEv = 0;                                    // what happened during the last step()

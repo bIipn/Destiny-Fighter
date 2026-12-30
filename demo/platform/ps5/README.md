@@ -19,7 +19,7 @@ platform/ps5/build.sh ~/ps5-toolchain                # the app, in demo/dist/ps5
 
 Made for Ubuntu 24.04. The first script names the packages to install if something is missing; it downloads only pinned versions and checks each one. `PS5_ZIP=1` also makes `Headlights-PS5.zip`, to be unpacked onto a USB stick. `PS5_TESTPAGE=1` makes an app that is only the test page.
 
-`build.sh` ends with `tools/check_app.py`, which takes the finished program apart again: headers, alignment, permissions, `param.json`, pictures, the file list, and each console function it asks for, compared one by one with a list from two apps that do run on consoles. Anything new is an error.
+`build.sh` ends with `tools/check_app.py`, which takes the finished program apart again: headers, alignment, permissions, `param.json`, pictures, the file list, and each console function it asks for, compared one by one with a list from two apps that do run on consoles. Anything new is an error. It also makes sure that no folder names of the computer that built it end up in the program.
 
 ## What is in here
 
@@ -35,11 +35,12 @@ Made for Ubuntu 24.04. The first script names the packages to install if somethi
 | `ps5_console.h` | the console functions we call |
 | `diagnostics.cpp` | the test page. Uses only the game's own interfaces, so it builds on a PC too |
 | `app/`, `art/` | title, version, pictures of the home screen |
+| `native/` | tells the linker how to lay out the program |
 | `tools/`, `test/` | see below |
 
 ## How it starts
 
-Thirteen steps: log, memory, game files, controller, sound, EGL, window, OpenGL context, functions, version, first picture, shader test, loading the game. Each is written to the log *before* it begins, and shown in small text on the TV from the first picture on, over the title picture (`art/start.jpg`). While the game loads, the last line counts the files and names the current one. So a photo or the log says where it stopped. The log goes to `/data/headlights.log` and to the app's own storage. The game itself never waits for a file: the log is kept in memory, and the first thread, which only keeps house, writes it down.
+Thirteen steps: log, memory, game files, controller, sound, EGL, window, OpenGL context, functions, version, first picture, shader test, loading the game. Each is written to the log *before* it begins, and shown in small text on the TV from the first picture on, over the title picture (`art/start.jpg`). While the game loads, the last line counts the files and names the current one, and a bar at the bottom shows how much is left. So a photo or the log says where it stopped. The log goes to `/data/headlights.log` and to the app's own storage. The game itself never waits for a file: the log is kept in memory, and the first thread, which only keeps house, writes it down.
 
 * A step that fails shows a page with the reason and the end of the log, drawn by the processor if OpenGL is not there.
 * If the last start stopped halfway, the next one says where, tries again and opens the test page. A controller or sound step that killed the last start is left out.
@@ -53,7 +54,7 @@ Thirteen steps: log, memory, game files, controller, sound, EGL, window, OpenGL 
 ## Checking without a console
 
 * `test/build_fake.sh <toolchain> <folder>` builds the same code against a **pretend console** (`test/fake_console.cpp`), which runs on a PC without a window: it makes pictures of the TV, records the sound and presses buttons by script.
-* `test/run.sh <folder>` starts it eighteen times, nearly always with something else going wrong: no OpenGL, no context, a crash, a hang, no file can be written, files missing, no sound, no controller, a late controller, the console going to sleep and so on. It wants 3 GB of free memory.
+* `test/run.sh <folder>` starts it nineteen times, nearly always with something else going wrong: no OpenGL, no context, a crash, a hang, no file can be written, files missing, no sound, no controller, a late controller, the console going to sleep and so on. It wants 3 GB of free memory.
 * `test/gl_check.sh <folder>` proves that our faster OpenGL calls give the same result as the library's.
 * `tools/make_art.sh <toolchain> <folder>` takes new photos of the game for the home screen.
 
@@ -83,6 +84,6 @@ Nobody has run this on a console, and most of what it stands on was tried by its
 6. **Crash reports.** We ask the console to tell us about crashes. Whether it does so for homebrew on 14.42 is unknown.
 7. **The page without OpenGL** uses the video output directly. It is our safety net, and also untried.
 8. **Going to the home screen and back.** The game keeps its clock from jumping and goes on. Whether the graphics library survives a long pause is unknown; its makers promise nothing. Rest mode is best avoided.
-9. **Memory.** The game's own memory starts at 512 MB, taken from the same gigabytes the graphics use (`ps5_heap.c`), and it needs about 170. Its pictures take about 1.5 GB, the graphics library 350 MB. The console should have about 12 GB for all of it; the log says how much there was.
+9. **Memory.** The game's own memory starts at 512 MB, taken from the same gigabytes the graphics use (`ps5_heap.c`), and it needs about 200. Its pictures take about 1.5 GB, the graphics library 350 MB. The console should have about 12 GB for all of it; the log says how much there was.
 
 If it fails, the first thing worth having is the log, the second a photo of the TV.

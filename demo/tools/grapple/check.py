@@ -1,10 +1,11 @@
 """Measures finished clips from the posed skin, the way the game will draw it.
 
   python check.py [names...]        depth of one man in the other, cuts into the ground, feet and hands that slide, joint speeds, and every join
+    --joins       only the joins          --every N     look at every Nth frame (default 1)          --from DIR     clips that lie somewhere else
 build.py prints the same for every clip it makes, plus how well the grips hold and how far any joint is past what a body can do.
 """
+import argparse
 import os
-import sys
 import numpy as np
 from scipy.spatial import cKDTree
 from flesh import inside
@@ -32,17 +33,17 @@ def depths(Va, Vb, Nb, tree=None):
     d, k = (tree or cKDTree(Vb)).query(Va[near], k=5); s = np.einsum("pkj,pkj->pk", Va[near][:, None] - Vb[k], Nb[k]); out[near] = np.maximum(inside(d, s), 0); who[near] = k[:, 0]; return out, who
 
 
-def slides(clip, who, touching=.007, still=.0006):
-    """Feet and hands that move over the gravel while they are on it: (metres, name, first frame, last frame), the worst of each.
-    Rolling from heel to toe and turning on the spot are fine, so only the slowest point that touches counts; so is a tremble of half a millimetre."""
+def slides(clip, who, touching=.007):
+    """Feet and hands that drift over the gravel while they are on it: (metres, name, first frame, last frame), the worst of each.
+    Rolling from heel to toe and turning on the spot are fine, so only the slowest point that touches counts. The steps are added up with their direction, so trembling cancels out."""
     out = []; fr = np.arange(len(clip.rot))
     for part in ("L Foot", "R Foot", "L Hand", "R Hand"):
-        own = [J[part]] + ([J[part[0] + " Toe0"]] if "Foot" in part else []); V = posed(who, clip, fr, np.nonzero(np.isin(man(who).main, own))[0])[0]; on = V[..., 1] < touching; both = on[1:] & on[:-1]
-        step = np.where(both, np.linalg.norm(np.diff(V[..., [0, 2]], axis=0), axis=-1), 9).min(1); far, start, worst = 0.0, 0, (0.0, part, 0, 0)
-        for f, d in enumerate(step):
-            if d > 8: far, start = 0.0, f + 1; continue
-            far += max(d - still, 0)
-            if far > worst[0]: worst = (far, part, start, f + 1)
+        own = [J[part]] + ([J[part[0] + " Toe0"]] if "Foot" in part else []); V = posed(who, clip, fr, np.nonzero(np.isin(man(who).main, own))[0])[0]; on = V[..., 1] < touching
+        D = np.diff(V[..., [0, 2]], axis=0); d = np.where(on[1:] & on[:-1], np.linalg.norm(D, axis=-1), 9); path, start, worst = [np.zeros(2)], 0, (0.0, part, 0, 0)
+        for f, i in enumerate(d.argmin(1)):
+            if d[f, i] > 8: path, start = [np.zeros(2)], f + 1; continue
+            path.append(path[-1] + D[f, i]); far = np.linalg.norm(np.array(path) - path[-1], axis=1); k = int(far.argmax())
+            if far[k] > worst[0]: worst = (float(far[k]), part, start + k, f + 1)
         out.append(worst)
     return out
 
@@ -51,7 +52,7 @@ def measure(cb, ct, every=3, contacts=()):
     """cb, ct: the two dfio clips. contacts: (man, bone, other man, bone, frames) that should touch, from Clip.contacts. Everything in metres and degrees a second."""
     fr = np.arange(0, len(cb.rot), every); V, N, P = {}, {}, {}
     for i, (w, c) in enumerate(((WHO[0], cb), (WHO[1], ct))): V[i], N[i], P[i], _ = posed(w, c, fr)
-    out = {k: v for n in ("depth", "under", "gap", "slide", "spin", "snap") for k, v in ((n, 0), (n + "_at", ""))}; tree = {(i, n): cKDTree(V[i][n]) for i in (0, 1) for n in range(len(fr))}
+    out = {k: v for n in ("depth", "under", "gap", "slide", "spin", "snap") for k, v in ((n, 0), (n + "_at", ""))}; tree = {(i, n): cKDTree(V[i][n], balanced_tree=False, compact_nodes=False) for i in (0, 1) for n in range(len(fr))}
     for a, b in ((0, 1), (1, 0)):
         ma, mb = man(WHO[a]).main, man(WHO[b]).main
         for n, f in enumerate(fr):
@@ -97,8 +98,10 @@ def joins(folder=FOLDER):
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or sorted({f[:-6] for f in os.listdir(FOLDER) if f.endswith("_b.dfa")})
-    print(f"{'':14s}{line(None)}")
-    for n in names: print(f"{n:14s}{line(measure(*(dfio.Clip.load(os.path.join(FOLDER, f'{n}_{w[0]}.dfa')) for w in WHO)))}", flush=True)
-    print("\njoins: farthest jump of any bone, change of speed")
-    for a, b, w, d, v in joins(): print(f"  {a:13s} > {b:13s} {w:6s} {d*100:6.2f} cm  {v:5.2f} m/s{'   <-- LOOK' if d > .005 else ''}")
+    a = argparse.ArgumentParser(); a.add_argument("names", nargs="*"); a.add_argument("--from", dest="folder", default=FOLDER); a.add_argument("--every", type=int, default=1); a.add_argument("--joins", action="store_true"); a = a.parse_args()
+    if not a.joins:
+        print(f"{'':14s}{line(None)}")
+        for n in a.names or sorted({f[:-6] for f in os.listdir(a.folder) if f.endswith("_b.dfa")}): print(f"{n:14s}{line(measure(*(dfio.Clip.load(os.path.join(a.folder, f'{n}_{w[0]}.dfa')) for w in WHO), every=a.every))}", flush=True)
+    if a.joins or not a.names:
+        print("\njoins: farthest jump of any bone, change of speed")
+        for x, y, w, d, v in joins(a.folder): print(f"  {x:13s} > {y:13s} {w:6s} {d*100:6.2f} cm  {v:5.2f} m/s{'   <-- LOOK' if d > .005 else ''}")

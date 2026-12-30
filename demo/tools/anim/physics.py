@@ -77,9 +77,10 @@ def text(v):
 class Body:
     """A fighter as weights and joints. stance: a Motion whose first frame he starts in.
     legs=False leaves the legs out: his hips then follow a guide, and he still carries most of his own weight.
-    fat: how far his belly gives before it carries him, in metres. grip: how well everything but his boots grips the ground."""
+    fat: how far his belly gives before it carries him, in metres. grip: how well everything but his boots grips the ground.
+    gloves=True: his hands can knock against his own head."""
 
-    def __init__(self, stance, mass, legs=True, bounce=0.55, fat=0.0, grip=0.5):
+    def __init__(self, stance, mass, legs=True, bounce=0.55, fat=0.0, grip=0.5, gloves=False):
         import mujoco
 
         self.mj, self.stance, self.rig, self.legs = mujoco, stance, stance.rig, legs
@@ -126,7 +127,7 @@ class Body:
             geom = f'<geom name="{name}" type="mesh" mesh="{name}" mass="{mass * share:.4g}"'
             tree.setdefault(parent, []).append((name, body + geom + f' contype="{kind[0]}" conaffinity="{kind[1]}"{extra}/>'))
         nest = lambda parent: "".join(xml + nest(name) + "</body>" for name, xml in tree.get(parent, []))
-        apart = [p for p in RELATED if p[0] in self.lead and p[1] in self.lead]
+        apart = [p for p in RELATED if p[0] in self.lead and p[1] in self.lead and not (gloves and p[1] == "head")]
         for _ in range(2):  # the second time without the pairs that already touch in his stance: a sleeve lies on a belly
             self._build(shapes, nest(None), apart)
             d = self.data

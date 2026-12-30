@@ -52,10 +52,22 @@ def truck_horn(r, k=iter(range(99))):
     """Four real horns, slowed a little: they are on trucks."""
     name, a, b, speed = HORNS[next(k) % 4]; x = high(load(fetch.path(name)), 220, 2)[n_of(a):n_of(b)]; return respeed(edges(x, 0.003, 0.05), speed)
 
+def kicks(r, rate, uneven, loud):
+    """Single clicks at a changing rate, no two alike: motor poles, glue letting go of glue, threads tearing."""
+    x = np.zeros(len(rate)); i = 0
+    while i < len(x): x[i] += np.exp(loud * r.normal()) * r.choice((-1, 1)); i += max(1, int(SR / rate[i] * np.exp(uneven * r.normal())))
+    return x
+
+def body(r, count, lo, hi, decay):
+    """What those clicks shake: a door skin, a roll of tape. A handful of short, damped notes."""
+    t = clock(max(0.02, 5 * decay)); return sum(r.uniform(0.3, 1) * np.sin(2 * np.pi * f * t + r.uniform(0, 6)) * np.exp(-t / (decay * r.uniform(0.4, 1.3) * (lo / f) ** 0.4)) for f in np.exp(r.uniform(np.log(lo), np.log(hi), count)))
+
 def window(r, up):
-    T = 2.3; t = clock(T); f = np.interp(t, [0, 0.12, 1.95, 2.05, T], [90, 205, 190 if up else 214, 120, 60]) * (1 + 0.012 * np.sin(2 * np.pi * 7 * t)); p = 2 * np.pi * np.cumsum(f) / SR; on = np.interp(t, [0, 0.03, 1.98, 2.06], [0, 1, 1, 0])
-    motor = sum(a * np.sin(k * p + k) for k, a in ((1, 0.6), (2, 1), (3, 0.5), (4, 0.6), (6, 0.35), (8, 0.3), (12, 0.12))) * on; rub = band(white(T, r), 700, 3800, 1) * on * (0.5 + 0.5 * slow(T, r, 12)); stop = layers(0.25, (drop(0.2, 160, 80, 0.012, 0.09), 0, 1), (bones(r, ((520, 0.02, 1), (1300, 0.01, 0.7))), 0, 0.5))
-    x = 0.18 * motor + 0.05 * rub; place(x, stop, 1.99, 0.5 if up else 0.35); place(x, bones(r, ((1900, 0.006, 1), (900, 0.01, 0.7)), 0.03), 0, 0.12); return low(x, 6000, 1)
+    """A power window heard from outside the truck: a small tired motor inside a door, glass dragging on rubber, and the stop."""
+    T = 2.3; t = clock(T); on = np.interp(t, [0, 0.02, 1.98, 2.07], [0, 1, 1, 0]); f = (236 if up else 224) * np.interp(t, [0, 0.14, 1.95, 2.05, T], [0.45, 1, 0.93 if up else 1.04, 0.5, 0.3]) * (1 + 0.03 * (slow(T, r, 2.4) - 0.5))
+    x = np.convolve(kicks(r, f, 0.017, 0.4) * on, body(r, 11, 91, 7400, 0.0236))[:len(t)]; rub = band(white(T, r), 350, 4500, 1); drag = band(slivers(fabric(), T, r, 1.0, 0.6, (0.08, 0.2)), 500, 3000, 1)
+    x = x / np.std(x) + (0.22 * rub / np.std(rub) + 0.4 * drag / np.std(drag) * (0.3 + 0.7 * slow(T, r, 7)) ** 2) * on; stop = layers(0.3, (drop(0.25, 150, 75, 0.012, 0.09), 0, 1), (low(hit(r, "door", 1.1, 1.2)[:n_of(0.25)], 1500), 0, 0.8))
+    place(x, stop / np.abs(stop).max(), 2.0, 5 if up else 3.5); return low(x, 2900, 1)
 
 def window_down(r): return window(r, False)
 def window_up(r): return window(r, True)
@@ -72,24 +84,35 @@ def bell_(r):
     return np.concatenate([edges(x, 0.002, 0.03), np.zeros(n_of(0.34)), edges(x, 0.002, 0.03)])
 
 def money(r):
-    """A fist of worn bills slapped into a palm and thumbed."""
-    x = np.zeros(n_of(0.9)); place(x, low(slap(r, 0.85), 3500), 0, 0.5); t = 0.1
-    while t < 0.72: c = clock(0.03); place(x, band(white(0.03, r), 1200, 7500, 1) * np.exp(-c / 0.006) / 3, t, r.uniform(0.35, 0.8)); t += r.uniform(0.045, 0.08)
-    return x + 0.2 * np.resize(rustle(r, 0.9, 1500, 8000), len(x))
+    """A roll of worn bills, thumbed: each one bends, lets go and flaps onto the last."""
+    x = np.zeros(n_of(1.15)); place(x, low(slap(r, 0.8), 3000), 0, 0.12); t = 0.1
+    while t < 0.95:
+        d = 0.097 * r.uniform(0.8, 1.25); c = np.arange(n_of(d)) / n_of(d); f = slivers(fabric(), d, r, 1.0, 0.21, (0.02, 0.05)); f = band(0.58 * f / np.std(f) + 0.42 * white(d, r), 870, 3200, 1); tick = band(white(0.004, r), 1500, 8000, 1) * fall(0.004, 0.0015)
+        place(x, f * np.minimum(c / 0.63, 1) ** 1.5 * (1 - c) ** 0.47, t, r.uniform(0.5, 1)); place(x, tick / np.abs(tick).max(), t + 0.63 * d, r.uniform(0.35, 0.95)); t += 0.057 * r.uniform(0.8, 1.3)
+    return x
 
 def seed_crack(r):
     a = bones(r, ((2300, 0.004, 1), (3900, 0.003, 0.8), (1300, 0.006, 0.5)), 0.02); return layers(0.16, (a, 0, 1), (a[::2], r.uniform(0.014, 0.03), 0.55), (grains(0.1, r, 260, (2000, 6500), (0.001, 0.003), 1.6, 0.7), 0.01, 0.4), (wet(r, 0.05), 0.03, 0.12))
 
 def ice(r):
-    x = np.zeros(n_of(0.6))
-    for _ in range(int(r.integers(4, 8))): f = r.uniform(1700, 4200); place(x, struck(0.09, ((f, 0.035, 1), (f * 1.53, 0.022, 0.7), (f * 2.27, 0.014, 0.5), (f * 0.52, 0.03, 0.3)), r, 0.05), r.uniform(0, 0.36) ** 1.3, r.uniform(0.25, 1))
-    return x + 0.25 * grains(0.6, r, np.interp(clock(0.6), [0, 0.35, 0.6], [140, 60, 0]), (2500, 6500), (0.004, 0.012), 1.6, 0.3)
+    """Cubes knocking about in a cooler: one real clink of glass, dulled by the cold and the plastic."""
+    x = np.zeros(n_of(0.75)); clink = high(load(fetch.path("clink")), 300, 1)
+    for _ in range(int(r.integers(9, 15))): k = edges(respeed(clink, r.uniform(0.42, 0.95)), 0.0005, 0.02)[:n_of(r.uniform(0.018, 0.05))]; place(x, edges(k, 0.0003, 0.008), r.uniform(0, 0.5) ** 1.2, r.uniform(0.2, 1))
+    box = band(np.convolve(x, body(r, 9, 170, 900, 0.018))[:len(x)], 120, 1200, 1); return low(x, 5200, 1) + 0.6 * box / np.abs(box).max() * np.abs(x).max() + 0.25 * grains(0.75, r, np.interp(clock(0.75), [0, 0.5, 0.75], [160, 60, 0]), (2500, 6500), (0.003, 0.009), 1.6, 0.5)
 
 def tape_rip(r):
-    T = r.uniform(0.42, 0.6); t = clock(T); f = np.interp(t, [0, 0.8 * T, T], [90, 240, 300]) * (1 + 0.25 * (slow(T, r, 18) - 0.5)); p = np.cumsum(f) / SR % 1; x = band(white(T, r), 900, 8500, 1) * np.exp(-p / 0.22) * np.interp(t, [0, 0.02, 0.8 * T, T], [0.5, 0.8, 1, 0.9])
-    snap = band(white(0.05, r), 800, 7000, 1) * fall(0.05, 0.03); y = np.zeros(n_of(T + 0.08)); place(y, x, 0, 0.7); place(y, snap, T, 0.9); return y
+    """Cloth tape comes off the roll faster and faster, then tears across."""
+    a, b = r.uniform(0.36, 0.5), r.uniform(0.13, 0.19); x = np.zeros(n_of(a + b + 0.12)); at = 0
+    for f0, f1, T, g in ((r.uniform(65, 85), r.uniform(520, 680), a, 1), (430, 690, b, 1.6)):
+        t = clock(T); f = np.interp(t, [0, T], [f0, f1]) * (1 + 0.45 * (slow(T, r, 24) - 0.5)); y = np.convolve(kicks(r, f, 0.11, 0.9), body(r, 31, 437, 13800, 0.0013))[:len(t)]; h = band(white(T, r), 437, 12000, 1); pull = slivers(fabric(), T, r, 1.0, 1.5, (0.03, 0.08))
+        y = y / np.std(y) + (0.07 * h / np.std(h) + 0.35 * pull / np.std(pull)) * (0.4 + 0.6 * slow(T, r, 30)); place(x, y * np.interp(t, [0, 0.03, 0.85 * T, T], [0.3, 0.8, 1, 0.7]), at, g); at += T + 0.016
+    return squash(high(x, 250), 5)
 
-def finger_snap(r): return layers(0.12, (bones(r, ((1650, 0.012, 1), (2450, 0.009, 0.8), (980, 0.012, 0.5), (3900, 0.005, 0.4)), 0.05), 0.012, 1), (band(white(0.014, r), 1500, 6000, 1), 0, 0.12), (low(slap(r, 1.1), 5000), 0.012, 0.5))
+def finger_snap(r):
+    """The finger lands on the heel of the hand: two short notes and a click, then the lot answers a little."""
+    t = clock(0.2); f = 4150 * r.uniform(0.95, 1.05); one = sum(g * np.sin(2 * np.pi * f * k * t + r.uniform(0, 6)) * np.exp(-t / (0.0014 * d)) for k, d, g in ((1, 1, 1), (1.47, 0.8, 0.49), (2.2, 0.6, 0.19), (3.4, 0.4, 0.41), (0.55, 1.2, 1.25)))
+    h = high(white(0.2, r), 700, 1) * np.exp(-t / 0.0002); x = (one + 1.27 * h / np.std(h[:500])) * np.minimum(t / 0.0004, 1); air_ = band(white(0.4, r), 500, 6000, 1) * np.exp(-clock(0.4) / 0.028); return np.pad(x, (0, n_of(0.1))) + 0.23 * fold(x, air_ / np.sqrt((air_ ** 2).sum()))[:len(x) + n_of(0.1)]
+
 def phone_beep(r):
     t = clock(0.09); b = np.sin(2 * np.pi * 1760 * t) + 0.3 * np.sin(2 * np.pi * 3520 * t); b *= np.minimum(t / 0.003, 1) * np.clip((0.09 - t) / 0.01, 0, 1); return np.concatenate([b, np.zeros(n_of(0.07)), b])
 
@@ -102,18 +125,19 @@ def ui_back(r): return layers(0.16, (bones(r, ((410, 0.02, 1), (820, 0.012, 0.6)
 
 def read_in(r):
     """The world is pulled away: air rushes in, the floor drops a little, and it is quiet in time to hear a boot."""
-    T = 0.9; t = clock(T); a = 0.26; pull = np.where(t < a, (t / a) ** 3, np.exp(-(t - a) / 0.045)); air_ = sweep(tilted(T, r, 2), np.interp(t, [0, a, T], [300, 2600, 300]), 0.9) * pull; deep = np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, a, T], [44, 66, 40])) / SR) * np.interp(t, [0, a, a + 0.03, 0.62, T], [0, 0.4, 1, 0.12, 0]) ** 1.5
-    return 0.5 * air_ / np.abs(air_).max() + 0.4 * deep
+    T = 0.9; t = clock(T); a = 0.26; pull = np.where(t < a, (t / a) ** 3, np.exp(-(t - a) / 0.045)); air_ = sweep(tilted(T, r, 2), np.interp(t, [0, a, T], [300, 2600, 300]), 0.9) * pull; deep = band(tilted(T, r, 4), 34, 78, 2) * np.interp(t, [0, a, a + 0.03, 0.62, T], [0, 0.4, 1, 0.12, 0]) ** 1.5
+    return 0.55 * air_ / np.abs(air_).max() + 0.4 * deep / np.abs(deep).max()
 
 def read_out(r):
-    """And slammed back."""
-    T = 0.9; t = clock(T); burst = low(tilted(T, r, 2.5), 5200, 1) * np.minimum(t / 0.004, 1) * np.exp(-t / 0.09); return drive(0.45 * burst / np.abs(burst).max() + drop(T, 118, 40, 0.05, 0.55, 0.004), 1.7)
+    """And slammed back: a body blow of air with the door of the night behind it."""
+    T = 0.95; t = clock(T); burst = low(tilted(T, r, 2.5), 4200, 1) * np.minimum(t / 0.004, 1) * np.exp(-t / 0.13) * (0.7 + 0.3 * slow(T, r, 30)); boom = low(tilted(T, r, 5), 130, 2) * np.minimum(t / 0.006, 1) * np.exp(-t / 0.2)
+    return drive(layers(T, (burst / np.abs(burst).max(), 0, 0.6), (boom / np.abs(boom).max(), 0, 0.8), (low(hit(r, "thud", 0.6, 0.7), 900), 0, 0.9), (drop(0.5, 92, 40, 0.05, 0.3, 0.004), 0, 0.35)), 1.6)
 
 
 TABLE = {
     "night": (night, 1, -36, dict(loop=True, quality=5)), "flare": (flare, 1, -24, dict(loop=True, quality=3)), "neon": (neon, 1, -28, dict(loop=True, quality=3)), "engine_idle": (engine_idle, 1, -20, dict(loop=True, quality=4)),
-    "engine_leave": (engine_leave, 1, -18, dict(quality=4)), "tire_gravel": (tire_gravel, 2, -20), "truck_horn": (truck_horn, 4, -14), "window_down": (window_down, 1, -24, dict(quality=4)), "window_up": (window_up, 1, -24, dict(quality=4)),
-    "bell": (bell_, 1, -17), "money": (money, 2, -24), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22), "phone_beep": (phone_beep, 1, -24),
+    "engine_leave": (engine_leave, 1, -18, dict(quality=4)), "tire_gravel": (tire_gravel, 2, -20), "truck_horn": (truck_horn, 4, -14), "window_down": (window_down, 1, -26, dict(quality=4)), "window_up": (window_up, 1, -26, dict(quality=4)),
+    "bell": (bell_, 1, -17), "money": (money, 2, -24), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22, dict(picks=(0, 14))), "phone_beep": (phone_beep, 1, -24),
     "ui_move": (ui_move, 3, -27), "ui_pick": (ui_pick, 2, -21), "ui_back": (ui_back, 2, -24), "read_in": (read_in, 1, -20, dict(floor=26)), "read_out": (read_out, 1, -13, dict(floor=24)),
 }
 

@@ -40,19 +40,16 @@ def stances(zb, zt):
     return face_off(round(zt - zb, 4)).moved(z=zb)
 
 
-TRAP = .75                                                                           # how far down Boone's forearm Truck holds on when he bridges
-
-
 @cache
 def tipped(d):
-    """The top of the bridge: Boone well past balance, the arm he would catch himself with held by the forearm. d = -1 to his left (+X), +1 to his right."""
+    """The top of the bridge: Boone well past balance, and Truck still has hold of the arm he would catch himself with. d = -1 to his left (+X), +1 to his right."""
     k = -d; s, o = ("L", "R") if d < 0 else ("R", "L"); ts, to = ("R", "L") if d < 0 else ("L", "R"); M = mount()
     return M.but(
         *T_.hips(.10 * k, .46, -.14, turn=0, lean=-72, roll=-34 * k), *T_.chest(0, -82, 0, -34 * k), *T_.head(-10 * k, -58), *T_.down(f"{ts} shoulder blade"),  *T_.foot(ts, .24 * k, -.46, turn=-6 * k), *T_.foot(to, -.20 * k, -.42, turn=6 * k, kind=.5),
-        *T_.grab(ts, f"boone {s} forearm", TRAP, w=.9, slip=.06), *T_.elbow(ts, .62 * k, .22, .30, w=.5), *T_.hand(to, -.30 * k, .74, .30, palm=(k, 0, 0), fingers=(0, .9, .2)),
+        *T_.elbow(ts, .60 * k, .28, .36, w=.4), *T_.hand(to, -.30 * k, .74, .30, palm=(k, 0, 0), fingers=(0, .9, .2)),
         *B_.hips(.30 * k, .68, .16, turn=8 * d, lean=34, tip=48 * k), *B_.chest(6 * d, 40, 56 * k), *B_.head(-12 * k, 10, 18 * k), *B_.foot(s, .40 * k, -.24, turn=-14 * k, kind=1.6, w=.6), *B_.knee(s, .46 * k, .16, y=.12, w=.6), *B_.ankle(o, -.16 * k, .66, -.18, toe=(-.2 * k, -.2, -1)), *B_.knee(o, -.06 * k, .22, y=.80),
         *B_.hand(s, .76 * k, .50, .56, palm=(.3 * k, -.9, 0), fingers=(.7 * k, -.2, .6)), *B_.hand(o, .02 * k, .92, .66, palm=(.2 * k, -.8, .3), fingers=(.3 * k, 0, .9)),
-        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {ts}": "grip"}, loose=1.6, base=arms_free())
+        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {to}": "open"}, loose=1.6)
 
 
 @cache
@@ -81,16 +78,19 @@ def tapping():
 
 @cache
 def choke():
-    """Standing front headlock. Boone's head is under Truck's right armpit, the forearm across his throat, the left hand cupped over the fist. Boone is bent double, both hands on that forearm."""
-    base = standing(.75); base.R[0, J["Bip01"]] = rx(66); base.root[0] = [.05, .80, -.05]
-    for q in "LR": base.R[0, J[f"{q} Thigh"]] = bend(man("boone"), f"{q} Thigh", 70, 6); base.R[0, J[f"{q} Calf"]] = bend(man("boone"), f"{q} Calf", 25); base.R[1, J[f"{q} UpperArm"]] = rx(-50); base.R[1, J[f"{q} Forearm"]] = bend(man("truck"), f"{q} Forearm", 80)
-    return solve([
-        *B_.hips(.06, .80, -.10, turn=4, lean=60), *B_.chest(12, 72), *B_.head(16, 70, w=.5), *B_.foot("L", .20, .02, turn=6), *B_.foot("R", -.14, -.36, turn=-14, kind=.5),
-        *B_.grab("L", "truck R forearm", .68, w=.8, slip=.05), *B_.grab("R", "truck R wrist", .92, w=1.0, slip=.04), *B_.elbow("L", .38, .84, .22, w=.4), *B_.elbow("R", -.24, .76, .12, w=.6),
-        *T_.hips(-.04, .89, .78, turn=6, lean=12), *T_.chest(4, 28), *T_.head(-14, 14), *T_.foot("L", -.22, .56, turn=8), *T_.foot("R", .20, .98, turn=-24),
-        *T_.touch("R armpit", "boone nape", .5, slip=.08, flat=0), *T_.touch("R thumb side forearm", "boone throat", .8, slip=.03, flat=.2), *T_.elbow("R", .34, 1.04, .40, w=.5),
-        *T_.touch("L palm", "truck R knuckles", .7, slip=.03), *T_.elbow("L", -.38, 1.06, .56, w=.5),
-    ], base, hands={("boone", "L"): "grip", ("boone", "R"): "grip", ("truck", "L"): "cup", ("truck", "R"): "fist"}, loose=1.6)
+    """Standing front headlock. Truck has turned his right side in, so that his belly is out of the way: Boone's head is clamped under that armpit, the forearm runs under
+    the throat and the left hand closes the lock. Boone is bent double, one hand on the wrist at his throat, the other prying at the arm that closes it."""
+    base = standing(.75); base.R[0, J["Bip01"]] = rx(55); base.root[0] = [.16, .80, -.16]
+    for q in "LR": base.R[0, J[f"{q} Thigh"]] = bend(man("boone"), f"{q} Thigh", 70, 6); base.R[0, J[f"{q} Calf"]] = bend(man("boone"), f"{q} Calf", 25); base.R[1, J[f"{q} UpperArm"]] = rx(-30); base.R[1, J[f"{q} Forearm"]] = bend(man("truck"), f"{q} Forearm", 80)
+    bodies = solve([
+        *B_.hips(.16, .80, -.16, turn=0, lean=42), *B_.chest(4, 50), *B_.head(6, 78, w=.8), *B_.foot("L", .30, .00, turn=8), *B_.foot("R", -.06, -.40, turn=-14, kind=.5),
+        *B_.elbow("L", .44, .78, .18), *B_.elbow("R", -.12, .74, .10), *B_.hand("L", .26, .82, .36, w=.5), *B_.hand("R", .02, .80, .36, w=.5),
+        *T_.hips(-.12, .85, .80, turn=26, lean=28), *T_.chest(26, 50, -8), *T_.head(-6, 20), *T_.foot("L", -.30, .58, turn=22), *T_.foot("R", .18, 1.00, turn=-6),
+        *T_.touch("R armpit", "boone nape", 1.0, slip=.06, flat=0), *T_.elbow("R", .40, 1.00, .40), *T_.hand("R", .04, .98, .38, palm=(0, .2, 1), w=.8), *T_.elbow("L", -.40, 1.10, .56, w=.5), *T_.hand("L", -.14, .92, .40, w=.6)], base, loose=1.6)
+    return bodies.but(
+        *T_.touch("R thumb side forearm", "boone throat", 1.2, slip=.03, flat=.3), *T_.elbow("R", .28, .98, .42), *T_.touch("L palm", "truck R knuckles", .8, slip=.03), *T_.elbow("L", -.36, .94, .64, w=.8),
+        *B_.grab("L", "truck R forearm", .72, w=.9, slip=.05), *B_.elbow("L", .42, .74, .16, w=.6), *B_.grab("R", "truck L forearm", .70, w=.9, slip=.05), *B_.elbow("R", -.20, .74, .06, w=.5),
+        hands={"boone L": "grip", "boone R": "grip", "truck L": "cup", "truck R": "fist"}, loose=1.6)
 
 
 @cache

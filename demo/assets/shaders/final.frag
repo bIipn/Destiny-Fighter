@@ -1,5 +1,5 @@
 // The look of the film: exposure, tone curve, colour, vignette, grain, and the Read.
-in vec2 vUv; in vec3 vRay; layout(location=0) out vec4 o; uniform sampler2D uTex, uBloom; uniform float uExposure, uBloomK, uSaturation, uVignette, uGrain, uRead, uFade, uTime, uBars, uHurt, uAspect; uniform vec2 uPx;
+in vec2 vUv; in vec3 vRay; layout(location=0) out vec4 o; uniform sampler2D uTex, uBloom; uniform float uExposure, uBloomK, uSaturation, uVignette, uGrain, uRead, uFade, uTime, uBars, uHurt, uAspect, uPunch; uniform vec2 uPx;
 #include "common.glsl"
 vec3 curve(vec3 x) { x = max(x, vec3(0.0)); vec3 a = x * (x + 0.0245786) - 0.000090537, b = x * (0.983729 * x + 0.4329510) + 0.238081; return a / b; }
 vec3 film(vec3 c) {
@@ -9,6 +9,9 @@ vec3 film(vec3 c) {
 void main() {
   vec2 p = vUv - 0.5; float r2 = dot(p * vec2(1.0, 1.0 / uAspect), p * vec2(1.0, 1.0 / uAspect)); vec2 ca = p * r2 * (0.004 + 0.012 * uRead + 0.02 * uHurt); vec3 c;
   c.r = textureLod(uTex, vUv - ca, 0.0).r; c.g = textureLod(uTex, vUv, 0.0).g; c.b = textureLod(uTex, vUv + ca, 0.0).b;
+  if (uPunch > 0.01) {        // a heavy hit: for a moment everything but the middle rushes outward
+    vec3 s = c; float w = 1.0, j = hash12(gl_FragCoord.xy + fract(uTime) * 113.0); for (int i = 0; i < 9; i++) { float t = (float(i) + j) / 9.0; s += textureLod(uTex, vUv - p * (t * 0.085 * uPunch), 0.0).rgb; w += 1.0; } c = mix(c, s / w, smoothstep(0.004, 0.06, r2));
+  }
   { // sharpen what is in focus, smooth the grain left in what is not
     vec4 q0 = textureLod(uTex, vUv + vec2(uPx.x, 0), 0.0), q1 = textureLod(uTex, vUv - vec2(uPx.x, 0), 0.0), q2 = textureLod(uTex, vUv + vec2(0, uPx.y), 0.0), q3 = textureLod(uTex, vUv - vec2(0, uPx.y), 0.0); vec3 b = (q0.rgb + q1.rgb + q2.rgb + q3.rgb) * 0.25; float soft = min(min(q0.a, q1.a), min(q2.a, q3.a));
     if (soft > 0.01) { vec3 k = textureLod(uTex, vUv + uPx * vec2(1.5, 1.5), 0.0).rgb + textureLod(uTex, vUv + uPx * vec2(-1.5, 1.5), 0.0).rgb + textureLod(uTex, vUv + uPx * vec2(1.5, -1.5), 0.0).rgb + textureLod(uTex, vUv - uPx * vec2(1.5, 1.5), 0.0).rgb; c = mix(c, (c * 2.0 + b * 4.0 + k * 1.5) / 12.0, soft); }

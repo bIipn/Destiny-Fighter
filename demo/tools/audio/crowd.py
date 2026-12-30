@@ -9,7 +9,7 @@ TALK = ("I'm telling you he can wrestle.", "Twenty says he don't last two minute
 SHOUT = ("Come on, Boone!", "Let's go, Truck!", "Hit him!", "Get him, get him!", "Take him down!", "Stay on him!", "Work, work, work!", "Come on now!", "Watch the right!", "Get up, get up!", "There you go!", "Move your feet!", "Let's go!", "Finish it!", "Put him down, Truck!", "Boone! Boone!", "All day, baby!", "He's tired!")
 CRIES = {                                                                                   # in the engine's phonetic spelling
     "yeah": ("jˈæːːː!", "jˈɛəːːː!", "jˈæːːː hˈɛː!"), "whoo": ("wˈuːːːː!", "wˈuːːː hˈuːː!", "wˈuː!"), "ooh": ("ˈuːːːː!", "ˈoʊːːːː!", "ˈuːːː!"), "oh": ("ˈoʊːːː!", "ˈoʊːː mˈæːn!"),
-    "aw": ("ˈɔːːːː!", "ˈɔːːː kəmˈɔːn!"), "boo": ("bˈuːːːː!", "bˈuːːː!"), "ha": ("hˈɑ hˈɑ hˈɑ hˈɑ!", "hˈæ hˈæ hˈæ!", "hˈɑːː hˈɑ hˈɑ hˈɑ hˈɑ!"), "gasp": ("hˈʌː!", "hˈɑː!"),
+    "aw": ("ˈɔːːːː!", "ˈɔːːː kəmˈɔːn!"), "boo": ("bˈuːːːː!", "bˈuːːː!"), "gasp": ("hˈʌː!", "hˈɑː!"),
 }
 
 def bank():
@@ -21,8 +21,8 @@ def bank():
     for i in range(54): out["shout"].append(holler(speak(SHOUT[i % len(SHOUT)], stranger(r, 0.15), r.uniform(0.95, 1.2)), r, r.uniform(1.3, 2.4)))
     for kind, words in CRIES.items():
         out[kind] = []
-        for i in range(30 if kind in ("yeah", "ooh", "whoo", "ha") else 20):
-            x = speak(words[i % len(words)], stranger(r, 0.18), r.uniform(0.8, 1.15), True); out[kind].append(holler(x, r, r.uniform(0.3, 1.0) if kind in ("ha", "gasp") else r.uniform(0.9, 2.3)))
+        for i in range(30 if kind in ("yeah", "ooh", "whoo") else 20):
+            x = speak(words[i % len(words)], stranger(r, 0.18), r.uniform(0.8, 1.15), True); out[kind].append(holler(x, r, r.uniform(0.3, 1.0) if kind == "gasp" else r.uniform(0.9, 2.3)))
         print(kind, flush=True)
     pickle.dump(out, open(path, "wb")); return out
 
@@ -56,9 +56,9 @@ def tailgate(r):
     return x[:n_of(t + 0.4)]
 
 def bottle(r):
-    """Glass set down, or two bottles touched together."""
-    x = np.zeros(n_of(0.4)); f = r.uniform(2100, 2900)
-    for t in (0, r.uniform(0.05, 0.09)): place(x, struck(0.25, ((f, 0.09, 1), (f * 1.62, 0.05, 0.6), (f * 2.41, 0.03, 0.4), (f * 0.43, 0.05, 0.4)), r, 0.03), t, 1 if t == 0 else 0.35)
+    """Two bottles touched together: one real clink, with a longneck's own two notes ringing under it."""
+    x = np.zeros(n_of(0.4)); clink = high(load(fetch.path("clink")), 500, 1); f = r.uniform(2100, 2900); k = r.uniform(0.85, 1.15)
+    for t, g in ((0, 1), (r.uniform(0.05, 0.09), 0.35)): place(x, respeed(clink, k * r.uniform(0.97, 1.03)), t, g); place(x, struck(0.12, ((f, 0.035, 1), (f * 1.62, 0.02, 0.6)), r, 0.03), t, 0.25 * g)
     return x
 
 @functools.lru_cache(None)
@@ -66,7 +66,7 @@ def real(name, a=0.0, b=None):
     """A recording of a real crowd, without its rumble, held at one level."""
     x = high(load(fetch.path(name)), 170, 2)[n_of(a):n_of(b) if b else None]; e = np.sqrt(low(x ** 2, 1.5, 1).clip(1e-9)); x = x / np.maximum(e, 0.35 * e.max()); return np.clip(x / np.std(x), -7, 7)
 
-CHEERING = (("cheer1", 0, 4.4), ("cheer2", 0, 4.7), ("crowd1",)); CLAPPING = (("crowd_claps",), ("crowd1",), ("cheer2", 0, 3)); TALKING = (("room_talk",),)
+CHEERING = (("cheer1", 0, 4.4), ("cheer2", 0, 4.7)); CLAPPING = (("crowd_claps",), ("crowd1",), ("cheer2", 0, 3)); TALKING = (("room_talk",),)
 
 def people(kind, seconds, r, bits=(1.1, 2.4)):
     """Any length of a real crowd, out of pieces a second or two long so that nothing comes round twice."""
@@ -99,7 +99,7 @@ def crowd_murmur(r):
 def crowd_excited(r):
     x = bed(18, 2, 32, (("shout", 5.5, 1, 3, 15), ("talk", 2, 0.5, 3, 12), ("yeah", 1.4, 0.9, 4, 16), ("whoo", 0.9, 0.8, 5, 16), ("clap", 0.5, 0.6, 4, 14), ("tailgate", 0.16, 0.8, 6, 14), ("ha", 0.5, 0.7, 4, 14), ("whistle", 0.1, 0.3, 6, 15))); return seamless(shared(over(x, (people((("crowd1",),), 20, r), 1.0), (people(TALKING, 20, r), 0.35))), 2)
 def crowd_roar(r):
-    x = bed(16, 2, 33, (("yeah", 12, 1, 3, 15), ("whoo", 8, 0.9, 3, 15), ("shout", 6, 1, 3, 13), ("oh", 4, 0.9, 4, 15), ("clap", 2.0, 0.6, 3, 14), ("tailgate", 0.6, 1, 5, 14), ("whistle", 0.35, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 1.3), (people(CLAPPING, 18, r), 0.35))), 2)
+    x = bed(16, 2, 33, (("yeah", 12, 1, 3, 15), ("whoo", 26, 0.9, 3, 15), ("oh", 9, 0.9, 4, 15), ("ooh", 4, 0.8, 4, 15), ("shout", 2, 1, 3, 13), ("clap", 1.0, 0.6, 3, 14), ("tailgate", 0.6, 1, 5, 14), ("whistle", 0.35, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 0.6), (people(CLAPPING, 18, r), 0.45))), 2)
 
 def together(r, kinds, count, seconds, spread, fade, near=3, far=15):
     """Everybody at once, but nobody quite at the same moment."""
@@ -110,11 +110,11 @@ def together(r, kinds, count, seconds, spread, fade, near=3, far=15):
 def crowd_ooh(r): x = together(r, ("ooh", "ooh", "oh", "aw"), 34, 2.3, 0.1, 1.0); t = clock(2.3); return over(x, (people((("crowd1",),), 2.3, r) * np.interp(t, (0, 0.05, 0.6, 2.3), (0, 0.6, 1, 0)), 0.35))
 def crowd_cheer(r):
     """The lot goes up: the start of a real cheer, a crowd's worth of invented yells, hands, one or two whistles."""
-    T = 4.6; t = clock(T); a, b = r.permutation(2); burst = lambda name, v: high(respeed(load(fetch.path(name)), v), 150, 2); x = together(r, ("yeah", "yeah", "whoo", "shout", "oh"), 60, T, 0.6, 2.2); top = np.zeros(len(t))
+    T = 4.6; t = clock(T); a, b = r.permutation(2); burst = lambda name, v: high(respeed(load(fetch.path(name)), v), 150, 2); x = together(r, ("yeah", "whoo", "whoo", "whoo", "oh"), 60, T, 0.6, 2.2); top = np.zeros(len(t))
     place(top, burst(("cheer1", "cheer2")[a], r.uniform(0.9, 1.05)), 0, 1); place(top, burst(("cheer1", "cheer2")[b], r.uniform(0.95, 1.12)), r.uniform(0.1, 0.4), 0.7)
-    for _ in range(5): c = stand(clap(r), r); place(x, c / np.std(c) * np.std(x) * 0.5, r.uniform(0.1, 1.2), 1)
+    c = stand(clap(r), r); place(x, c / np.std(c) * np.std(x) * 0.3, r.uniform(0.1, 1.2), 1)
     for _ in range(int(r.integers(0, 3))): w = stand(whistle(r), r, 5, 14); place(x, w / np.std(w) * np.std(x) * 0.5, r.uniform(0.3, 1.6), 1)
-    return over(x, (top, 1.0)) * np.interp(t, (0, 0.02, 1.4, T), (0.6, 1, 1, 0))
+    return over(x, (top, 0.45)) * np.interp(t, (0, 0.02, 1.4, T), (0.6, 1, 1, 0))
 def crowd_laugh(r):
     """A joke lands on the whole lot: a real group, with single people coming in over it."""
     T = 3.0; t = clock(T); x = np.zeros(len(t)); top = np.zeros(len(t)); name = ("laughs1", "laughs2")[int(r.integers(2))]; place(top, high(respeed(load(fetch.path(name))[n_of(0.0 if name == "laughs1" else 0.35):], r.uniform(0.9, 1.08)), 150, 2), 0, 1)
@@ -123,11 +123,15 @@ def crowd_laugh(r):
 def crowd_boo(r): return together(r, ("boo", "boo", "aw"), 30, 2.4, 0.22, 0.9)
 def crowd_gasp(r): return together(r, ("gasp", "gasp", "ooh"), 24, 1.0, 0.06, 0.45)
 
-def shout_side(r, names):
-    global _bank
-    _bank = _bank or bank(); pick = [i for i in range(len(_bank["shout"])) if SHOUT[i % len(SHOUT)] in names]; return _bank["shout"][pick[int(r.integers(len(pick)))]]
-def shout_rig(r): return shout_side(r, ("Come on, Boone!", "Take him down!", "Stay on him!", "Boone! Boone!", "Watch the right!", "Move your feet!", "There you go!"))
-def shout_frac(r): return shout_side(r, ("Let's go, Truck!", "Put him down, Truck!", "Finish it!", "Hit him!", "He's tired!", "All day, baby!"))
+RIG = (("righand", "Come on, Boone!"), ("righand2", "Take him down!"), ("righand", "Stay on him!"), ("righand2", "Boone! Boone!"), ("righand", "Watch the right!"), ("righand2", "Move your feet!"), ("woman1", "There you go!"))
+FRAC = (("frachand", "Let's go, Truck!"), ("frachand2", "Put him down, Truck!"), ("frachand", "Finish it!"), ("frachand2", "Hit him!"), ("frachand", "He's tired!"), ("frachand2", "All day, baby!"))
+
+def shout(side):
+    """One person you can pick out of the crowd, performed by the same people who have lines in voice.txt."""
+    import voices
+    person_, words = side; return finish(load(voices.take(person_, "far", words, 4)["path"]), "far")
+def shout_rig(r, k=iter(RIG)): return shout(next(k))
+def shout_frac(r, k=iter(FRAC)): return shout(next(k))
 laugh_one = laugh
 
 

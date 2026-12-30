@@ -11,7 +11,7 @@ punch_light      sfx/punch_light_1.ogg sfx/punch_light_2.ogg sfx/punch_light_3.o
 punch_heavy      sfx/punch_heavy_1.ogg sfx/punch_heavy_2.ogg sfx/punch_heavy_3.ogg sfx/punch_heavy_4.ogg sfx/punch_heavy_5.ogg sfx/punch_heavy_6.ogg  gain=1.19 near=4 far=90 vary=0.05
 punch_body       sfx/punch_body_1.ogg sfx/punch_body_2.ogg sfx/punch_body_3.ogg sfx/punch_body_4.ogg sfx/punch_body_5.ogg sfx/punch_body_6.ogg  gain=1.20 near=3 far=60 vary=0.06
 punch_guard      sfx/punch_guard_1.ogg sfx/punch_guard_2.ogg sfx/punch_guard_3.ogg sfx/punch_guard_4.ogg sfx/punch_guard_5.ogg  gain=0.88 near=3 far=45 vary=0.07
-elbow            sfx/elbow_1.ogg sfx/elbow_2.ogg sfx/elbow_3.ogg sfx/elbow_4.ogg sfx/elbow_5.ogg sfx/elbow_6.ogg  gain=1.43 near=3 far=60 vary=0.06
+elbow            sfx/elbow_1.ogg sfx/elbow_2.ogg sfx/elbow_3.ogg sfx/elbow_4.ogg sfx/elbow_5.ogg sfx/elbow_6.ogg  gain=1.07 near=3 far=60 vary=0.06
 swing_light      sfx/swing_light_1.ogg sfx/swing_light_2.ogg sfx/swing_light_3.ogg sfx/swing_light_4.ogg sfx/swing_light_5.ogg  gain=0.75 near=2 far=18 vary=0.10
 swing_heavy      sfx/swing_heavy_1.ogg sfx/swing_heavy_2.ogg sfx/swing_heavy_3.ogg sfx/swing_heavy_4.ogg  gain=0.95 near=2.5 far=24 vary=0.08
 crunch           sfx/crunch_1.ogg sfx/crunch_2.ogg sfx/crunch_3.ogg sfx/crunch_4.ogg sfx/crunch_5.ogg  gain=1.00 near=4 far=60 vary=0.03 focus wet=0.3
@@ -22,7 +22,7 @@ cloth            sfx/cloth_1.ogg sfx/cloth_2.ogg sfx/cloth_3.ogg sfx/cloth_4.ogg
 grab             sfx/grab_1.ogg sfx/grab_2.ogg sfx/grab_3.ogg sfx/grab_4.ogg sfx/grab_5.ogg  gain=0.98 near=2 far=25 vary=0.07
 shove            sfx/shove_1.ogg sfx/shove_2.ogg sfx/shove_3.ogg  gain=0.88 near=3 far=45 vary=0.05
 bodyfall         sfx/bodyfall_1.ogg sfx/bodyfall_2.ogg sfx/bodyfall_3.ogg sfx/bodyfall_4.ogg  gain=0.90 near=3.5 far=70 vary=0.05
-bodyfall_heavy   sfx/bodyfall_heavy_1.ogg sfx/bodyfall_heavy_2.ogg sfx/bodyfall_heavy_3.ogg  gain=1.00 near=5 far=110 vary=0.04
+bodyfall_heavy   sfx/bodyfall_heavy_1.ogg sfx/bodyfall_heavy_2.ogg sfx/bodyfall_heavy_3.ogg  gain=0.91 near=5 far=110 vary=0.04
 slap_gravel      sfx/slap_gravel_1.ogg sfx/slap_gravel_2.ogg sfx/slap_gravel_3.ogg sfx/slap_gravel_4.ogg  gain=1.13 near=3 far=50 vary=0.05
 spit             sfx/spit_1.ogg sfx/spit_2.ogg  gain=0.85 near=1.5 far=14 vary=0.05
 hood_dent        sfx/hood_dent_1.ogg sfx/hood_dent_2.ogg  gain=0.90 near=4 far=80 vary=0.03
@@ -70,10 +70,10 @@ tire_gravel      sfx/tire_gravel_1.ogg sfx/tire_gravel_2.ogg  gain=0.55 near=4 f
 bell             sfx/bell.ogg  gain=0.75 near=4 far=45 vary=0
 seed_crack       sfx/seed_crack_1.ogg sfx/seed_crack_2.ogg sfx/seed_crack_3.ogg sfx/seed_crack_4.ogg  gain=0.60 near=1.2 far=8 vary=0.08
 can_open         sfx/can_open_1.ogg sfx/can_open_2.ogg  gain=0.45 near=2 far=20 vary=0.04
-ice              sfx/ice_1.ogg sfx/ice_2.ogg sfx/ice_3.ogg  gain=0.57 near=1.5 far=12 vary=0.07
-tape_rip         sfx/tape_rip_1.ogg sfx/tape_rip_2.ogg sfx/tape_rip_3.ogg  gain=0.50 near=2 far=18 vary=0.06
-window_down      sfx/window_down.ogg  gain=0.40 near=2 far=16 vary=0
-window_up        sfx/window_up.ogg  gain=0.40 near=2 far=16 vary=0
+ice              sfx/ice_1.ogg sfx/ice_2.ogg sfx/ice_3.ogg  gain=0.85 near=1.5 far=12 vary=0.07
+tape_rip         sfx/tape_rip_1.ogg sfx/tape_rip_2.ogg sfx/tape_rip_3.ogg  gain=0.63 near=2 far=18 vary=0.06
+window_down      sfx/window_down.ogg  gain=0.57 near=2 far=16 vary=0
+window_up        sfx/window_up.ogg  gain=0.57 near=2 far=16 vary=0
 finger_snap      sfx/finger_snap_1.ogg sfx/finger_snap_2.ogg  gain=0.55 near=2 far=25 vary=0.04
 phone_beep       sfx/phone_beep.ogg  gain=0.40 near=2 far=14 vary=0
 

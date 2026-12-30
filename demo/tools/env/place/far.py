@@ -1,12 +1,12 @@
 """Everything beyond the trucks: poles and wires, fence, brush, the highway, and the oilfield on the horizon."""
 
 from kit import *
-from place.atlas import cell, sign, sign_size
-from place.props import paint, plank_layout
+from place.atlas import LEAVES, sign, sign_size
+from place.props import paint
 
 
 def silhouettes(m, **k):
-    return m.build({"steel": box_layout(2.0), "*": box_layout(1.5)}, tint=lambda p, n, mat: np.zeros(len(p)), **k)
+    return m.build({}, tint=lambda p, n, mat: np.zeros(len(p)), **k)
 
 
 # ---------------------------------------------------------------- power line
@@ -16,17 +16,17 @@ WIRES = [(-1.05, POLE_TOP - 0.28), (0.0, POLE_TOP + 0.22), (1.05, POLE_TOP - 0.2
 
 def power_pole(name, transformer=True):
     m = Model(name)
-    m.add("bark", lathe([(0.155, 0.0), (0.145, 3.0), (0.120, 7.0), (0.100, POLE_TOP), (0.0, POLE_TOP + 0.03)], 12, 60, uv=(1, 3.2, 0)))
-    m.add("wood", box(2.45, 0.11, 0.09, 0.006).at(0, POLE_TOP - 0.45, 0.13))
+    m.add("post", lathe([(0.155, 0.0), (0.145, 3.0), (0.120, 7.0), (0.100, POLE_TOP), (0.0, POLE_TOP + 0.03)], 9, 60))
+    m.add("post", box(2.45, 0.11, 0.09, 0).at(0, POLE_TOP - 0.45, 0.13))
     for s in (1, -1):
-        m.add("steel", rod((0.0, POLE_TOP - 1.05, 0.12), (s * 0.70, POLE_TOP - 0.49, 0.13), 0.012, 5))
+        m.add("iron", rod((0.0, POLE_TOP - 1.05, 0.12), (s * 0.70, POLE_TOP - 0.49, 0.13), 0.012, 4))
     pin = lathe([(0.012, 0), (0.012, 0.06), (0.045, 0.065), (0.040, 0.10), (0.052, 0.105), (0.040, 0.15), (0.022, 0.17), (0.0, 0.175)], 9)
     for x, y in WIRES[:3]:
         m.add("props", paint(pin.at(x, y - 0.17, 0.13 if x else 0.0), "insulator"))
     if transformer:
         can = lathe([(0.0, 0.0), (0.20, 0.0), (0.205, 0.03), (0.205, 0.72), (0.215, 0.73), (0.215, 0.77), (0.16, 0.80), (0.0, 0.81)], 16, 40)
         m.add("props", paint(can.at(0, 7.65, 0.40), "grey"))
-        m.add("steel", box(0.10, 0.10, 0.14, 0.01).at(0, 7.82, 0.17), box(0.10, 0.10, 0.14, 0.01).at(0, 8.28, 0.17))
+        m.add("iron", box(0.10, 0.10, 0.14, 0).at(0, 7.82, 0.17), box(0.10, 0.10, 0.14, 0).at(0, 8.28, 0.17))
         for s in (1, -1):
             m.add(
                 "props",
@@ -41,8 +41,8 @@ def power_pole(name, transformer=True):
             tube(curve([(-0.09, 8.62, 0.40), (-0.18, 8.2, 0.55), (0.10, 7.38, 0.16)], 0.2, 3), 0.006, 4, caps=False),
         )
         m.add("props", paint(rod((-0.62, POLE_TOP - 0.95, 0.20), (-0.55, POLE_TOP - 0.55, 0.24), 0.018, 6), "insulator"))
-    m.add("signs", card(0.16, 0.16, sign("high_voltage")).at(0, 2.1, 0.152))
-    return m.build({"wood": plank_layout(1.2), "steel": box_layout(1.0)}, rays=16, reach=0.8, tint=lambda p, n, mat: np.zeros(len(p)))
+    m.add("props", paint(card(0.16, 0.16).at(0, 2.1, 0.152), "yellow"))
+    return m.build({}, rays=16, reach=0.8, tint=lambda p, n, mat: np.zeros(len(p)))
 
 
 def pole_span(name, length=38.0):
@@ -53,30 +53,16 @@ def pole_span(name, length=38.0):
     return m.build({}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
 
 
-def bulb_string(name, length=8.0, count=9):
-    """A sagging cord of bare bulbs along +X from the origin."""
-    m = Model(name)
-    t = np.linspace(0, 1, 25)
-    sag = 0.16
-    cord = np.stack([length * t, -sag * 4 * t * (1 - t), 0 * t], -1)
-    m.add("cable", tube(cord, 0.006, 5, caps=False))
-    for f in (np.arange(count) + 0.5) / count:
-        x, y = length * f, -sag * 4 * f * (1 - f)
-        m.add("cable", lathe([(0.0, -0.075), (0.017, -0.075), (0.017, -0.02), (0.006, 0.0)], 8).at(x, y, 0))
-        m.add("bulb", lathe([(0.0, -0.165), (0.018, -0.160), (0.030, -0.135), (0.026, -0.105), (0.014, -0.075)], 10, 60).at(x, y, 0))
-    return m.build({}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
-
-
 # ---------------------------------------------------------------- fence, brush
 def fence(name, length=12.0):
     """Barbed wire on steel posts with a cedar post at the start; runs along +X."""
     m = Model(name)
     rng = np.random.default_rng(6)
-    m.add("bark", tube([(0, -0.2, 0), (0.02, 0.6, 0.01), (-0.01, 1.42, 0)], [0.062, 0.058, 0.050], 8).mapped_box((0, 0, 1, 1)))
+    m.add("post", tube([(0, -0.2, 0), (0.02, 0.6, 0.01), (-0.01, 1.42, 0)], [0.062, 0.058, 0.050], 8))
     for i in range(1, 4):
         x = length * i / 4
         m.add(
-            "steel",
+            "rusty",
             plate(
                 [(-0.018, 0), (0.018, 0), (0.018, 0.004), (0.003, 0.004), (0.003, 0.03), (-0.003, 0.03), (-0.003, 0.004), (-0.018, 0.004)],
                 1.55,
@@ -90,13 +76,10 @@ def fence(name, length=12.0):
         n = 24
         t = np.linspace(0, 1, n + 1)
         p = np.stack([length * t, y - 0.015 * np.abs(np.sin(t * np.pi * 4)) + rng.normal(0, 0.003, n + 1), rng.normal(0, 0.003, n + 1)], -1)
-        m.add("cable", tube(p, 0.0032, 3, caps=False))
-        for x in np.arange(0.1, length, 0.24):
-            m.add("cable", rod((x, y - 0.022, -0.012), (x + 0.006, y + 0.020, 0.012), 0.0018, 3))
-    return m.build({"steel": box_layout(1.0)}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
-
-
-LEAVES = {"creosote": (0.0, 0.0, 0.5, 0.5), "mesquite": (0.5, 0.0, 1.0, 0.5), "grass": (0.0, 0.5, 0.5, 1.0), "twigs": (0.5, 0.5, 1.0, 1.0)}
+        m.add("rusty", tube(p, 0.0032, 3, caps=False))
+        for x in np.arange(0.1, length, 0.48):
+            m.add("rusty", rod((x, y - 0.022, -0.012), (x + 0.006, y + 0.020, 0.012), 0.0018, 3))
+    return m.build({}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
 
 
 def leaf_card(kind, size, rng):
@@ -117,7 +100,7 @@ def creosote(name, seed=1, h=1.35):
         p = [np.array([0.05 * np.sin(a), 0, 0.05 * np.cos(a)])]
         for k in range(4):
             p.append(p[-1] + unit(d + rng.normal(0, 0.16, 3)) * L / 4)
-        m.add("bark", tube(p, np.linspace(0.010, 0.003, 5), 3, caps=False).mapped_box((0, 0, 0.2, 1)))
+        m.add("stem", tube(p, np.linspace(0.010, 0.003, 5), 3, caps=False).mapped_box((0, 0, 0.2, 1)))
         for k in range(7):
             q = lerp(p[2], p[4], rng.uniform(0, 1.05))
             m.add(
@@ -137,7 +120,7 @@ def mesquite(name, seed=3):
         for k in range(4):
             d = unit(d + rng.normal(0, 0.20, 3) + np.array([0, 0.04, 0]))
             pts.append(pts[-1] + d * L / 4)
-        m.add("bark", tube(pts, np.linspace(r, r * 0.62, 5), 7 if level == 0 else 5 if level == 1 else 3, caps=False).mapped_box((0, 0, 1, 1)))
+        m.add("stem", tube(pts, np.linspace(r, r * 0.62, 5), 7 if level == 0 else 5 if level == 1 else 3, caps=False).mapped_box((0, 0, 1, 1)))
         if level < 2:
             for k in range(4):
                 q = pts[2 + k % 3]
@@ -184,7 +167,7 @@ def tumbleweed(name, seed=8, r=0.38):
         t = np.linspace(0, 1, n)[:, None]
         a = bend * t**1.4
         p = (d * np.cos(a) + np.cross(s, d) * np.sin(a)) * lerp(r0, r1, np.sin(t * 1.5))
-        m.add("bark", tube(p, np.linspace(thick, thick * 0.35, n), 3, caps=False).mapped_box((0, 0, 0.15, 1)))
+        m.add("stem", tube(p, np.linspace(thick, thick * 0.35, n), 3, caps=False).mapped_box((0, 0, 0.15, 1)))
         return p
 
     for i in range(30):
@@ -205,7 +188,7 @@ def tumbleweed(name, seed=8, r=0.38):
 def pumpjack(name):
     """The nodding donkey, seen against the sky. It faces +Z; 7.5 m tall."""
     m = Model(name)
-    S = "steel"
+    S = "iron"
     for s in (1, -1):
         m.add(S, box(0.25, 0.35, 8.2, 0.02).at(s * 0.75, 0.32, 0))
         m.add(S, rod((s * 0.95, 0.5, 1.6), (s * 0.18, 5.6, 0.5), 0.10, 6), rod((s * 0.95, 0.5, -0.9), (s * 0.18, 5.6, 0.3), 0.08, 6))
@@ -239,7 +222,7 @@ def tank_battery(name):
     for i in range(5):
         x = (i - 2) * 4.2
         m.add(
-            "tank",
+            "tan",
             lathe(
                 [
                     (r, 0.0),
@@ -254,26 +237,25 @@ def tank_battery(name):
                     (0.25, h + 0.55),
                     (0, h + 0.55),
                 ],
-                28,
+                20,
                 40,
-                uv=(3, 1, 0),
             ).at(x, 0, 0),
         )
-        m.add("steel", tube(curve([(x, h + 0.5, 0), (x, h + 0.95, 0), (x + 1.2, h + 0.95, 0)], 0.15, 3), 0.05, 6))
+        m.add("iron", tube(curve([(x, h + 0.5, 0), (x, h + 0.95, 0), (x + 1.2, h + 0.95, 0)], 0.15, 3), 0.05, 6))
     m.add(
-        "steel",
+        "iron",
         box(19.5, 0.05, 0.9, 0.01).at(0, h - 0.05, r + 0.55),
         rod((-9.7, h + 1.0, r + 0.98), (9.7, h + 1.0, r + 0.98), 0.03, 5),
         rod((-9.7, h + 0.5, r + 0.98), (9.7, h + 0.5, r + 0.98), 0.025, 5),
     )
     for x in np.linspace(-9.7, 9.7, 11):
-        m.add("steel", rod((x, h, r + 0.98), (x, h + 1.0, r + 0.98), 0.025, 5))
+        m.add("iron", rod((x, h, r + 0.98), (x, h + 1.0, r + 0.98), 0.025, 5))
     for s in (0.98, 0.12):
-        m.add("steel", box(0.05, 0.25, 9.3, 0.01).turned("y", 90).turned("z", 41).at(-9.7 - 3.5, h / 2 - 0.05, r + s))
+        m.add("iron", box(0.05, 0.25, 9.3, 0.01).turned("y", 90).turned("z", 41).at(-9.7 - 3.5, h / 2 - 0.05, r + s))
     for k in range(20):
         t = (k + 0.5) / 20
-        m.add("steel", box(0.26, 0.03, 0.86, 0.004).at(-9.7 - 7.0 * (1 - t), h * t, r + 0.55))
-    m.add("tank", lathe([(0.0, 0.0), (0.5, 0.15), (0.6, 0.4), (0.6, 3.6), (0.5, 3.85), (0.0, 4.0)], 16, 60, uv=(1, 1, 0)).at(12.0, 0.6, 0.5))
+        m.add("iron", box(0.26, 0.03, 0.86, 0.004).at(-9.7 - 7.0 * (1 - t), h * t, r + 0.55))
+    m.add("tan", lathe([(0.0, 0.0), (0.5, 0.15), (0.6, 0.4), (0.6, 3.6), (0.5, 3.85), (0.0, 4.0)], 12, 60).at(12.0, 0.6, 0.5))
     return silhouettes(m, rays=16, reach=2.5)
 
 
@@ -284,7 +266,7 @@ def flare_stack(name):
     """The pole the flame stands on (the game draws the flame at FLARE_TOP)."""
     m = Model(name)
     m.add(
-        "steel",
+        "iron",
         lathe(
             [
                 (0.42, 0.0),
@@ -304,7 +286,7 @@ def flare_stack(name):
         for y, d in ((FLARE_TOP * 0.62, 14.0), (FLARE_TOP * 0.90, 18.0)):
             m.add("cable", rod((0.2 * np.sin(a), y, 0.2 * np.cos(a)), (d * np.sin(a), 0, d * np.cos(a)), 0.02, 3))
     m.add(
-        "steel",
+        "iron",
         rod((0.35, 0.3, 0), (0.30, FLARE_TOP - 1.0, 0), 0.05, 5),
         lathe([(0, 0), (0.9, 0.2), (1.0, 0.6), (1.0, 2.6), (0.9, 3.0), (0, 3.2)], 14, 60).at(3.2, 0.4, 1.5),
     )
@@ -316,7 +298,7 @@ ROAD_W = 11.0
 
 
 def highway(name, length=420.0):
-    """Two lanes and shoulders running along +Z through the origin, on a low bank."""
+    """Two lanes and shoulders running along +Z through the origin, on a low bank, with two signs beside it."""
     m = Model(name)
     z = np.linspace(-length / 2, length / 2, 43)
     x = np.array([-ROAD_W / 2, -3.7, -0.4, 0.4, 3.7, ROAD_W / 2])
@@ -328,17 +310,18 @@ def highway(name, length=420.0):
         b = grid(lambda a, q: np.stack([s * (ROAD_W / 2 + a * 1.6), 0.075 - 0.14 * a, q], -1), [0, 1], z, (0, 1, 0))
         b.uv = np.stack([0.5 + 0.5 * s * 0.98 + 0 * b.p[:, 0], b.p[:, 2] / 12.0], -1)
         m.add("asphalt", b)
+    for art, width, x, z, ahead in (("road_name", 3.2, 7.5, 27, 60), ("route", 0.75, 7.2, -24, -60)):
+        road_sign(m, art, width, x, z, np.degrees(np.arctan2(-x, ahead - z)))
     return m.build({}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
 
 
-def road_sign(name, art="road_name", width=2.9):
-    """A sign on two posts, facing +Z."""
-    m = Model(name)
+def road_sign(m, art, width, x, z, yaw):
+    """A sign on posts, facing +Z before it is turned."""
     w, h = sign_size(art)
     h = width * h / w
     y = 1.9 + h / 2
-    m.add("signs", card(width, h, sign(art)).at(0, y, 0.022))
-    m.add("steel", plate(rect(width, h, 0.06), 0.012, 0.003).at(0, y, 0.012))
-    for x in ((-width * 0.30, width * 0.30) if width > 1.2 else (0,)):
-        m.add("steel", box(0.075, y + h / 2, 0.05, 0.004).at(x, (y + h / 2) / 2 - 0.05, -0.025))
-    return m.build({"steel": box_layout(1.0)}, rays=0, tint=lambda p, n, mat: np.zeros(len(p)))
+    put = lambda g, picture: m.add("signs", g.mapped_box(sign(picture)).turned("y", yaw).at(x, 0, z))
+    put(card(width, h).at(0, y, 0.022), art)
+    put(plate(rect(width, h, 0.06), 0.012, 0.003).at(0, y, 0.012), "post")
+    for k in (-width * 0.30, width * 0.30) if width > 1.2 else (0,):
+        put(box(0.075, y + h / 2, 0.05, 0.004).at(k, (y + h / 2) / 2 - 0.05, -0.025), "post")

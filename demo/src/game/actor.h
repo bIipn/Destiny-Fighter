@@ -25,7 +25,10 @@ class Actor {
   void updateAt(float clipTime, float dt);                     // the caller keeps the time (fights)
   void snap();                                                 // forget the past: use after a camera cut or a teleport
 
-  void flinch(vec3 dir, float power);                          // a shove through the neck and spine, in the world
+  void flinch(vec3 dir, float power);                          // a shove through the neck and spine, in the world. 1 whips the head about 35 degrees
+  void react(const Clip* c, float weight, float seconds);      // taking a blow: the upper body plays a few moments of this on top of whatever else he is doing
+  void moveArm(int side, vec3 elbow, vec3 wrist);              // after update(): put an elbow and a wrist somewhere else (left, right)
+  void moveHead(vec3 by);                                      // after update(): bend the back so that the head comes this much further
   void submit(gfx::Frame& f, int key) const;
   vec3 bone(int b) const { return bones[size_t(b)].p; }
   vec3 mouth() const { return bones[B_HEAD] * vec3{0, 0, 0} + vec3{0, 0.06f * scale, 0}; }
@@ -39,6 +42,10 @@ class Actor {
   vec3 vel;                                                    // how fast they are travelling: tells the feet where to land
   float time = 0, speed = 1, blendLife = 0.05f;
   float plant = 0;                                             // 1: feet stay where they are put; 0: feet follow the clip
+  bool hold = false;                                           // with plant 0: a foot stays where it is for as long as the clip has it standing still
+  vec3 bend;                                                   // the upper body turned a little further, in the world (radians): straining, or facing somebody
+  float sink = 0;                                              // hips this much lower, in metres: the knees give
+  float quick = 0;                                             // seconds that have really gone by, for when time hangs on a blow and the head must still snap. 0: the same as dt
   float stepTime = 0.24f; bool landed[2] = {false, false};     // a foot came down this frame
   vec3 footPos(int i) const { return bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p; }
   vec3 lookAt; float look = 0;                                 // 0 to 1
@@ -48,16 +55,18 @@ class Actor {
   Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;
   vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f; int wounds = -1; bool shadow = true;
   std::vector<xform> bones;
+  xform plain[15];                                             // pelvis to hands the way the clip alone has them: before leaning, sinking, flinching and looking
 
  private:
   void pose(float dt);
-  void feet(float dt);
+  void feet(float dt); void standing(float dt); void blows(quat* q, vec3& hip, quat turn, float hipH, float dt); void neckLimit();
   void faceUpdate(float dt);
   void turnFrom(int b, quat q);                                // turn a bone and everything below it, in the world
   void reach(int a, int b, int c, vec3 target, vec3 pole);
   const Clip* clip_ = nullptr; bool fresh_ = true, joined_ = false; float was_ = 0;
   vec3 baseP_, basePrevP_, offP_, offPV_; quat base_[NUM_BODY_BONES], basePrev_[NUM_BODY_BONES]; vec3 off_[NUM_BODY_BONES], offV_[NUM_BODY_BONES]; float lastDt_ = 1 / 60.0f;
-  Foot foot_[2]; bool feetSet_ = false; float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
+  struct Blow { const Clip* clip = nullptr; float t = 0, life = 0, weight = 0; } blow_[2];
+  Foot foot_[2]; bool feetSet_ = false, holding_ = false, locked_[2] = {false, false}; vec3 clipFoot_[2], lock_[2], slide_[2], slideV_[2], shown_[2]; float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
   float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
 };
 }

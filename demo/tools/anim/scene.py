@@ -1,6 +1,7 @@
 """The cast between fights. Each one has a way of standing, and something their hands are always doing."""
 
 from crowd import loop
+from fighter import on_thigh
 from hands import TIPS
 from motion import B, UPPER, axes_quat, axis_angle, blur, ease, np, qrot, slerp, unit, wander
 from sources import take
@@ -22,13 +23,13 @@ def lonnie(name, start, seconds, hands=("open", "open"), k=1.15, nod=4, mirror=F
     def edit(m):
         m.bigger(k, UPPER, wrap=True).torso(nod=nod, eyes=0.8)
 
-    return loop(name, start, seconds, hands=hands, mirror=mirror, edit=edit)
+    return loop(name, start, seconds, hands=hands, mirror=mirror, edit=edit, who="lonnie")
 
 
 def working_the_lot(name, start, seconds, left="open", right="open", rooted=True, fade=0.45, nod=3, k=1.0):
     """The big ones, from a man directing traffic: beckoning, sweeping, both arms up.
     Rooted keeps both boots on the bumper he is standing on."""
-    m = take(name, "boone", fps=30)
+    m = take(name, "lonnie", fps=30)
     a, d = m.find_loop(start, seconds, 0.4)
     m = m.cut(a, min(a + d + fade + 0.1, m.seconds)).loop(d, fade).face(0, "Pelvis").center()
     m.bigger(k, UPPER, wrap=True).torso(nod=nod, eyes=0.8)
@@ -86,7 +87,7 @@ def kneel(m, hip=0.475, lean=16):
 
 def lonnie_tape():
     """Around and around the knuckles. His left hand holds Boone's wrist, his right carries the roll."""
-    m = take("rbx/m_idle_neutral_03", "boone", 4.0, 10.7, 30).face(0, "Pelvis").loop(6.0, 0.6)
+    m = take("rbx/m_idle_neutral_03", "lonnie", 4.0, 10.7, 30).face(0, "Pelvis").loop(6.0, 0.6)
     m.hip -= [m.hip[0, 0], 0, m.hip[0, 2]]
     kneel(m)
     s, c = ring(m, WRAPS)
@@ -142,7 +143,7 @@ def lonnie_count():
 
 def lonnie_snap():
     """ "Where you go all still, and then..." One snap, and the hand stays up there a while."""
-    m = take("rbx/m_idle_neutral_03", "boone", 8.0, 10.2, 60).face(0, "Pelvis").center()
+    m = take("rbx/m_idle_neutral_03", "lonnie", 8.0, 10.2, 60).face(0, "Pelvis").center()
     snap = 0.35
     chest = m.pos("Spine2")
     w = m.c([(0, 0), (0.26, 1), (1.25, 1), (1.95, 0), (2.2, 0)])
@@ -197,7 +198,7 @@ def boone_sit_ice():
     m.torso(tilt=-4, turn=3)
     head = m.look(yaw=-6, pitch=20, w=0.9, tilt=-8).pos("Head")
     m.reach("L", head + [0.105, -0.055, 0.055], elbow=(0.75, -1, 0.35), fingers=(-0.05, 0.85, -0.15), palm=(-1, 0, -0.25))
-    m.reach("R", np.array([-0.16, 0.755, 0.30]), elbow=(-1, -0.35, -0.4), fingers=(0.25, -0.35, 1), palm=(0.55, 0.75, 0.3))
+    m.reach("R", on_thigh(m, "R", 0.12, 0.0, 0.105, -0.01), elbow=(-1, 0, -0.4), fingers=(0.35, -0.3, 1), palm=(0.35, 0.95, 0.2))
     return m.hands("cup", "relaxed")
 
 
@@ -270,8 +271,8 @@ def truck_sit_phone():
     m.sit(0.75).torso(nod=15)
     m.look(yaw=8, pitch=22 + 9 * nod, w=0.9, tilt=-9)
     head = m.pos("Head")
-    m.reach("L", head + [0.135, 0.0, 0.045], elbow=(0.8, -1, 0.3), fingers=(-0.1, 0.95, -0.35), palm=(-1, 0, 0.1))
-    m.reach("R", np.array([-0.17, 0.98, 0.30]), elbow=(-1, -0.5, -0.3), fingers=(0.35, -0.35, 1), palm=(0.3, -1, 0))
+    m.reach("L", head + [0.150, 0.0, 0.045], elbow=(0.8, -1, 0.3), fingers=(-0.1, 0.95, -0.35), palm=(-1, 0, 0.1))
+    m.reach("R", on_thigh(m, "R", 0.2, 0.01, 0.12, 0), elbow=(-1, 0.1, -0.2), fingers=(0.35, -0.3, 1), palm=(0.15, -1, -0.2))
     return m.hands("phone", "half")
 
 
@@ -289,9 +290,9 @@ def on_tie(m, way):
 
 
 def truck_hairtie():
-    """Rolls the tie on his right wrist between finger and thumb, once, the way a man checks for his wallet. Then his fists come up.
-    The camera sits on his hands for 1.7 seconds, then climbs to his face by 2.7: his eyes go first and the fists climb with it.
-    It is cut to, so it starts with the hands already on their way to each other."""
+    """Rolls the tie on his right wrist between finger and thumb, once, the way a man checks for his wallet, and his fists come
+    up. The camera sits on his hands for 1.7 seconds, then climbs to his face by 2.7: his eyes go first and the fists climb with
+    it. It is cut to, so it starts with the hands already on their way to each other."""
     from truck import stance
 
     m = truck_stand().cut(0, 4.6, 60)
@@ -470,7 +471,7 @@ def wyatt_nod():
 # ---------------------------------------------------------------- Ofelia: has seen all of it before
 def ofelia_hold():
     """Hand out for the money. She can wait. The fingers can't."""
-    m = loop("rbx/f_gestic_listen_self-assured_01", 9.0, 5.0)
+    m = loop("rbx/f_gestic_listen_self-assured_01", 9.0, 5.0, who="ofelia")
     n = m.n
     ask = m.c([(0, 0), (1.6, 0), (1.8, 1), (2.0, 0), (2.2, 0.9), (2.45, 0), (m.seconds, 0)])
     chest = m.pos("Spine2")

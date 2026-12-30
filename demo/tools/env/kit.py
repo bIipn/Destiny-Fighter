@@ -737,6 +737,7 @@ def melt(g, voxel, smooth=3, tris=900):
 
 # ---------------------------------------------------------------- a finished model
 CLEAR = ("glass",)  # materials light passes through: they cast no baked shade
+SHARED = {}  # material -> (the material that is saved instead, how its parts move onto the shared picture): see trucks/sheet.py
 
 
 class Model:
@@ -771,15 +772,19 @@ class Model:
         dust: function(points, normals, shade) -> 0 clean .. 1 caked. ground: how much a ray that meets the ground counts as blocked.
         shade: function(points, normals, shade) -> shade, to correct the baked result."""
         occl = [g for m, gs in self.parts.items() if not any(c in m for c in CLEAR) for g in gs]
-        P = np.concatenate([g.p for g in occl])
-        k = np.cumsum([0] + [len(g.p) for g in occl[:-1]])
-        T = np.concatenate([g.t + b for g, b in zip(occl, k)])
-        bvh = BVHTree.FromPolygons(P.tolist(), T.tolist()) if rays else None
+        if rays:
+            P = np.concatenate([g.p for g in occl])
+            k = np.cumsum([0] + [len(g.p) for g in occl[:-1]])
+            T = np.concatenate([g.t + b for g, b in zip(occl, k)])
+            bvh = BVHTree.FromPolygons(P.tolist(), T.tolist())
         mesh = dfio.Mesh()
         V, I = [], []
         base = first = 0
-        for mat, gs in self.parts.items():
+        saved = lambda mat: SHARED[mat][0] if mat in SHARED else mat
+        order = list(dict.fromkeys(saved(mat) for mat in self.parts))
+        for mat, gs in sorted(self.parts.items(), key=lambda q: order.index(saved(q[0]))):
             g = join([_layout(x, layouts, mat) for x in gs])
+            g = SHARED[mat][1](g) if mat in SHARED else g
             v = dfio.make_verts(g.p, g.n, g.uv)
             v, t = _weld(v, g.t)
             sh = _shade(bvh, v["pos"], v["normal"], rays, reach, ground) ** gamma if rays and not any(c in mat for c in CLEAR) else np.ones(len(v))
@@ -789,7 +794,10 @@ class Model:
             v["color"][:, 1] = np.round((1 - du) * 255)
             v["color"][:, 2] = 255 if tint is None else np.round(255 * np.clip(tint(v["pos"], v["normal"], mat), 0, 1))
             v["color"][:, 3] = 255
-            mesh.subs.append([mat, first, t.size])
+            if mesh.subs and mesh.subs[-1][0] == saved(mat):
+                mesh.subs[-1][2] += t.size
+            else:
+                mesh.subs.append([saved(mat), first, t.size])
             V.append(v)
             I.append(t.ravel() + base)
             base += len(v)
@@ -798,6 +806,43 @@ class Model:
         mesh.indices = np.concatenate(I).astype("<u4")
         dfio.fix_tangents(mesh)
         self.mesh = mesh
+        return self
+
+    def trim(self, eyes, keep=0.01):
+        """After build(): drop the triangles that none of these eyes can see, such as the backs of things that stand against others.
+        Glass hides nothing. keep: triangles larger than this many square metres stay in any case, so walls keep throwing their shadows."""
+        m = self.mesh
+        t = m.indices.reshape(-1, 3).astype(int)
+        p = m.verts["pos"].astype(float)
+        clear = np.concatenate([np.full(n // 3, any(c in s for c in CLEAR)) for s, _, n in m.subs])
+        n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        area = np.linalg.norm(n, axis=1) / 2
+        n = n / np.maximum(2 * area, 1e-12)[:, None]
+        bvh = BVHTree.FromPolygons(p.tolist(), t[~clear].tolist())
+        spots = [(1 / 3, 1 / 3, 1 / 3), (0.9, 0.05, 0.05), (0.05, 0.9, 0.05), (0.05, 0.05, 0.9), (0.48, 0.48, 0.04), (0.04, 0.48, 0.48), (0.48, 0.04, 0.48)]
+        eyes = np.random.default_rng(3).permutation(np.asarray(eyes, float))
+        look = [(eyes[k], k % 7) for k in range(len(eyes))]
+        seen = clear | (area > keep)
+        for i in np.flatnonzero(~seen):
+            s = np.array(spots) @ p[t[i]]
+            d = eyes - s[np.arange(len(eyes)) % 7]
+            far = np.linalg.norm(d, axis=1)
+            d /= far[:, None]
+            c = d @ n[i]
+            o = s[np.arange(len(eyes)) % 7] + n[i] * (np.sign(c) * 0.0008)[:, None]
+            for a, b, r, ok in zip(o.tolist(), d.tolist(), far.tolist(), (np.abs(c) > 0.03).tolist()):
+                if ok and bvh.ray_cast(a, b, r)[0] is None:
+                    seen[i] = True
+                    break
+        V, I, subs, base = [], [], [], 0
+        for name, first, count in m.subs:
+            q = t[first // 3 : (first + count) // 3][seen[first // 3 : (first + count) // 3]]
+            used, q = np.unique(q, return_inverse=True)
+            subs.append([name, 3 * sum(len(k) for k in I), q.size])
+            V.append(m.verts[used])
+            I.append(q.reshape(-1, 3) + base)
+            base += len(used)
+        m.verts, m.indices, m.subs = np.concatenate(V), np.concatenate(I).ravel().astype("<u4"), [s for s in subs if s[2]]
         return self
 
     def save(self, folder=OUT):
@@ -812,6 +857,48 @@ class Model:
             % (self.name, len(self.mesh.indices) // 3, len(p), *size, " ".join("%s:%d" % (s[0], s[2] // 3) for s in self.mesh.subs))
         )
         return path
+
+
+def around(m, gaps=(0.6, 2.0, 6.0), heights=(0.35, 1.2, 2.2, 4.5), ways=24):
+    """Eyes all round a finished model, at these distances from its sides: for Model.trim."""
+    p = m.mesh.verts["pos"]
+    lo, hi = p.min(0), p.max(0)
+    c, h = (lo + hi) / 2, (hi - lo) / 2
+    a = np.arange(ways) * 2 * np.pi / ways
+    k = np.maximum(np.abs(np.sin(a)), np.abs(np.cos(a)))  # round the corners of a box, not of a circle
+    return [
+        (c[0] + np.sin(q) / w * h[0] + np.sin(q) * g, y, c[2] + np.cos(q) / w * h[2] + np.cos(q) * g)
+        for q, w in zip(a, k)
+        for g in gaps
+        for y in heights
+    ]
+
+
+def gather(name, things):
+    """One mesh out of many finished ones, so that they are drawn in one go. things: (model, place, yaw, up), up being the ground's normal."""
+    out, sets, base = Model(name), {}, 0
+    for model, place, yaw, up in things:
+        y = unit(np.asarray(up, float))
+        ahead = turn("y", yaw) @ np.array([0, 0, 1.0])
+        x = unit(np.cross(y, ahead))
+        m = np.stack([x, y, np.cross(x, y)], -1)  # its columns are where the model's own axes point
+        v = model.mesh.verts.copy()
+        v["pos"] = v["pos"] @ m.T + np.asarray(place, float)
+        v["normal"], v["tangent"][:, :3] = v["normal"] @ m.T, v["tangent"][:, :3] @ m.T
+        for material, first, count in model.mesh.subs:
+            sets.setdefault(material, []).append((v, model.mesh.indices[first : first + count]))
+    mesh, V, I = dfio.Mesh(), [], []
+    for material, parts in sets.items():
+        first = sum(len(i) for i in I)
+        for v, i in parts:
+            used, i = np.unique(i, return_inverse=True)
+            V.append(v[used])
+            I.append(i.ravel() + base)
+            base += len(used)
+        mesh.subs.append([material, first, sum(len(i) for i in I) - first])
+    mesh.verts, mesh.indices = np.concatenate(V), np.concatenate(I).astype("<u4")
+    out.mesh = mesh
+    return out
 
 
 def _layout(g, layouts, mat):

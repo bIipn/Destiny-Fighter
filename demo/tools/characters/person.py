@@ -15,23 +15,24 @@ KINDS = ["skin", "sleeves", "torso", "legs", "shoes"]
 class Person:
     def __init__(self, name, body, head=None, faces=False, size=1024, head_size=None, hair=True):
         """body, head: avatar names. The head keeps its hair cards unless hair is False; hard hats and tools stay behind."""
-        self.name, self.size = name, {"body": size, "head": head_size or size, "hair": 1024}; n = name; head = head or body; self.t = {}; self.extra = {}; self._canvas = {}
+        self.name, self.size = name, {"body": size, "head": head_size or size, "hair": size // 2}; n = name; head = head or body; self.t = {}; self.extra = {}; self._canvas = {}
+        self.tag = name + "_f" * (name.startswith("crowd") and body.startswith("Female"))     # start of the material names: women in the crowd are crowdNN_f, so the game gives them women's moves
         src = mx.load_avatar(body, faces); rest = {"_head": n + "_head", **({"_opacity": n + "_hair"} if hair else {})}
         if head == body: self.m = mx.keep(src, {"_body": n + "_body", **rest})
         else: self.m = mx.keep(src, {"_body": n + "_body"}); h = mx.keep(mx.load_avatar(head, faces), rest); mx.fit_neck(h, self.m); mx.join(self.m, h)
-        self.t["body"] = pt.avatar_textures(body, "body", size); self.t["head"] = pt.avatar_textures(head, "head", self.size["head"])
-        if mx.part(self.m, "_hair")[1]: self.t["hair"] = pt.avatar_textures(head, "opacity", 1024)
+        self.m = mx.single_cards(self.m); self.t["body"] = pt.avatar_textures(body, "body", size); self.t["head"] = pt.avatar_textures(head, "head", self.size["head"])
+        if mx.part(self.m, "_hair")[1]: self.t["hair"] = pt.avatar_textures(head, "opacity", self.size["hair"])
         self.sort_islands()
         for k in ("body", "head"): s = self.size[k]; self.t[k]["rough"] = np.full((s, s), 0.85, np.float32); self.t[k]["skin"] = np.zeros((s, s), np.float32)
 
     # -------------------------------------------------------- what is where on the body texture
     def sort_islands(self):
-        """Call every texture island of the body skin, sleeve, torso, legs or shoes, from the bones it follows and its colour."""
+        """Call every texture island of the body skin, sleeve, torso, legs or shoes, from the bones it follows and its colour (a beige waistcoat or boot is not skin)."""
         m = self.m; T = mx.tris(m, "_body").astype(int); lab = mx.islands(m, "_body"); w = mx.weights(m); col = self.t["body"]["color"]; s = col.shape[0]; self.kind = np.zeros(len(T), int); info = []
         for i in range(lab.max() + 1):
             f = lab == i; ids = T[f].ravel(); share = lambda names: w[ids][:, [mx.B[b] for b in names]].sum() / len(ids); q = np.clip((m.verts["uv"][T[f]].mean(1) * s).astype(int), 0, s - 1); info.append((f, share(ARM), share(HAND), share(LEG + FOOT), m.verts["pos"][ids][:, 1].max(), np.median(col[q[:, 1], q[:, 0]], axis=0)))
         skinlike = lambda c: c[0] > c[1] * 1.12 > c[2] * 1.15 and c[0] - c[2] > 0.07; bare = [c for f, arm, hand, leg, top, c in info if hand > 0.2 and skinlike(c)]; ref = bare[0] if bare else None
-        for f, arm, hand, leg, top, c in info: near = ref is not None and np.abs(c - ref).max() < 0.13 and skinlike(c); self.kind[f] = 0 if near else 4 if leg > 0.5 and top < 0.3 else 3 if leg > 0.5 else 1 if arm > 0.5 else 2
+        for f, arm, hand, leg, top, c in info: near = ref is not None and np.abs(c - ref).max() < 0.13 and skinlike(c) and (arm > 0.3 or leg > 0.5 and top > 0.3); self.kind[f] = 0 if near else 4 if leg > 0.5 and top < 0.3 else 3 if leg > 0.5 else 1 if arm > 0.5 else 2
         self.changed()
 
     def changed(self): self._canvas = {}; self._label = None
@@ -110,15 +111,27 @@ class Person:
         if tex is not None: self.t[part] = tex
         if material or part not in ("body", "head", "hair"): self.extra[part] = material
 
-    def finish(self, shape=None, scale=1.0, frozen=None, quality=(88, 92, 85)):
-        """Stretch to size, bake shade, write the mesh, the pictures and the material lines."""
+    def finish(self, shape=None, scale=1.0, frozen=None, quality=(88, 92, 85, 1)):
+        """Stretch to size, bake shade, write the mesh, the pictures and the material lines. quality: colour, normals, surface picture, and how much smaller the surface picture is."""
         m = self.m; os.makedirs(OUT, exist_ok=True)
-        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); self.masks(); path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
+        if m.morphs: self.bite()
+        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); self.open_mouth(); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
         for k in ("body", "head"): self.pictures(k, quality)
         if "hair" in self.t: self.cutout("hair", self.t["hair"])
         for k, mat in self.extra.items():
             if k in self.t: self.cutout(k, self.t[k], **mat) if self.t[k]["color"].shape[-1] == 4 else self.pictures(k, quality, **mat)
         tri = {s[0].split("_", 1)[1]: s[2] // 3 for s in m.subs}; print(f"{self.name}: {len(m.verts)} points, {len(m.indices) // 3} triangles {tri}, {len(m.morphs)} face shapes, {m.verts['pos'][:, 1].max():.3f} m tall"); return self
+
+    def bite(self, down=0.0025, forward=0.0025):
+        """Bring the upper teeth down to the edge of the lip and both rows closer to it, so that they show when somebody talks."""
+        m = self.m; T = mx.tris(m, "_head").astype(int); lab = mx.islands(m, "_head"); jaw = np.zeros(len(m.verts)); d = m.morphs["AK_25_JawOpen"]; jaw[d["vertex"]] = np.linalg.norm(d["dpos"], axis=1)
+        for i in range(1, lab.max() + 1):
+            ids = np.unique(T[lab == i]); x, y = m.verts["uv"][ids].mean(0)
+            if x < 0.15 and 0.78 < y < 0.84 and np.ptp(m.verts["uv"][ids][:, 1]) > 0.12: m.verts["pos"][ids] += (0, 0 if jaw[ids].mean() > 0.004 else -down, forward)
+
+    def open_mouth(self):
+        """Teeth and tongue are only seen when the mouth is open, so they must not keep the darkness of a closed one. The back of the mouth stays dark."""
+        m = self.m; ids = np.unique(mx.tris(m, "_head").astype(int)); s = self.size["head"]; q = np.clip((m.verts["uv"][ids] * s).astype(int), 0, s - 1); f = ids[self.head["mouth"][q[:, 1], q[:, 0]] > 0.5]; z = m.verts["pos"][f][:, 2]; m.verts["color"][f, 0] = np.maximum(m.verts["color"][f, 0], 100 + 105 * mx.smooth(np.ptp(z) * 0.35, np.ptp(z) * 0.95, z - z.min()))
 
     def masks(self):
         """Green marks hands, blue marks the head, as dfpack does; alpha (softness) is left as it was painted."""
@@ -127,16 +140,16 @@ class Person:
     def pictures(self, k, quality, **mat):
         """Colour, normal and occlusion-roughness-skin pictures of one part."""
         t = self.t[k]; n = f"{self.name}_{k}"; s = t["color"].shape[0]; cv = pt.Canvas(self.m, "_" + k, s); small = pt.Canvas(self.m, "_" + k, s // 4); o = np.ones((s // 4,) * 2, np.float32); o[small.on] = mx.occlusion(self.m, small.pos[small.on].astype(float), small.nrm[small.on].astype(float), 0.07, 40, skip=("_hair", "_beard"))
-        o = pt.cv2.resize(np.squeeze(pt.spread(o, small.on)), (s, s), interpolation=pt.cv2.INTER_CUBIC); ao = np.clip(0.35 + 0.65 * o, 0, 1) * t.get("cavity", 1.0); rough = t.get("rough", np.full((s, s), 0.85)); skin = t.get("skin", np.zeros((s, s)))
-        pt.save_jpg(f"{OUT}/{n}.jpg", cv.fill(t["color"][..., :3]), quality[0]); pt.save_jpg(f"{OUT}/{n}_orm.jpg", cv.fill(np.stack([ao, rough, skin], -1)), quality[2]); line = f"albedo=characters/{n}.jpg "
-        if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", t["normal"], quality[1]); line += f"normal=characters/{n}_n.jpg "
-        MATERIALS[n] = line + f"orm=characters/{n}_orm.jpg metal=0 flags=char" + (",twoside" if mat.get("twoside") else "")
+        o = pt.cv2.resize(np.squeeze(pt.spread(o, small.on)), (s, s), interpolation=pt.cv2.INTER_CUBIC); ao = np.clip(0.35 + 0.65 * o, 0, 1) * t.get("cavity", 1.0); ao = np.maximum(ao, 0.92 * self.head["mouth"]) if k == "head" else ao; rough = t.get("rough", np.full((s, s), 0.85)); skin = t.get("skin", np.zeros((s, s)))
+        pt.save_jpg(f"{OUT}/{n}.jpg", cv.fill(t["color"][..., :3]), quality[0]); pt.save_jpg(f"{OUT}/{n}_orm.jpg", cv.fill(np.stack([ao, rough, skin], -1)), quality[2], quality[3]); line = f"albedo=characters/{n}.jpg "
+        if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", cv.fill(t["normal"]), min(quality[1], 90) if k == "head" else quality[1]); line += f"normal=characters/{n}_n.jpg "     # a head has the finest texels, so it can be packed a little harder
+        MATERIALS[f"{self.tag}_{k}"] = line + f"orm=characters/{n}_orm.jpg metal=0 flags=char" + (",twoside" if mat.get("twoside") else "")
 
     def cutout(self, k, t, rough=0.6, **mat):
         """Hair, lashes and beards: colour with transparency, and an optional normal map."""
         n = f"{self.name}_{k}"; pt.save_png(f"{OUT}/{n}.png", t["color"]); line = f"albedo=characters/{n}.png "
         if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", t["normal"], 90); line += f"normal=characters/{n}_n.jpg "
-        MATERIALS[n] = line + f"rough={rough} metal=0 flags=char,alpha,twoside"
+        MATERIALS[f"{self.tag}_{k}"] = line + f"rough={rough} metal=0 flags=char,alpha,twoside"
 
 
 def write_materials(path, names):

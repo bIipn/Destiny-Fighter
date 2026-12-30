@@ -1,6 +1,6 @@
 // Headlights: starts the game, or plays it by itself without a window and records what happens.
 //   headlights [--window] [--size 1920x1080] [--low|--high] [--pictures 512]        --pictures: nothing bigger than this, for small graphics memories
-//   headlights --capture out.mp4 [--bot good|average|bad] [--seed 3] [--seconds 60] [--from intro|fight|corner|won|late|decision|failed|card] [--size 960x540] [--fps 30]
+//   headlights --capture out.mp4 [--bot good|average|bad|shoots] [--seed 3] [--seconds 60] [--from intro|fight|paused|corner|won|late|decision|failed|failed2|failed3|card] [--size 960x540] [--fps 30]
 //   headlights --stills folder --at 2,5.5,9 [...]            pictures at those seconds instead of a video
 //   headlights --stills folder --cuts 1.0 --seconds 90 [...]  one picture this long after every camera cut
 #include <cstdio>
@@ -26,10 +26,10 @@ Args parse(int argc, char** argv) {
     else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
   } return a;
 }
-gfx::Quality quality(int q) { gfx::Quality x; if (q <= -1) x = {0.66f, 512, 3, 2, 4, false}; else if (q == 0) x = {0.80f, 1024, 4, 3, 5, true}; else if (q == 2) x = {1, 2048, 8, 6, 12, true}; return x; }
+gfx::Quality quality(int q) { gfx::Quality x; if (q <= -1) x = {0.66f, 512, 3, 2, 4, false}; else if (q == 0) x = {0.80f, 1024, 4, 3, 5, true}; else if (q == 2) x = {1, 2048, 8, 6, 12, true, 4320}; return x; }
 
 bool jump(Game& g, const std::string& to) {
-  if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false);
+  if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false); else if (to == "failed2" || to == "failed3") { g.losses = to[6] - '1'; g.forceResult(fight::R_LOSE_KO, false); } else if (to == "paused") { g.go(Mode::Fight); g.paused = true; }
   else if (to == "corner") { g.go(Mode::Fight); g.go(Mode::Corner); } else if (to == "card") { g.forceResult(fight::R_WIN_TAP, false); g.go(Mode::Card); } else { logf("no such place: %s", to.c_str()); return false; } return true;
 }
 
@@ -73,7 +73,7 @@ struct Live {
   }
   bool frame() {                                               // false when it is time to go home
     if (g.quit || !plat::pump(pad)) return false;
-    double now = plat::seconds(); float dt = clampf(float(now - last), 1 / 240.0f, 1 / 20.0f); last = now; g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
+    double now = plat::seconds(); float dt = clampf(float(now - last), 1 / 240.0f, 1 / 8.0f); last = now; g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
     // Too slow for this machine? Take one step down and stay there.
     if (warm > 0) { warm -= dt; return true; }
     slow += (dt - slow) * 0.02f; if (slow > 1 / 52.0f && q > -1) { q--; logf("%.1f ms a frame: quality down to %d", slow * 1000, q); gfx::setQuality(quality(q)); warm = 3; slow = 0; }

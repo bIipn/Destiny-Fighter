@@ -11,7 +11,7 @@ void Fight::tie(State s, int frames, int dir) {
   lunge = guardFor = 0; stillFor = 0; lull = 0; sure = tellIsOut = false;
   if (!fresh) return;
   if (const float r = length(anchor); r > ROOM) anchor *= ROOM / r;
-  anchorVel = {}; carry[BOONE] = carry[TRUCK] = {};
+  anchorVel = {}; carry[BOONE] = carry[TRUCK] = {}; knock[0] = knock[1] = {};
   place();
   for (int i = 0; i < 2; i++) { carry[i] = were[i] - f[i].pos; f[i].pos = were[i]; }
 }
@@ -68,12 +68,16 @@ void Fight::climbOn() {
   buckWait = lesson != L_OFF ? 66 : nextBuck() + 30; emit(E_MOUNT, BOONE, 1, 0, MV_NONE, anchor);
 }
 
-// Too early, and now the big man is lying on his shoulders with an arm around his neck: sometimes only just, sometimes deep.
-void Fight::takeTheNeck() {
-  const float before = float(chokes++), quickHands = minf(chokeRate, 6);                      // until now chokeRate has been counting how fast Boone fought the hands
-  choke = clampf(rng.range(CHOKE_START[0], CHOKE_START[1]) + CHOKE_AGAIN[0] * before - 0.015f * quickHands, 0.12f, 0.65f);
-  chokeRate = CHOKE_RISE * (1 + CHOKE_AGAIN[1] * before); stickSide = 0;
-  tie(P_CHOKE, 0); emit(E_CHOKE, TRUCK, 0.8f);
+// Too early, and now the big man is lying on his shoulders with an arm around his neck. It never lasts: one way or the other it breaks within three seconds.
+void Fight::takeTheNeck() { chokes++; choke = 0.3f; tie(P_CHOKE, 0); emit(E_CHOKE, TRUCK, 0.8f); }
+
+// Every press of X is one pull at his hands, and so is every swing of the stick from side to side. Any other button is half of one.
+void Fight::tug(const Input& in, float worth) {
+  float pull = in.press & PRESS_SHOOT ? 1.0f : in.press ? 0.6f : 0;
+  const float x = dot(in.move, rightOf(anchorYaw)); const int side = x > 0.5f ? 1 : x < -0.5f ? -1 : 0;
+  if (side && side != stickSide) { if (stickSide) pull += 0.8f; stickSide = side; }
+  if (pull <= 0) return;
+  peel = minf(1, peel + pull * worth * lerpf(0.8f, 1, strength(BOONE))); emit(E_PEEL, BOONE, peel);
 }
 
 void Fight::tiedUp(const Input& in) {
@@ -82,7 +86,7 @@ void Fight::tiedUp(const Input& in) {
     case P_SHOT:
       drift(SHOT_DRIVE - GETUP_DIST, SHOT_DRIVE + GETUP_DIST, 1.8f);
       if (n == F_SHOT_LAND) {
-        stats.takedowns++; spend(TRUCK, DOWN_COST); t.body = minf(1, t.body + 0.12f); t.head = minf(0.98f, t.head + 0.03f); scored[BOONE] += 0.12f; hitStop = 2; climbed = false;
+        stats.takedowns++; spend(TRUCK, DOWN_COST); t.body = minf(1, t.body + 0.12f); t.head = minf(0.98f, t.head + 0.03f); scored[BOONE] += 0.12f; freeze = FREEZE_LAND; climbed = false;
         emit(E_LAND, TRUCK, 1, 0, MV_NONE, anchor + yawDir(anchorYaw) * SHOT_DRIVE);
       }
       if (n >= F_SHOT_LAND - 20 && (in.press & PRESS_SHOOT || dot(in.move, yawDir(anchorYaw)) > 0.5f)) climbed = true;       // stick toward his head, or X
@@ -91,15 +95,16 @@ void Fight::tiedUp(const Input& in) {
     case P_STUFF:
       drift(-0.35f, 1.25f, 0.5f);
       if (n == 14) emit(E_STUFFED, TRUCK, 0.8f, 0, MV_NONE, anchor + vec3{0, 1.0f, 0});
-      if (in.press & PRESS_SHOOT && n > 10) chokeRate += 1;                              // a quick man is already fighting the hands
+      if (n == 0) peel = 0, stickSide = 0; else tug(in, PEEL_PRESS);                       // a quick man is already fighting the hands
+      peel = minf(peel, 0.4f);
       if (ends) takeTheNeck();
       break;
     case P_CHOKE: inTheChoke(in); break;
-    case P_CHOKE_OUT: drift(-0.35f, 1.25f, 0.5f); choke = maxf(0, choke - DT * 0.5f); if (ends) { untie(); wait = 55; choke = 0; } break;
+    case P_CHOKE_OUT: drift(-0.35f, 1.25f, 0.5f); choke = maxf(0, choke - DT * 1.5f); if (ends) { const bool shoved = b.dir < 0; untie(); wait = shoved ? 30 : 60; choke = peel = 0; } break;      // thrown off, and he is coming; out by himself, and he has a moment
     case P_CHOKE_FINISH: case P_KO_GROUND: case P_RELEASE: break;                        // over; runClock() ends the fight when the clip has run
-    case P_CLINCH_IN: drift(-0.55f, 0.85f, 0.5f); if (ends) { tie(P_CLINCH, 0); grip = 1; emit(E_CLINCH, TRUCK, 0.6f); } break;
+    case P_CLINCH_IN: drift(-0.55f, 0.85f, 0.5f); if (n == 0) peel = 0, stickSide = 0; if (ends) { tie(P_CLINCH, 0); emit(E_CLINCH, TRUCK, 0.6f); } break;
     case P_CLINCH: inTheClinch(in); break;
-    case P_CLINCH_OUT: drift(-0.55f, 0.85f, 0.5f); if (ends) { untie(); wait = 45; } break;
+    case P_CLINCH_OUT: drift(-0.55f, 0.85f, 0.5f); if (ends) { untie(); wait = 45; peel = 0; } break;
     case P_MOUNT: case P_REST: case P_ELBOW: onTop(in); break;
     case P_BUCK: bucking(in); break;
     case P_SAVE: drift(-GETUP_DIST, GETUP_DIST, 0.4f); if (ends) { tie(P_MOUNT, 0); sinceSave = 0; buckWait = nextBuck(); } break;
@@ -113,31 +118,29 @@ void Fight::tiedUp(const Input& in) {
 }
 
 // ---------------------------------------------------------------- the neck and the clinch
-// He has the neck. Peel the hands: every press of X, or every swing of the stick from side to side, wins a little back.
+// He has the neck. Peel his hands off before he has had enough of it: get out by yourself and he is the one off balance, wait for him and he throws you off like a jacket.
 void Fight::inTheChoke(const Input& in) {
-  const int n = f[BOONE].frame; drift(-0.35f, 1.25f, 0.5f);
-  float pull = in.press & PRESS_SHOOT ? 1.0f : in.press ? 0.5f : 0;
-  const float x = dot(in.move, rightOf(anchorYaw)); const int side = x > 0.5f ? 1 : x < -0.5f ? -1 : 0;
-  if (side && side != stickSide) { if (stickSide) pull += 0.8f; stickSide = side; }
-  chokeRate += (n <= CHOKE_LONG ? CHOKE_TIGHTEN : choke > CHOKE_DEEP ? CHOKE_GIVES : -CHOKE_GIVES) * DT;
-  choke += chokeRate * SQUEEZE[round - 1] * lerpf(CHOKE_TIRED, 1, fresh()) * DT - pull * CHOKE_PEEL * lerpf(0.75f, 1, strength(BOONE));
+  Fighter &b = f[BOONE], &t = f[TRUCK]; const int n = b.frame; drift(-0.35f, 1.25f, 0.5f);
+  tug(in, PEEL_PRESS); if (peel < 1) peel = maxf(0, peel - PEEL_SLIPS[round - 1] * DT);
+  choke = lerpf(0.3f, 1, sat(float(n) / float(CHOKE_MOST))) * (1 - 0.65f * peel);
   spend(BOONE, SQUEEZED_COST * DT); spend(TRUCK, SQUEEZING_COST * DT); scored[TRUCK] += 0.02f * DT;
-  if (n % 45 == 20) emit(E_SQUEEZE, TRUCK, sat(0.4f + choke * 0.6f));
-  if (n < 36) choke = maxf(choke, 0.03f);
-  const bool warning = lesson != L_OFF && lesson < L_READ && chokes <= WARNINGS;               // he lets him feel it, and shoves him off
-  if (warning && choke >= 0.88f) { spend(BOONE, 0.10f); tie(P_CHOKE_OUT, F_CHOKE_OUT); emit(E_CHOKE_OUT, TRUCK, 1); return; }
-  if (choke >= 1) { choke = 1; tie(P_CHOKE_FINISH, F_CHOKE_FINISH); emit(E_CHOKED, BOONE, 1); finish(R_LOSE_CHOKE); return; }
-  if (choke <= 0) { choke = 0; tie(P_CHOKE_OUT, F_CHOKE_OUT); emit(E_CHOKE_OUT, BOONE, 1); }
+  if (n % 40 == 18) emit(E_SQUEEZE, TRUCK, sat(0.4f + choke * 0.6f));
+  if (peel >= 1 && n >= CHOKE_LEAST) { t.balance = maxf(0, t.balance - 0.25f); tie(P_CHOKE_OUT, F_CHOKE_OUT, 1); emit(E_CHOKE_OUT, BOONE, 1); }
+  else if (n >= CHOKE_MOST) {
+    const float again = 1 + 0.5f * float(chokes - 1), hurt = THROWN_OFF_HURTS[round - 1] * again;                // every early shot teaches him: next time he means it more
+    spend(BOONE, THROWN_OFF * again); b.head = minf(0.97f, b.head + hurt); blame[MISS_EARLY_SHOT] += hurt; scored[TRUCK] += hurt; freeze = FREEZE_JAB;
+    tie(P_CHOKE_OUT, F_CHOKE_OUT, -1); emit(E_CHOKE_OUT, TRUCK, 1);
+  }
 }
 
 // Chest to chest he just leans, and leaning is work for whoever is underneath. Move off him and fight the hands.
 void Fight::inTheClinch(const Input& in) {
   const int n = f[BOONE].frame; drift(-0.55f, 0.85f, 0.5f);
   const float back = -dot(in.move, yawDir(anchorYaw)), across = fabsf(dot(in.move, rightOf(anchorYaw)));
-  grip -= DT * (CLINCH_FADE + CLINCH_AWAY * maxf(sat(back), 0.7f * sat(across))) * strength(BOONE) + (in.press ? CLINCH_PRESS : 0);
+  tug(in, CLINCH_PRESS); peel = minf(1, peel + DT * (CLINCH_FADE + CLINCH_AWAY * maxf(sat(back), 0.7f * sat(across))) * strength(BOONE));
   spend(BOONE, 0.050f * DT); f[TRUCK].stamina = minf(0.7f, maxf(f[TRUCK].stamina, f[TRUCK].stamina + 0.012f * DT)); scored[TRUCK] += 0.012f * DT;
-  if (n < 30) grip = maxf(grip, 0.05f);
-  if (grip <= 0 || n >= CLINCH_MAX) { if (grip > 0) spend(BOONE, 0.08f); tie(P_CLINCH_OUT, F_CLINCH_OUT); emit(E_CLINCH_OUT, grip > 0 ? TRUCK : BOONE, 0.6f); }
+  if (n < CLINCH_LEAST) return;
+  if (peel >= 1 || n >= CLINCH_MOST) { if (peel < 1) spend(BOONE, 0.08f); tie(P_CLINCH_OUT, F_CLINCH_OUT); emit(E_CLINCH_OUT, peel < 1 ? TRUCK : BOONE, 0.6f); }
 }
 
 // ---------------------------------------------------------------- on top
@@ -180,7 +183,7 @@ void Fight::landElbow() {
   if (sinceSave < 80 && sinceElbow > sinceSave) q *= AFTER_SAVE;
   sinceElbow = 0;
   Fighter& t = f[TRUCK]; stats.elbows++;
-  pain += ELBOW_PAIN * q; t.head = minf(0.98f, t.head + ELBOW_HEAD * q); scored[BOONE] += ELBOW_HEAD * q; spend(TRUCK, ELBOWED_COST); hitStop = q > 0.7f ? 1 : 0;
+  pain += ELBOW_PAIN * q; t.head = minf(0.98f, t.head + ELBOW_HEAD * q); scored[BOONE] += ELBOW_HEAD * q; spend(TRUCK, ELBOWED_COST); freeze = lerpf(FREEZE_ELBOW[0], FREEZE_ELBOW[1], sat(q));
   emit(E_ELBOW, BOONE, sat(0.4f + 0.55f * q), f[BOONE].dir, MV_NONE, anchor + yawDir(anchorYaw) * 0.62f + vec3{0, 0.22f, 0});
 }
 

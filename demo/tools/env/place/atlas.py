@@ -16,11 +16,30 @@ phone cup cork tin_red tin_blue insulator tape bone
 
 def cell(name, pad=0.06):
     """The rectangle of a swatch. Names used twice in a row are two cells wide."""
+    if name in PIECES:
+        return piece(name, 12)
     i = CELLS.index(name)
     n = CELLS.count(name)
     c, r = i % GRID, i // GRID
     p = pad / GRID
     return c / GRID + p, r / GRID + p, (c + n) / GRID - p, (r + 1) / GRID - p
+
+
+# Bigger pieces in the lower part of the props sheet, in pixels of its 2048 x 2048.
+PIECES = {
+    "note": (0, 1280, 640, 1552),
+    "note_back": (640, 1280, 1280, 1552),
+    "note_edge": (0, 1552, 640, 1616),
+    "call": (1280, 1280, 1408, 1552),
+    "case_back": (1408, 1280, 1536, 1552),
+    "felt": (1536, 1280, 1792, 1536),
+    "dumpster": (640, 1616, 1664, 2048),
+}
+
+
+def piece(name, pad=1.5):
+    x0, y0, x1, y1 = PIECES[name]
+    return (x0 + pad) / 2048, (y0 + pad) / 2048, (x1 - pad) / 2048, (y1 - pad) / 2048
 
 
 # Signs: pixels on a 2048 x 2048 sheet, turned into 0..1 below.
@@ -42,8 +61,8 @@ SIGNS = {
     "clock": (1536, 1104, 1792, 1360),
     "gas_meter": (1792, 1104, 1920, 1232),
     "high_voltage": (1920, 1104, 2048, 1232),
-    "tank": (512, 1488, 1024, 1680),
     "ice_head": (0, 1680, 1024, 1926),
+    "post": (1856, 784, 2048, 1104),
     **{"plate_%d" % i: (1152 + i % 3 * 256, 1376 + i // 3 * 128, 1408 + i % 3 * 256, 1504 + i // 3 * 128) for i in range(12)},
 }
 
@@ -56,3 +75,19 @@ def sign(name, pad=1.5):
 def sign_size(name):
     x0, y0, x1, y1 = SIGNS[name]
     return x1 - x0, y1 - y0
+
+
+# plants.png, 1024 x 1024: four cards of 448 x 512, and a strip of bark that repeats downward.
+_leaf = lambda x, y: (x * 448 / 1024, y / 2, (x + 1) * 448 / 1024, (y + 1) / 2)
+LEAVES = {"creosote": _leaf(0, 0), "mesquite": _leaf(1, 0), "grass": _leaf(0, 1), "twigs": _leaf(1, 1)}
+STEMS = (896, 1024)
+
+
+# lit.png: one small square for each colour of light, so that everything that shines on the house is drawn in one go.
+LIT = "neon_red neon_blue neon_white neon_green neon_amber tube_white lamp_warm bulb fridge".split()
+
+
+def lit(name):
+    """The middle of a square. The whole lamp gets this one point."""
+    i = LIT.index(name)
+    return (i % 4 + 0.5) / 4, (i // 4 + 0.5) / 4

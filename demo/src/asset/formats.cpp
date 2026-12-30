@@ -71,7 +71,7 @@ bool loadMesh(const char* path, Mesh& m) {
 }
 
 bool saveMesh(const char* path, const Mesh& m) {
-  Writer w; DfmHeader h{}; h.magic = DFM_MAGIC; h.flags = m.flags | (m.morphs.empty() ? 0 : DFM_MORPHS);
+  Writer w; DfmHeader h{}; h.magic = DFM_MAGIC; h.flags = m.flags | (m.morphs.empty() ? 0u : u32(DFM_MORPHS));
   h.numVerts = u32(m.verts.size()); h.numIndices = u32(m.indices.size()); h.numSubmeshes = u32(m.subs.size()); h.numBones = u32(m.parent.size()); h.numMorphs = u32(m.morphs.size());
   vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
   for (auto& v : m.verts) { vec3 p{v.pos[0], v.pos[1], v.pos[2]}; lo = vmin(lo, p); hi = vmax(hi, p); }

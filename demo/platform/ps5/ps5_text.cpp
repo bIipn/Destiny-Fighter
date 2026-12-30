@@ -44,7 +44,7 @@ bool loadBackdrop(Canvas& c, const char* jpg) {
   stbi_image_free(px); return fits;
 }
 
-void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop) {
+void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop, float done) {
   if (!c.ready()) return;
   if (backdrop.px.empty()) c.clear(); else c.px = backdrop.px;
   int y = c.TOP; c.text(c.LEFT, y, title, WHITE); y += 38;
@@ -54,6 +54,7 @@ void drawChecklist(Canvas& c, const char* title, const Canvas& backdrop) {
     if (s[i].state > RUNNING) c.textf(c.LEFT + 480, y, DIM, false, "%8.1f ms", double(s[i].ms));
     c.text(c.LEFT + 640, y, s[i].note, s[i].state == FAILED ? RED : s[i].state == WARNING ? AMBER : GREY);
   }
+  if (done >= 0) { const int w = c.W - 2 * c.LEFT, at = c.H - c.TOP - 4; c.rect(c.LEFT, at, w, 4, rgb(40, 38, 34)); c.rect(c.LEFT, at, int(float(w) * minf(done, 1)), 4, AMBER); }
 }
 
 void drawReport(Canvas& c, const char* title, const char* message, const char* log, const char* footer) {
