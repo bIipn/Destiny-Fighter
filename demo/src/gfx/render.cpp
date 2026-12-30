@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include <deque>
 #include <unordered_map>
 #include "asset/material.h"
 #include "platform/platform.h"
@@ -19,7 +20,7 @@ struct ShPerson { float a[4]; };
 struct ShProp { float r0[4], r1[4], r2[4], a[4]; };
 struct Scatter { int model; GLuint buf; int count; };
 
-Quality gQ; std::vector<Model> gModels; std::unordered_map<std::string, MaterialDef> gDefs; std::vector<Mat> gMats; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex;
+Quality gQ; std::deque<Model> gModels; std::unordered_map<std::string, MaterialDef> gDefs; std::vector<Mat> gMats; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex;
 Shader sPerson, sProp, sShPerson, sShProp, sHalf, sAo, sBeams, sBlur, sLight, sSprite, sGlare, sTaa, sLens, sDown, sUp, sFinal, sStamp, sMark;
 GLuint gWhite, gFlat, gBones, gNoise, gQuad, gQuadVao[3], gQuadInst[2]; Target gG, gHdr, gHalf, gAo[2], gBeam[2], gHist[2], gLens, gBloom[7], gWounds, gGround; GLuint gHdrDepthFbo = 0, gStaticDepth = 0, gShadowDepth = 0, gStaticFbo = 0, gShadowFbo = 0;
 int gW = 0, gH = 0, gFrame = 0, gShTile = 0, gHistIdx = 0; bool gStaticDirty = true, gHistValid = false; std::vector<Prop> gStatic; std::vector<Scatter> gScatter; std::unordered_map<int, std::vector<float>> gPrev; mat4 gPrevVP; std::vector<float> gBoneData; Timing gTime; u64 gLightHash = 0;

@@ -1,0 +1,44 @@
+// The sound bank: everything sounds.txt and voice.txt describe, decoded into memory and ready to play.
+#pragma once
+#include <vector>
+#include "audio/audio.h"
+
+namespace aud {
+constexpr int RATE = 48000;
+
+enum Bus : u8 { BUS_FIGHT, BUS_BODY, BUS_CROWD, BUS_VOICE, BUS_WORLD, BUS_MUSIC, BUS_UI, BUS_COUNT };
+
+// One decoded recording. pcm[-1] and the two frames past the end can be read safely, so the mixer never has to check.
+struct Clip {
+  i16* memory = nullptr; const i16* pcm = nullptr;
+  u32 frames = 0; int channels = 1; float rate = RATE;
+  float seconds() const { return float(frames) / rate; }
+};
+
+struct Sound {
+  const char* name = ""; int first = 0, count = 0;             // clips [first, first + count)
+  float gain = 1, nearD = 3, farD = 50, vary = 0, wet = 1;     // full volume inside nearD metres, silent past farD; wet is how much of it the lot echoes
+  bool focus = false, loop = false, ring = false;              // ring: comes from several places around the circle at once
+  Bus bus = BUS_WORLD; int last = -1;                          // last is the variation played most recently
+};
+
+struct MouthKey { float t; u8 shape; float weight; };          // from t until the next key, the mouth makes this shape
+struct Spoken { Line line; int clip = -1; int firstKey = 0, keys = 0; bool loud = false; };
+
+struct Bank {
+  std::vector<Clip> clips; std::vector<Sound> sounds; std::vector<Spoken> lines; std::vector<MouthKey> mouth;
+  bool load(const char* assetRoot);
+  void clear();
+  int findSound(const char* name) const;                       // -1 if there is no such sound
+  int findLine(const char* id) const;
+
+ private:
+  std::vector<i32> soundHash, lineHash; std::vector<char> soundText, voiceText;
+  bool readSounds(const char* folder); bool readLines(const char* folder);
+};
+
+void note(const char* format, ...) __attribute__((format(printf, 1, 2)));   // to the game's log if there is one, else stderr
+void mouthAt(const MouthKey* keys, int count, float t, float* weights15);  // mouth.cpp
+bool readMouth(const char* path, std::vector<MouthKey>& out);              // mouth.cpp
+bool readFile(const char* path, std::vector<char>& out);
+}

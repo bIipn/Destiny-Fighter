@@ -1,0 +1,39 @@
+// The whole demo, from the title to the end card.
+#pragma once
+#include "fight/fight.h"
+#include "game/camera.h"
+#include "game/crowd.h"
+#include "game/director.h"
+#include "game/duel.h"
+#include "game/fx.h"
+#include "game/hud.h"
+#include "game/voice.h"
+#include "game/world.h"
+
+namespace game {
+enum class Mode { Title, Intro, Fight, Corner, Won, Failed, Card };
+struct Cast { Actor lonnie, strother, wyatt, ofelia, driver, kid; };
+
+class Game {
+ public:
+  bool create(int crowd);
+  void frame(const PadState& pad, float dt);                   // think
+  void draw(int w, int h, GLuint target = 0);                  // show
+  void go(Mode m);
+  bool quit = false; Mode mode = Mode::Title; bool paused = false; bool canQuit = true;
+  fight::Fight fight, before; int losses = 0;
+  Director director; CameraRig rig; float modeT = 0;
+  bool botCorner = false;                                      // tools: pick for the player
+  int seed = 1; void forceResult(fight::Result r, bool late);  // tools: jump to an ending
+
+ private:
+  // game.cpp
+  void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds();
+  // scenes.cpp
+  void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
+  Duel duel_; Cast cast_; Crowd crowd_; Fx fx_; World world_; Voice voice_; Hud hud_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};
+  fight::Fight bell_; bool haveBell_ = false, assist_ = false, learned_ = false, duelOn_ = false, tapped_ = false, rumble_ = true, cornerPick_ = false; fight::Corner advice_ = fight::C_NONE;
+  float acc_ = 0, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; std::string why_, tip_;
+  struct Walk { Actor* a; vec3 from, to; float t, dur; }; std::vector<Walk> walks_; int hNight_ = 0, hFlare_ = 0, hNeon_ = 0, hMusic_ = 0, hBreath_ = 0, hTruck_ = 0, hHeart_ = 0, hTitle_ = 0;
+};
+}

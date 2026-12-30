@@ -1,0 +1,87 @@
+#include "game/hud.h"
+#include <cstdio>
+#include <cstring>
+
+namespace game {
+using namespace fight; using namespace ui;
+namespace {
+const vec4 PAPER{0.95f, 0.93f, 0.88f, 1}, AMBER{0.98f, 0.76f, 0.36f, 1}, RED{0.86f, 0.20f, 0.13f, 1}, DIM{0.66f, 0.65f, 0.62f, 1};
+vec4 A(vec4 c, float a) { c.w *= a; return c; }
+vec4 mix4(vec4 a, vec4 b, float t) { return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t), lerpf(a.w, b.w, t)}; }
+float ease(float t) { return smooth01(t); }
+struct Row { Prompt p; const char* head; const char* sub; };
+const Row kRows[] = {{PR_CIRCLE, "CIRCLE", "Stay off his right hand"}, {PR_JAB, "JAB", "Stick him when he steps in"}, {PR_GUARD, "HANDS UP", ""}, {PR_LISTEN, "LISTEN", ""}, {PR_SLIP, "SLIP", ""}, {PR_SHOOT, "GO UNDER HIM", ""}, {PR_CLIMB, "CLIMB", "Get up on top of him"}, {PR_LEAN, "LEAN", "Don't let him roll you"}, {PR_ELBOW, "SHORT ELBOWS", ""}, {PR_LET_GO, "LET GO", ""}, {PR_PEEL, "PEEL HIS HANDS", ""}, {PR_BREAK, "BREAK IT", "Push off and get out"}};
+}
+
+int Menu::update(const PadState& p, u32 pressed, float dt, bool side) {
+  int d = side ? (pressed & BTN_RIGHT ? 1 : pressed & BTN_LEFT ? -1 : 0) : (pressed & BTN_DOWN ? 1 : pressed & BTN_UP ? -1 : 0); float v = side ? p.lx : -p.ly; int s = v > 0.55f ? 1 : v < -0.55f ? -1 : 0;
+  if (s && s == lastDir) { held += dt; if (held > 0.38f) { held -= 0.16f; d = s; } } else { if (s) d = s; held = 0; } lastDir = s;
+  if (d && !items.empty()) { int n = int(items.size()); at = (at + d + n) % n; aud::play2d("ui_move"); }
+  if (pressed & BTN_CROSS) { aud::play2d("ui_pick"); return at; } return -1;
+}
+
+void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
+  barK_ += ((f.read > 0.35f || f.phase != PH_FIGHT ? 0.0f : 1.0f) - barK_) * damp(5, dt); float a = barK_ * show;
+  // ---- Lonnie's phone, and how much wind each of them has left
+  char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, 24, cx, 130, s, A(DIM, a), CENTER, 5);
+  for (int i = 0; i < 2; i++) {
+    const Fighter& m = f.f[i]; stam_[i] += (m.stamina - stam_[i]) * damp(7, dt); float w = 420, x = i ? cx + 130 : cx - 130 - w, y = 84, hurt = sat(maxf(m.head, m.body * 0.8f)); vec4 c = hurt < 0.5f ? mix4({0.93f, 0.91f, 0.86f, 1}, AMBER, hurt * 2) : mix4(AMBER, RED, hurt * 2 - 1); if (stam_[i] < 0.22f) c.w *= 0.7f + 0.3f * sinf(t_ * 11);
+    panel(x - 2, y - 2, w + 4, 12, {0, 0, 0, 0.45f * a}, 5); float fill = w * sat(stam_[i]); panel(i ? x : x + w - fill, y, fill, 8, A(c, a), 4); text(BOLD, 28, i ? x + w : x, y - 12, i ? "TRUCK" : "BOONE", A(PAPER, 0.92f * a), i ? RIGHT : LEFT, 3);
+  }
+  // ---- one instruction at a time
+  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * damp(on ? 13 : 9, dt); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
+  const Row* row = nullptr; for (auto& r : kRows) if (r.p == last_) row = &r; if (!row) return;
+  float y = 838, in = (1 - promptK_) * 26;
+  if (last_ == PR_LISTEN) { float tr = 34 + 16 * promptK_; text(HEAD, 150, cx + tr / 2, 575, row->head, A(PAPER, k * (0.80f + 0.12f * sinf(t_ * 5))), CENTER, tr, 0.9f); float w = 60 + width(BOLD, 34, "when his back foot digs in"); button(BTN_CIRCLE, pad, cx - w / 2 + 24, 668, 52, k); text(BOLD, 34, cx - w / 2 + 64, 680, "when his back foot digs in", A(PAPER, 0.85f * k)); return; }
+  if (last_ == PR_LET_GO) { text(HEAD, 150, cx + 14, 575, row->head, A(mix4(PAPER, RED, 0.35f + 0.35f * sinf(t_ * 8)), k), CENTER, 28, 0.9f); text(BOLD, 34, cx, 640, "He's done. Hands off the buttons.", A(PAPER, 0.88f * k), CENTER); return; }
+  Btn icon[2] = {Btn(0), Btn(0)}; vec2 st{}; bool stickOn = false; vec3 line = normalize(flat(f.f[TRUCK].pos - f.f[BOONE].pos)); vec3 br = cross(line, {0, 1, 0});
+  switch (last_) { case PR_CIRCLE: stickOn = true; st = rig.toScreen(normalize(br + line * 0.15f)); break; case PR_JAB: icon[0] = BTN_SQUARE; break; case PR_GUARD: icon[0] = BTN_R2; break; case PR_SLIP: icon[0] = BTN_CIRCLE; break; case PR_SHOOT: icon[0] = BTN_CROSS; break; case PR_CLIMB: stickOn = true; st = rig.toScreen(yawDir(f.anchorYaw)); break;
+    case PR_LEAN: stickOn = true; st = rig.toScreen(rotate(yawQuat(f.anchorYaw), {f.promptDir < 0 ? 1.0f : -1.0f, 0, 0})); break; case PR_ELBOW: icon[0] = BTN_SQUARE; icon[1] = BTN_TRIANGLE; break; case PR_PEEL: icon[0] = BTN_CROSS; break; case PR_BREAK: stickOn = true; st = rig.toScreen(line * -1.0f); icon[0] = BTN_CROSS; break; default: break; }
+  float size = 76, tw = width(HEAD, 66, row->head, 2), iw = 0; if (stickOn) iw += size * 1.7f; for (Btn b : icon) if (b) iw += size + 18; float x = cx - (iw + 18 + tw) / 2; y += in; float pulse = last_ == PR_SHOOT || last_ == PR_SLIP || last_ == PR_LEAN || last_ == PR_PEEL ? 1 + 0.07f * sinf(t_ * 14) : 1;
+  glow(x - 10, y - 40, iw + tw + 38, 68, {0, 0, 0, 0.30f * k}, 80); if (stickOn) { stick(pad, x + size * 0.8f, y - 6, size * pulse, st, k); x += size * 1.7f; } for (Btn b : icon) if (b) { button(b, pad, x + size / 2, y - 6, size * pulse, k); x += size + 18; }
+  text(HEAD, 66, x + 18, y + 17, row->head, A(PAPER, k), LEFT, 2, 0.9f); if (row->sub[0] && f.promptAge > 20) text(BOLD, 30, cx, y + 72, row->sub, A(DIM, k), CENTER); if (last_ == PR_PEEL) { float r = 60; ring(cx, y + 118, r * 0.55f, f.choke, A(mix4(AMBER, RED, f.choke), k)); }
+}
+
+void Hud::talk(const Voice& v, float low) {
+  if (toastT_ > 0) { toastT_ -= 1 / 60.0f; text(BOLD, 34, W / 2, 210, toast_.c_str(), A(PAPER, sat(toastT_ * 2)), CENTER); }
+  if (!subtitles) return;
+  float y = 1000 + low; for (size_t i = v.current().size(); i-- > 0;) {
+    auto& s = v.current()[i]; if (!s.line->text[0]) continue; const char* sp = s.line->speaker; bool lot = !strncmp(s.line->group, "crowd", 5) && strcmp(sp, "ofelia") && strcmp(sp, "wyatt"); struct N { const char *id, *name; vec4 c; }; const N names[] = {{"lonnie", "LONNIE", {0.98f, 0.76f, 0.36f, 1}}, {"boone", "BOONE", {0.95f, 0.93f, 0.88f, 1}}, {"truck", "TRUCK", {0.93f, 0.47f, 0.36f, 1}}, {"ofelia", "OFELIA", {0.50f, 0.82f, 0.74f, 1}}, {"wyatt", "WYATT", {0.60f, 0.76f, 0.95f, 1}}};
+    const char* nm = "SOMEBODY IN THE CROWD"; vec4 nc = DIM; for (auto& n : names) if (!strcmp(n.id, sp)) { nm = n.name; nc = n.c; } float a = sat(s.t * 8) * sat((s.line->seconds + 0.05f - s.t) * 6), size = lot ? 30 : 38; float mw = 1240, tw = width(TEXT, size, s.line->text), lines = ceilf(tw / mw * 1.04f); if (lines < 1) lines = 1; float h = lines * size * 1.24f, top = y - h + size; glow(W / 2 - minf(tw, mw) / 2, top - size - 14, minf(tw, mw), h + 14, {0, 0, 0, 0.24f * a}, 74);
+    paragraph(TEXT, size, W / 2, top, mw, s.line->text, A(lot ? DIM : PAPER, a), CENTER, 1.24f, 0.9f); text(BOLD, lot ? 20 : 25, W / 2, top - size - 4, nm, A(nc, a), CENTER, 3); y = top - size - 46;
+  }
+}
+
+void Hud::title(float t, float a) {
+  float k = ease((t - 0.6f) / 1.6f) * a, x = left() + 150; text(BOLD, 32, x + 6, 560, "DESTINY FIGHTER", A(AMBER, k), LEFT, 9); glow(x + 40, 610, 760, 90, {1.0f, 0.86f, 0.62f, 0.10f * k * (0.85f + 0.15f * noise1(t * 3, 5))}, 120); text(HEAD, 214, x - 6, 740, "HEADLIGHTS", A(PAPER, k), LEFT, 2, 0.8f); text(TEXT, 32, x + 6, 800, "Payday Friday. West Texas. Five hundred dollars, winner take all.", A(DIM, ease((t - 1.6f) / 1.2f) * a));
+  float p = ease((t - 2.6f) / 0.8f) * a * (0.72f + 0.28f * sinf(t * 2.6f)); button(BTN_CROSS, pad, x + 34 + (pad == PadKind::Keyboard ? 34 : 0), 900, 56, p); text(BOLD, 40, x + 78 + (pad == PadKind::Keyboard ? 60 : 0), 914, "START", A(PAPER, p), LEFT, 4);
+}
+void Hud::place(const char* a, const char* b, float t) { float k = ease(t / 0.8f) * ease((4.6f - t) / 0.8f), x = left() + 150; text(BOLD, 46, x, 850, a, A(PAPER, k), LEFT, 4); text(TEXT, 30, x, 896, b, A(DIM, k)); }
+void Hud::skipHint(float a) { if (a < 0.02f) return; float x = right() - 96 - width(BOLD, 28, "SKIP"); button(BTN_CROSS, pad, x - 34 - (pad == PadKind::Keyboard ? 20 : 0), 60, 42, a * 0.85f); text(BOLD, 28, x, 70, "SKIP", A(PAPER, 0.85f * a), LEFT, 2); }
+void Hud::hint(const char* s, float a) { text(BOLD, 40, W / 2, 890, s, A(PAPER, a), CENTER, 1); }
+
+void Hud::pause(const Menu& m, bool subs, bool rumble, float a) {
+  fade({0.01f, 0.011f, 0.014f, 0.72f * a}); float x = left() + 200; text(HEAD, 110, x, 300, "HOLD UP", A(PAPER, a), LEFT, 2); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 420 + float(i) * 74; std::string s = m.items[i]; if (on) panel(x - 34, y - 40, 7, 50, A(AMBER, a), 3); text(BOLD, 50, x, y, s.c_str(), A(on ? PAPER : DIM, a), LEFT, 1); }
+  struct Line { Btn b; const char* up; const char* down; }; const Line keys[] = {{BTN_SQUARE, "Jab", "Left elbow"}, {BTN_TRIANGLE, "Right hand", "Right elbow"}, {BTN_CIRCLE, "Slip", ""}, {BTN_CROSS, "Shoot the double-leg", "Stay heavy and rest"}, {BTN_R2, "Guard (hold)", ""}}; float cx = 1010; text(BOLD, 26, cx + 110, 290, "ON YOUR FEET", A(AMBER, a), LEFT, 3); text(BOLD, 26, cx + 470, 290, "ON TOP OF HIM", A(AMBER, a), LEFT, 3); stick(pad, cx, 352, 58, {}, a); text(TEXT, 32, cx + 110, 364, "Move and circle", A(PAPER, a)); text(TEXT, 32, cx + 470, 364, "Lean against his bucks", A(PAPER, a));
+  for (int i = 0; i < 5; i++) { float y = 440 + float(i) * 76; button(keys[i].b, pad, cx, y - 12, 54, a); text(TEXT, 32, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, 32, cx + 470, y, keys[i].down, A(PAPER, a)); } text(TEXT, 30, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a));
+}
+
+void Hud::corner(const Menu& m, float a, float leftS) {
+  if (a < 0.01f) return; struct Card { const char *head, *quote, *does; }; const Card c[3] = {{"STICK HIM AND MOVE", "Arms like a cattle gate. Stick the gate in his beard.", "Sharper jab, quicker feet"}, {"MAKE HIM MISS, THEN SHOOT", "He's got to be swinging when you go.", "The Read lasts longer"}, {"GET ON TOP AND STAY THERE", "Man that big can't breathe on his back.", "Takedowns cost less wind"}};
+  float w = 500, g = 34, x0 = W / 2 - (w * 3 + g * 2) / 2, y = 700 + (1 - a) * 50; text(BOLD, 30, W / 2, y - 34, "WHAT'S THE PLAN?", A(AMBER, a), CENTER, 6);
+  for (int i = 0; i < 3; i++) { bool on = i == m.at; float x = x0 + float(i) * (w + g), l = on ? -12.0f : 0; panel(x, y + l, w, 226, {0.035f, 0.036f, 0.042f, (on ? 0.94f : 0.74f) * a}, 10); if (on) { outline(x, y + l, w, 226, A(AMBER, a), 10); } text(HEAD, 40, x + 30, y + l + 58, c[i].head, A(on ? PAPER : DIM, a), LEFT, 0, 0); paragraph(TEXT, 27, x + 30, y + l + 104, w - 60, c[i].quote, A(on ? PAPER : DIM, 0.9f * a), LEFT, 1.26f, 0); text(BOLD, 27, x + 30, y + l + 198, c[i].does, A(on ? AMBER : DIM, a), LEFT, 0, 0); }
+  float bw = 420; panel(W / 2 - bw / 2, y + 258, bw, 5, {1, 1, 1, 0.16f * a}, 2); panel(W / 2 - bw / 2 * sat(leftS), y + 258, bw * sat(leftS), 5, A(AMBER, a), 2);
+}
+
+void Hud::failed(const Menu& m, const char* why, const char* tip, float t) {
+  fade({0.012f, 0.004f, 0.004f, 0.80f * ease(t / 0.8f)}); float k = ease((t - 0.3f) / 0.6f), x = W / 2; text(HEAD, 190, x + 4, 430, "MISSION FAILED", A(RED, k), CENTER, 8 + 10 * (1 - k), 0.8f); text(BOLD, 40, x, 500, why, A(PAPER, ease((t - 0.8f) / 0.6f)), CENTER, 1); if (tip[0]) paragraph(TEXT, 32, x, 566, 1100, tip, A(AMBER, ease((t - 1.4f) / 0.6f)), CENTER);
+  float a = ease((t - 1.2f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 720 + float(i) * 68; if (on) { float w = width(BOLD, 46, m.items[i].c_str(), 1); panel(x - w / 2 - 34, y - 34, 7, 44, A(AMBER, a), 3); } text(BOLD, 46, x, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), CENTER, 1); }
+}
+
+void Hud::ending(const Fight& f, int losses, const Menu& m, float t) {
+  fade({0.008f, 0.009f, 0.012f, 0.62f * ease(t / 1.2f)}); float x = left() + 150, k = ease((t - 0.4f) / 1.0f); text(BOLD, 32, x + 6, 230, "DESTINY FIGHTER", A(AMBER, k), LEFT, 9); text(HEAD, 170, x - 4, 380, "HEADLIGHTS", A(PAPER, k), LEFT, 2); text(TEXT, 34, x + 6, 440, "Everybody works for Strother. For now.", A(DIM, ease((t - 1.0f) / 1.0f)));
+  char v[7][64]; const Stats& s = f.stats; const char* how = f.result == R_WIN_TAP ? (f.late ? "Tap, and one after it" : "Tap") : f.result == R_WIN_KO ? "Knockout" : "Ofelia's call"; snprintf(v[0], 64, "%s, round %d", how, f.round); snprintf(v[1], 64, "%d of %d", s.jabsLanded, s.jabs); snprintf(v[2], 64, "%d of %d", s.rightsLanded, s.rights); snprintf(v[3], 64, "%d heard, %d missed", s.tellsHeard, s.tellsMissed); snprintf(v[4], 64, "%d of %d", s.takedowns, s.shots); snprintf(v[5], 64, "%d", s.elbows); snprintf(v[6], 64, losses == 0 ? "First try" : losses == 1 ? "1 loss first" : "%d losses first", losses); const char* n[7] = {"Finish", "Jabs landed", "Right hands landed", "His back foot", "Takedowns", "Elbows", "How it went"};
+  for (int i = 0; i < 7; i++) { float a = ease((t - 1.4f - float(i) * 0.16f) / 0.5f), y = 560 + float(i) * 52; text(TEXT, 32, x + 6, y, n[i], A(DIM, a)); text(BOLD, 36, x + 400, y, v[i], A(PAPER, a)); }
+  float a = ease((t - 2.9f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 860 + float(i) * 66 - (m.items.size() > 2 ? 66 : 0), rx = right() - 150; text(BOLD, 48, rx, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), RIGHT, 1); if (on) panel(rx + 18, y - 36, 7, 46, A(AMBER, a), 3); }
+}
+}  // namespace game

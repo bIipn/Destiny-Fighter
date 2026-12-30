@@ -1,0 +1,60 @@
+// One animated person. Plays clips with smooth joins, keeps feet planted, looks at things, breathes, flinches and talks.
+#pragma once
+#include <vector>
+#include "asset/formats.h"
+#include "gfx/render.h"
+
+namespace game {
+enum Face { FACE_REST, FACE_HURT, FACE_EFFORT, FACE_CALM, FACE_LAUGH, FACE_ANGRY, FACE_WORRY, FACE_JOY, FACE_OUT, FACE_COUNT };
+
+struct Foot { vec3 pos, from, to; float yaw = 0, fromYaw = 0, toYaw = 0, s = 1, dur = 0.2f, lift = 0; bool stepping = false; };
+
+class Actor {
+ public:
+  bool create(const char* name, float scale = 1);
+  bool ok() const { return model >= 0; }
+
+  // Choose what to play. `blend` is roughly how long the join takes, in seconds.
+  void play(const Clip* c, float blend = 0.2f, float start = 0, float speed = 1);
+  void again(const Clip* c, float blend = 0.1f, float start = 0, float speed = 1);       // restart even if it is already playing
+  const Clip* playing() const { return clip_; }
+  bool crossed(const char* event) const;                       // did the clip pass this mark during the last update?
+  bool finished() const { return clip_ && !clip_->loop() && time >= clip_->duration(); }
+
+  void update(float dt);                                       // advances the clip by dt, then poses
+  void updateAt(float clipTime, float dt);                     // the caller keeps the time (fights)
+  void snap();                                                 // forget the past: use after a camera cut or a teleport
+
+  void flinch(vec3 dir, float power);                          // a shove through the neck and spine, in the world
+  void submit(gfx::Frame& f, int key) const;
+  vec3 bone(int b) const { return bones[size_t(b)].p; }
+  vec3 mouth() const { return bones[B_HEAD] * vec3{0, 0, 0} + vec3{0, 0.06f * scale, 0}; }
+  vec3 headCenter() const; vec3 chest() const { return bones[B_SPINE2].p; }
+  vec3 bindPoint(int b, vec3 world) const;                     // a point on the body, back on the resting body: where to paint a wound
+
+  int model = -1; float scale = 1; const Mesh* mesh = nullptr;
+  vec3 pos; float yaw = 0;                                     // where they stand
+  vec3 vel;                                                    // how fast they are travelling: tells the feet where to land
+  float time = 0, speed = 1, blendLife = 0.05f;
+  float plant = 0;                                             // 1: feet stay where they are put; 0: feet follow the clip
+  float stepTime = 0.24f; bool landed[2] = {false, false};     // a foot came down this frame
+  vec3 footPos(int i) const { return bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p; }
+  vec3 lookAt; float look = 0;                                 // 0 to 1
+  vec3 fist[2]; float fistK[2] = {0, 0};                       // pull a hand (left, right) to a point in the world
+  float breathRate = 0.25f, breathDepth = 0.3f;
+  Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;
+  vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f; int wounds = -1; bool shadow = true;
+  std::vector<xform> bones;
+
+ private:
+  void pose(float dt);
+  void feet(float dt);
+  void faceUpdate(float dt);
+  void turnFrom(int b, quat q);                                // turn a bone and everything below it, in the world
+  void reach(int a, int b, int c, vec3 target, vec3 pole);
+  const Clip* clip_ = nullptr; bool fresh_ = true, joined_ = false; float was_ = 0;
+  vec3 baseP_, basePrevP_, offP_, offPV_; quat base_[NUM_BODY_BONES], basePrev_[NUM_BODY_BONES]; vec3 off_[NUM_BODY_BONES], offV_[NUM_BODY_BONES]; float lastDt_ = 1 / 60.0f;
+  Foot foot_[2]; bool feetSet_ = false; float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
+  float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
+};
+}

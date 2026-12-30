@@ -9,5 +9,6 @@ Everything not listed here was made for this game.
 | `third_party/ufbx` | [ufbx](https://github.com/ufbx/ufbx), Samuli Raivio | MIT or public domain |
 | `third_party/stb` | [stb](https://github.com/nothings/stb), Sean Barrett and contributors | MIT or public domain |
 | `third_party/khronos` | OpenGL headers, The Khronos Group | MIT |
+| Lettering: `assets/fonts` | [Barlow](https://github.com/jpt/barlow), © 2017 The Barlow Project Authors | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
 
 The PS5 build adds its own libraries under their own licences: see `platform/ps5/README.md`.

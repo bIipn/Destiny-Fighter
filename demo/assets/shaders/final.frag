@@ -16,6 +16,6 @@ void main() {
   }
   c += textureLod(uBloom, vUv, 0.0).rgb * uBloomK; c *= uExposure; c *= 1.0 - (uVignette + 0.9 * uRead) * smoothstep(0.05, 0.42, r2 * (1.0 + 0.6 * uRead));
   c = film(c); float l = luma(c); vec3 cool = vec3(0.93, 0.99, 1.08), warm = vec3(1.05, 1.0, 0.93); c *= mix(cool, warm, smoothstep(0.05, 0.65, l)); float s = uSaturation * mix(1.0, 0.25, uRead); c = mix(vec3(l), c, s); c = mix(c, c * vec3(1.25, 0.55, 0.5), uHurt * smoothstep(0.02, 0.35, r2));
-  c = pow(sat3(c), vec3(1.0 / 2.2)); float g = hash12(gl_FragCoord.xy + fract(uTime) * 531.7) - 0.5; c += g * uGrain * (1.0 - 0.6 * l) + (hash12(gl_FragCoord.yx + fract(uTime * 1.3) * 97.0) - 0.5) / 255.0; c *= uFade; float bar = uBars * 0.5 * (1.0 - uAspect / 2.35); if (vUv.y < bar || vUv.y > 1.0 - bar) c = vec3(0.0);
+  c = pow(sat3(c), vec3(1.0 / 2.2)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.30); float g = hash12(gl_FragCoord.xy + fract(uTime) * 531.7) - 0.5; c += g * uGrain * (1.0 - 0.6 * l) + (hash12(gl_FragCoord.yx + fract(uTime * 1.3) * 97.0) - 0.5) / 255.0; c *= uFade; float bar = uBars * 0.5 * (1.0 - uAspect / 2.35); if (vUv.y < bar || vUv.y > 1.0 - bar) c = vec3(0.0);
   o = vec4(c, 1.0);
 }

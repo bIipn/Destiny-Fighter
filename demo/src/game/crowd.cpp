@@ -1,0 +1,48 @@
+#include "game/crowd.h"
+#include <cstdio>
+#include <string>
+#include "game/library.h"
+
+namespace game {
+namespace {
+const char* kCalm[] = {"idle_1", "idle_2", "idle_3", "idle_4", "idle_5", "idle_6", "talk_1", "talk_2", "talk_3", "phone_1", "drink_1"}; const char* kWarm[] = {"clap_1", "clap_2", "fistpump_1", "cheer_1", "cheer_4", "phone_1"}; const char* kHot[] = {"cheer_1", "cheer_2", "cheer_3", "cheer_4", "cheer_5", "cheer_6", "fistpump_1", "fistpump_2"};
+const char* wCalm[] = {"f_idle_1", "f_idle_2", "f_idle_3"}; const char* wWarm[] = {"f_clap_1", "f_cheer_1", "f_idle_2"}; const char* wHot[] = {"f_cheer_1", "f_cheer_2", "f_cheer_3"};
+template <int N> const char* any(const char* (&l)[N], Rng& r) { return l[r.i(N)]; }
+const Clip* cc(const char* n) { static std::string s; s = std::string("crowd/") + n; return clip(s.c_str(), "crowd/idle_1"); }
+const vec3 kTints[] = {{1, 1, 1}, {0.75f, 0.80f, 0.95f}, {1.0f, 0.82f, 0.66f}, {0.62f, 0.62f, 0.62f}, {0.80f, 1.0f, 0.82f}, {1.1f, 1.05f, 0.95f}, {0.95f, 0.66f, 0.60f}, {0.55f, 0.62f, 0.75f}};
+}
+
+void Crowd::create(int count) {
+  fans_.clear(); std::vector<int> have; std::vector<bool> lady; std::vector<std::string> names;
+  for (int i = 1; i <= 14; i++) { char n[16]; snprintf(n, sizeof n, "crowd%02d", i); int m = person(n); if (m >= 0) { names.push_back(n); float w = 0; for (auto& s : meshOf(m).subs) if (s.material.find("_f") != std::string::npos || s.material.find("woman") != std::string::npos) w = 1; lady.push_back(w > 0); } }
+  if (names.empty()) return;
+  auto& seats = arena().scene.seats; std::vector<int> order; for (size_t i = 0; i < seats.size(); i++) order.push_back(int(i)); for (size_t i = order.size(); i > 1; i--) std::swap(order[i - 1], order[size_t(r_.i(int(i)))]);
+  for (int i = 0; i < count && i < int(order.size()); i++) { fans_.emplace_back(); Fan& f = fans_.back(); size_t k = size_t(i) % names.size(); f.a.create(names[k].c_str(), r_.range(0.965f, 1.035f)); f.woman = lady[k]; f.seat = order[size_t(i)]; const SceneSeat& s = seats[size_t(f.seat)]; f.a.pos = s.pos; f.a.yaw = s.yaw + r_.range(-0.18f, 0.18f); f.side = s.pos.z < 0 ? 1 : -1; if (r_.f() < 0.2f) f.side = -f.side; f.a.tint = kTints[r_.i(8)]; f.a.dust = r_.range(0.1f, 0.5f); f.a.look = 0.55f; }
+  reset();
+}
+void Crowd::reset() { for (auto& f : fans_) { f.next = 0; f.joy = 0; choose(f, 0.1f); f.a.snap(); f.a.time = r_.range(0, 6); } }
+
+void Crowd::choose(Fan& f, float heat) {
+  int kind = arena().scene.seats[size_t(f.seat)].kind; const char* n;
+  if (kind == SEAT_HOOD || kind == SEAT_TAILGATE) n = f.woman ? "f_sit_1" : (r_.i(3) == 0 ? "sit_1" : r_.i(2) ? "sit_2" : "sit_3");
+  else if (f.woman) n = heat > 0.68f ? any(wHot, r_) : heat > 0.40f ? any(wWarm, r_) : any(wCalm, r_); else n = heat > 0.68f ? any(kHot, r_) : heat > 0.40f ? any(kWarm, r_) : any(kCalm, r_);
+  const Clip* c = cc(n); f.a.play(c, 0.55f, r_.range(0, maxf(c->duration(), 0.01f)), r_.range(0.88f, 1.12f)); f.hot = heat; f.next = r_.range(2.2f, 6.5f);
+}
+void Crowd::update(float energy, float mood, vec3 focus, float dt) {
+  energy_ = energy; mood_ = mood; if (hidden) return;
+  for (auto& f : fans_) {
+    f.next -= dt; f.joy = maxf(f.joy - dt, 0); float heat = sat(energy * (0.72f + 0.42f * mood * float(f.side)) + (f.joy > 0 ? 0.45f : 0)); bool busy = f.a.playing() && !f.a.playing()->loop();
+    if (busy ? f.a.finished() : f.next <= 0 || (heat - f.hot > 0.28f && f.next < 5.8f && r_.f() < dt * 4)) choose(f, heat);
+    f.a.lookAt = focus + vec3{0, 0.2f, 0}; float s = still; f.a.updateAt(f.a.time + dt * f.a.speed * (1 - 0.92f * s), dt);
+  }
+}
+void Crowd::wince(int side, float chance) { for (auto& f : fans_) if (f.side == side && !f.woman && arena().scene.seats[size_t(f.seat)].kind == SEAT_STAND && r_.f() < chance) { f.a.again(cc(r_.i(2) ? "wince_1" : "wince_2"), 0.18f, 0, r_.range(0.85f, 1.15f)); f.joy = 0; } else if (f.side == -side) f.joy = 2.2f; }
+void Crowd::cheer(int side, float s) { for (auto& f : fans_) if (side == 0 || f.side == side) { f.joy = s * r_.range(0.7f, 1.3f); f.next = minf(f.next, r_.range(0, 0.5f)); } }
+void Crowd::shove(vec3 at) { for (int n = 0; n < 2; n++) { Fan* b = nullptr; float best = 2.6f; for (auto& f : fans_) { if (arena().scene.seats[size_t(f.seat)].kind != SEAT_STAND || (f.a.playing() && !f.a.playing()->loop())) continue; float d = length(flat(f.a.pos - at)); if (d < best) { best = d; b = &f; } } if (b) b->a.again(cc("shove_1"), 0.08f, 0, 1.15f); } }
+vec3 Crowd::voiceAt(int side) { for (int k = 0; k < 12 && !fans_.empty(); k++) { Fan& f = fans_[size_t(r_.i(size()))]; if (side == 0 || f.side == side) return f.a.pos + vec3{0, 1.6f, 0}; } return {side < 0 ? -5.5f : 5.5f, 1.6f, 1}; }
+void Crowd::submit(gfx::Frame& out, vec3 eye, vec3 target) {
+  if (hidden) return;
+  vec3 d = flat(target - eye); float len = length(d); vec3 u = normalize(d); int key = 100;
+  for (auto& f : fans_) { key++; vec3 q = flat(f.a.pos - eye); float along = dot(q, u), off = length(q - u * along); float want = along < len - 0.3f && along > -0.6f && off < 0.75f + 0.2f * maxf(along, 0) ? 0.0f : 1.0f; if (length(q) < 0.9f) want = 0; f.a.fade += (want - f.a.fade) * 0.16f; f.a.submit(out, key); }
+}
+}  // namespace game
