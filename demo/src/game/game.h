@@ -28,12 +28,12 @@ class Game {
 
  private:
   // game.cpp
-  void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds();
+  void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds();
   // scenes.cpp
   void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
   Duel duel_; Cast cast_; Crowd crowd_; Fx fx_; World world_; Voice voice_; Hud hud_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};
   fight::Fight bell_; bool haveBell_ = false, assist_ = false, learned_ = false, duelOn_ = false, tapped_ = false, rumble_ = true, cornerPick_ = false; fight::Corner advice_ = fight::C_NONE;
-  float acc_ = 0, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, tape_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; std::string why_, tip_;
-  struct Walk { Actor* a; vec3 from, to; float t, dur; }; std::vector<Walk> walks_; int hNight_ = 0, hFlare_ = 0, hNeon_ = 0, hMusic_ = 0, hBreath_ = 0, hTruck_ = 0, hHeart_ = 0, hTitle_ = 0;
+  float acc_ = 0, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, noiseT_ = 1, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, tape_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; std::string why_, tip_;
+  struct Walk { Actor* a; vec3 from, to; float t, dur; }; std::vector<Walk> walks_; int hNight_ = 0, hFlare_ = 0, hNeon_ = 0, hMusic_ = 0, hBreath_ = 0, hTruck_ = 0, hHeart_ = 0, hTitle_ = 0; std::vector<int> hIdle_;
 };
 }

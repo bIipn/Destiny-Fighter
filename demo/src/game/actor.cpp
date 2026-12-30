@@ -80,6 +80,7 @@ void Actor::pose(float dt) {
   // ---- being hit: neck and spine whip and settle
   neck_.step({}, 3.4f, 0.34f, dt); spine_.step({}, 2.6f, 0.42f, dt); if (length2(spine_.x) > 1e-7f) { quat q = fromRotVec(clampLen(spine_.x, 0.55f) * 0.5f); turnFrom(B_SPINE, q); turnFrom(B_SPINE2, q); } if (length2(neck_.x) > 1e-7f) { quat q = fromRotVec(clampLen(neck_.x, 0.9f) * 0.5f); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }
   // ---- eyes on something
+  if (watching && watching->ok() && !watching->bones.empty()) lookAt = watching->headCenter();
   lookK_ += (look - lookK_) * damp(6, dt); if (lookK_ > 0.01f) {
     quat hf = bones[B_HEAD].q * headFwd_; vec3 f = rotate(hf, {0, 0, 1}), want = normalize(lookAt - bones[B_HEAD].p); if (fresh_) lookDir_ = want; lookDir_ = normalize(lerp(lookDir_, want, damp(9, dt))); float ang = acosf(clampf(dot(f, lookDir_), -1, 1)), lim = 1.05f; quat q = scaleRot(fromTo(f, lookDir_), lookK_ * (ang > lim ? lim / ang * sat((2.6f - ang) / (2.6f - lim)) : 1.0f)); turnFrom(B_NECK, scaleRot(q, 0.45f)); turnFrom(B_HEAD, scaleRot(q, 0.55f));
   }

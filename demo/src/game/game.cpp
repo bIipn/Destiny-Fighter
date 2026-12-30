@@ -11,7 +11,7 @@ bool Game::create(int crowd) {
   if (!duel_.create()) { logf("the fighters are missing"); return false; }
   struct P { Actor* a; const char *name, *other; float s; }; for (P p : {P{&cast_.lonnie, "lonnie", "crowd01", 0.97f}, P{&cast_.strother, "strother", "crowd02", 1}, P{&cast_.wyatt, "wyatt", "crowd03", 1}, P{&cast_.ofelia, "ofelia", "crowd04", 1}, P{&cast_.driver, "crowd05", "crowd01", 1.04f}, P{&cast_.kid, "crowd06", "crowd02", 0.86f}}) if (!p.a->create(p.name, p.s)) p.a->create(p.other, p.s);
   crowd_.create(crowd); world_.create(); voice_.attach("lonnie", &cast_.lonnie); voice_.attach("boone", &duel_.a[0]); voice_.attach("truck", &duel_.a[1]); voice_.attach("wyatt", &cast_.wyatt); voice_.attach("ofelia", &cast_.ofelia); voice_.bind(&crowd_); pause_.items = {"Carry on", "Start the fight over", "Subtitles", "Vibration", "Quit to the title"}; if (canQuit) pause_.items.push_back("Quit the game");
-  hNight_ = aud::loop("night", {}, 0.5f, false); hFlare_ = aud::loop("flare", normalize(arena().scene.flare) * 28.0f, 0.8f); for (auto& g : arena().scene.glows) if (!hNeon_) hNeon_ = aud::loop("neon", g.pos, 0.5f); hMusic_ = aud::loop("conjunto_phone", markPos("cooler", {3.4f, 0, -3.9f}) + vec3{0.5f, 0.4f, 0}, 0.0f); hBreath_ = aud::loop("breath_hard", {}, 0, false); hTruck_ = aud::loop("breath_truck", {}, 0); hHeart_ = aud::loop("heart", {}, 0, false); hTitle_ = aud::loop("title_theme", {}, 0, false);
+  hNight_ = aud::loop("night", {}, 0.5f, false); hFlare_ = aud::loop("flare", normalize(arena().scene.flare) * 28.0f, 0.8f); for (auto& g : arena().scene.glows) if (!hNeon_) hNeon_ = aud::loop("neon", g.pos, 0.5f); { auto& tr = arena().scene.trucks; for (size_t i = 2; i < tr.size(); i += 7) hIdle_.push_back(aud::loop("engine_idle", tr[i].pos + vec3{0, 0.8f, 0}, 0.5f)); } hMusic_ = aud::loop("conjunto_phone", markPos("cooler", {3.4f, 0, -3.9f}) + vec3{0.5f, 0.4f, 0}, 0.0f); hBreath_ = aud::loop("breath_hard", {}, 0, false); hTruck_ = aud::loop("breath_truck", {}, 0); hHeart_ = aud::loop("heart", {}, 0, false); hTitle_ = aud::loop("title_theme", {}, 0, false);
   go(Mode::Title); return true;
 }
 
@@ -61,7 +61,7 @@ void Game::event(const Event& e) {
   switch (e.type) {
     case E_BELL: aud::play("bell", cast_.lonnie.headCenter(), 1); crowd_.cheer(0, 3); break;
     case E_ROUND_END: aud::play("bell", cast_.lonnie.headCenter(), 1); break;
-    case E_TEN_SECONDS: voice_.group("coach_ten", 30, 5); break;
+    case E_TEN_SECONDS: aud::play("phone_beep", cast_.lonnie.headCenter(), 0.8f); voice_.group("coach_ten", 30, 5); break;
     case E_SWING: { bool big = e.move == MV_WIDE_RIGHT || e.move == MV_HOOK || e.move == MV_RIGHT; aud::play(big ? "swing_heavy" : "swing_light", A.chest(), big ? 0.9f : 0.7f); if (big && rng_.f() < 0.7f) aud::play(w ? "effort_truck" : "effort_boone", A.headCenter(), 0.8f); break; }
     case E_TELL: { vec3 f = T.footPos(1); aud::play("crunch", f, 0.35f + 0.75f * p); fx_.gravel(f, dir * -0.7f, 8 + int(10 * p)); fx_.dust(f, dir * -0.3f, 0.7f, 4); rum(0.10f * p, 0.35f * p, 90); break; }
     case E_READ: aud::play2d("read_in", 0.9f); break;
@@ -75,7 +75,7 @@ void Game::event(const Event& e) {
     case E_SLIPPED: aud::play2d("read_out", 0.8f); aud::play2d("crowd_gasp", 0.7f); fx_.dust(T.pos, dir * 0.5f, 0.9f, 6); if (!voice_.group("coach_read", 40, 6)) voice_.group("coach_shoot", 8, 5); rum(0.1f, 0.5f, 70); break;
     case E_LAUGH: voice_.group(rng_.f() < 0.55f ? "truck_laugh" : "truck_taunt", 4, 6); if (rng_.f() < 0.5f) aud::play2d("crowd_laugh", 0.5f); break;
     case E_WINDED: voice_.group("truck_gassed", 25, 6); voice_.group("coach_gassed", 30, 4); break;
-    case E_SHOVE: aud::play("shove", A.chest(), 1); crowd_.shove(A.pos); rig.shake(0.35f); if (w == BOONE) { rum(0.5f, 0.3f, 160); if (rng_.f() < 0.5f) voice_.say("cr_05", 4); else voice_.group("coach_circle", 6, 4); } break;
+    case E_SHOVE: aud::play("shove", A.chest(), 1); if (w == BOONE) aud::play("grunt_boone", A.headCenter(), 0.8f); crowd_.shove(A.pos); rig.shake(0.35f); if (w == BOONE) { rum(0.5f, 0.3f, 160); if (rng_.f() < 0.5f) voice_.say("cr_05", 4); else voice_.group("coach_circle", 6, 4); } break;
     case E_SHOT: aud::play("effort_boone", B.headCenter(), 1); aud::play("scuff", B.pos, 0.9f); fx_.dust(B.pos, yawDir(fight.anchorYaw) * 0.6f, 0.9f, 6); break;
     case E_LAND: { vec3 at = T.bone(B_SPINE); at.y = 0; aud::play("bodyfall_heavy", at, 1); fx_.dust(at, {}, 1.8f, 26); fx_.gravel(at, {}, 16); gfx::groundMark(at.x, at.z, 0.55f, 0.95f, fight.anchorYaw, {0, 0.8f, 0, 0}, 0, rng_.range(0, 40)); rig.shake(0.95f); rum(1, 0.6f, 320); voice_.group("coach_takedown", 12, 8); aud::play2d("crowd_cheer", 1); crowd_.cheer(1, 6); gfx::wound(1, T.model, T.bindPoint(B_SPINE2, T.bone(B_SPINE2) - vec3{0, 0.14f, 0}), 0.34f, {0, 0, 0, 0.7f}, 4); break; }
     case E_STUFFED: aud::play("grab", T.chest(), 1); aud::play("grunt_truck", T.headCenter(), 1); voice_.group("coach_early", 6, 6); rig.shake(0.5f); rum(0.7f, 0.2f, 200); break;
@@ -102,14 +102,22 @@ void Game::event(const Event& e) {
 void Game::coach(float dt) {
   if (fight.phase != PH_FIGHT || fight.read > 0.4f) return;
   if (fight.promptAge > 45) { if (fight.prompt == PR_CIRCLE) voice_.group("coach_circle", 6, 4); if (fight.prompt == PR_JAB) voice_.group("coach_jab", 6, 4); if (fight.prompt == PR_GUARD) voice_.group("coach_guard", 8, 5); if (fight.prompt == PR_SHOOT) voice_.group("coach_shoot", 5, 5); if (fight.prompt == PR_LET_GO) voice_.group("coach_letgo", 2, 7); }
-  idleT_ -= dt; if (idleT_ <= 0) { idleT_ = rng_.range(4.5f, 9.0f); float r = rng_.f(); voice_.group(r < 0.14f ? "crowd_any" : r < 0.57f + 0.25f * mood_ ? "crowd_boone" : "crowd_truck", 3, 2); if (rng_.f() < 0.25f) aud::play("whistle", crowd_.voiceAt(0), 0.7f); }
+  idleT_ -= dt; if (idleT_ <= 0) { idleT_ = rng_.range(4.5f, 9.0f); float r = rng_.f(); shout(); (void)r; }
+  // the lot is full of people who are not looking at a camera
+  noiseT_ -= dt; if (noiseT_ <= 0) { noiseT_ = rng_.range(1.1f, 3.4f); const char* any[] = {"whistle", "clap", "can_open", "bottle", "laugh_one", "shout_rig", "shout_frac", "shout_rig"}; int k = rng_.i(8); aud::play(any[k], crowd_.voiceAt(k == 5 || k == 7 ? 1 : k == 6 ? -1 : 0), k < 5 ? 0.6f : 0.35f + 0.5f * energy_, rng_.range(0.94f, 1.06f)); }
+}
+
+// Somebody in the crowd has something to say about what is happening right now.
+void Game::shout() {
+  struct S { const char* id; bool feet, ground; float hurtFrom, hurtTo; float last; }; static S lines[] = {{"cr_01", true, false, 0, 1, -99}, {"cr_02", true, false, 0, 1, -99}, {"cr_03", true, false, 0, 1, -99}, {"cr_04", true, true, 0, 1, -99}, {"cr_06", true, false, 0, 1, -99}, {"cr_07", true, false, 0, 0.35f, -99}, {"cr_08", false, true, 0, 1, -99}, {"cr_09", false, true, 0, 1, -99}, {"cr_10", true, true, 0.42f, 1, -99}, {"cr_11", true, false, 0, 1, -99}, {"cr_12", true, true, 0, 1, -99}};
+  bool ground = fight.f[0].state >= P_MOUNT; float hurt = fight.f[1].head; S* best = nullptr; float bestT = 0; for (S& s : lines) { if (!(ground ? s.ground : s.feet) || hurt < s.hurtFrom || hurt > s.hurtTo) continue; if (s.last > time_) s.last = -99; float age = time_ - s.last + rng_.range(0, 25); if (time_ - s.last > 28 && age > bestT) { bestT = age; best = &s; } } if (best && voice_.say(best->id, 2)) best->last = time_;
 }
 
 // ---------------------------------------------------------------- everybody else, and the sound of the place
 void Game::people(float dt) {
   for (size_t i = 0; i < walks_.size();) { Walk& w = walks_[i]; w.t += dt; float k = sat(w.t / w.dur); w.a->pos = lerp(w.from, w.to, k); if (k >= 1) { w.a->vel = {}; walks_.erase(walks_.begin() + long(i)); } else i++; }
   if (!duelOn_) for (auto& a : duel_.a) { a.breathRate = 0.35f; a.breathDepth = 0.6f; a.update(dt); if (a.crossed("step")) aud::play(&a == &duel_.a[1] ? "step_heavy" : "step", a.pos, 0.8f); if (a.crossed("tell")) aud::play("crunch", a.footPos(1), 1.2f, 0.9f); }
-  if (mode == Mode::Fight) { Actor& L = cast_.lonnie; cornerT_ -= dt; L.lookAt = duel_.a[0].headCenter(); L.look = 0.8f; L.yaw += wrapPi(yawOf(duel_.a[0].pos - L.pos) - L.yaw) * damp(3, dt); if (cornerT_ < 0) { cornerT_ = rng_.range(2.5f, 5); const char* h[] = {"scene/lonnie_hype_1", "scene/lonnie_hype_3", "scene/lonnie_hype_4", "scene/lonnie_listen"}; float hot = energy_ * 0.6f + (voice_.talking("lonnie") ? 0.5f : 0); L.play(clip(hot > 0.5f ? h[rng_.i(3)] : h[3], "crowd/idle_1"), 0.35f); } L.face = duel_.a[0].face == FACE_HURT ? FACE_WORRY : FACE_JOY; cast_.wyatt.lookAt = L.lookAt; cast_.wyatt.look = 0.7f; cast_.strother.lookAt = L.lookAt; cast_.strother.look = 0.5f; }
+  if (mode == Mode::Fight) { Actor& L = cast_.lonnie; cornerT_ -= dt; L.watching = &duel_.a[0]; L.look = 0.8f; L.yaw += wrapPi(yawOf(duel_.a[0].pos - L.pos) - L.yaw) * damp(3, dt); if (cornerT_ < 0) { cornerT_ = rng_.range(2.5f, 5); const char* h[] = {"scene/lonnie_hype_1", "scene/lonnie_hype_3", "scene/lonnie_hype_4", "scene/lonnie_listen"}; float hot = energy_ * 0.6f + (voice_.talking("lonnie") ? 0.5f : 0); L.play(clip(hot > 0.5f ? h[rng_.i(3)] : h[3], "crowd/idle_1"), 0.35f); } L.face = duel_.a[0].face == FACE_HURT ? FACE_WORRY : FACE_JOY; for (Actor* a : {&cast_.wyatt, &cast_.strother, &cast_.ofelia}) { a->watching = &duel_.a[0]; a->look = 0.6f; } }
   for (Actor* a : {&cast_.lonnie, &cast_.strother, &cast_.wyatt, &cast_.ofelia, &cast_.driver, &cast_.kid}) if (a->ok()) a->update(dt);
   vec3 focus = duelOn_ || mode == Mode::Won ? (duel_.a[0].headCenter() + duel_.a[1].headCenter()) * 0.5f : mode == Mode::Intro ? cast_.lonnie.headCenter() : vec3{0, 1.5f, 0}; crowd_.still = still_; crowd_.update(energy_, mood_, focus, dt);
 }
@@ -117,7 +125,7 @@ void Game::stepSounds() { if (!duelOn_) return; for (int i = 0; i < 2; i++) for 
 
 void Game::ambience(float dt) {
   bool fightOn = mode == Mode::Fight; read_ = fightOn ? fight.read : 0; hurt_ = maxf(hurt_ - dt * (fightOn && fight.phase == PH_OVER ? 0 : 0.9f), 0); aud::focus(maxf(read_, fightOn && fight.result == R_LOSE_KO ? 0.8f : 0)); aud::crowd(world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.16f : energy_ * (1 - 0.75f * still_), mood_);
-  vec3 f = normalize(rig.cam.at - rig.cam.eye); aud::listener(rig.cam.eye, f, {0, 1, 0}); aud::gain(hTitle_, mode == Mode::Title ? 0.75f : mode == Mode::Card ? 0.6f : 0, 1.2f); aud::gain(hMusic_, world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.0f : fightOn ? 0.35f : 0.8f, 0.8f);
+  vec3 f = normalize(rig.cam.at - rig.cam.eye); aud::listener(rig.cam.eye, f, {0, 1, 0}); for (int h : hIdle_) aud::gain(h, world_.later ? 0 : 0.5f, 1.5f); aud::gain(hTitle_, mode == Mode::Title ? 0.75f : mode == Mode::Card ? 0.6f : 0, 1.2f); aud::gain(hMusic_, world_.later || mode == Mode::Card ? 0 : mode == Mode::Title ? 0.0f : fightOn ? 0.35f : 0.8f, 0.8f);
   float b = duelOn_ ? duel_.strain[0] : 0, t = duelOn_ ? duel_.strain[1] : 0; aud::gain(hBreath_, duelOn_ ? 0.10f + 0.55f * b + 0.45f * read_ : 0, 0.25f); aud::pitch(hBreath_, 0.88f + 0.28f * b); aud::move(hTruck_, duel_.a[1].headCenter()); aud::gain(hTruck_, duelOn_ ? 0.25f + 0.6f * t + 0.8f * read_ : 0, 0.25f); aud::pitch(hTruck_, 0.85f + 0.25f * t); aud::gain(hHeart_, duelOn_ ? 0.75f * read_ + 0.5f * hurt_ : 0, 0.2f);
   float h = duelOn_ ? maxf(fight.f[0].head, 0) : 0; plat::lightbar(lerpf(1.0f, 0.9f, h), lerpf(0.72f, 0.05f, h), lerpf(0.35f, 0.02f, h));
 }

@@ -6,10 +6,10 @@ namespace game {
 using namespace fight;
 namespace {
 vec3 M(const char* n, vec3 f = {}) { return markPos(n, f); }
-void put(Actor& a, const char* mark, vec3 f, float yaw) { a.pos = M(mark, f); a.yaw = markYaw(mark, yaw); a.vel = {}; a.plant = 0; a.fade = 1; a.look = 0; a.face = FACE_REST; a.snap(); }
+void put(Actor& a, const char* mark, vec3 f, float yaw) { a.pos = M(mark, f); a.yaw = markYaw(mark, yaw); a.vel = {}; a.plant = 0; a.fade = 1; a.look = 0; a.watching = nullptr; a.face = FACE_REST; a.snap(); }
 void face(Actor& a, vec3 at) { a.yaw = yawOf(at - a.pos); }
 const Clip* C(const char* n, const char* f = "boone/stance") { return clip(n, f); }
-void watch(Actor& a, const Actor& b, float k = 0.7f) { a.lookAt = b.headCenter(); a.look = k; }
+void watch(Actor& a, const Actor& b, float k = 0.7f) { a.watching = &b; a.look = k; }
 }
 
 // Everybody at the places they keep all night.
@@ -40,14 +40,14 @@ void Game::intro() {
     .act([&] { L.play(C("scene/lonnie_hype_2", "crowd/cheer_2"), 0.25f); }).say("in_02", 0.15f)
     .act([=, &B, &L] { L.pos = B.pos + yawDir(B.yaw) * 1.15f + vec3{0.35f, 0, 0}; face(L, B.pos); L.snap(); L.play(C("scene/lonnie_talk_1", "crowd/talk_1")); L.face = FACE_LAUGH; watch(L, B); watch(B, L, 0.35f); }).cut(over(B, L, -1, 36, 0.85f)).say("in_03", 0.5f)
     // the tape goes on, and the kid from the rig has a problem
-    .act([=, &L, &B, &W] { L.pos = tape; L.yaw = tapeYaw; L.snap(); L.play(C("scene/lonnie_tape", "crowd/idle_2")); L.face = FACE_CALM; L.look = 0; W.pos = B.pos + rotate(yawQuat(B.yaw), {1.15f, 0, 0.75f}); face(W, B.pos); W.snap(); W.play(C("scene/wyatt_talk", "crowd/talk_2")); W.face = FACE_WORRY; watch(W, B); watch(B, W); }).cut(over(B, W, 1, 34, 0.75f)).say("in_04", 0.25f)
+    .act([=, &L, &B, &W] { L.pos = tape; L.yaw = tapeYaw; L.snap(); L.play(C("scene/lonnie_tape", "crowd/idle_2")); L.face = FACE_CALM; L.look = 0; W.pos = B.pos + rotate(yawQuat(B.yaw), {1.15f, 0, 0.75f}); face(W, B.pos); W.snap(); W.play(C("scene/wyatt_talk", "crowd/talk_2")); W.face = FACE_WORRY; watch(W, B); watch(B, W); }).act([=] { aud::play("tape_rip", tape + vec3{0, 0.9f, 0}, 0.9f); }).cut(over(B, W, 1, 34, 0.75f)).say("in_04", 0.25f)
     .cut(closeUp(B, -0.5f, 1.05f, 0.02f, 30, 0.02f)).say("in_05", 0.15f).cut(over(B, W, 1, 32, 0.75f)).say("in_06", 0.15f).cut(closeUp(B, -0.45f, 0.95f, 0.02f, 29, 0.02f)).say("in_07", 0.5f)
     .cut(over(B, W, 1, 32, 0.75f)).act([&] { W.play(C("scene/wyatt_nod", "crowd/idle_1"), 0.2f); }).wait(1.1f)
     // the money
     .act([=, &L, &O, &W] { W.fade = 0; O.pos = tape + rotate(yawQuat(tapeYaw), {1.15f, 0, -0.35f}); face(O, tape); O.snap(); O.play(C("scene/ofelia_hold", "crowd/f_idle_2")); O.face = FACE_ANGRY; watch(O, L); face(L, O.pos); L.snap(); L.play(C("scene/lonnie_listen", "crowd/idle_1")); L.face = FACE_WORRY; watch(L, O); }).cut(over(L, O, -1, 36, 0.8f)).say("in_08", 0.2f).cut(closeUp(L, 0.4f, 1.1f, 0.0f, 32)).say("in_09", 0.45f)
-    .act([=, &L, &B] { L.pos = tape; L.yaw = tapeYaw; L.snap(); L.play(C("scene/lonnie_tape", "crowd/idle_2")); L.face = FACE_CALM; watch(L, B); watch(B, L); }).cut(closeUp(L, 0.55f, 1.0f, 0.03f, 31, 0.02f)).say("in_10", 0.25f).cut(closeUp(B, -0.4f, 0.95f, 0.02f, 29, 0.02f)).say("in_11", 0.25f).cut(closeUp(L, 0.55f, 1.0f, 0.03f, 31)).say("in_12", 0.5f)
+    .act([=, &L, &B] { L.pos = tape; L.yaw = tapeYaw; L.snap(); L.play(C("scene/lonnie_tape", "crowd/idle_2")); L.face = FACE_CALM; watch(L, B); watch(B, L); aud::play("tape_rip", tape + vec3{0, 0.9f, 0}, 0.8f, 1.06f); }).cut(closeUp(L, 0.55f, 1.0f, 0.03f, 31, 0.02f)).say("in_10", 0.25f).cut(closeUp(B, -0.4f, 0.95f, 0.02f, 29, 0.02f)).say("in_11", 0.25f).cut(closeUp(L, 0.55f, 1.0f, 0.03f, 31)).say("in_12", 0.5f)
     // barn rules
-    .act([=, this, &L, &O, &W] { L.pos = bumper; L.yaw = bumperYaw; L.look = 0; L.snap(); L.play(C("scene/lonnie_hype_3", "crowd/cheer_3")); L.face = FACE_JOY; put(O, "ofelia", {-5.0f, 0, -2.2f}, 1.2f); O.play(C("scene/ofelia_arms", "crowd/f_idle_1")); O.face = FACE_ANGRY; put(W, "wyatt", {5.2f, 0, -2.4f}, -1.1f); W.play(C("crowd/idle_3")); energy_ = 0.62f; }).cut(closeUp(L, 0.35f, 3.1f, -0.75f, 38, 0.10f)).say("in_13", 0.1f)
+    .act([=, this, &L, &O, &W] { L.pos = bumper; L.yaw = bumperYaw; L.look = 0; L.snap(); L.play(C("scene/lonnie_hype_3", "crowd/cheer_3")); L.face = FACE_JOY; put(O, "ofelia", {-5.0f, 0, -2.2f}, 1.2f); O.play(C("scene/ofelia_arms", "crowd/f_idle_1")); O.face = FACE_ANGRY; put(W, "wyatt", {5.2f, 0, -2.4f}, -1.1f); W.play(C("crowd/idle_3")); energy_ = 0.62f; aud::play("hood_dent", bumper, 1); aud::play("phone_beep", bumper, 0.6f); }).cut(closeUp(L, 0.35f, 3.1f, -0.75f, 38, 0.10f)).say("in_13", 0.1f)
     .cut(fixed(bumper + yawDir(bumperYaw + 0.9f) * 3.9f + vec3{0, 0.6f, 0}, bumper + vec3{0, 1.35f, 0}, 42, yawDir(bumperYaw - 0.7f) * 0.22f)).act([&] { L.play(C("scene/lonnie_hype_4", "crowd/cheer_4"), 0.3f); }).say("in_14", 0.15f).cut(closeUp(O, -0.35f, 1.25f, 0.02f, 30, 0.03f)).say("in_15", 0.25f)
     .act([&, this] { L.play(C("scene/lonnie_hype_2", "crowd/cheer_2"), 0.2f); energy_ = 0.85f; mood_ = 0.6f; crowd_.cheer(1, 5); aud::play2d("crowd_cheer", 0.8f); }).cut(closeUp(L, -0.4f, 2.4f, -0.55f, 36, 0.12f)).say("in_16", 0.15f).act([&] { L.play(C("scene/lonnie_talk_2", "crowd/talk_1"), 0.25f); watch(L, B, 0.6f); }).say("in_17", 0.05f).cut(closeUp(B, 0.35f, 1.0f, 0.0f, 29, 0.02f)).say("in_18", 0.1f).cut(closeUp(L, -0.4f, 1.9f, -0.35f, 34)).say("in_19", 0.35f)
     // Truck
@@ -68,17 +68,18 @@ void Game::cornerScene() {
 
 // ---------------------------------------------------------------- after a win
 void Game::wonScene() {
-  Actor &B = duel_.a[0], &T = duel_.a[1], &L = cast_.lonnie, &S = cast_.strother, &O = cast_.ofelia; bool late = fight.late, call = fight.result == R_WIN_DECISION; duelOn_ = false; vec3 at = fight.anchor; float yaw = fight.anchorYaw; crowd_.still = 0; for (Actor* a : {&B, &T}) { a->fistK[0] = a->fistK[1] = 0; a->vel = {}; a->plant = 0; a->look = 0; }
+  Actor &B = duel_.a[0], &T = duel_.a[1], &L = cast_.lonnie, &S = cast_.strother, &O = cast_.ofelia; bool late = fight.late, call = fight.result == R_WIN_DECISION; duelOn_ = false; vec3 at = fight.anchor; float yaw = fight.anchorYaw; crowd_.still = 0; for (Actor* a : {&B, &T}) { a->fistK[0] = a->fistK[1] = 0; a->vel = {}; a->plant = 0; a->look = 0; a->watching = nullptr; }
   director.start(&rig, &voice_);
   if (call) {
     at = {}; yaw = 0; director.fade(0, 0.5f).act([&, this] { stage(); B.pos = {0, 0, -0.9f}; T.pos = {0, 0, 0.9f}; B.yaw = 0; T.yaw = PI; B.snap(); T.snap(); B.play(C("boone/stance_tired")); T.play(C("truck/winded", "truck/stance_tired")); watch(B, O, 0.6f); watch(T, O, 0.4f); O.play(C("scene/ofelia_talk", "crowd/f_idle_1")); energy_ = 0.25f; }).cut(closeUp(O, 0.3f, 1.7f, -0.12f, 34, 0.05f)).fade(1, 0.4f).say("wi_house", 0.3f).act([this] { energy_ = 1; mood_ = 0.8f; crowd_.cheer(0, 8); aud::play2d("crowd_roar", 1); }).cut(closeUp(L, 0.3f, 1.4f, 0, 34)).act([&] { L.play(C("scene/lonnie_talk_3", "crowd/talk_1")); L.face = FACE_HURT; }).say("wi_brand", 0.4f);
   }
   auto settle = [&, at, yaw] { for (Actor* a : {&B, &T}) { a->pos = at; a->yaw = yaw; a->snap(); } B.play(C("pair/help_up_b")); T.play(C("pair/help_up_t")); }; vec3 fw = yawDir(yaw), sd = rotate(yawQuat(yaw), {1, 0, 0});
+  if (!call) director.fade(1, 0.45f, false);
   if (!late) {
     if (call) director.act([&, at, yaw] { for (Actor* a : {&B, &T}) { a->pos = at; a->yaw = yaw; a->snap(); } B.pos = {0, 0, -0.75f}; T.pos = {0, 0, 0.75f}; B.yaw = 0; T.yaw = PI; B.play(C("scene/boone_stand")); T.play(C("scene/truck_stand")); watch(B, T, 0.9f); watch(T, B, 0.9f); }).cut(fixed(at + vec3{2.9f, 1.45f, 0.5f}, at + vec3{0, 1.35f, 0}, 34, {-0.12f, 0, 0})).wait(2.6f);
     else director.act([this] { still_ = 1; energy_ = 0.12f; }).act(settle).cut(fixed(at + sd * 2.6f - fw * 1.3f + vec3{0, 0.72f, 0}, at + fw * 0.25f + vec3{0, 0.78f, 0}, 40, sd * -0.10f, {0, 0.05f, 0}, 0.005f)).wait(2.5f).cut(closeUp(T, -0.6f, 1.5f, 0.2f, 34, 0.04f)).wait(1.4f).cut(fixed(at + sd * -2.7f + fw * 0.2f + vec3{0, 1.15f, 0}, at + vec3{0, 1.0f, 0}, 40, vec3{0, 0.05f, 0})).wait(1.9f);
-    director.act([&] { S.play(C("scene/strother_stop", "scene/strother_seeds"), 0.2f); S.look = 0.3f; S.lookAt = {0, 1.5f, 0}; }).cut(closeUp(S, 0.3f, 1.05f, -0.04f, 27, 0.03f)).wait(2.7f)
-      .act([=, this, &B, &L] { still_ = 0; energy_ = 1; mood_ = 0.9f; crowd_.cheer(0, 12); aud::play2d("crowd_roar", 1); aud::play("truck_horn", {8, 1, 4}); aud::play("truck_horn", {-8, 1, -3}, 0.8f, 0.93f); L.pos = at + sd * 1.7f - fw * 1.3f; face(L, B.pos); L.snap(); L.play(C("scene/lonnie_hype_4", "crowd/cheer_4")); L.face = FACE_JOY; cast_.wyatt.play(C("crowd/cheer_6", "crowd/cheer_1")); cast_.wyatt.face = FACE_JOY; B.play(C("scene/boone_stand"), 0.4f); }).cut(fixed(at - fw * 4.0f + sd * 2.4f + vec3{0, 1.9f, 0}, at + vec3{0, 1.1f, 0}, 44, fw * 0.25f + vec3{0, 0.10f, 0})).wait(3.6f).cut(closeUp(cast_.wyatt, 0.3f, 1.6f, -0.1f, 34)).wait(1.4f);
+    director.act([&] { S.play(C("scene/strother_stop", "scene/strother_seeds"), 0.2f); watch(S, B, 0.3f); }).cut(closeUp(S, 0.3f, 1.05f, -0.04f, 27, 0.03f)).wait(2.7f)
+      .act([=, this, &B, &L] { still_ = 0; energy_ = 1; mood_ = 0.9f; crowd_.cheer(0, 12); aud::play2d("crowd_roar", 1); aud::play2d("win_theme", 0.8f); aud::play("truck_horn", {8, 1, 4}); aud::play("truck_horn", {-8, 1, -3}, 0.8f, 0.93f); L.pos = at + sd * 1.7f - fw * 1.3f; face(L, B.pos); L.snap(); L.play(C("scene/lonnie_hype_4", "crowd/cheer_4")); L.face = FACE_JOY; cast_.wyatt.play(C("crowd/cheer_6", "crowd/cheer_1")); cast_.wyatt.face = FACE_JOY; B.play(C("scene/boone_stand"), 0.4f); }).cut(fixed(at - fw * 4.0f + sd * 2.4f + vec3{0, 1.9f, 0}, at + vec3{0, 1.1f, 0}, 44, fw * 0.25f + vec3{0, 0.10f, 0})).wait(3.6f).cut(closeUp(cast_.wyatt, 0.3f, 1.6f, -0.1f, 34)).wait(1.4f);
   } else {
     director.act([this] { mood_ = -1; energy_ = 0.7f; aud::play2d("crowd_boo", 1); voice_.group("crowd_late", 1, 8); }).act([&, at, yaw] { for (Actor* a : {&B, &T}) { a->pos = at; a->yaw = yaw; a->snap(); } B.play(C("pair/help_refused_b", "pair/help_up_b")); T.play(C("pair/help_refused_t", "pair/help_up_t")); }).cut(fixed(at + sd * 2.6f - fw * 1.3f + vec3{0, 0.75f, 0}, at + fw * 0.25f + vec3{0, 0.72f, 0}, 40, sd * -0.08f)).wait(5.4f).cut(closeUp(B, 0.4f, 1.2f, 0, 31, 0.03f)).wait(1.6f).act([&] { S.play(C("scene/strother_seeds", "crowd/sit_1")); aud::play2d("seed_crack", 1); }).cut(closeUp(S, 0.3f, 1.05f, -0.04f, 27, 0.03f)).wait(2.6f);
   }

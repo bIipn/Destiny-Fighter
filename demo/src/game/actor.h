@@ -40,6 +40,7 @@ class Actor {
   float stepTime = 0.24f; bool landed[2] = {false, false};     // a foot came down this frame
   vec3 footPos(int i) const { return bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p; }
   vec3 lookAt; float look = 0;                                 // 0 to 1
+  const Actor* watching = nullptr;                             // follows this person's face instead of a fixed point
   vec3 fist[2]; float fistK[2] = {0, 0};                       // pull a hand (left, right) to a point in the world
   float breathRate = 0.25f, breathDepth = 0.3f;
   Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;

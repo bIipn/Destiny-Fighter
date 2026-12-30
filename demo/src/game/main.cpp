@@ -27,7 +27,7 @@ gfx::Quality quality(int q) { gfx::Quality x; if (q <= -1) x = {0.66f, 512, 3, 2
 
 bool jump(Game& g, const std::string& to) {
   if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false);
-  else if (to == "corner") { g.go(Mode::Fight); g.go(Mode::Corner); } else if (to == "card") { g.forceResult(fight::R_WIN_TAP, false); g.go(Mode::Card); } else { printf("no such place: %s\n", to.c_str()); return false; } return true;
+  else if (to == "corner") { g.go(Mode::Fight); g.go(Mode::Corner); } else if (to == "card") { g.forceResult(fight::R_WIN_TAP, false); g.go(Mode::Card); } else { logf("no such place: %s", to.c_str()); return false; } return true;
 }
 
 struct Wav { FILE* f = nullptr; u32 n = 0; bool open(const char* p) { f = fopen(p, "wb"); if (f) { u8 z[44] = {}; fwrite(z, 1, 44, f); } return f; } void put(const float* s, int frames) { std::vector<i16> o(size_t(frames) * 2); for (size_t i = 0; i < o.size(); i++) o[i] = i16(clampf(s[i], -1, 1) * 32767); fwrite(o.data(), 2, o.size(), f); n += u32(o.size() * 2); }
@@ -42,7 +42,7 @@ int record(const Args& a) {
   float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0; Mode last = g.mode; int lastState = -1;
   for (int fr = 0; fr <= total && !g.quit; fr++) {
     PadState p = bot.play(g, 1 / 60.0f); g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
-    if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } for (int e = 0; e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power); } }
+    if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } for (int e = 0; e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f apart %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power, length(flat(g.fight.f[1].pos - g.fight.f[0].pos))); } }
     bool draw = pics ? false : fr % every == 0; int shot = -1; if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
     double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++;
     if (shot >= 0) { for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%06.2f.png", a.stills.c_str(), fr / 60.0f); savePng(n, W, H, px.data(), true); } else if (ff) fwrite(px.data(), 1, px.size(), ff); if (drawn % 150 == 0) { printf("%5.1f s of %5.1f, %.0f ms a picture\n", fr / 60.0f, end, drawS / drawn * 1000); fflush(stdout); }
@@ -58,14 +58,14 @@ int gameMain(int argc, char** argv) {
 #if defined(__linux__) && !defined(DF_PS5) && !defined(__EMSCRIPTEN__)
   if (!a.capture.empty() || !a.stills.empty()) return record(a);
 #endif
-  PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return 1;
+  double t0 = plat::seconds(); PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return 1;
   int q = a.quality; if (!gfx::init(quality(q)) || !ui::init()) { plat::fatal("The graphics did not start. See headlights.log."); return 1; }
   bool sound = aud::init(plat::assetRoot()); if (!sound) logf("no sound tables, playing silent"); Game g; g.seed = a.seed == 3 ? int(plat::seconds() * 1000) % 9973 + 1 : a.seed; 
 #if defined(DF_PS5) || defined(__EMSCRIPTEN__)
   g.canQuit = false;
 #endif
   if (!g.create(a.crowd)) { plat::fatal("Some of the game's files are missing. See headlights.log."); return 1; } if (!jump(g, a.from)) return 1; if (sound) plat::startAudio(aud::mix, nullptr);
-  PadState pad; double last = plat::seconds(); float slow = 0, warm = 4; logf("running");
+  PadState pad; double last = plat::seconds(); float slow = 0, warm = 4; logf("loading finished in %.1f s", plat::seconds() - t0);
   while (!g.quit && plat::pump(pad)) {
     double now = plat::seconds(); float dt = float(now - last); last = now; dt = clampf(dt, 1 / 240.0f, 1 / 20.0f); g.frame(pad, dt); int w, h; plat::drawableSize(w, h); if (w > 0 && h > 0) g.draw(w, h, 0); plat::swap();
     // Too slow for this machine? Take one step down and stay there.
