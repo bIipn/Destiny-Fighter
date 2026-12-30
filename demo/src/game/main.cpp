@@ -2,6 +2,7 @@
 //   headlights [--window] [--size 1920x1080] [--low|--high]
 //   headlights --capture out.mp4 [--bot good|average|bad] [--seed 3] [--seconds 60] [--from intro|fight|corner|won|late|decision|failed|card] [--size 960x540] [--fps 30]
 //   headlights --stills folder --at 2,5.5,9 [...]            pictures at those seconds instead of a video
+//   headlights --stills folder --cuts 1.0 --seconds 90 [...]  one picture this long after every camera cut
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,12 +14,12 @@
 
 using namespace game;
 namespace {
-struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26; float seconds = 60; bool window = false, skip = false, log = false; int quality = 1; };
+struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false; int quality = 1; };
 
 Args parse(int argc, char** argv) {
   Args a; for (int i = 1; i < argc; i++) {
     std::string s = argv[i]; auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
-    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
+    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
     else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--low") a.quality = 0; else if (s == "--high") a.quality = 2; else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
   } return a;
 }
@@ -38,13 +39,13 @@ int record(const Args& a) {
   bool pics = !a.stills.empty(); if (!gfx::init(quality(a.quality)) || !ui::init()) return 1; bool sound = aud::init(plat::assetRoot()); if (!sound) printf("no sound tables: recording without sound\n");
   Game g; g.seed = a.seed; g.botCorner = true; if (!g.create(a.crowd)) return 1; if (!jump(g, a.from)) return 1; Bot bot(a.bot.c_str(), a.seed); bot.skipScenes = a.skip; Target pic; pic.create(W, H, {GL_RGBA8}); std::vector<u8> px(size_t(W) * size_t(H) * 4); std::vector<float> snd(1600); Wav wav; std::string wp = a.capture + ".wav"; FILE* ff = nullptr;
   if (!pics) { if (!wav.open(wp.c_str())) return 1; char cmd[1024]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p '%s.tmp.mp4'", W, H, a.fps, a.capture.c_str()); ff = popen(cmd, "w"); if (!ff) return 1; }
-  float end = a.seconds; if (pics) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = 14; double t0 = plat::seconds(), drawS = 0; int drawn = 0; Mode last = g.mode; int lastState = -1;
+  float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0; Mode last = g.mode; int lastState = -1;
   for (int fr = 0; fr <= total && !g.quit; fr++) {
     PadState p = bot.play(g, 1 / 60.0f); g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
     if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } for (int e = 0; e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power); } }
-    bool draw = pics ? false : fr % every == 0; int shot = -1; if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm * 1 && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
+    bool draw = pics ? false : fr % every == 0; int shot = -1; if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
     double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++;
-    if (shot >= 0) { for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%06.2f.png", a.stills.c_str(), a.at[size_t(shot)]); savePng(n, W, H, px.data(), true); } else if (ff) fwrite(px.data(), 1, px.size(), ff); if (drawn % 150 == 0) { printf("%5.1f s of %5.1f, %.0f ms a picture\n", fr / 60.0f, end, drawS / drawn * 1000); fflush(stdout); }
+    if (shot >= 0) { for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%06.2f.png", a.stills.c_str(), fr / 60.0f); savePng(n, W, H, px.data(), true); } else if (ff) fwrite(px.data(), 1, px.size(), ff); if (drawn % 150 == 0) { printf("%5.1f s of %5.1f, %.0f ms a picture\n", fr / 60.0f, end, drawS / drawn * 1000); fflush(stdout); }
   }
   glCheck("record"); if (ff) { pclose(ff); wav.close(); char cmd[2048]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -i '%s.tmp.mp4' -i '%s' -c:v copy -c:a aac -b:a 160k -shortest -movflags +faststart '%s' && rm -f '%s.tmp.mp4' '%s'", a.capture.c_str(), wp.c_str(), a.capture.c_str(), a.capture.c_str(), wp.c_str()); if (system(cmd) != 0) { printf("putting sound and picture together failed\n"); return 1; } }
   printf("done: %d pictures, %.0f ms each, %.0f s in all\n", drawn, drawn ? drawS / drawn * 1000 : 0, plat::seconds() - t0); aud::shutdown(); return 0;

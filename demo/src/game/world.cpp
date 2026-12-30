@@ -15,9 +15,13 @@ void World::set(bool l) {
   gfx::setStatic(st); gfx::clearScatter();
   for (size_t m = 0; m < s.meshes.size(); m++) if (isStone(int(m)) && A.models[m] >= 0) { std::vector<vec4> at; for (int k = 0; k < 420; k++) { float a = r.range(0, TAU), d = 0.4f + 7.4f * sqrtf(r.f()); at.push_back({sinf(a) * d, r.range(-0.004f, 0.004f), cosf(a) * d, r.range(0.5f, 1.35f)}); } gfx::scatter(A.models[m], at); }
 }
-void World::light(gfx::Frame& f, float time) {
+void World::light(gfx::Frame& f, float time, float key) {
   const Scene& s = arena().scene; vec3 view = normalize(flat(f.cam.at - f.cam.eye)); f.lights.clear();
-  for (auto& L : lamps_) { gfx::Light l = L.l; float k = dot(flat(l.dir), view), b = L.base * (k > 0 ? lerpf(1.0f, 0.24f, smoothstepf(0.0f, 0.9f, k)) : lerpf(1.0f, 1.45f, smoothstepf(0.0f, 0.9f, -k))); b *= 1 + 0.018f * noise1(time * 7, int(L.seed)); if (flick_ > 0) b *= 1 + flick_ * noise1(time * 23, int(L.seed)); l.power = b; f.lights.push_back(l); }
+  for (auto& L : lamps_) { gfx::Light l = L.l; float k = dot(flat(l.dir), view), b = L.base * (k > 0 ? lerpf(1.0f, key > 0 ? 0.50f : 0.24f, smoothstepf(0.0f, 0.9f, k)) : lerpf(1.0f, 1.45f, smoothstepf(0.0f, 0.9f, -k))); b *= 1 + 0.018f * noise1(time * 7, int(L.seed)); if (flick_ > 0) b *= 1 + flick_ * noise1(time * 23, int(L.seed)); l.power = b; f.lights.push_back(l); }
+  vec3 back = f.cam.eye - f.cam.at; float d = length(back); key *= 1 - smoothstepf(3.3f, 5.2f, d);
+  if (key > 0.01f && int(f.lights.size()) < gfx::MAX_LIGHTS) {   // from the lit side: the middle of the ring
+    vec3 b = normalize(flat(back)), r = cross({0, 1, 0}, b); float side = dot(flat(f.cam.at) * -1.0f, r) >= 0 ? 1.0f : -1.0f; gfx::Light l; l.pos = f.cam.at + (b * 0.62f + r * (0.78f * side)) * 2.1f + vec3{0, 0.55f, 0}; l.dir = normalize(f.cam.at - l.pos); l.color = {1.0f, 0.87f, 0.70f}; l.power = 1.15f * key; l.width = 1.7f; l.gap = 0.5f; l.shadow = false; f.lights.push_back(l);
+  }
   f.glows.clear(); for (auto& g : s.glows) { float b = 1 + 0.05f * noise1(time * 11, int(g.pos.x * 10)); f.glows.push_back({g.pos, g.color * b, g.radius}); } f.flareDir = normalize(s.flare); float fl = 1 + 0.22f * noise1(time * 5.3f, 3) + 0.12f * noise1(time * 13, 4); f.flareColor = vec3{1.0f, 0.42f, 0.10f} * fl;
 }
 }

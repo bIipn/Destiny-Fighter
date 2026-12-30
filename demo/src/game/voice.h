@@ -21,6 +21,7 @@ class Voice {
   struct Said { const aud::Line* line; int handle, rank; float t, gap; bool close; Actor* actor; vec3 at; float mouth[15]; };
   const std::vector<Said>& current() const { return now_; }
  private:
+  void lips();                                                   // the list moves in memory as lines come and go, so hand the mouths out again after every change
   struct Person { std::string name; Actor* a; }; struct Rest { std::string g; float t; };
   std::vector<Person> people_; std::vector<Rest> rest_; std::vector<Said> now_; Crowd* crowd_ = nullptr;
 };

@@ -29,26 +29,29 @@ void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
     panel(x - 2, y - 2, w + 4, 12, {0, 0, 0, 0.45f * a}, 5); float fill = w * sat(stam_[i]); panel(i ? x : x + w - fill, y, fill, 8, A(c, a), 4); text(BOLD, 28, i ? x + w : x, y - 12, i ? "TRUCK" : "BOONE", A(PAPER, 0.92f * a), i ? RIGHT : LEFT, 3);
   }
   // ---- one instruction at a time
-  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * damp(on ? 13 : 9, dt); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
+  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * damp(on ? 24 : 11, dt); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
   const Row* row = nullptr; for (auto& r : kRows) if (r.p == last_) row = &r; if (!row) return;
-  float y = 838, in = (1 - promptK_) * 26;
-  if (last_ == PR_LISTEN) { float tr = 34 + 16 * promptK_; text(HEAD, 150, cx + tr / 2, 575, row->head, A(PAPER, k * (0.80f + 0.12f * sinf(t_ * 5))), CENTER, tr, 0.9f); float w = 60 + width(BOLD, 34, "when his back foot digs in"); button(BTN_CIRCLE, pad, cx - w / 2 + 24, 668, 52, k); text(BOLD, 34, cx - w / 2 + 64, 680, "when his back foot digs in", A(PAPER, 0.85f * k)); return; }
-  if (last_ == PR_LET_GO) { text(HEAD, 150, cx + 14, 575, row->head, A(mix4(PAPER, RED, 0.35f + 0.35f * sinf(t_ * 8)), k), CENTER, 28, 0.9f); text(BOLD, 34, cx, 640, "He's done. Hands off the buttons.", A(PAPER, 0.88f * k), CENTER); return; }
+  float y = 806, in = (1 - promptK_) * 26;
+  if (last_ == PR_LISTEN) { float tr = 26 + 14 * promptK_; text(HEAD, 104, cx + tr / 2, 872, row->head, A(PAPER, k * (0.84f + 0.12f * sinf(t_ * 5))), CENTER, tr, 0.9f); float w = 64 + width(BOLD, 34, "when his back foot digs in"); button(BTN_CIRCLE, pad, cx - w / 2 + 24, 926, 50, k); text(BOLD, 34, cx - w / 2 + 64, 938, "when his back foot digs in", A(PAPER, 0.9f * k)); return; }
+  if (last_ == PR_LET_GO) { text(HEAD, 128, cx + 12, 880, row->head, A(mix4(PAPER, RED, 0.35f + 0.35f * sinf(t_ * 8)), k), CENTER, 24, 0.9f); text(BOLD, 36, cx, 940, "He's done. Hands off the buttons.", A(PAPER, 0.92f * k), CENTER); return; }
   Btn icon[2] = {Btn(0), Btn(0)}; vec2 st{}; bool stickOn = false; vec3 line = normalize(flat(f.f[TRUCK].pos - f.f[BOONE].pos)); vec3 br = cross(line, {0, 1, 0});
   switch (last_) { case PR_CIRCLE: stickOn = true; st = rig.toScreen(normalize(br + line * 0.15f)); break; case PR_JAB: icon[0] = BTN_SQUARE; break; case PR_GUARD: icon[0] = BTN_R2; break; case PR_SLIP: icon[0] = BTN_CIRCLE; break; case PR_SHOOT: icon[0] = BTN_CROSS; break; case PR_CLIMB: stickOn = true; st = rig.toScreen(yawDir(f.anchorYaw)); break;
     case PR_LEAN: stickOn = true; st = rig.toScreen(rotate(yawQuat(f.anchorYaw), {f.promptDir < 0 ? 1.0f : -1.0f, 0, 0})); break; case PR_ELBOW: icon[0] = BTN_SQUARE; icon[1] = BTN_TRIANGLE; break; case PR_PEEL: icon[0] = BTN_CROSS; break; case PR_BREAK: stickOn = true; st = rig.toScreen(line * -1.0f); icon[0] = BTN_CROSS; break; default: break; }
   float size = 76, tw = width(HEAD, 66, row->head, 2), iw = 0; if (stickOn) iw += size * 1.7f; for (Btn b : icon) if (b) iw += size + 18; float x = cx - (iw + 18 + tw) / 2; y += in; float pulse = last_ == PR_SHOOT || last_ == PR_SLIP || last_ == PR_LEAN || last_ == PR_PEEL ? 1 + 0.07f * sinf(t_ * 14) : 1;
   glow(x - 10, y - 40, iw + tw + 38, 68, {0, 0, 0, 0.30f * k}, 80); if (stickOn) { stick(pad, x + size * 0.8f, y - 6, size * pulse, st, k); x += size * 1.7f; } for (Btn b : icon) if (b) { button(b, pad, x + size / 2, y - 6, size * pulse, k); x += size + 18; }
-  text(HEAD, 66, x + 18, y + 17, row->head, A(PAPER, k), LEFT, 2, 0.9f); if (row->sub[0] && f.promptAge > 20) text(BOLD, 30, cx, y + 72, row->sub, A(DIM, k), CENTER); if (last_ == PR_PEEL) { float r = 60; ring(cx, y + 118, r * 0.55f, f.choke, A(mix4(AMBER, RED, f.choke), k)); }
+  text(HEAD, 66, x + 18, y + 17, row->head, A(PAPER, k), LEFT, 2, 0.9f); if (row->sub[0] && f.promptAge > 20) text(BOLD, 30, cx, y + 66, row->sub, A(DIM, k), CENTER); if (last_ == PR_PEEL) { float r = 60; ring(cx, y + 118, r * 0.55f, f.choke, A(mix4(AMBER, RED, f.choke), k)); }
 }
 
-void Hud::talk(const Voice& v, float low) {
+void Hud::talk(const Voice& v, bool film) {
   if (toastT_ > 0) { toastT_ -= 1 / 60.0f; text(BOLD, 34, W / 2, 210, toast_.c_str(), A(PAPER, sat(toastT_ * 2)), CENTER); }
   if (!subtitles) return;
-  float y = 1000 + low; for (size_t i = v.current().size(); i-- > 0;) {
-    auto& s = v.current()[i]; if (!s.line->text[0]) continue; const char* sp = s.line->speaker; bool lot = !strncmp(s.line->group, "crowd", 5) && strcmp(sp, "ofelia") && strcmp(sp, "wyatt"); struct N { const char *id, *name; vec4 c; }; const N names[] = {{"lonnie", "LONNIE", {0.98f, 0.76f, 0.36f, 1}}, {"boone", "BOONE", {0.95f, 0.93f, 0.88f, 1}}, {"truck", "TRUCK", {0.93f, 0.47f, 0.36f, 1}}, {"ofelia", "OFELIA", {0.50f, 0.82f, 0.74f, 1}}, {"wyatt", "WYATT", {0.60f, 0.76f, 0.95f, 1}}};
-    const char* nm = "SOMEBODY IN THE CROWD"; vec4 nc = DIM; for (auto& n : names) if (!strcmp(n.id, sp)) { nm = n.name; nc = n.c; } float a = sat(s.t * 8) * sat((s.line->seconds + 0.05f - s.t) * 6), size = lot ? 30 : 38; float mw = 1240, tw = width(TEXT, size, s.line->text), lines = ceilf(tw / mw * 1.04f); if (lines < 1) lines = 1; float h = lines * size * 1.24f, top = y - h + size; glow(W / 2 - minf(tw, mw) / 2, top - size - 14, minf(tw, mw), h + 14, {0, 0, 0, 0.24f * a}, 74);
-    paragraph(TEXT, size, W / 2, top, mw, s.line->text, A(lot ? DIM : PAPER, a), CENTER, 1.24f, 0.9f); text(BOLD, lot ? 20 : 25, W / 2, top - size - 4, nm, A(nc, a), CENTER, 3); y = top - size - 46;
+  struct N { const char *id, *name; vec4 c; }; static const N names[] = {{"lonnie", "LONNIE", {0.98f, 0.76f, 0.36f, 1}}, {"boone", "BOONE", {0.95f, 0.93f, 0.88f, 1}}, {"truck", "TRUCK", {0.93f, 0.47f, 0.36f, 1}}, {"ofelia", "OFELIA", {0.50f, 0.82f, 0.74f, 1}}, {"wyatt", "WYATT", {0.60f, 0.76f, 0.95f, 1}}};
+  bool named = false; for (auto& s : v.current()) for (auto& n : names) if (!strcmp(n.id, s.line->speaker)) named = true;
+  float y = 1008; for (size_t i = v.current().size(); i-- > 0;) {
+    auto& s = v.current()[i]; if (!s.line->text[0]) continue; const char* sp = s.line->speaker; const char* nm = nullptr; vec4 nc = DIM; for (auto& n : names) if (!strcmp(n.id, sp)) { nm = n.name; nc = n.c; } bool lot = !nm; if (lot && named) continue; float a = sat(s.t * 8) * sat((s.line->seconds + 0.05f - s.t) * 6);
+    if (film) { if (lot) continue; text(BOLD, 24, W / 2, 978, nm, A(nc, a), CENTER, 4, 0); paragraph(TEXT, 35, W / 2, 1017, 1560, s.line->text, A(PAPER, a), CENTER, 1.15f, 0); return; }
+    float size = lot ? 29 : 38, mw = 1240, tw = width(TEXT, size, s.line->text), lines = maxf(ceilf(tw / mw * 1.04f), 1), h = lines * size * 1.24f, top = y - h + size; glow(W / 2 - minf(tw, mw) / 2, top - size - 14, minf(tw, mw), h + 14, {0, 0, 0, 0.24f * a}, 74);
+    paragraph(TEXT, size, W / 2, top, mw, s.line->text, A(lot ? DIM : PAPER, a), CENTER, 1.24f, 0.9f); if (nm) text(BOLD, 25, W / 2, top - size - 4, nm, A(nc, a), CENTER, 3); y = top - size - (nm ? 46 : 14);
   }
 }
 
@@ -78,10 +81,16 @@ void Hud::failed(const Menu& m, const char* why, const char* tip, float t) {
   float a = ease((t - 1.2f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 720 + float(i) * 68; if (on) { float w = width(BOLD, 46, m.items[i].c_str(), 1); panel(x - w / 2 - 34, y - 34, 7, 44, A(AMBER, a), 3); } text(BOLD, 46, x, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), CENTER, 1); }
 }
 
+void Hud::phone(float t) {   // somebody's phone video of an earlier fight
+  float w = 610, x0 = W / 2 - w / 2, x1 = W / 2 + w / 2; panel(left() - 40, -20, x0 - left() + 40, H + 40, {0.01f, 0.01f, 0.012f, 1}, 0); panel(x1, -20, right() - x1 + 40, H + 40, {0.01f, 0.01f, 0.012f, 1}, 0); outline(x0 - 4, -20, w + 8, H + 40, {0.2f, 0.2f, 0.22f, 1}, 4);
+  if (fmodf(t, 1.0f) < 0.6f) panel(x0 + 34, 60, 20, 20, {0.9f, 0.12f, 0.08f, 0.9f}, 10); char s[24]; int c = int(t * 30); snprintf(s, sizeof s, "0:%02d.%02d", c / 30, c % 30); text(BOLD, 34, x0 + 66, 82, s, A(PAPER, 0.85f)); text(BOLD, 30, x1 - 34, 82, "0.3x", A(PAPER, 0.85f), RIGHT);
+}
 void Hud::ending(const Fight& f, int losses, const Menu& m, float t) {
   fade({0.008f, 0.009f, 0.012f, 0.62f * ease(t / 1.2f)}); float x = left() + 150, k = ease((t - 0.4f) / 1.0f); text(BOLD, 32, x + 6, 230, "DESTINY FIGHTER", A(AMBER, k), LEFT, 9); text(HEAD, 170, x - 4, 380, "HEADLIGHTS", A(PAPER, k), LEFT, 2); text(TEXT, 34, x + 6, 440, "Everybody works for Strother. For now.", A(DIM, ease((t - 1.0f) / 1.0f)));
   char v[7][64]; const Stats& s = f.stats; const char* how = f.result == R_WIN_TAP ? (f.late ? "Tap, and one after it" : "Tap") : f.result == R_WIN_KO ? "Knockout" : "Ofelia's call"; snprintf(v[0], 64, "%s, round %d", how, f.round); snprintf(v[1], 64, "%d of %d", s.jabsLanded, s.jabs); snprintf(v[2], 64, "%d of %d", s.rightsLanded, s.rights); snprintf(v[3], 64, "%d heard, %d missed", s.tellsHeard, s.tellsMissed); snprintf(v[4], 64, "%d of %d", s.takedowns, s.shots); snprintf(v[5], 64, "%d", s.elbows); snprintf(v[6], 64, losses == 0 ? "First try" : losses == 1 ? "1 loss first" : "%d losses first", losses); const char* n[7] = {"Finish", "Jabs landed", "Right hands landed", "His back foot", "Takedowns", "Elbows", "How it went"};
   for (int i = 0; i < 7; i++) { float a = ease((t - 1.4f - float(i) * 0.16f) / 0.5f), y = 560 + float(i) * 52; text(TEXT, 32, x + 6, y, n[i], A(DIM, a)); text(BOLD, 36, x + 400, y, v[i], A(PAPER, a)); }
+  struct Goal { bool done; const char* what; }; const Goal goals[3] = {{f.round == 1 && f.result != R_WIN_DECISION, "Finish him in round one"}, {s.shots > 0 && s.takedowns == s.shots, "Never get stuffed"}, {f.result == R_WIN_TAP && !f.late, "Let go when he taps"}}; float gx = right() - 150;
+  text(BOLD, 28, gx, 510, "SIDE BETS", A(AMBER, ease((t - 2.2f) / 0.5f)), RIGHT, 5); for (int i = 0; i < 3; i++) { float a = ease((t - 2.4f - float(i) * 0.22f) / 0.4f), y = 566 + float(i) * 54; vec4 c = goals[i].done ? PAPER : DIM; text(BOLD, 34, gx - 44, y, goals[i].what, A(c, a), RIGHT); ring(gx - 14, y - 12, 13, goals[i].done ? 1.0f : 0.0f, A(goals[i].done ? AMBER : DIM, a)); }
   float a = ease((t - 2.9f) / 0.6f); for (size_t i = 0; i < m.items.size(); i++) { bool on = int(i) == m.at; float y = 860 + float(i) * 66 - (m.items.size() > 2 ? 66 : 0), rx = right() - 150; text(BOLD, 48, rx, y, m.items[i].c_str(), A(on ? PAPER : DIM, a), RIGHT, 1); if (on) panel(rx + 18, y - 36, 7, 46, A(AMBER, a), 3); }
 }
 }  // namespace game

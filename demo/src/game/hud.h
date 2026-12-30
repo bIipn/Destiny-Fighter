@@ -16,7 +16,7 @@ class Hud {
   bool subtitles = true; PadKind pad = PadKind::PlayStation;
   void update(float dt) { t_ += dt; }
   void fight(const fight::Fight& f, const CameraRig& rig, float show, float dt);
-  void talk(const Voice& v, float low = 0);
+  void talk(const Voice& v, bool film);                            // film: inside the black bar under the picture
   void title(float t, float alpha);
   void place(const char* a, const char* b, float t);              // where and when, over the first shot
   void skipHint(float alpha);
@@ -26,6 +26,7 @@ class Hud {
   void ending(const fight::Fight& f, int losses, const Menu& m, float t);
   void toast(const char* s, float seconds) { toast_ = s; toastT_ = seconds; }
   void hint(const char* text, float alpha);
+  void phone(float t);                                             // frames the picture as a phone video
  private:
   float t_ = 0, promptK_ = 0, barK_ = 0, stam_[2] = {1, 1}; fight::Prompt last_ = fight::PR_NONE; int lastDir_ = 0; std::string toast_; float toastT_ = 0;
 };
