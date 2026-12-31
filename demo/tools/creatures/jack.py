@@ -79,7 +79,7 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-SAND, TICK, WHITE, INK, GREY = (.300, .234, .166), (.095, .070, .050), (.400, .345, .270), (.042, .036, .034), (.262, .246, .228)
+SAND, TICK, WHITE, INK, GREY = (.430, .330, .215), (.120, .088, .062), (.700, .640, .530), (.042, .036, .034), (.360, .335, .305)
 
 
 def grizzled(p): return step(.05, .50, soft(p, 5, 2, seed=5) + .25 * soft(p, 17, 2, seed=6))          # where age has gone into his coat
@@ -90,7 +90,7 @@ def markings(b, p, n):
     F = frame(b); q = F.seen(p); wob = .5 * soft(p, 12, 3, seed=21) + .9 * soft(p, 26, 2, seed=24); body_ = step(b["Pelvis"][1] - .10, b["Pelvis"][1] + .08, p[:, 1]) * step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); wide = np.interp(p[:, 1], [b["Pelvis"][1] - .05, b["Spine1"][1], b["Neck"][1]], [.050, .064, .060]); white = step(.20, 1.0, n[:, 2] + .45 * wob) * step(1.75, .30, (np.abs(p[:, 0] + .018 * soft(p, 5, 2, seed=25)) + .040 * wob) / wide) * body_ * (.92 - .45 * step(.05, .55, soft(p, 9, 3, seed=26)))
     for s in ("L ", "R "): white = np.maximum(white, step(.15, .75, -n[:, 0] * (1 if s == "L " else -1) + wob * .4) * near(p, b.between(s + "Thigh", s + "Calf", .45), (.16, .26, .2)) * .55)
     h = near(q, (0, 0, .03), (.09, .09, .13)); white = np.maximum(white * (1 - h), h * (1.0 * near(q, (0, -.045, .07), (.05, .022, .09)) + .55 * near(q, (.038, .024, .034), (.026, .026, .03)) + .55 * near(q, (-.038, .024, .034), (.026, .026, .03)) + .5 * near(q, (0, -.02, .12), (.035, .018, .03))))
-    tail = near(p, b["Pelvis"] + (0, .06, -.16), .085); ears = step(.165, .200, q[:, 1] + .010 * wob * 2); black = np.clip(ears + near(q, (0, .02, -.11), (.045, .10, .05)) * .9 + tail * step(-.3, .3, n[:, 1] + wob) + .75 * near(p, b["Pelvis"] + (0, .12, -.12), (.05, .12, .06)), 0, 1); white = np.maximum(white, tail * step(.3, -.3, n[:, 1] + wob)); return np.clip(white, 0, 1), black
+    tail = near(p, b["Pelvis"] + (0, .06, -.16), .085); ears = step(.165, .200, q[:, 1] + .010 * wob * 2); black = np.clip(ears + near(q, (0, .02, -.11), (.045, .10, .05)) * .9 + tail * step(-.3, .3, n[:, 1] + wob) + .95 * step(.075, .035, np.abs(p[:, 0]) + .012 * wob) * step(-.35, -.75, n[:, 2]) * step(b["Pelvis"][1] - .02, b["Pelvis"][1] + .08, p[:, 1]), 0, 1); white = np.maximum(white, tail * step(.3, -.3, n[:, 1] + wob)); return np.clip(white, 0, 1), black
 
 
 def bald(b, p, n): return np.clip(sum(near(p, b.at(s + "Hand", .10, .018), (.05, .05, .05)) * step(.0, .5, n @ b.R[bd.B[s + "Hand"]][:, 1]) for s in ("L ", "R ")), 0, 1)
@@ -134,7 +134,7 @@ def antlers(F, r):
 
 # ---------------------------------------------------------------- the coat
 CELLS = (4, 2); SHORT = dict(count=230, clumps=7, wave=.030, waves=1.3, fray=.70, thick=1.35, early=.6, long=.55, start=.45)
-STYLES = [dict(tones=((.205, .155, .108), (.350, .272, .192)), **SHORT), dict(tones=((.315, .244, .172), (.110, .082, .060)), **SHORT), dict(tones=((.300, .272, .245), (.155, .142, .130)), **SHORT), dict(tones=((.300, .252, .190), (.480, .420, .335)), **SHORT), dict(tones=((.035, .030, .028), (.082, .070, .062)), **SHORT), dict(tones=((.265, .215, .158), (.455, .390, .300)), **{**SHORT, "count": 170, "clumps": 5, "wave": .05}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
+STYLES = [dict(tones=((.290, .215, .140), (.520, .405, .270)), **SHORT), dict(tones=((.450, .345, .230), (.130, .096, .068)), **SHORT), dict(tones=((.420, .385, .345), (.200, .182, .165)), **SHORT), dict(tones=((.560, .500, .405), (.800, .745, .640)), **SHORT), dict(tones=((.035, .030, .028), (.082, .070, .062)), **SHORT), dict(tones=((.400, .335, .245), (.640, .565, .440)), **{**SHORT, "count": 170, "clumps": 5, "wave": .05}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
 
 
 def pelt(b, f, v, t, vn, w, count, long, wide, ruff, seed):
@@ -148,7 +148,7 @@ def pelt(b, f, v, t, vn, w, count, long, wide, ruff, seed):
 def coat(b, f, v, t, vn):
     F = frame(b); q = F.seen(v); r = np.random.default_rng(2); M = f(v)[1]; ears = step(.070, .085, q[:, 1]); face = np.clip(1.5 * near(q, (0, -.005, .085), (.062, .060, .075)), 0, 1); paws = np.clip(sum(near(v, b.at(s + "Hand", .10), .085) + .8 * near(v, b[s + "Toe0"] + (0, 0, .05), (.07, .05, .09)) for s in ("L ", "R ")), 0, 1); w = M[:, 0] * (1 - .97 * ears) * (1 - .92 * paws) * step(.02, .06, v[:, 1]) * (1 - bald(b, v, vn))
     ruff = near(v, b["Neck"] + (0, -.06, .06), (.13, .12, .12)) + near(v, b["Neck"] + (0, -.02, -.05), (.10, .12, .10)); cheek = near(q, (.045, -.030, .010), (.035, .04, .04)) + near(q, (-.045, -.030, .010), (.035, .04, .04)); scut = near(v, b["Pelvis"] + (0, .065, -.175), .055); hip = sum(near(v, b[s + "Thigh"] + (0, -.08, -.02), (.16, .22, .18)) for s in ("L ", "R ")); mane = np.clip(near(v, b["Neck"] + (0, -.05, -.06), (.17, .15, .12)) + sum(near(v, b[s + "UpperArm"] + (0, .02, -.02), (.12, .10, .12)) for s in ("L ", "R ")), 0, 1)
-    out = pelt(b, f, v, t, vn, w * (1 - .93 * face) * (.55 + 1.1 * ruff + .7 * mane + .8 * cheek + 1.6 * scut + .5 * hip), 1950, .078 + .075 * ruff + .062 * mane + .010 * cheek + .030 * scut - .032 * hip - .034 * near(q, (0, .0, .02), (.08, .09, .11)), (.026, .040), ruff, 3)
+    out = pelt(b, f, v, t, vn, w * (1 - .93 * face) * (.55 + 1.1 * ruff + .7 * mane + .8 * cheek + 1.6 * scut + .5 * hip), 1950, .050 + .048 * ruff + .034 * mane + .012 * cheek + .040 * scut - .016 * hip - .034 * near(q, (0, .0, .02), (.08, .09, .11)), (.026, .040), ruff, 3)
     mouth = near(q, (0, -.020, .125), (.034, .024, .024)); out += pelt(b, f, v, t, vn, w * step(.25, .7, face) * (1 - np.clip(1.6 * mouth, 0, 1)), 420, np.full(len(v), .031), (.015, .022), ruff, 5)
     # shreds of velvet on the antlers, and whiskers
     a = np.array([F(s * x, y, z) for s in (1, -1) for x, y, z in ((.040, .118, -.008), (.060, .154, -.012), (.080, .200, .004), (.081, .234, .030))]); k = len(a); P, uv, N = fur.grow(f, a, np.tile([0, 0, 1.0], (k, 1)), np.tile([.2, -1.0, .3], (k, 1)), r.uniform(.05, .11, k), r.uniform(.012, .022, k), np.full(k, .15), np.full(k, .8), np.full(k, 6), CELLS, 8); out.append(dict(p=P, uv=uv, n=N, root=a, shade=(1, 1, 1, 1), soft=(0, .15, .3, .5)))

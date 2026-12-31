@@ -259,3 +259,24 @@ def grey(p, amount=0.6, rgb=(188, 182, 174), seed=19):
 MOUSTACHE = [(0.500, 0.366), (0.468, 0.363), (0.446, 0.372), (0.432, 0.392), (0.438, 0.400), (0.455, 0.389), (0.480, 0.384), (0.500, 0.388)]
 
 def moustache_zone(size, soft=0.004): return pt.region(size, MOUSTACHE + [(1 - x, y) for x, y in reversed(MOUSTACHE[1:-1])], soft)
+
+def alive(p, amount=1.0, red=0.0, seed=61):
+    """Blood and weather under the skin, so a face is never one flat colour: warm and pale patches, broad and small, redder lids, nose and ears, a cooler jaw. red: how rosy nose and cheeks are."""
+    t = p.t["head"]; s = p.size["head"]; y = grid(s)[1]; k = p.head["skin"] * amount * (0.35 * pt.smooth(0.78, 0.60, y) + 0.65 * pt.smooth(0.56, 0.46, y)); warm = np.clip(0.6 * pt.noise(s, s / 24, seed, 3) + 0.5 * pt.noise(s, s / 110, seed + 1, 2), -1, 1)[..., None] * np.array([0.02, -0.055, -0.065], np.float32)
+    blood = np.maximum.reduce([0.6 * blob(s, (0.5, 0.345), 0.055, 0.060, 0.9), *(0.8 * blob(s, (u, 0.292), 0.060, 0.042, 0.8) for u in (0.428, 0.572)), *(0.7 * blob(s, e, 0.040, 0.075, 0.6) for e in EARS)]); jaw = blob(s, (0.5, 0.470), 0.190, 0.090, 0.9) * (1 - blob(s, LIPS, 0.075, 0.035))
+    zones = blood[..., None] * np.array([-0.01, -0.070, -0.075], np.float32) + jaw[..., None] * np.array([-0.045, -0.020, 0.0], np.float32); t["color"] = np.clip(t["color"] * (1 + k[..., None] * (warm + zones + 0.05 * pt.noise(s, s / 55, seed + 2, 3)[..., None])), 0, 1).astype(np.float32)
+    if red: flush(p, red)
+
+def tired(p, amount=0.5, rgb=(0.86, 0.76, 0.78)):
+    """Skin under the eyes is thin: darker and a little violet, on somebody who works nights."""
+    t = p.t["head"]; s = p.size["head"]; m = sum(blob(s, (0.5 + d * 0.074, 0.3075), 0.036, 0.0165, 0.8) for d in (-1, 1)) * p.head["skin"] * amount; t["color"] = t["color"] * (1 + (np.array(rgb, np.float32) - 1) * m[..., None])
+
+def nape(p, top=0.400):
+    """Wash the back of the neck below the hairline: the photographs have stray hairs and red patches there."""
+    s = p.size["head"]; x, y = grid(s); u = np.minimum(x, 1 - x); ragged = 0.010 * pt.noise(s, s / 90, 71, 2); clean(p, (pt.smooth(0.205, 0.175, u) * pt.smooth(top - 0.014, top + 0.022, y + ragged + 0.05 * pt.smooth(0.10, 0.18, u)) * pt.smooth(0.60, 0.56, y)).astype(np.float32), 0.95)
+
+def only(p, area, paint):
+    """Run a painting step on the head and keep what it did only inside `area` (0..1 over the picture)."""
+    t = p.t["head"]; old = {k: t[k].copy() for k in ("color", "normal", "rough", "skin")}; masks = {k: p.head[k].copy() for k in ("hair", "skin")}; paint()
+    for d, before in ((t, old), (p.head, masks)):
+        for k, v in before.items(): d[k] = (v + (d[k] - v) * (area[..., None] if v.ndim == 3 else area)).astype(np.float32)

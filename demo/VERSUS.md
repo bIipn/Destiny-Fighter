@@ -17,14 +17,14 @@ First names only, in every file of this repository. (The console build may show 
 | `billy` | BILLY | 1.57 m, 57 kg | small, quick, wiry; straight black hair, clean-shaven; blue shorts | Counter-puncher: quickest feet and hands, slips and answers | NOW YOU DON'T: goes under and comes up with three |
 | `boone` | BOONE | 1.83 m, 84 kg | as in the story | Wrestler with a jab | THE DOUBLE: a double-leg nobody stuffs |
 | `truck` | TRUCK | 1.98 m, 127 kg | as in the story | Slugger: slow, hits hardest, takes the most | THE MAILBOX: the wide right |
-| `tizon` | TIZÓN | 2.10 m, 320 kg | a giant that climbed out of a flare pit: burnt mesquite and slag, char black and ash grey, with embers glowing in every crack and brighter when it is angry. Broken steer horns, a scorched leather apron, a rig chain for a belt | Brute | PIT FIRE: both fists into the ground, and it shakes |
-| `thicket` | BIG THICKET | 2.08 m, 270 kg | the wild man of the East Texas woods: hunched, a crest on the skull, a flat dark ape's face under a heavy brow, arms to the knees; a coat of bark brown and smoke grey with green moss, twigs and a bird's nest in it | Grappler | TIMBER: lifts you overhead and throws you |
+| `tizon` | TIZÓN | 2.10 m, 320 kg | what climbed out of a flare pit: a longhorn steer of burnt mesquite and ash. A long steer's skull with one horn still standing and one broken off, cloven hooves, a hump with charred branches growing out of it, embers glowing deep in the cracks and brighter when it is angry; a scorched leather apron, a rig chain for a belt | Brute | PIT FIRE: both fists into the ground, and it shakes |
+| `thicket` | BIG THICKET | 2.08 m, 270 kg | a piece of the East Texas woods that walks: two broken trunks with pale splintered tops, bark in slabs, roots for feet, palmetto fans on the back, curtains of grey-green moss, shelf mushrooms, a vine in flower and a bird's nest. No fur, and hardly a face: two uneven hollows and a crooked split | Grappler | TIMBER: lifts you overhead and throws you |
 | `chupa` | CHUPACABRA | 1.68 m, 55 kg | the goat-sucker of ranch stories: hairless, slate-blue hide, a row of spines down the back, big amber eyes, needle teeth, long fingers | Ambusher | NIGHT POUNCE: a leap from three metres away |
 | `sabine` | SABINE JACK | 1.95 m, 220 kg | an old river alligator who learned to stand: long scarred snout, pale belly, a back like a road of broken stone with duckweed on it, a heavy tail, a trotline rope round the middle with rusty hooks and lost lures in it | Swamp wrestler | TAIL SWEEP: spins and takes your legs away |
 | `lechuza` | LA LECHUZA | 1.75 m, 64 kg | the witch owl of South Texas: pale heart-shaped face, black eyes, feathers like a cloak, wings for arms with hands at the bend, talons | Diver | NO MOON: a silent swoop, talons first |
 | `jack` | JACKALOPE | 1.80 m, 86 kg | a jackrabbit the size of a man, with antlers, a torn ear and a boxer's nose | Kicker | BOTH BARRELS: both back feet at once |
 | `pumpjack` | PUMPJACK | 2.10 m, 860 kg | built out of oilfield scrap: a pump jack's horse head for a head, work lamps for eyes, piston arms, rust and faded yellow paint | Machine | FULL STROKE: one slow punch, straight through a guard |
-| `marfa` | MARFA | 1.85 m, unknown | what is behind the lights over the desert: thin, tall, see-through skin, five small lights drifting inside | Trickster | LIGHTS OUT: gone, and then behind you |
+| `marfa` | MARFA | 1.85 m, unknown | what is behind the lights over the desert: five drifting lights, cold, warm and red, wound into a body of torn work shirts, tumbleweed and fence wire. She carries her own wind: everything loose on her streams away behind | Trickster | LIGHTS OUT: gone, and then behind you |
 
 All creatures are our own designs. None may look or sound like a character from a film, a comic or another game: if somebody could name one, change it.
 
@@ -45,22 +45,22 @@ How often the fighter in the row beats the one in the column, in percent; a draw
 
 |  | everett | nathan | jonathan | billy | boone | truck | tizon | thicket | chupa | sabine | lechuza | jack | pumpjack | marfa | all | mashing |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **everett** | | 53 | 55 | 58 | 52 | 58 | 55 | 51 | 52 | 55 | 53 | 52 | 47 | 50 | **53** | 50 |
-| **nathan** | 47 | | 56 | 52 | 54 | 52 | 50 | 52 | 47 | 50 | 59 | 60 | 49 | 60 | **53** | 52 |
-| **jonathan** | 45 | 44 | | 49 | 46 | 55 | 50 | 48 | 56 | 57 | 41 | 42 | 60 | 43 | **49** | 51 |
-| **billy** | 42 | 48 | 51 | | 47 | 38 | 44 | 44 | 54 | 53 | 46 | 45 | 48 | 47 | **47** | 48 |
-| **boone** | 48 | 46 | 54 | 53 | | 47 | 49 | 53 | 55 | 52 | 51 | 57 | 48 | 54 | **51** | 47 |
-| **truck** | 42 | 48 | 45 | 62 | 53 | | 46 | 48 | 47 | 53 | 56 | 52 | 48 | 51 | **50** | 52 |
-| **tizon** | 45 | 50 | 50 | 56 | 51 | 54 | | 51 | 48 | 54 | 51 | 43 | 54 | 49 | **50** | 53 |
-| **thicket** | 49 | 48 | 52 | 56 | 47 | 52 | 49 | | 48 | 51 | 50 | 54 | 48 | 52 | **50** | 49 |
-| **chupa** | 48 | 53 | 44 | 46 | 45 | 53 | 52 | 52 | | 60 | 48 | 55 | 54 | 54 | **51** | 49 |
-| **sabine** | 45 | 50 | 43 | 47 | 48 | 47 | 46 | 49 | 40 | | 43 | 43 | 47 | 44 | **46** | 53 |
-| **lechuza** | 47 | 41 | 59 | 54 | 49 | 44 | 49 | 50 | 52 | 57 | | 48 | 56 | 44 | **50** | 46 |
-| **jack** | 48 | 40 | 58 | 55 | 43 | 48 | 57 | 46 | 45 | 57 | 52 | | 64 | 52 | **51** | 49 |
-| **pumpjack** | 53 | 51 | 40 | 52 | 52 | 52 | 46 | 52 | 46 | 53 | 44 | 36 | | 51 | **48** | 49 |
-| **marfa** | 50 | 40 | 57 | 53 | 46 | 49 | 51 | 48 | 46 | 56 | 56 | 48 | 49 | | **50** | 51 |
+| **everett** | | 51 | 49 | 56 | 58 | 51 | 54 | 55 | 52 | 54 | 49 | 53 | 51 | 49 | **53** | 44 |
+| **nathan** | 49 | | 53 | 42 | 43 | 50 | 45 | 50 | 48 | 50 | 54 | 55 | 48 | 55 | **49** | 49 |
+| **jonathan** | 51 | 47 | | 47 | 39 | 52 | 56 | 45 | 51 | 54 | 42 | 49 | 50 | 43 | **48** | 53 |
+| **billy** | 44 | 58 | 53 | | 51 | 49 | 42 | 52 | 57 | 48 | 48 | 50 | 46 | 55 | **50** | 52 |
+| **boone** | 42 | 57 | 61 | 49 | | 49 | 54 | 49 | 49 | 50 | 52 | 56 | 51 | 59 | **52** | 48 |
+| **truck** | 49 | 50 | 48 | 51 | 51 | | 50 | 50 | 45 | 48 | 51 | 45 | 43 | 51 | **49** | 48 |
+| **tizon** | 46 | 55 | 44 | 58 | 46 | 50 | | 50 | 52 | 46 | 50 | 41 | 46 | 41 | **48** | 53 |
+| **thicket** | 45 | 50 | 55 | 48 | 51 | 50 | 50 | | 56 | 48 | 52 | 54 | 48 | 52 | **51** | 50 |
+| **chupa** | 48 | 52 | 49 | 43 | 51 | 55 | 48 | 44 | | 54 | 47 | 48 | 53 | 58 | **50** | 46 |
+| **sabine** | 46 | 50 | 46 | 52 | 50 | 52 | 54 | 52 | 46 | | 47 | 45 | 50 | 46 | **49** | 56 |
+| **lechuza** | 51 | 46 | 58 | 52 | 48 | 49 | 50 | 48 | 53 | 53 | | 54 | 55 | 50 | **51** | 50 |
+| **jack** | 47 | 45 | 51 | 50 | 44 | 55 | 59 | 46 | 52 | 55 | 46 | | 56 | 45 | **50** | 47 |
+| **pumpjack** | 49 | 52 | 50 | 54 | 49 | 57 | 54 | 52 | 47 | 50 | 45 | 44 | | 42 | **50** | 55 |
+| **marfa** | 51 | 45 | 57 | 45 | 41 | 49 | 59 | 48 | 42 | 54 | 50 | 55 | 58 | | **50** | 49 |
 
-- The table: `versus_fight_balance --table 240` (some minutes). `versus_fight_balance` alone takes about a minute and says which goal is missed: how even it is, how fights end, how far somebody with only one trick gets.
+- The table: `versus_fight_balance --table 240` (three to five minutes). `versus_fight_balance` alone takes about a minute and says which goal is missed: how even it is, how fights end, how far somebody with only one trick gets.
 - What makes a fighter himself are his numbers in `src/fight/versus_styles.cpp`. After a change there, or to a clip's length: `versus_fight_balance --trim src/fight/versus_styles.cpp`, build, and look again. It only touches `trim` (how strong he is over all) and `EDGE` (what is left between two styles: a few percent more or less damage for that one pair).
 - `TAKES` in `src/fight/versus_tuning.h` is the one number for longer or shorter fights.
 - `versus_fight_test` plays 1500 fights and checks every step: no jumps, nobody stuck, no button lost, every signature move can be stopped. `versus_fight_watch everett billy 5 0.5` tells one fight in words; add `--mash` for two people mashing.
@@ -85,7 +85,7 @@ Same as `CONTRACTS.md`: one skeleton of 81 bones in the usual order, `.dfm`, ver
   `chain <name> <bone> <bone> ... stiff=0.5 damp=0.4 heavy=1.0 reach=60`
   First bone nearest the body. The game swings them: `stiff` pulls them back to the rest pose (0 limp, 1 a rod), `heavy` is how much gravity they feel, `reach` the most degrees one joint may bend.
 - **Faces:** shapes with the names people have (`AK_25_JawOpen`, `AK_09_EyeBlinkLeft`, `AK_10_EyeBlinkRight`, `AK_01_BrowDownLeft`, …; the full list is in any named person's `.dfm`). The more of them, the more alive. For a creature at least: jaw open, both blinks, brows down, a snarl (`AK_50_NoseSneerLeft`, `AK_51_NoseSneerRight`), mouth smile. The game drives them by the same names.
-- **Glow:** `emissive=<file.jpg> glowk=6` on a character's material makes the bright parts of that picture shine by themselves (embers, lamps, lights under the skin). Black everywhere else. The game can pulse it.
+- **Glow:** `emissive=<file.jpg> glowk=6` on a character's material makes the bright parts of that picture shine by themselves (embers, lamps, lights under the skin). Black everywhere else. The game can pulse it. Whoever glows also throws light: `Game::shine` in `src/game/versus_mode.cpp` has a line for each (which bone, which two colours it wanders between, how far it reaches).
 - **Budget:** 25 to 45 thousand triangles each; 2048 px for skin that fills the screen, 1024 px for the rest; at most 5 materials; about 5 MB a fighter on disk.
 - The phone version is made from these files by `tools/phone/build.sh`.
 

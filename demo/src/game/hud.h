@@ -18,7 +18,7 @@ struct Menu {                                                      // a short li
 struct Picker {
   int at = 0, cast = -1;                                         // whose picture he is on, and who stands there: both count along kRoster
   bool here = false, ready = false;                              // a player holds this side (otherwise it is the computer); he has made up his mind
-  float shown = 0, rest = 0, held = 0, bump = 0; int lastDir = 0;
+  float shown = 0, rest = 0, held = 0, bump = 0, hello = 0; int lastDir = 0;      // hello: seconds until he answers to his name
 };
 struct FighterScreen { Picker side[2]; int turn = 0; int light = 0, level = 1; bool two = false; };      // turn: with one player, whose fighter he is choosing. two: a second controller is there
 

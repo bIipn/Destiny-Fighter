@@ -74,7 +74,7 @@ void addPerson(int model, const SmallMesh& s, const Defs& defs) {
     if (b.fighter) continue;                                     // always drawn by itself, never as part of the crowd
     Stack& to = k.group == 0 ? gLarge : gSmall; k.layer = float(to.add(crowdPicture(p, to.size)));
   }
-  for (size_t i = 0; i < s.levels.size(); i++) b.levels.push_back(upload(s, s.levels[i], &b.skins, i == 0 ? m.face : 0)); b.shadow = upload(s, s.shadow, nullptr, 0); if (b.named) for (u16 i : s.shadow.indices) b.coarse.push_back(unpack(s, s.shadow, i));
+  for (size_t i = 0; i < s.levels.size(); i++) b.levels.push_back(upload(s, s.levels[i], &b.skins, i == 0 ? m.face : 0)); b.shadow = upload(s, s.shadow, nullptr, 0); if (b.named) { for (u32 i = 0; i < s.shadow.numVerts; i++) b.coarse.push_back(unpack(s, s.shadow, i)); b.triangles = s.shadow.indices; }
 }
 
 void dropPerson(int model) {
@@ -132,7 +132,7 @@ void preparePeople(const View& v) {
       for (size_t k = FAR_LAMPS; k < hits.size(); k++) rest(hits[k], 1);
     }
     soft.add(flare, f.flareColor * 0.05f, 0.3f, 0.45f); soft.add(moon, moonC, 0.2f, 0.4f);
-    for (auto& g : f.glows) { vec3 d = g.pos - s.middle; float r2 = dot(d, d), R = g.radius * g.radius; if (r2 < R) { float w = 1 - r2 / R; soft.add(normalize(d), g.color * (w * w / (r2 + 0.25f)), 0.32f, 0.5f); } }
+    for (auto& g : f.glows) { if (g.own >= 0 && g.own == p.key) continue; vec3 d = g.pos - s.middle; float r2 = dot(d, d), R = g.radius * g.radius; if (r2 < R) { float w = 1 - r2 / R; soft.add(normalize(d), g.color * (w * w / (r2 + 0.25f)), 0.32f, 0.5f); } }
     for (int c = 0; c < 3; c++) put(3 + c, soft.c[c][0], soft.c[c][1], soft.c[c][2], soft.c[c][3]);
   }
   if (!gCast.empty()) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, gPeople); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ROW, GLsizei(gCast.size()), GL_RGBA, GL_FLOAT, gRows.data()); }

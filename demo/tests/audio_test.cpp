@@ -176,6 +176,7 @@ int main(int argc, char** argv) {
     int turns = 0, wrong = 0; for (late_.look(); late_.fill(48000 / 50) && turns < 400000; turns++) { if (turns == 900) for (const char* d : {"sfx", "music"}) fs::create_directory_symlink(real / d, page / d, no); if (turns % 113 == 5) late_.look(); }
     check(whole_.clips.size() == late_.clips.size() && !whole_.clips.empty(), "as many recordings as without a wait", double(late_.clips.size())); for (size_t i = 0; i < std::min(whole_.clips.size(), late_.clips.size()); i++) wrong += whole_.clips[i].seconds() != late_.clips[i].seconds();
     check(!wrong, "recordings under a wrong name", wrong); whole_.clear(); late_.clear(); }
+  fs::remove_all(page.parent_path(), no);                      // only links and two copied tables: the recordings themselves stay where they are
 
   printf(gFailed ? "%d checks failed\n" : "all good\n", gFailed); return gFailed ? 1 : 0;
 }

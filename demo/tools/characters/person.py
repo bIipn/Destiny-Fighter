@@ -147,8 +147,8 @@ class Person:
         if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", cv.fill(t["normal"]), min(quality[1], 90) if k == "head" else quality[1]); line += f"normal=characters/{n}_n.jpg "     # a head has the finest texels, so it can be packed a little harder
         MATERIALS[f"{self.tag}_{k}"] = line + f"orm=characters/{n}_orm.jpg metal=0 flags=char" + (",twoside" if mat.get("twoside") else "")
 
-    def cutout(self, k, t, rough=0.6, **mat):
-        """Hair, lashes and beards: colour with transparency, and an optional normal map."""
+    def cutout(self, k, t, rough=0.85, **mat):
+        """Hair, lashes and beards: colour with transparency, and an optional normal map. Hair in the headlights shines a little, not like metal, hence so rough."""
         n = f"{self.name}_{k}"; pt.save_png(f"{OUT}/{n}.png", t["color"]); line = f"albedo=characters/{n}.png "
         if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", t["normal"], 90); line += f"normal=characters/{n}_n.jpg "
         MATERIALS[f"{self.tag}_{k}"] = line + f"rough={rough} metal=0 flags=char,alpha,twoside"

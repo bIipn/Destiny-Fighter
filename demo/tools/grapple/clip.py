@@ -17,7 +17,7 @@ import dfio
 OUT = os.path.join(DEMO, "assets/anim/pair")
 PARTS = {"hips": ("Bip01", "Pelvis"), "trunk": ("Spine", "Spine1", "Spine2"), "head": ("Neck", "Head"),
     **{f"{s} arm": (f"{s} Clavicle", f"{s} UpperArm", f"{s} Forearm", f"{s} Hand") for s in "LR"},
-    **{f"{s} leg": (f"{s} Thigh", f"{s} Calf", f"{s} Foot", f"{s} Toe0") for s in "LR"}}
+    **{f"{s} leg": (f"{s} Thigh", f"{s} Calf", f"{s} Foot", f"{s} Toe0") for s in "LR"}, **{f"{s} foot": (f"{s} Foot", f"{s} Toe0") for s in "LR"}}
 PARTS["arms"] = PARTS["L arm"] + PARTS["R arm"]
 PARTS["legs"] = PARTS["L leg"] + PARTS["R leg"]
 PARTS["body"] = PARTS["hips"] + PARTS["trunk"] + PARTS["head"]
@@ -54,7 +54,7 @@ class Clip:
     def __init__(self, name, frames, loop=False):
         self.name, self.F, self.loop = name, frames, loop
         self.keys, self.hand_keys, self.events, self.falls, self.steps = [], [], [], [], {}
-        self.breaths, self.shakes, self.thuds, self.extra, self.soft, self.trail_k = [], [], [], [], {}, 1.0
+        self.breaths, self.shakes, self.thuds, self.extra, self.fast, self.soft, self.trail_k = [], [], [], [], [], {}, 1.0
 
     # ------------------------------------------------------------ writing it down
     def key(self, f, pose, flow=1.0, only=None):
@@ -72,6 +72,10 @@ class Clip:
     def breathe(self, who, seconds, depth=1.0, phase=0.0): self.breaths.append((WHO.index(who), seconds, depth, phase)); return self
     def shake(self, who, part, a, b, degrees=.5, hz=7): self.shakes.append((who, part, a, b, degrees, hz)); return self
     def thud(self, who, f, turn, parts=("trunk", "head", "arms")): self.thuds.append((WHO.index(who), f, np.asarray(turn, float), parts)); return self
+    def sharp(self, a, b, who="boone", ease=.2):
+        """A blow or a flick from frame a to b: here the solver may change its mind quickly, so that a correction at the end of it does
+        not eat up the wind-up before it, and a hand or an elbow takes hold only when it is there."""
+        self.fast.append((WHO.index(who), a, b, ease)); return self
     def hold(self, a, b, *words, ramp=3):
         """Extra holds from frame a to b, whatever the keys say."""
         for w in words:
@@ -198,8 +202,8 @@ class Clip:
                     if r: r[1][1] = a; r[2] = n; r[0] = h
                     else: runs.append([h, [a, a], n])
             for h, (a, b), n in runs:
-                w = np.ones(F + 1); lead = 4
-                w *= np.where(f < a, smooth(1 - (a - f) / lead), 1) * np.where(f > b, smooth(1 - (f - b) / lead), 1); out.append((h, w))
+                on, off = (2 if any(m == i and s <= t <= e for m, s, e, _ in self.fast) else 4 for t in (a, b))
+                out.append((h, np.where(f < a, smooth(1 - (a - f) / on), 1) * np.where(f > b, smooth(1 - (f - b) / off), 1)))
         # Feet that move from one spot to another take a real step.
         for i, who in enumerate(WHO):
             for s in "LR":
@@ -268,13 +272,17 @@ class Clip:
         S.tasks = self.holds()
         self.leeway()
         S.w_ref[..., :3] = 1 / .10
-        S.w_ref[..., 3:] = np.repeat(1 / looseness(), 3)
+        S.w_ref[..., 3:] = np.repeat(3 / looseness(), 3)      # close to the curves: only what has to give way for a grip or a body does
         S.w_smooth[..., :3] = 1 / .0025
         S.w_smooth[..., 3:] = 1 / .014
         S.w_ref[[0, F]] = 3e3; S.w_hit *= .8
         for i, f, r in [(i, f, 0) for i, f0, _, _ in self.thuds for f in range(max(f0 - 2, 1), min(f0 + 4, F))]: S.w_smooth[f, i] *= .35
+        for i, a, b, k in self.fast: S.w_smooth[a:b + 1, i] *= k
+        # The first and last picture are the key pose itself, and the clip before or after holds still there as well: a correction has to
+        # start and end as gently as if it had been nothing for one picture more.
+        for f in (1, F - 1): S.w_ref[f] = np.hypot(S.w_ref[f], S.w_smooth[f])
         S.run(steps, damp=1e-3, tol=2e-3, say=say); held = {(w, s): self.holding(w, s) for w in WHO for s in "LR"}
-        self.hands = settle(S, self.hands, lambda w, s: held[w, s], rounds=4, steps=3, every=2 if F < 200 else 3)
+        self.hands = settle(S, self.hands, lambda w, s: held[w, s], rounds=4, steps=3, every=1 if F < 60 else 2 if F < 200 else 3)
         self.root, self.R, self.X, self.D = S.result(); self.root[[0, F]], self.R[[0, F]] = root[[0, F]], R[[0, F]]; return self
 
     def holding(self, who, side):

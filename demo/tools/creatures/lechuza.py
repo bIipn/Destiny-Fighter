@@ -112,7 +112,7 @@ def pieces(b, f):
     F = frame(b); dark = heads.iris((.010, .006, .005), (.050, .024, .012), ((.055, .030, .022), (.03, .018, .014)), .98, ("round", .60), .15); out = heads.eyes(b, F, EYE, 0, 16, dark, size=1.6); horn = heads.horny((.030, .027, .026), (.16, .14, .12)); out.append(heads.tongue(F, 0, -.040, .024, .0085, 2.5, .40, -10))
     out += [pt.Piece(f"claw{s}{i}", *heads.claw(e - w * .006, w, u, .040 if i else .032, r_ * .60, .62), "head", f"{s}Finger{i}2", look=horn, size=.8) for s in f.ends for i, (e, w, u, r_) in f.ends[s].items()]
     for s in ("L ", "R "): out.append(pt.Piece(f"talons{s}", *pt.join([heads.claw(e - w * .007, w + (0, -.06, 0), u, .052, r_ * .70, .72) for e, w, u, r_ in f.toes[s]]), "head", s + "Toe0", look=horn, size=1.0))
-    return out + shawl(b, f) + braid(b, f) + earring(b)
+    return out + shawl(b, f) + rags(b, f) + braid(b, f) + earring(b)
 
 
 def wool(P, n, a):
@@ -191,6 +191,15 @@ def ruff(b, f):
     F = frame(b); r = np.random.default_rng(4); rim = fd.curve([F(-x, y, z) for x, y, z in HEART[:0:-1]] + [F(x, y, z) for x, y, z in HEART], 96); mid = F(0, .0, .03); o = rim - mid; o /= np.linalg.norm(o, axis=1, keepdims=True); back = F.way(0, 0, -1); m = len(rim); d = o * .75 + back * .55; k = np.linalg.norm(o * .5 - back * .8, axis=1, keepdims=True)
     P, uv, N = fur.grow(f, rim, (o * .5 - back * .8) / k, d, r.uniform(.036, .048, m), r.uniform(.026, .034, m), np.full(m, .10), np.full(m, .02), np.full(m, 6), CELLS, 6, curl=.10, off=.003, thick_end=1.0, twist=.1, calm=.6); out = [dict(p=P, uv=uv, n=N, root=rim, shade=(.75, .9, 1, 1), soft=(0, .02, .05, .08))]
     a = np.array([F(r.normal() * .034, .10, r.uniform(-.075, .015)) for _ in range(34)]); a = f.meet(a, -F.T[:, 1], .2); m = len(a); P, uv, N = fur.grow(f, a, np.tile(F.T[:, 1], (m, 1)), np.tile(back, (m, 1)) + r.normal(size=(m, 3)) * [.5, .1, .2], r.uniform(.10, .19, m), r.uniform(.022, .036, m), r.uniform(.2, .5, m), r.uniform(.25, .5, m), np.full(m, 5), CELLS, 8); out.append(dict(p=P, uv=uv, n=N, root=a, shade=(.8, .95, 1, 1), soft=(0, .10, .22, .36))); return out
+
+
+def rags(b, f):
+    """What the thorns have left of her long skirt: torn strips that hang from a cord round her hips, over the down of her legs."""
+    r = np.random.default_rng(15); y0 = b["Pelvis"][1] + .070; T = np.linspace(0, 1, 9); out = []; bands = 11
+    for i in range(bands):
+        turn = 360 * (i + r.uniform(-.22, .22)) / bands; long = (.46, .30, .52, .37, .25, .49, .34, .55, .29, .43, .38)[i]; half = r.uniform(17, 23); c = np.linspace(-1, 1, 5); tear = 1 - .22 * np.abs(c) ** 1.5 * r.uniform(.3, 1.2, 5) - .10 * r.random(5); y = y0 - long * T[:, None] * tear; g = turn + half * c * (1 - .42 * T[:, None]) + 5 * np.sin(T[:, None] * 5 + i); p = f.round(y.ravel(), g.ravel(), .010).reshape(9, 5, 3); d = np.hypot(p[..., 0], p[..., 2])
+        d = np.maximum.accumulate(d, 0) + .012 * T[:, None] + (.007 + .010 * T[:, None]) * np.sin(c * 5 + i * 2.1); a = np.radians(g); q = np.stack([np.sin(a) * d, y, np.cos(a) * d], -1); o = np.stack([np.sin(a), 0 * a, np.cos(a)], -1); s = pt.sheet(q); back = pt.sheet(q - o * .003); out.append(pt.join([s, (back[0], back[1][:, ::-1], back[2])]))
+    g = np.linspace(0, 360, 41); cord = pt.tube(f.round(y0 + .004 + .006 * np.sin(np.radians(g * 3)), g, .012), .0085, 6, cap=False); v = pt.join(out); return [pt.Piece("rags", *v, "body", weigh.carried(f, v[0], .05), look=wool, size=.55), pt.Piece("belt", *cord, "body", weigh.carried(f, cord[0], .05), look=wool, size=.5)]
 
 
 def wings(b, f):

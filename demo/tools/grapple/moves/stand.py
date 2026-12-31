@@ -158,3 +158,36 @@ def clinch_out():
     c.via(17, "boone L arm", *B_.hand("L", .15, 1.42, .07)).via(6, "boone R arm", *B_.hand("R", -.26, .98, .24),
         *B_.elbow("R", -.42, .92, .0)).via(17, "truck L arm", *T_.hand("L", -.34, 1.46, .16), *T_.elbow("L", -.36, 1.32, .40))
     return c.event("step", 16).event("step", 30)
+
+
+def short(d):
+    """A short one into the ribs out of the clinch (7): the hand lets go, the elbow goes back, the shoulder turns in behind the fist, and the
+    hand is back where it held him. In the file both men throw the same hand; the game lays only the thrower's own part over the clinch.
+    d = -1 the left hand, +1 the right one."""
+    K = clinch(); s = "L" if d < 0 else "R"; k = -d; c = Clip("clinch_body_" + s.lower(), 18)
+    # the other hand stays where it is, whatever it was holding
+    stay = [] if d < 0 else [*B_.hand("L", .34, 1.27, .20, w=.8), *B_.elbow("L", .30, 1.00, .12)]
+    fists = {f"boone {s}": "fist", f"truck {s}": "fist"}
+    cock = K.but(*B_.hips(.02 * k, .76, -.12, turn=-10 + 8 * k, lean=20), *B_.chest(-4 + 20 * k, 42, 4 * k), *B_.hand(s, .37 * k, .97, -.06), *B_.elbow(s, .38 * k, 1.03, -.27),
+        *T_.hips(.02 - .02 * k, .87, .63, turn=-6 + 6 * k, lean=16), *T_.chest(18 * k, 32), *T_.hand(s, -.37 * k, 1.08, .66), *T_.elbow(s, -.43 * k, 1.14, .92), *stay,
+        drop=(f"boone {s} elbow", f"truck {s} elbow"), hands=fists, loose=1.8)
+    hit = cock.but(*B_.hips(-.02 * k, .77, -.08, turn=-10 - 8 * k, lean=18), *B_.chest(-4 - 22 * k, 40, -4 * k), *B_.touch(f"{s} knuckles", f"truck {'R' if d < 0 else 'L'} side", 1.0, slip=.03, flat=.2),
+        *B_.elbow(s, .36 * k, .98, .04), *T_.hips(.02 + .02 * k, .88, .60, turn=-6 - 6 * k, lean=17), *T_.chest(-20 * k, 34),
+        *T_.touch(f"{s} knuckles", f"boone {'R' if d < 0 else 'L'} side", 1.0, slip=.03, flat=.2), *T_.elbow(s, -.42 * k, 1.04, .40), loose=1.8)
+    c.key(0, K).key(4, cock, .4).key(7, hit, (1.6, .3)).key(9, hit).key(18, K)
+    c.via(6, f"boone {s} arm", *B_.hand(s, .35 * k, 1.03, .16), *B_.elbow(s, .39 * k, .99, -.10), flow=1.2)
+    c.via(6, f"truck {s} arm", *T_.hand(s, -.38 * k, 1.05, .40), *T_.elbow(s, -.45 * k, 1.07, .66), flow=1.2)
+    c.via(13, f"boone {s} arm", *B_.hand(s, .33 * k, 1.10, .16), *B_.elbow(s, .36 * k, .95, .02))
+    return c.event("hit", 7).sharp(0, 18).sharp(0, 18, "truck")
+
+
+@move
+def clinch_body_l():
+    """The left hand."""
+    return short(-1)
+
+
+@move
+def clinch_body_r():
+    """The right hand."""
+    return short(1)

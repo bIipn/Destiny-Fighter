@@ -94,12 +94,14 @@ def shot():
         *T_.knee("L", -.05, 1.47, y=.43), *T_.ankle("R", .34, .34, 1.17, toe=(.2, .8, -.5)), drop=("boone L shoulder", "boone L foot"),
         hands={"boone L": "flat"}, base=land.like(over, "boone arms"), loose=1.6)
     settle = E.but(*B_.hips(.01, .53, 2.01, turn=2, lean=22, w=.4, w_turn=1), *B_.chest(2, 40), *T_.head(-6, -44), *T_.chest(0, -80))
-    c.key(0, A).key(7, drop).key(13, step).key(18, hit, (1.2, .8)).key(23, drive).key(28, trip).key(32, off).key(34, outside,
-        only="truck L leg").key(39, fall).key(44, sit, only="boone L arm").key(47, sit, only="not boone L arm").key(52, land, (1.5, .3),
-        only="not boone L arm").key(53, out, only="boone L arm").key(57, arc, only="boone L arm").key(55, arc, only="boone L leg").key(58, reach,
-        only="not boone L arm").key(62, over).key(66, slide, only=("boone", "truck L leg")).key(70, astride).key(73, round_far,
+    # his arms are flung up when the legs go, and come down after the body; Boone's knee takes its time to come over
+    c.key(0, A).key(7, drop).key(13, step).key(18, hit, (1.2, .8)).key(23, drive, only="not boone R leg").key(28, trip).key(32, off,
+        only="not truck L arm").key(35, lift, only="truck L arm").key(34, outside, only="truck L leg").key(39, fall,
+        only="not truck L arm").key(42, fall, only="truck L arm").key(44, sit, only="boone L arm").key(47, sit,
+        only="not boone L arm").key(52, land, (1.5, .3), only="not boone L arm").key(53, out, only="boone L arm").key(57, arc,
+        only="boone L arm").key(55, arc, only="boone L leg").key(58, reach, only=("truck", "boone body", "boone R arm", "boone R leg")).key(62, over).key(66, slide, only=("boone", "truck L leg")).key(70, astride).key(73, round_far,
         only="boone L leg").key(78, settle).key(84, E)
-    c.fall("truck", 29, 47).step("boone", "L", 3, 13, .06).step("boone", "R", 19, 26, .05).event("land", 52).event("step", 13).event("step", 26)
+    c.fall("truck", 29, 47).step("boone", "L", 3, 13, .06).step("boone", "R", 18, 27, .05).event("land", 52).event("step", 13).event("step", 26)
     c.thud("truck", 47, (6, 0, 2), ("trunk", "arms")).thud("truck", 52, (-9, 0, 3)).thud("boone", 18, (5, 0, 0), ("trunk", "head")).thud("boone", 52,
         (6, 0, 2), ("trunk", "head"))
     return c

@@ -342,6 +342,10 @@ pair/choke_loop_b.dfa
 pair/choke_loop_t.dfa
 pair/choke_out_b.dfa
 pair/choke_out_t.dfa
+pair/clinch_body_l_b.dfa
+pair/clinch_body_l_t.dfa
+pair/clinch_body_r_b.dfa
+pair/clinch_body_r_t.dfa
 pair/clinch_in_b.dfa
 pair/clinch_in_t.dfa
 pair/clinch_loop_b.dfa
@@ -356,6 +360,8 @@ pair/getup_l_b.dfa
 pair/getup_l_t.dfa
 pair/getup_r_b.dfa
 pair/getup_r_t.dfa
+pair/handshake_b.dfa
+pair/handshake_t.dfa
 pair/help_refused_b.dfa
 pair/help_refused_t.dfa
 pair/help_up_b.dfa
@@ -372,8 +378,12 @@ pair/mount_loop_b.dfa
 pair/mount_loop_t.dfa
 pair/release_b.dfa
 pair/release_t.dfa
+pair/rest_in_b.dfa
+pair/rest_in_t.dfa
 pair/rest_loop_b.dfa
 pair/rest_loop_t.dfa
+pair/rest_out_b.dfa
+pair/rest_out_t.dfa
 pair/save_l_b.dfa
 pair/save_l_t.dfa
 pair/save_r_b.dfa

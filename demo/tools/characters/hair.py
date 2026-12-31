@@ -99,14 +99,14 @@ def full_beard(p, zone, tip=(0.0, 1.458, 0.128), wide=0.104, deep=0.116, middle=
     for _ in range(12): acc, cnt = np.zeros((n, 3)), np.zeros(n); np.add.at(acc, E[:, 0], new[E[:, 1]]); np.add.at(acc, E[:, 1], new[E[:, 0]]); np.add.at(cnt, E[:, 0], 1); np.add.at(cnt, E[:, 1], 1); new += (acc / np.maximum(cnt, 1)[:, None] - new) * (0.5 * k * (cnt > 0))[:, None]
     full = mx.weights(m); g = pt.smooth(0.004, 0.022, out)[:, None]; head = np.zeros((1, full.shape[1])); head[0, mx.B["Head"]] = 1; mx.set_weights(m, full[ids] * (1 - g) + head * g, ids); mx.move(m, new[w]); m.verts["color"][ids, 3] = np.minimum(m.verts["color"][ids, 3], 255 * (1 - 0.30 * pt.smooth(1.56, 1.47, new[w][ids, 1]) * g[:, 0])); p.changed()
 
-def beard_cards(p, zone, tones, spacing=0.0074, seed=9):
+def beard_cards(p, zone, tones, spacing=0.0074, seed=9, base=0.85):
     """What makes a beard a beard: a pelt of short tufts, long wiry locks at jaw and chin that break up the outline, and a moustache combed out over the lip.
-    Two cells of the picture hold lashes."""
+    base: how light the hair is where it leaves the skin. Two cells of the picture hold lashes."""
     r = np.random.default_rng(seed); s = zone.shape[0]; x, y = skin.grid(s); near = np.hypot((x - MOUTH[0]) / 0.062, (y - MOUTH[1]) / 0.021); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0)
-    p.t["beard"] = picture(4, 2, 1024, tones, seed, root=0.85, count=lambda r: int(r.integers(20, 34)), length=(0.45, 1.0), gather=lambda r: r.uniform(0.0, 0.5), wave=lambda r: r.uniform(0.03, 0.10), waves=1.9, thick=(4.6, 1.5), cells={6: fringe, 7: fringe}); grow = zone * (near > 1.5) * np.where((y < 0.40) & (np.abs(x - 0.5) < 0.10), 0, 1); pick = lambda n: r.integers(6, size=n)
+    p.t["beard"] = picture(4, 2, 1024, tones, seed, root=base, count=lambda r: int(r.integers(20, 34)), length=(0.45, 1.0), gather=lambda r: r.uniform(0.0, 0.5), wave=lambda r: r.uniform(0.03, 0.10), waves=1.9, thick=(4.6, 1.5), cells={6: fringe, 7: fringe}); grow = zone * (near > 1.5) * np.where((y < 0.40) & (np.abs(x - 0.5) < 0.10), 0, 1); pick = lambda n: r.integers(6, size=n)
     def layer(gap, length, width, lift, spread, curl, soft, first, only=None):
         root, n, _ = scatter(p, grow if only is None else grow * only, gap, seed + first); low = pt.smooth(1.60, 1.50, root[:, 1]); N = len(root); fan = np.stack([root[:, 0] * 7 + r.normal(0, spread, N), np.full(N, -1.0), np.full(N, 0.32) + r.normal(0, spread, N)], 1); L = (length[0] + (length[1] - length[0]) * low) * r.uniform(0.65, 1.2, N)
-        cards(p, "beard", root, n, fan, L, width * r.uniform(0.7, 1.25, N), lift[0] + (lift[1] - lift[0]) * low + r.normal(0, 8, N), (4, 2), pull=(0, -0.20, 0.04), curl=curl + r.normal(0, 14, N), segments=3, twist=0.45, sink=0.004, shade=0.85, soft=soft * (0.3 + 0.7 * low), seed=seed + first, order=pick(N))
+        cards(p, "beard", root, n, fan, L, width * r.uniform(0.7, 1.25, N), lift[0] + (lift[1] - lift[0]) * low + r.normal(0, 8, N), (4, 2), pull=(0, -0.20, 0.04), curl=curl + r.normal(0, 14, N), segments=3, twist=0.45, sink=0.004, shade=base, soft=soft * (0.3 + 0.7 * low), seed=seed + first, order=pick(N))
     low = pt.smooth(0.42, 0.47, y) + pt.smooth(0.33, 0.30, np.abs(x - 0.5) * -1 + 0.5) * 0.6; layer(spacing, (0.024, 0.046), 0.0135, (15, 24), 0.20, 16, 0.25, 0); layer(0.0125, (0.045, 0.085), 0.0150, (26, 40), 0.34, 6, 0.45, 1, np.clip(low, 0, 1)); layer(0.021, (0.050, 0.105), 0.0120, (34, 52), 0.55, -20, 0.55, 2, np.clip(low, 0, 1))
     moustache(p, "beard", (4, 2), range(6), seed=seed + 3)
     lashes(p, "beard", (4, 2), (6, 7))

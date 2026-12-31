@@ -42,6 +42,19 @@ void Game::studio(gfx::Frame& f) {                                // two lamps f
   for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok()) continue; const float s = i ? 1.0f : -1.0f; const vec3 h = a.pos + vec3{0, 1.35f, 0}; lamp(h + vec3{-2.3f, 1.05f, -0.75f * s}, h, {1.0f, 0.90f, 0.76f}, 1.15f, 1.6f); lamp(h + vec3{1.5f, 0.95f, 1.25f * s}, h, tint(i), 1.6f, 1.6f); if (bare) { lamp(h + vec3{1.5f, 0.95f, -1.25f * s}, h, tint(1 - i), 1.6f, 1.6f); break; } }
 }
 
+// Some of them give light: a coloured pool that goes where they go, over the ground, the other one and the people in front.
+void Game::shine(gfx::Frame& f) {
+  static const struct { const char* id; int bone; vec3 off, one, two; float reach, drift, flicker; } kShine[] = {                 // it wanders from one colour to the other
+    {"tizon", B_SPINE2, {0, 0.05f, 0.30f}, {1.55f, 0.46f, 0.09f}, {1.25f, 0.30f, 0.05f}, 3.0f, 1.7f, 0.30f},
+    {"pumpjack", B_HEAD, {0, -0.10f, 0.55f}, {1.50f, 1.08f, 0.58f}, {1.50f, 1.08f, 0.58f}, 3.2f, 0, 0.10f},
+    {"marfa", B_SPINE2, {0, 0.02f, 0.10f}, {1.50f, 0.92f, 0.42f}, {0.52f, 0.84f, 1.60f}, 3.4f, 0.33f, 0.16f},
+  };
+  for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok() || a.bones.empty() || a.fade < 0.02f) continue; for (auto& s : kShine) if (duel_.look[i].id == s.id) {
+    gfx::Glow g; g.pos = a.bone(s.bone) + rotate(yawQuat(a.yaw), s.off) * a.scale; g.radius = s.reach; g.own = i; const float turn = s.drift > 0 ? 0.5f + 0.5f * noise1(time_ * s.drift, 40 + i) : 0, live = 1 + s.flicker * (0.65f * noise1(time_ * 7.3f, 50 + i) + 0.35f * noise1(time_ * 17, 60 + i));
+    g.color = lerp(s.one, s.two, turn) * (live * a.fade * maxf(a.glow, 0)); f.glows.insert(f.glows.begin(), g);      // in front: if there are too many, a bulb far away goes without
+  } }
+}
+
 // ---------------------------------------------------------------- the fighter screen
 void Game::selectScene() {
   stage(); duelOn_ = false; crowd_.reset(); energy_ = 0.34f; mood_ = 0; for (Actor* a : {&cast_.lonnie, &cast_.ofelia, &cast_.wyatt}) a->fade = 0; says_.clear(); startT_ = -1; hud_.clear();
@@ -59,8 +72,12 @@ void Game::stepSelect(const PadState* pad, const u32* pressed, float dt) {
     p.shown = 0; a.fade = maxf(a.fade - dt * 8, 0); if (p.rest < 0.14f) continue; if (hud_.still || (fetch(kRoster[p.at].id) && a.fade <= 0)) { seat(i, p.at); duel_.a[i].fade = 0; pose(i, true); }
   }
   // ---- the players
-  if (startT_ >= 0) { startT_ += dt; if (startT_ > 0.9f && s.side[0].cast == s.side[0].at && s.side[1].cast == s.side[1].at) go(Mode::FaceOff); if ((pressed[0] | (s.two ? pressed[1] : 0)) & BTN_CIRCLE) { startT_ = -1; s.side[1].ready = false; if (s.two) s.side[0].ready = false; else s.turn = 1; aud::play2d("ui_back"); } return; }
-  auto pick = [&](int i) { Picker& p = s.side[i]; if (p.ready) return; p.ready = true; aud::play2d("ui_pick"); const std::string t = std::string("taunt_") + kRoster[p.at].id; aud::play2d(t.c_str(), 0.8f); if (p.cast == p.at) duel_.a[i].again(duel_.own(i, "taunt", "stance"), 0.2f); says_.clear(); say(std::string("vs_name_") + kRoster[p.at].id); if (!s.two && i == 0) s.turn = 1; if (s.side[0].ready && s.side[1].ready) startT_ = 0; };
+  for (int i = 0; i < 2; i++) { Picker& p = s.side[i]; if (!p.ready) p.hello = 0; if (p.hello <= 0 || (p.hello -= dt) > 0) continue; if (p.cast != p.at) { p.hello = 0.05f; continue; } aud::play2d((std::string("taunt_") + kRoster[p.at].id).c_str(), 0.7f); duel_.a[i].again(duel_.own(i, "taunt", "stance"), 0.2f); }
+  if (startT_ >= 0) {                                             // both are chosen: the second one gets to answer too, unless somebody can't wait
+    const u32 k = pressed[0] | (s.two ? pressed[1] : 0); startT_ += dt; if ((k & BTN_CROSS) && startT_ > 0.2f) startT_ = 99;
+    if (startT_ > 2.1f && s.side[0].cast == s.side[0].at && s.side[1].cast == s.side[1].at) go(Mode::FaceOff); else if (k & BTN_CIRCLE) { startT_ = -1; s.side[1].ready = false; if (s.two) s.side[0].ready = false; else s.turn = 1; aud::play2d("ui_back"); } return;
+  }
+  auto pick = [&](int i) { Picker& p = s.side[i]; if (p.ready) return; p.ready = true; p.hello = 0.7f; aud::play2d("ui_pick"); says_.clear(); say(std::string("vs_name_") + kRoster[p.at].id); if (!s.two && i == 0) s.turn = 1; if (s.side[0].ready && s.side[1].ready) startT_ = 0; };      // Lonnie calls his name, and then he answers
   std::vector<int> row; for (int i = 0; i < kRosterSize; i++) if (available(i)) row.push_back(i);
   auto move = [&](int i, int d) { if (!d || s.side[i].ready || row.empty()) return; const long at = std::find(row.begin(), row.end(), s.side[i].at) - row.begin(), n = long(row.size()); s.side[i].at = row[size_t((at + d + n) % n)]; s.side[i].rest = 0; aud::play2d("ui_move"); };
   for (int q = 0; q < (s.two ? 2 : 1); q++) {
@@ -91,7 +108,7 @@ void Game::faceOff() {
 void Game::startMatch() {
   mode = Mode::Match; modeT = 0; paused = false; director.stop(); director.setFade(0); stage(); crowd_.reset(); voice_.reset(); fx_.clear(); hud_.clear(); says_.clear(); over_ = 0; pace_.reset(); latched_ = latched2_ = 0; memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); for (float* v : {hurtOf_, lowOf_}) v[0] = v[1] = 0;
   fight::Card c; const u32 luck = u32(seed++ * 7919 + 13); for (int i = 0; i < 2; i++) { Picker& p = screen_.side[i]; if (p.cast != p.at) seat(i, p.at); const int st = styleIndex(kRoster[p.at].id); c.style[i] = st < 0 ? i : st; hud_.names[i] = nameOf(p.at); duel_.a[i].fade = 1; duel_.a[i].watching = nullptr; human_[i] = !demo && (i == 0 || screen_.two); }
-  c.seed = luck; match = fight::Versus(); match.begin(c); if (special) match.heat[0] = match.heat[1] = 1; static const float skill[3] = {0.18f, 0.50f, 0.88f}; for (int i = 0; i < 2; i++) brain_[i].begin(i, demo ? 0.6f : skill[level], luck * 31 + u32(i) * 977 + 5);
+  c.seed = luck; match = fight::Versus(); match.begin(c); if (special) match.heat[0] = match.heat[1] = 1; static const float skill[3] = {0.14f, 0.50f, 0.88f}; for (int i = 0; i < 2; i++) brain_[i].begin(i, demo ? 0.6f : skill[level], luck * 31 + u32(i) * 977 + 5);
   duelOn_ = true; duel_.reset(match); matchBefore = match; rig.startFight(duel_, match, true); roundCall(); breaths(true);
 }
 void Game::roundCall() { char s[24]; snprintf(s, sizeof s, "ROUND %d", match.round); hud_.call(s, "", 1.25f); snprintf(s, sizeof s, "vs_round_%d", match.round); say(s); }

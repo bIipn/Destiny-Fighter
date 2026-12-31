@@ -5,3 +5,5 @@ vec3 smallLights(vec3 P, vec3 N) {
   for (int i = 0; i < uNumGlows; i++) { vec3 d = uGlowPos[i].xyz - P; float r2 = dot(d, d), R = uGlowPos[i].w; if (r2 > R * R) continue; float w = 1.0 - r2 / (R * R); sum += uGlowCol[i].rgb * w * w / (r2 + 0.25) * sat((dot(N, d) * inversesqrt(r2) + 0.25) / 1.25); }
   return sum;
 }
+// What never moves was told once and for all what the small lights give it (see prepareWorld in lite_world.cpp): colour, and the fourth root of how bright.
+uniform float uGlowK; vec3 toldGlow(vec4 a) { float m = a.a * a.a; return a.rgb * (m * m * uGlowK); }

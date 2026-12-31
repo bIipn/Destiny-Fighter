@@ -7,10 +7,10 @@ vec3 otherColours(vec3 c) { float hi = max(max(c.r, c.g), c.b), lo = min(min(c.r
 void main() {
   if (vFade < 0.999 && ignAt(gl_FragCoord.xy, uFrame) > vFade) discard;
   vec4 t = texture(uAlb, vUv); if (uCut > 0.5 && t.a < mix(0.25, 0.6, ignAt(gl_FragCoord.xy, uFrame + 3.0))) discard;
-  vec3 orm = texture(uOrm, vUv).rgb; float skin = uCut > 0.5 ? 0.0 : orm.b; vec3 al = uTint * (vB.r < 0.0 ? mix(t.rgb, otherColours(t.rgb), uTintable * (1.0 - skin)) : t.rgb * mix(vec3(1.0), vB.rgb, uTintable * (1.0 - skin))); float rough = orm.g * uRough, wet = 0.0, ao = orm.r * mix(1.0, vCol.r, 0.8), k = uBump;
+  vec3 orm = texture(uOrm, vUv).rgb; float hair = step(0.5, uCut), skin = hair > 0.5 ? 0.0 : orm.b; vec3 al = uTint * (vB.r < 0.0 ? mix(t.rgb, otherColours(t.rgb), uTintable * (1.0 - skin)) : t.rgb * mix(vec3(1.0), vB.rgb, uTintable * (1.0 - skin))); float rough = orm.g * uRough, wet = 0.0, ao = orm.r * mix(1.0, vCol.r, 0.8), k = uBump;
   vec3 tn = texture(uNrm, vUv).xyz * 2.0 - 1.0;
   // dust from the ground: heavier low down and on cloth
-  float low = sat(1.0 - vBind.y / 1.1), dusty = vD.x * (1.0 - skin * 0.55) * sat(low * 0.8 + 0.35) * sat(fbm(vBind.xz * 9.0 + vBind.y * 7.0) * 2.2 - 0.55); al = mix(al, vec3(0.52, 0.45, 0.36), dusty * 0.75); rough = mix(rough, 0.95, dusty);
+  float low = sat(1.0 - vBind.y / 1.1), dusty = vD.x * (1.0 - skin * 0.55) * (1.0 - hair * 0.8) * sat(low * 0.8 + 0.35) * sat(fbm(vBind.xz * 9.0 + vBind.y * 7.0) * 2.2 - 0.55); al = mix(al, vec3(0.52, 0.45, 0.36), dusty * 0.75); rough = mix(rough, 0.95, dusty);
   // sweat: forehead, nose, neck, collar
   float beads = vnoise(vBind.xy * 60.0), damp_ = vB.w * (1.0 - skin) * smoothstep(1.05, 1.45, vBind.y) * sat(fbm(vBind.xy * 14.0) * 2.4 - 0.5); wet = vB.w * skin * (0.45 + 0.55 * beads); al *= 1.0 - 0.45 * damp_; rough = mix(rough, 0.30, wet * 0.6 * skin);
   if (vWound > -0.5 && uPart > -0.5) {
@@ -21,7 +21,7 @@ void main() {
   vec3 n = bumpNormal(vN, vT, tn, k); vec3 v = normalize(uEye - vP); if (dot(vN, v) < 0.0) n = -n;
   // light shines through ears, a little through the nostrils, and hardly anywhere else
   vec3 fp = vec3(abs(vBind.x), vBind.yz - uFace.yz); float ear = smoothstep(uFace.x + 0.030, uFace.x + 0.044, fp.x) * smoothstep(0.075, 0.045, abs(fp.y + 0.015)), nose = smoothstep(0.030, 0.046, fp.z) * smoothstep(0.022, 0.008, fp.x) * smoothstep(0.050, 0.030, abs(fp.y + 0.036));
-  float thin = skin * vCol.b * (0.03 + 0.55 * ear + 0.25 * nose); int id = skin > 0.4 ? ID_SKIN : ID_CLOTH;
+  float thin = skin * vCol.b * (0.03 + 0.55 * ear + 0.25 * nose); int id = skin > 0.4 ? ID_SKIN : ID_CLOTH; thin = max(thin, hair);      // on cloth this number says: it is hair
   // embers: light from inside. The colour goes into the surface, its strength next to it
   float glow = 0.0; if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; if (vB.r < 0.0) e = e.brg; float mx = max(max(e.r, e.g), e.b), k = sat(mx * 3.0); if (mx > 0.002) { al = mix(al, e / mx, k); glow = uGlow.w * mx * vD.y; wet *= 1.0 - k; } }
   writeSurface(al, ao, n, rough, id, orm.b < 0.02 ? uMetal : 0.0, wet, thin, glow, vNow, vPrev);

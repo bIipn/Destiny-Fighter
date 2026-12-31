@@ -57,7 +57,7 @@ constexpr int BUFFER = 10, BUFFER_BLOW = 24;          // a button pressed a litt
 constexpr int FLOW = 2;                               // thrown right as the last one lands, a blow gets there this many frames sooner
 constexpr int BLOCKED_LATER = 4, SAME_AGAIN = 5;      // after a blocked blow the next one waits a little; and so does the same blow twice
 constexpr float SHORT_ARMS = 0.7f;                    // a man with short arms may step in further, by this much of what he lacks
-constexpr float TAKES = 1.00f;                        // how much of a bar every blow, elbow, slam and signature takes: the one number for shorter or longer fights
+constexpr float TAKES = 0.95f;                        // how much of a bar every blow, elbow, slam and signature takes: the one number for shorter or longer fights
 constexpr float DESPERATE = 0.50f;                    // a man who is behind gives it everything he has: his blows hurt this much more for a whole bar between them. It keeps a fight open to the end
 constexpr float COUNTER = 1.55f;                      // after making him miss
 constexpr float CAUGHT = 1.20f, OVER_THE_TOP = 1.25f;  // catching him in the middle of a blow of his own, or slipping the wrong way; and in the head while he digs to the body, because then his hands are down there

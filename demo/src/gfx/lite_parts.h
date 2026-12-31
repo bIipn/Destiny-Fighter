@@ -31,7 +31,7 @@ struct Shaders {                                                // one shader tw
 };
 void spotlight(Shader& s);                                      // for shaders that work the spotlight out by themselves
 struct LastPicture { GLuint tex = 0; vec3 eye, x, y, z; vec2 use{1, 1}, px{1, 1}; bool ok = false; }; extern LastPicture gLast;      // the picture before this one, for the puddles: the camera it was taken with; which part of the texture it fills, the size of a pixel
-void glows(Shader& s, const View& v);
+void glows(Shader& s, const std::vector<Glow>& g);             // tells the shader about these small lights (see lite_glows.glsl)
 void drawn(int tris);                                           // counts one draw
 #ifdef LITE_STATS                                               // for measuring: what each step costs, in the log
 void step(const char* name);
@@ -57,7 +57,7 @@ extern GLuint gClouds;                                          // that picture
 // ---- people
 struct Part { GLuint vao = 0, buf[2] = {0, 0}; std::vector<Range> subs; Range group[3]; int count = 0; };                                              // group: what the crowd shader draws in one go. 0 large pictures, 1 small ones, 2 cut-outs
 struct Skin { MaterialDef d; Pair pics; GLuint emis = 0; float layer = 0, half = -1; int group = 0; bool tinted = true, cut = false; };                                   // half: of the wound map, see Mat
-struct Body { std::vector<Part> levels; Part shadow; vec3 posK, posB, eye; float uvK = 1; std::vector<Skin> skins; std::vector<Vertex> coarse; bool named = false, fighter = false; };      // coarse: the shadow body, three corners per triangle. named: has its own pictures and can be shown from close up
+struct Body { std::vector<Part> levels; Part shadow; vec3 posK, posB, eye; float uvK = 1; std::vector<Skin> skins; std::vector<Vertex> coarse; std::vector<u16> triangles; bool named = false, fighter = false; };      // coarse, triangles: the shadow body. named: has its own pictures and can be shown from close up
 struct Someone { const xform* bones = nullptr; int who = 0, model = 0, row = 0, level = 0, mapped = 0; float dist = 0; bool close = false, fading = false, visible = false; vec3 middle, head; float foot = 0; float pick[CLOSE_LAMPS][4]; };      // one person of this picture. mapped: which of the three shadow lamps count for them (bits)
 extern GLuint gPeople; extern std::vector<Someone> gCast; extern std::unordered_map<int, Body> gBodies;
 bool peopleInit();
@@ -72,7 +72,7 @@ void peopleAttribs(int stride);
 // ---- the world
 bool worldInit();
 void addThing(int model, SmallMesh&& s, const Defs& defs);
-void prepareWorld();                                            // puts everything that never moves together, when it has changed
+void prepareWorld(const Frame& f);                              // puts everything that never moves together, when it has changed
 void drawWorld(const View& v);
 void drawNeon(const View& v, GLuint scene, int w, int h, vec2 use);      // what shines all by itself, into the picture of what glows: scene is the finished picture, w and h the size of the small one
 void drawGround(const View& v);

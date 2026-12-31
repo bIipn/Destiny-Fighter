@@ -105,6 +105,13 @@ def flesh(p, seed=41, rough=1.0, blotch=1.0):
         red = np.clip(0.5 * n1 + 0.4 * n2, -1, 1) * 0.045 * blotch; shade = 0.020 * n3 + 0.012 * lines + 0.022 * n2; c = t["color"] * (1 + m[..., None] * (red[..., None] * np.array([0.35, -0.9, -0.8], np.float32) + shade[..., None]))
         t["color"] = np.clip(c, 0, 1).astype(np.float32); t["rough"] = np.clip(t["rough"] + m * (0.05 * n2 - 0.03 * lines + 0.03 * n1), 0.2, 1).astype(np.float32); t["skin"] = np.maximum(t["skin"], m)
 
+def carve(p, amount=0.5, reach=0.085):
+    """Shade in the grooves between the muscles, as far as they really are grooves on this man's body: straight into headlights a chest is otherwise one flat, pale area. Call after flesh, before anything is worn."""
+    m = p.m
+    for k in BOTH:
+        cv = p.canvas(k, 512); o = np.ones((512, 512), np.float32); on = cv.on; o[on] = mx.occlusion(m, cv.pos[on].astype(float), cv.nrm[on].astype(float), reach, 48, skip=("_hair", "_beard")); o = pt.blur(np.squeeze(pt.spread(o, on)), 1.6); groove = pt.smooth(0.90, 0.52, o); rest = cv2.resize(p.rest[k].pos, (512, 512), interpolation=cv2.INTER_NEAREST)
+        x, y = np.abs(rest[..., 0]), rest[..., 1]; where = pt.smooth(0.98, 1.05, y) * pt.smooth(1.60, 1.50, y) * pt.smooth(0.52, 0.42, x); groove = grow(groove * where, p.size[k]) * bare(p, k); tint(p, k, (0.80, 0.69, 0.65), groove * amount); p.t[k]["cavity"] = (np.asarray(p.t[k].get("cavity", 1.0), np.float32) * (1 - 0.40 * amount * groove)).astype(np.float32)
+
 def arms(p, hair, hairy, vein):
     """Forearms and hands close up (see skin.arms); that recipe also roughens all other skin of the picture, so everything above the elbow is put back."""
     t = p.t["body"]; old = {n: t[n].copy() for n in ("color", "normal", "rough")}; skin.arms(p, hair, hairy, vein); k = pt.smooth(0.36, 0.46, np.abs(p.rest["body"].pos[..., 0]))

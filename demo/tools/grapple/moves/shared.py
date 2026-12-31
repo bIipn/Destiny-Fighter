@@ -25,6 +25,18 @@ def mount():
 
 
 @cache
+def resting():
+    """Boone flat on Truck, chest to chest, his head beside Truck's, both hands wide on the gravel. Truck has him round the ribs."""
+    return mount().but(*B_.hips(0, .415, -.16, turn=0, lean=76, w=.5, w_turn=1), *B_.chest(-2, 88), *B_.head(34, 84, w=.7),
+        *B_.touch("chest", "truck chest", 1.0, slip=.10, flat=0), *B_.post("L", .50, .60, fingers=(.7, 0, .7)), *B_.elbow("L", .46, .34, .42),
+        *B_.post("R", -.50, .58, fingers=(-.7, 0, .7)), *B_.elbow("R", -.46, .34, .40), *B_.knee("L", .36, .16, y=.2, w=.5),
+        *B_.knee("R", -.36, .16, y=.2, w=.5), *B_.foot("L", .32, -.40, turn=-8, kind="laces", w=.5),
+        *B_.foot("R", -.32, -.40, turn=8, kind="laces", w=.5), *T_.head(-26, -80), *T_.touch("R palm", "boone L side", .6, slip=.05),
+        *T_.touch("L palm", "boone R side", .6, slip=.05), hands={"boone L": "flat", "boone R": "flat", "truck L": "cup", "truck R": "cup"},
+        loose=1.6)
+
+
+@cache
 def arms_ahead():
     """Only good for its arms: half bent, out in front, nothing wound up. Start from these (pose.like) when an arm would otherwise settle
     the wrong way round."""
@@ -138,7 +150,7 @@ def choke():
     return bodies.but(*T_.touch("R thumb side forearm", "boone throat", 1.2, slip=.03, flat=.3), *T_.elbow("R", .28, .98, .42),
         *T_.touch("L palm", "truck R knuckles", .8, slip=.03), *T_.elbow("L", -.36, .94, .64, w=.8),
         *B_.grab("L", "truck R forearm", .72, w=.9, slip=.05), *B_.elbow("L", .42, .74, .16, w=.6),
-        *B_.grab("R", "truck L forearm", .70, w=.9, slip=.05), *B_.elbow("R", -.20, .74, .06, w=.5),
+        *B_.grab("R", "truck L forearm", .70, w=.9, slip=.05), *B_.elbow("R", -.17, .70, .11, w=.5),
         hands={"boone L": "grip", "boone R": "grip", "truck L": "cup", "truck R": "fist"}, loose=1.6)
 
 

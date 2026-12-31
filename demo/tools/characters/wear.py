@@ -104,10 +104,16 @@ def roll_sleeves(p, donor="Male_Adult_09", cut=0.24, deep=0.052):
     T = mx.tris(m, "_body").astype(int); q = m.verts["pos"].astype(float); hidden = np.zeros(len(T), bool)
     for A, d, L in arm.values(): hidden |= ((np.sign(q[:, 0]) == np.sign(A[0])) & ((q - A) @ d / L < cut - 0.10))[T].any(1)
     parts = {x[0]: mx.tris(m, x[0]) for x in m.subs}; parts[p.name + "_body"] = T[~(hidden & (p.kind == 0))]; p.m = m = mx.with_tris(m, parts); p.sort_islands()
+    # The sleeve narrows toward the elbow and the cuff sits on the arm itself, so nobody can look up the sleeve.
+    T = mx.tris(m, "_body").astype(int); src = np.unique(T[p.kind == 0]); sp = m.verts["pos"][src].astype(float); sleeve = np.unique(T[p.kind == 1]); q = m.verts["pos"].astype(float); n = 44; th = np.arange(n) * 2 * np.pi / n; frame = {}
+    for side in "LR":
+        A, d, L = arm[side]; c = A + d * cut * L; x = np.cross(d, [0, 0, 1.0]); x /= np.linalg.norm(x); y = np.cross(d, x); v = sp[(np.abs((sp - c) @ d) < 0.022) & (np.linalg.norm(sp - c, axis=1) < 0.12)] - c; v = v - (v @ d)[:, None] * d; mid = v.mean(0); v = v - mid; an, R = np.arctan2(v @ y, v @ x), np.linalg.norm(v, axis=1); r = (R[:, None] - 0.012 * (np.angle(np.exp(1j * (an[:, None] - th))) / 0.35) ** 2).max(0); r = sum(np.roll(r, o) * w for o, w in ((-2, 0.1), (-1, 0.2), (0, 0.4), (1, 0.2), (2, 0.1))); frame[side] = (c, mid, x, y, r)
+        own = sleeve[np.sign(q[sleeve, 0]) == np.sign(A[0])]; v = q[own] - A; u = v @ d; rad = v - u[:, None] * d - mid; R = np.linalg.norm(rad, axis=1); want = np.interp(np.arctan2(rad @ y, rad @ x), th, r, period=2 * np.pi) + 0.0035; k = pt.smooth(-0.45, 0.10, u / L); q[own] += rad * ((np.minimum(want / np.maximum(R, 1e-4), 1) - 1) * k)[:, None] + 0
+    m.verts["pos"] = q; m.verts["normal"][sleeve] = mx.smooth_normals(m)[sleeve]; p.changed()
     # The cuff: a soft roll round the arm, its cloth laid out on a free strip of the picture.
-    T = mx.tris(m, "_body").astype(int); src = np.unique(T[p.kind == 1]); sp = m.verts["pos"][src].astype(float); n = 44; th = np.arange(n) * 2 * np.pi / n; prof = [(0.002, -0.0070), (0.010, -0.0035), (0.0135, 0.0015), (0.010, 0.0068), (-0.004, 0.0092), (-deep * 0.45, 0.0098), (-deep * 0.8, 0.0086), (-deep, 0.0052), (-deep - 0.001, -0.0015)]
+    prof = [(0.002, -0.0070), (0.010, -0.0035), (0.0135, 0.0015), (0.010, 0.0068), (-0.004, 0.0092), (-deep * 0.45, 0.0098), (-deep * 0.8, 0.0086), (-deep, 0.0052), (-deep - 0.001, -0.0040)]
     for side, x0 in (("R", 0.283), ("L", 0.650)):
-        A, d, L = arm[side]; c = A + d * cut * L; near = np.abs((sp - c) @ d) < 0.045; v = sp[near] - c; v = v - (v @ d)[:, None] * d; x = np.cross(d, [0, 0, 1.0]); x /= np.linalg.norm(x); y = np.cross(d, x); mid = v.mean(0); v = v - mid; an, R = np.arctan2(v @ y, v @ x), np.linalg.norm(v, axis=1); w = np.exp(-(np.angle(np.exp(1j * (an[:, None] - th))) / 0.45) ** 2); r = (w * R[:, None]).sum(0) / w.sum(0) * 1.02; rad = x * np.cos(th)[:, None] + y * np.sin(th)[:, None]; wave = lambda k: 0.0012 * np.sin(th * 3 + k) + 0.0008 * np.sin(th * 7 + k * 2)
+        A, d, L = arm[side]; c, mid, x, y, r = frame[side]; r = r + 0.0060; rad = x * np.cos(th)[:, None] + y * np.sin(th)[:, None]; wave = lambda k: 0.0012 * np.sin(th * 3 + k) + 0.0008 * np.sin(th * 7 + k * 2)
         rows = np.array([c + mid + rad * (r + o * 1.1 + wave(i * 0.5) * (i > 1))[:, None] + d * (a + 2.5 * wave(i * 0.3 + 2) * (0 < i < 8))[:, None] for i, (a, o) in enumerate(prof)]); around, across = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, len(prof))); grid = np.stack([x0 + 0.004 + across * 0.059, 0.022 + around * 0.378], -1); cuff = props.solid(m, [props.surface(rows, grid, flip=side == "R")], p.name + "_body"); first = len(m.verts)
         box = np.s_[int(0.016 * s):int(0.406 * s), int(x0 * s):int((x0 + 0.067) * s)]; H, Wd = t["color"][box].shape[:2]
         for k in ("color", "normal"): c2 = np.rot90(cloth[k], 1); t[k][box] = pt.cv2.resize(c2.copy(), (Wd, H), interpolation=pt.cv2.INTER_LINEAR) if k == "color" else np.array([0.5, 0.5, 1.0], np.float32)
@@ -143,3 +149,22 @@ def tape(p, width=0.0185, seed=21):
         dirt = pt.noise3(q, 0.012, 4, seed); fine = pt.grain(s, seed, 0.7, 1.8)[box]; c = np.array([0.105, 0.105, 0.110], np.float32) * (1 + 0.10 * along + 0.10 * fine)[..., None]; c = pt.mix(c, np.array([0.40, 0.37, 0.32], np.float32), np.clip(edges * 0.32 * (0.6 + dirt) + np.clip(dirt - 0.35, 0, 1) * 0.28, 0, 0.6)); gap = np.clip(pt.blur(edges, 1.2) - edges, 0, 1) * over; cav = t.setdefault("cavity", np.ones((s, s), np.float32))
         t["color"][box] = pt.mix(t["color"][box], np.clip(c, 0, 1), over); t["rough"][box] = pt.mix(t["rough"][box], np.clip(0.40 + 0.16 * dirt + 0.05 * fine, 0.26, 0.8), over); t["skin"][box] *= 1 - over; t["normal"][box] = pt.mix(t["normal"][box], pt.add_normal(pt.blur(t["normal"][box], 3.0), pt.bump(high * 2.2, 1.0)), pt.blur(over, 0.8)); cav[box] *= 1 - 0.45 * gap; done[box] = np.maximum(done[box], over)
     m.verts["pos"] = pts + m.verts["normal"].astype(float) * push[:, None]; p.changed(); return done
+
+
+# ---------------------------------------------------------------- folds
+def folds(p, kinds=("torso", "sleeves"), amount=1.0, waist=1.0, deep=0.0030, seed=41):
+    """Cloth that hangs on a body instead of being blown up like a balloon: soft folds pulled round the waist and from the armpits, rings above and below the elbows. Relief and shade go into the pictures,
+    the broadest part also into the mesh, only outward. waist: height above which the trunk is taut, as a factor; deep: height of a fold in metres."""
+    m = p.m; t = p.t["body"]; cv = p.canvas(); s = p.size["body"]; P = m.bind_world()[0][0]; T = mx.tris(m, "_body").astype(int); cloth = np.unique(T[np.isin(p.kind, [KIND[k] for k in kinds])]); low = m.verts["pos"][np.unique(T[p.kind == 2]), 1].min()
+    def height(q, arm):
+        """Fold height (0..1) at places q; arm: how much each place belongs to an arm."""
+        x, y, z = q[..., 0], q[..., 1], q[..., 2]; th = np.arctan2(np.abs(x), z); c = np.stack([np.arctan2(x, z) * 0.050, y + 0.045 * np.cos(2 * th) * pt.smooth(1.45, 1.10, y) - 0.10 * np.abs(x) * pt.smooth(1.05, 1.35, y), 0 * x], -1); crest = lambda v: np.clip(1 - 1.9 * np.abs(v), 0, 1)
+        trunk = crest(pt.noise3(c, 0.075, 2, seed)) * np.clip(1.1 * pt.smooth(low + 0.20 * waist, low + 0.02, y) + 0.75 * np.exp(-((y - 1.27) / 0.10) ** 2) * pt.smooth(0.7, 1.4, th) + 0.22, 0, 1); limb = np.zeros_like(trunk)
+        for side in "LR":
+            A, E, H = (P[mx.B[f"{side} {b}"]] for b in ("UpperArm", "Forearm", "Hand")); own = x * np.sign(A[0]) > 0; d = (H - A) / np.linalg.norm(H - A); w = q - E; u = w @ d; r = w - u[..., None] * d; e = np.cross(d, [0, 0, 1.0]); e /= np.linalg.norm(e); an = np.arctan2(r @ np.cross(d, e), r @ e); c = np.stack([np.cos(an) * 0.030, np.sin(an) * 0.030, u + 0.016 * np.sin(an + 0.8)], -1); limb = np.where(own, crest(pt.noise3(c, 0.055, 2, seed + 7)) * np.clip(1.15 * np.exp(-(u / 0.085) ** 2) + 0.35, 0, 1), limb)
+        return trunk * (1 - arm) + limb * arm
+    names = [f"{a} {b}" for a in "LR" for b in ("UpperArm", "Forearm")]; k = p.where(*kinds, soft=1.0) * cv.on; h = np.zeros((s, s), np.float32); on = k > 0.02; h[on] = height(cv.pos[on].astype(float), np.clip(cv.bones(*names)[on] * 1.2, 0, 1)); h = pt.blur(h, s / 900); texel = 0.8 * 2048 / s; hollow = np.clip(pt.blur(h, s / 60) - h, 0, 1)
+    t["normal"] = pt.add_normal(t["normal"], pt.bump(h * deep * 1000 / texel, 1.0), k * amount); t["color"] = t["color"] * (1 - 0.30 * hollow * k * amount)[..., None]; t["cavity"] = t.get("cavity", np.ones((s, s), np.float32)) * (1 - 0.55 * hollow * k * amount)
+    full = mx.weights(m); q = m.verts["pos"].astype(float); n = mx.smooth_normals(m); lift = np.zeros(len(q)); lift[cloth] = height(q[cloth], np.clip(full[cloth][:, [mx.B[b] for b in names]].sum(1) * 1.2, 0, 1)) * deep * 1.3 * amount; w = mx.weld(q); most = np.zeros(w.max() + 1); np.maximum.at(most, w, lift); lift = most[w]; lift[~np.isin(np.arange(len(q)), cloth)] = 0; mx.move(m, q + n * lift[:, None]); p.changed()
+
+KIND = {"skin": 0, "sleeves": 1, "torso": 2, "legs": 3, "shoes": 4}

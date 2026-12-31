@@ -18,7 +18,7 @@ struct Person {
 };
 struct Prop { int model = -1; vec3 pos; quat rot; float scale = 1; vec3 tint{1, 1, 1}; float fade = 1, glow = 1; int light = -1; bool shadow = true; };   // light: the headlights this pickup owns, which it must not block
 struct Light { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 1, gap = 1.4f; bool shadow = true; };           // width below 0: a round spotlight, -width metres wide to each side for every metre of distance. It is the only light that moves; it throws the shadows of people, not of things
-struct Glow { vec3 pos, color; float radius = 3; };
+struct Glow { vec3 pos, color; float radius = 3; int own = -1; };      // own: the key of the person who carries it. It lights everything but him
 struct Sprite { vec3 pos; float size = 0.1f; vec3 color{1, 1, 1}; float alpha = 1; vec3 stretch; int kind = 0; float turn = 0; };            // kind 0: a puff of dust, 1: a drop or grain, 2: a flash that gives its own light
 struct Camera { vec3 eye{0, 1.4f, 4}, at{0, 1.2f, 0}; float fov = 40 * DEG, roll = 0, focus = 4, aperture = 0; };
 struct Sky { vec3 top, horizon, ground; vec3 sunDir{0.4f, 0.35f, -0.85f}, sunColor{1, 0.85f, 0.65f}; float sunPower = 0, fill = 1; };      // sunPower 0 is night: the renderer's own dark sky with stars and a moon, and none of this is used. Otherwise: light from the sky (times fill), and a sun that casts shadows

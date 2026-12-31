@@ -46,7 +46,7 @@ def spots(m):
             f"{s} back of knee": (f"{s} Thigh", .95, (0, 0, -1)), f"{s} inner knee": (f"{s} Thigh", .95, (-k, 0, 0)),
             f"{s} shin": (f"{s} Calf", .4, (0, 0, 1)), f"{s} calf": (f"{s} Calf", .35, (0, 0, -1)), f"{s} inner shin": (f"{s} Calf", .5, (-k, 0, 0)),
             f"{s} instep": (f"{s} Foot", .55, (0, 1, 0)), f"{s} head side": ("Head", .55, (k, 0, 0)), f"{s} neck": ("Neck", .7, (k, 0, 0)),
-            f"{s} jaw": ("Head", .15, (.6 * k, 0, 1))})
+            f"{s} jaw": ("Head", .15, (.6 * k, 0, 1)), f"{s} cheekbone": ("Head", .51, (.75 * k, 0, 1))})
     return t
 def axes(m, name): import dfio; return [dfio.qrot(m.bind_q[J[name]], e) for e in np.eye(3)]
 _spot = {}

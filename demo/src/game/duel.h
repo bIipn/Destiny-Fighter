@@ -10,7 +10,7 @@ namespace game {
 struct Look {                                                  // who a fighter is to the eye
   std::string id = "boone";                                    // his model, and his own folder of clips
   std::string spare = "boone";                                 // whose clips he borrows for what he hasn't got: boone, or truck for the big ones
-  float scale = 1; bool heavy = false, versus = false;         // heavy: slow feet, deep breaths. versus: knows the moves in anim/vs too
+  float scale = 1; bool heavy = false, versus = false, beast = false;      // heavy: slow feet, deep breaths. versus: knows the moves in anim/vs too. beast: moves its own head while it waits
   bool vanish = false;                                         // his signature move: he is gone, and then he is behind you
   Face temper = FACE_CALM;                                     // what he looks like when nothing is happening
 };

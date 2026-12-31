@@ -103,10 +103,10 @@ def mirrored(m): v, f, a = m; return v * [-1, 1, 1], f[:, ::-1], a
 
 
 # ---------------------------------------------------------------- the yard
-KINDS = {"yellow": 0, "rust": 1, "cast": 2, "chrome": 3, "rubber": 4, "primer": 5, "red": 6, "zinc": 7, "sage": 8}
-PAINT = np.array([(.500, .365, .125), (.120, .058, .034), (.050, .044, .040), (.56, .55, .53), (.030, .029, .030), (.150, .185, .165), (.330, .055, .035), (.300, .300, .295), (.225, .310, .255)])
-PALE = {0: (.600, .510, .320), 8: (.430, .500, .420)}          # what the sun has made of the paints on top
-KEEP = np.array([.30, -.9, .20, 1.6, 2.0, .12, .22, .55, .24])          # how well the paint holds
+KINDS = {"chalk": 0, "rust": 1, "cast": 2, "chrome": 3, "rubber": 4, "primer": 5, "red": 6, "zinc": 7, "sage": 8}
+PAINT = np.array([(.590, .525, .400), (.190, .092, .050), (.150, .165, .145), (.60, .59, .57), (.034, .033, .034), (.260, .330, .290), (.420, .070, .040), (.420, .420, .410), (.330, .470, .380)])
+PALE = {0: (.725, .670, .540), 8: (.550, .650, .540)}          # what the sun has made of the paints on top
+KEEP = np.array([.44, -.9, .30, 1.6, 2.0, .22, .34, .60, .42])          # how well the paint holds
 SHINE = np.array([.58, .88, .50, .16, .66, .74, .55, .45, .62]); METAL = np.array([0, 0, .5, 1, 0, 0, 0, .8, 0])
 
 
@@ -114,7 +114,7 @@ class Yard:
     """All steel of one creature. add() puts a thing on a bone; pieces() gives them back, one piece for each bone and sheet."""
     def __init__(self, marks=None): self.all, self.marks, self.count = {}, marks, 0
 
-    def add(self, mesh, bone, kind="yellow", sheet="body", size=1.0, jaw=0.0, tag="", both=False):
+    def add(self, mesh, bone, kind="chalk", sheet="body", size=1.0, jaw=0.0, tag="", both=False):
         v, f, _ = mesh; self.count += 1; a = np.tile([KINDS[kind], (self.count * .618) % 1], (len(v), 1)); self.all.setdefault((sheet, bone, size, jaw, tag), []).append((v, f, a))
         if both: self.add(mirrored(mesh), bone.replace("L ", "R ") if bone.startswith("L ") else bone, kind, sheet, size, jaw, tag and (tag.replace("L", "R") if tag.endswith("L") else tag))
 
@@ -130,9 +130,9 @@ class Yard:
         bare = step(-.06, .10, .55 * mid + .45 * big + .28 * fine + .75 * edge ** 1.5 + .22 * joint + .16 * up - keep); halo = step(-.42, .05, .55 * mid + .45 * big + .28 * fine + .75 * edge ** 1.5 + .22 * joint - keep) * (1 - bare); chrome, rub = (k == 3).astype(float), (k == 4).astype(float); soft_ = chrome + rub; halo = halo * (1 - soft_)
         c = PAINT[k] * (1 + .22 * big + .10 * fine + .25 * (own - .5))[:, None]; sun = step(-.35, .6, big + .5 * up) * .72
         for i, pale in PALE.items(): c = noise.mix(c, np.array(pale) * (1 + .15 * mid)[:, None], (sun * (k == i))[:, None])
-        rust = noise.mix(np.array((.050, .027, .020)), np.array((.200, .082, .032)), step(-.45, .55, mid + .7 * fine)[:, None]); rust = over(rust, (.330, .145, .050), step(.25, .75, fine + .5 * mid + .3 * run) * .55); c = over(c, np.array((.27, .115, .045)) * (1 + .3 * fine)[:, None], halo * .60); c = over(c, np.array((.200, .098, .045)), step(.15, .62, run + .35 * halo) * .55 * (1 - soft_) * step(.75, .2, np.abs(up))); c = over(c, rust, bare * (1 - rub))
+        rust = noise.mix(np.array((.085, .045, .030)), np.array((.290, .122, .048)), step(-.45, .55, mid + .7 * fine)[:, None]); rust = over(rust, (.330, .145, .050), step(.25, .75, fine + .5 * mid + .3 * run) * .55); c = over(c, np.array((.27, .115, .045)) * (1 + .3 * fine)[:, None], halo * .60); c = over(c, np.array((.200, .098, .045)), step(.15, .62, run + .35 * halo) * .55 * (1 - soft_) * step(.75, .2, np.abs(up))); c = over(c, rust, bare * (1 - rub))
         c = over(c, np.array((.50, .48, .45)), step(.62, .95, edge + .35 * fine) * .40 * (1 - rub)); wear = step(.62, .95, edge + .35 * fine) * .40 * (1 - rub)
         if self.marks: c = self.marks(P, n, k, c, bare)
-        oil = np.clip(step(.25, .95, joint + .30 * mid + .20 * run), 0, 1) * .75 * (1 - chrome * .4); c = over(c, (.022, .019, .016), oil); dust = np.clip(step(.25, .95, up + .25 * mid) * .55 + step(.75, .05, P[:, 1] + .12 * mid) * .55, 0, .8) * (1 - .8 * chrome); c = over(c, np.array((.300, .232, .160)) * (1 + .2 * fine)[:, None], dust); c = over(c, (.080, .070, .060), rub * step(.1, .7, fine + mid) * .4)
+        oil = np.clip(step(.25, .95, joint + .30 * mid + .20 * run), 0, 1) * .62 * (1 - chrome * .4); c = over(c, (.022, .019, .016), oil); dust = np.clip(step(.25, .95, up + .25 * mid) * .55 + step(.75, .05, P[:, 1] + .12 * mid) * .55, 0, .8) * (1 - .8 * chrome); c = over(c, np.array((.300, .232, .160)) * (1 + .2 * fine)[:, None], dust); c = over(c, (.080, .070, .060), rub * step(.1, .7, fine + mid) * .4)
         rough = noise.mix(SHINE[k] + .12 * mid, .90, np.clip(bare * (1 - soft_) + .5 * halo, 0, 1)); rough = noise.mix(rough, .30, oil * .8); rough = noise.mix(rough, .95, dust); metal = np.clip(METAL[k] * (1 - bare * (1 - chrome)) + wear, 0, 1) * (1 - dust) * (1 - oil); h = .00045 * (1 - bare) * (1 - soft_) + bare * (1 - soft_) * (.0005 * fine + .0006 * mid) + .0012 * step(.55, .95, joint) * (.6 + .4 * soft(P, 300, 1, seed=7)) + rub * .0003 * fine
         return {"colour": np.clip(c, .004, 1), "rough": np.clip(rough, .10, 1), "bare": np.where(metal > .5, 0, .1), "height": h}

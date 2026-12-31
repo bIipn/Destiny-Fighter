@@ -4,7 +4,9 @@ import sys
 
 import numpy as np
 
+import faces
 import hair
+import hands
 import mesh as mx
 import paint as pt
 import props
@@ -52,6 +54,12 @@ def cauliflower(p, side=1, swell=0.0042):
     lump = pt.noise3(s, 0.011, 2, 4); s += np.array([side, 0.10, 0.25]) * (kw * swell * (0.8 + 0.7 * lump))[:, None]; mx.move(m, s[w])
 
 
+def round_tail(p):
+    """Light a ponytail like a round bundle of hair: its few flat sides would flash white one at a time in the headlights."""
+    m = p.m; T = mx.tris(m, "_head").astype(int); ids = np.unique(T[skin.head_parts(p) == 4]); q = m.verts["pos"][ids].astype(float); y = np.linspace(q[:, 1].min(), q[:, 1].max(), 9); mid = np.array([q[np.argsort(np.abs(q[:, 1] - v))[:max(len(q) // 6, 4)]].mean(0) for v in y]); c = np.stack([np.interp(q[:, 1], y, mid[:, k]) for k in range(3)], 1); n = (q - c) * [1, 0.15, 1]
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); n = 0.75 * n + 0.25 * m.verts["normal"][ids]; m.verts["normal"][ids] = n / np.linalg.norm(n, axis=1, keepdims=True)
+
+
 def belly(p, at, size, softness=0.9):
     """Mark the soft middle that swings a little when he moves (vertex alpha)."""
     m = p.m; q = m.verts["pos"]; k = np.exp(-np.sum(((q - np.array(at)) / size) ** 2, 1)); ids = np.unique(mx.tris(m, "_body").astype(int)); m.verts["color"][ids, 3] = 255 * (1 - softness * k[ids])
@@ -66,65 +74,71 @@ def plain_boots(p):
 
 # ---------------------------------------------------------------- the six with names
 def boone():
+    import whiskers                                       # not at the top: whiskers needs crop from here
     p = Person("boone", "Male_Adult_09", "Male_Adult_07", faces=True, size=2048, hair=False); p.wear("Construction_Male_04", ["shoes"]); plain_boots(p); cauliflower(p)
     mx.bulk(p.m, build(Neck=(1.09, 1.12), X_Clavicle=(1.10, 1.06), X_UpperArm=(1.10, 1.10), X_Forearm=(1.07, 1.07), X_Hand=(1.05, 1.03), X_Thigh=(1.05, 1.05), Spine2=(1.05, 1.04)))
     mx.swell(p.m, [((s * 0.075, 1.500, -0.030), (0.05, 0.035, 0.05), 0.010) for s in (-1, 1)] + [((s * 0.205, 1.440, 0.0), 0.055, 0.007) for s in (-1, 1)] + [((s * 0.085, 1.340, 0.11), (0.07, 0.05, 0.05), 0.008) for s in (-1, 1)]); p.refine(solid_parts)
     skin.basic(p, (186, 131, 95)); dark = (30, 22, 19); black = [(26, 19, 17), (44, 32, 27), (62, 45, 36)]; cut = [(0.577, 0.230), (0.584, 0.248), (0.589, 0.266)]
-    [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.calm(p, (0.5, 0.345), 0.05, 0.05, 0.5); skin.scalp(p, dark); skin.soften(p, [(0.447, 0.231, 0.045, 0.024), (0.553, 0.231, 0.045, 0.024)]); skin.pores(p, 0.55, 0.6); skin.stubble(p, (54, 40, 34), 0.55); skin.trim(p, black); skin.brows(p, dark, 0.85, gap=(cut, 0.0042)); skin.scar(p, cut); skin.eyes(p, ((58, 33, 17), (112, 68, 32)))
-    crop(p, black)
+    [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.calm(p, (0.5, 0.345), 0.05, 0.05, 0.5); skin.scalp(p, dark); whiskers.tidy(p); whiskers.sideburns(p); skin.nape(p); skin.alive(p, 0.7); u = skin.grid(p.size["head"])[0]; line = [(0.500, 0.0), (0.4780, 0.1300), (0.4600, 0.1400), (0.4400, 0.1465), (0.4200, 0.1495), (0.4000, 0.1515), (0.3820, 0.1545), (0.3670, 0.1610), (0.3560, 0.1720), (0.3480, 0.1880), (0.3430, 0.2090), (0.3360, 0.2360), (0.3270, 0.2620)] + whiskers.BURN[12:]
+    skin.only(p, pt.smooth(0.235, 0.305, np.minimum(u, 1 - u)), lambda: (whiskers.thatch(p, [(33, 24, 21), (54, 39, 32), (78, 56, 45)], line, soft=0.016, thinner=0.60, fade=0.022, seed=29), whiskers.faded(p, 0.48)))       # a new hairline in front; behind the ears the photographed fade stays
+    skin.soften(p, [(0.447, 0.231, 0.045, 0.024), (0.553, 0.231, 0.045, 0.024)]); skin.pores(p, 0.6, 0.6); skin.stubble(p, (54, 40, 34), 0.55); skin.lines(p, [skin.CROW, skin.FOREHEAD[:2], skin.FROWN, skin.FOLDS], 0.26); skin.tired(p, 0.45); skin.brows(p, dark, 0.85, gap=(cut, 0.0042)); skin.scar(p, cut); skin.eyes(p, ((58, 33, 17), (112, 68, 32)))
+    whiskers.cut(p, whiskers.calm(black), top=0.023, sides=0.010, messy=0.5)
     p.scrub((0.42, 0.50, 0.60, 0.85), threshold=0.05); p.scrub((0.07, 0.72, 0.14, 0.84)); p.scrub((0.048, 0.083, 0.118, 0.131)); p.scrub((0.884, 0.085, 0.956, 0.134)); p.dye("shoes", (74, 52, 38)); p.dye("legs", (60, 73, 90), 0.35, 1.05); p.dye("torso", (44, 45, 50), 0.2); p.dye("sleeves", (44, 45, 50), 0.2)
-    wear.fabric(p, ["torso", "sleeves"], weave=0.12); wear.fabric(p, ["legs"]); wear.stitching(p); wear.leather(p); skin.arms(p); wear.dust(p); wear.tape(p)
+    wear.fabric(p, ["torso", "sleeves"], weave=0.12); wear.fabric(p, ["legs"]); wear.folds(p, amount=1.3, deep=0.0036); wear.stitching(p); wear.leather(p); skin.arms(p); hands.knuckles(p); wear.dust(p); wear.tape(p)
+    faces.expressive(p.m)
     return p.finish(SHAPE("boone"), 1.005, FROZEN("boone"))
 
 def truck():
     p = Person("truck", "Delivery_Male_01", faces=True, size=2048, hair=False); wear.roll_sleeves(p); p.scrub((0.07, 0.72, 0.14, 0.84)); p.settle(BrowInnerUp=0.30, CheekSquint=0.35, MouthSmile=0.18)
     mx.bulk(p.m, build(X_Forearm=(1.26, 1.26), X_Hand=(1.12, 1.08), Spine=(1.04, 1.06), Spine1=(1.05, 1.05), Neck=(1.06, 1.08)))
     mx.swell(p.m, [((0, 1.115, 0.10), (0.17, 0.115, 0.14), 0.055, (0, -0.22, 1)), ((0, 1.10, 0.0), (0.30, 0.09, 0.20), 0.014)], "_body"); mx.swell(p.m, [((k * 0.056, 1.652, 0.095), (0.030, 0.034, 0.045), 0.0075) for k in (-1, 1)], "_head"); p.refine(solid_parts); belly(p, (0, 1.11, 0.20), (0.15, 0.11, 0.13))
-    s = 2048; x, y = skin.grid(s); both = lambda half: half + [(1 - a, b) for a, b in reversed(half)]; wide = lambda a, k: np.clip(pt.blur(a, k) * 2.6, 0, 1); deep, red = ((84, 28, 8), (170, 72, 22), (222, 122, 50)), ((140, 54, 16), (212, 102, 34), (246, 166, 84)); skin.basic(p, (216, 152, 126), ivory=(172, 153, 120))
+    s = 2048; x, y = skin.grid(s); both = lambda half: half + [(1 - a, b) for a, b in reversed(half)]; wide = lambda a, k: np.clip(pt.blur(a, k) * 2.6, 0, 1); deep, red = ((66, 28, 13), (142, 68, 31), (198, 114, 60)), ((114, 50, 22), (184, 96, 46), (228, 166, 104)); skin.basic(p, (204, 146, 116), ivory=(172, 153, 120))
     # The beard's outline on the picture, the part of it that hides the skin, and the edge of the beanie.
     zone = pt.region(s, both([(0.500, 0.582), (0.360, 0.558), (0.288, 0.49), (0.272, 0.40), (0.292, 0.325), (0.322, 0.335), (0.338, 0.368), (0.372, 0.392), (0.420, 0.390), (0.441, 0.372), (0.468, 0.361), (0.500, 0.364)]), 0.006) * (1 - skin.blob(s, hair.MOUTH, 0.062, 0.021, 0.3)); thick = pt.blur(zone, 5) * (1 - skin.blob(s, (0.5, 0.408), 0.068, 0.023, 0.35)) * pt.smooth(0.0, 1.0, pt.blur(zone, 12) * 1.6 - 0.5)
     below = pt.region(s, both([(-0.01, 1.01), (-0.01, 0.366), (0.20, 0.366), (0.24, 0.343), (0.284, 0.321), (0.3227, 0.278), (0.3316, 0.245), (0.373, 0.219), (0.430, 0.1978), (0.460, 0.1866), (0.480, 0.1810), (0.500, 0.1788)]), 0.0015); ears = np.maximum(*(skin.blob(s, e, 0.034, 0.062, 0.3) for e in skin.EARS)); locks = pt.smooth(0.05, 0.35, pt.blur(p.head["hair"], s / 110)) * (y > 0.27) * (np.abs(x - 0.5) > 0.12)
     skin.clean(p, skin.blob(s, (0.5, 0.275), 0.190, 0.130, 0.12) * below * (1 - np.clip(wide(zone, 20) + pt.region(s, both([(0.27, 0.42), (0.27, 0.30), (0.3227, 0.270), (0.336, 0.30), (0.345, 0.42)]), 0.004), 0, 1)))
     skin.rehair(p, deep, np.clip(wide(zone, 26) + locks, 0, 1) * below * (1 - ears), thick); skin.rehair(p, red, wide(skin.brow_area(s), 16))
-    skin.flush(p, 0.36); skin.freckles(p, 0.26); skin.pores(p, 0.65, 0.8); skin.lines(p, [skin.CROW, skin.FOREHEAD[:2], skin.BAGS[:1]], 0.32); skin.brows(p, red[1], 0.9, length=18); skin.eyes(p, ((52, 74, 84), (122, 150, 152))); hair.full_beard(p, zone); hair.beard_cards(p, zone, red)
-    p.dye("shoes", (25, 24, 24)); p.dye("legs", (70, 86, 102), 0.4); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (190, 104, 52), 0.45, 0.6); wear.dust(p, boots=0.12); wear.sweat(p); props.hair_tie(p); p.keep_light((0.33, 0.17, 0.67, 0.28)); p.head["face"] = p.head["face"] * below     # wool is no hair: skin.hair_shade
+    skin.nape(p, 0.435); skin.alive(p, 1.3); skin.flush(p, 0.26, places=((0.5, 0.330, 0.200, 0.050), (0.5, 0.345, 0.05, 0.05), (0.395, 0.345, 0.075, 0.045), (0.605, 0.345, 0.075, 0.045), (0.5, 0.215, 0.15, 0.030))); skin.freckles(p, 0.38); skin.pores(p, 0.9, 1.1); skin.lines(p, [skin.CROW, skin.FOREHEAD, skin.FROWN, skin.BAGS], 0.55); skin.tired(p, 0.7); skin.brows(p, deep[1], 0.85, length=18); skin.eyes(p, ((56, 68, 72), (112, 130, 130))); hair.full_beard(p, zone); hair.beard_cards(p, zone, red, base=0.58)
+    p.dye("shoes", (25, 24, 24)); p.dye("legs", (70, 86, 102), 0.4); p.dye("torso", (128, 30, 30), 0.75); p.dye("sleeves", (128, 30, 30), 0.75); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.folds(p, amount=1.1, deep=0.0036); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (168, 98, 56), 0.75, 1.0); hands.knuckles(p, 0.8); wear.dust(p, boots=0.12); wear.sweat(p); props.hair_tie(p); p.keep_light((0.33, 0.17, 0.67, 0.28)); p.head["face"] = p.head["face"] * below     # wool is no hair: skin.hair_shade
+    faces.expressive(p.m)
     return p.finish(SHAPE("truck"), 1.085, FROZEN("truck"))
 
 def lonnie():
-    p = Person("lonnie", "Wood_Male_01", "Male_Adult_06", faces=True, size=2048, hair=False); p.scrub((0.1, 0.60, 0.9, 0.70), "head", threshold=0.10); p.flatten((0.1, 0.60, 0.9, 0.72), "head"); p.settle(BrowInnerUp=0.30, MouthSmile=0.12)
+    p = Person("lonnie", "Wood_Male_01", "Male_Adult_06", faces=True, size=2048, hair=False); faces.softer_vowels(p.m); p.scrub((0.1, 0.60, 0.9, 0.70), "head", threshold=0.10); p.flatten((0.1, 0.60, 0.9, 0.72), "head"); p.settle(BrowInnerUp=0.30, MouthSmile=0.12)
     # Hollow cheeks, small chin, big nose and ears: all bone and talk.
     mx.swell(p.m, [((k * 0.052, 1.628, 0.098), (0.024, 0.034, 0.040), -0.0065, (k, 0, 0.8)) for k in (-1, 1)] + [((k * 0.090, 1.692, -0.008), (0.016, 0.042, 0.026), 0.009, (k, 0, 0.2)) for k in (-1, 1)] + [((0, 1.655, 0.166), (0.016, 0.026, 0.026), 0.0045), ((0, 1.562, 0.135), (0.034, 0.020, 0.030), -0.0040, (0, 0, 1))], "_head")
     cap, t = props.ball_cap(p, tilt=16, up=0.012, back=0.012, grow=1.04); p.add(cap, "cap", t); p.add(props.pencil(p), "pencil", props.pencil_pictures()); p.refine(solid_parts); props.press(p, "cap")
-    s = 2048; brown = [(40, 28, 20), (72, 50, 34), (106, 78, 54)]; skin.basic(p, (208, 152, 120)); skin.hat_line(p, 0.200, 0.09); skin.pores(p, 0.5, 0.6); skin.freckles(p, 0.18); skin.flush(p, 0.18); skin.brows(p, brown[0], 0.65); skin.eyes(p, ((62, 60, 34), (132, 124, 76)))
-    skin.scalp(p, brown[0]); patchy = skin.moustache_zone(s) * np.clip(0.55 + 1.1 * pt.noise(s, 26, 9, 2), 0, 1); skin.stubble(p, brown[0], 0.7, 11, zone=patchy, per=16); skin.stubble(p, brown[0], 0.30, 5, zone=skin.beard_zone(s) * np.clip(0.2 + 1.2 * pt.noise(s, 70, 4, 2), 0, 1), per=34); skin.trim(p, brown, amount=0.5)
-    crop(p, brown, top=0.034, sides=0.030, spacing=0.0056, messy=0.9, up=0.1, wavy=0.10, lie=15, wide=1.25); hair.moustache(p, "hair", (4, 2), (4, 5), wide=0.050, long=0.007, width=0.0075, patchy=0.55, seed=5); props.tuck_hair(p, "cap", clear=props.PENCIL)
+    s = 2048; brown = [(40, 28, 20), (72, 50, 34), (106, 78, 54)]; skin.basic(p, (206, 150, 118)); y = skin.grid(s)[1]; skin.clean(p, pt.smooth(0.580, 0.600, y) * pt.smooth(0.74, 0.72, y)); skin.hat_line(p, 0.200, 0.06); skin.alive(p, 0.6, 0.12); skin.pores(p, 0.6, 0.7); skin.lines(p, [skin.CROW, skin.FOREHEAD[:2], skin.FOLDS], 0.24); skin.tired(p, 0.6); skin.freckles(p, 0.18); skin.brows(p, brown[0], 0.65); skin.eyes(p, ((62, 60, 34), (132, 124, 76)))
+    skin.scalp(p, brown[0]); patchy = skin.moustache_zone(s) * np.clip(0.55 + 1.1 * pt.noise(s, 26, 9, 2), 0, 1); skin.stubble(p, brown[1], 0.75, 9, zone=patchy, per=9); skin.stubble(p, brown[0], 0.30, 5, zone=skin.beard_zone(s) * np.clip(0.2 + 1.2 * pt.noise(s, 70, 4, 2), 0, 1), per=34); skin.trim(p, brown, amount=0.5)
+    crop(p, brown, top=0.034, sides=0.030, spacing=0.0056, messy=0.9, up=0.1, wavy=0.10, lie=15, wide=1.25); hair.moustache(p, "hair", (4, 2), (4, 5), wide=0.050, long=0.006, width=0.0060, patchy=0.72, seed=5); props.tuck_hair(p, "cap", clear=props.PENCIL)
     legs = p.where("legs") * (1 - wear.belt(p)); wear.even(p, ["torso", "sleeves"], 0.4)
     for k in ("torso", "sleeves"): p.dye(k, (142, 168, 168), 0.1, 0.9)
-    wear.two_tone(p, (74, 92, 104)); p.dye(legs, (74, 86, 104), 0.35); p.dye("shoes", (86, 60, 42), 0.3); wear.belt(p, (74, 50, 34)); wear.fabric(p, ["torso", "sleeves"], weave=0.22, fade=0.14); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, brown[1], 0.25, 0.8); wear.dust(p, 0.38); wear.sweat(p, 0.045, 0.06, 0.25); props.snaps(p); return p.finish(WIRY, 0.985, quality=SCENE)
+    wear.two_tone(p, (74, 92, 104)); p.dye(legs, (74, 86, 104), 0.35); p.dye("shoes", (86, 60, 42), 0.3); wear.belt(p, (74, 50, 34)); wear.fabric(p, ["torso", "sleeves"], weave=0.22, fade=0.14); wear.folds(p, amount=0.8); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, brown[1], 0.25, 0.8); hands.knuckles(p); wear.dust(p, 0.38); wear.sweat(p, 0.045, 0.06, 0.25); props.snaps(p); faces.expressive(p.m); return p.finish(WIRY, 0.985, quality=SCENE)
 
 def strother():
-    p = Person("strother", "Wood_Male_01", "Male_Adult_03", faces=True, size=2048, hair=False); p.settle(MouthSmile=0.14, EyeSquint=0.25, BrowInnerUp=0.10)
+    p = Person("strother", "Wood_Male_01", "Male_Adult_03", faces=True, size=2048, hair=False); faces.softer_vowels(p.m); p.settle(MouthSmile=0.14, EyeSquint=0.38, BrowInnerUp=0.06)
     mx.swell(p.m, [((k * 0.052, 1.592, 0.075), (0.026, 0.026, 0.045), 0.0035) for k in (-1, 1)], "_head"); p.refine(solid_parts); s = 2048; white = [(136, 130, 121), (190, 184, 174), (232, 228, 220)]
-    skin.basic(p, (202, 150, 122), grey=True); skin.hat_line(p, 0.200, 0.11); skin.pores(p, 0.7, 1.0); skin.freckles(p, 0.16, (142, 90, 64)); skin.flush(p, 0.16); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FROWN, skin.FOLDS, skin.NECK], 0.62); skin.eyes(p, ((66, 86, 100), (142, 164, 174)), white=(200, 186, 170), red=0.5)
+    skin.basic(p, (202, 150, 122), grey=True); skin.hat_line(p, 0.200, 0.11); skin.alive(p, 0.8, 0.12); skin.pores(p, 0.7, 1.0); skin.freckles(p, 0.16, (142, 90, 64)); skin.tired(p, 0.4); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FROWN, skin.FOLDS, skin.NECK], 0.62); skin.eyes(p, ((66, 78, 86), (126, 140, 144)), white=(192, 178, 162), red=0.5)
     skin.rehair(p, white, skin.brow_area(s, 0.010)); skin.brows(p, white[2], 0.8, length=17); skin.whiten(p, white); crop(p, white, root_tone=1.0, strips=False)
     skin.stubble(p, white[2], 0.55, 12, zone=skin.moustache_zone(s), per=8); hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3625, 0.006, 40), (0.3660, 0.009, 42), (0.3705, 0.012, 40), (0.3755, 0.012, 38), (0.3805, 0.010, 34)), wide=0.056, long=0.008, width=0.0075, shade=0.95); hat = props.cowboy_hat(p); p.add(hat, "hat", props.hat_pictures())
     legs = p.where("legs") * (1 - wear.belt(p)); wear.even(p, ["torso", "sleeves"], 0.75); wear.even(p, ["legs"], 0.6)
     for k in ("torso", "sleeves"): p.dye(k, (234, 231, 222), 0.05, 0.75)
-    p.dye(legs, (50, 58, 74), 0.05, 0.8); wear.belt(p, (60, 36, 22)); wear.western_boots(p, (74, 42, 26)); wear.fabric(p, ["torso", "sleeves"], 0.82, weave=0.12, fade=0.05); wear.fabric(p, ["legs"], weave=0.2, fade=0.04); wear.crease(p); skin.arms(p, white[1], 0.35, 1.2); wear.dust(p, 0.12, knees=0.0, height=0.2, boots=0.1); props.snaps(p, buckle=1.0); return p.finish(None, 1.0, quality=SCENE)
+    p.dye(legs, (50, 58, 74), 0.05, 0.8); wear.belt(p, (60, 36, 22)); wear.western_boots(p, (74, 42, 26)); wear.fabric(p, ["torso", "sleeves"], 0.82, weave=0.12, fade=0.05); wear.fabric(p, ["legs"], weave=0.2, fade=0.04); wear.crease(p); wear.folds(p, amount=0.6); skin.arms(p, white[1], 0.35, 1.2); hands.knuckles(p, 0.7, 1.3); wear.dust(p, 0.12, knees=0.0, height=0.2, boots=0.1); props.snaps(p, buckle=1.0); faces.expressive(p.m); return p.finish(None, 1.0, quality=SCENE)
 
 def wyatt():
-    p = Person("wyatt", "Construction_Male_03", "Male_Adult_01", faces=True, size=2048, hair=False); p.wear("Wood_Male_01", ["skin"]); p.settle(BrowInnerUp=0.35, EyeWide=0.12)
+    import whiskers
+    p = Person("wyatt", "Construction_Male_03", "Male_Adult_01", faces=True, size=2048, hair=False); faces.softer_vowels(p.m); p.wear("Wood_Male_01", ["skin"]); p.settle(BrowInnerUp=0.35, EyeWide=0.12)
     mx.swell(p.m, [((k * 0.058, 1.590, 0.060), (0.026, 0.030, 0.045), -0.006, (k, 0, 0.4)) for k in (-1, 1)] + [((k * 0.044, 1.632, 0.105), (0.022, 0.024, 0.03), 0.0025) for k in (-1, 1)] + [((k * 0.090, 1.692, -0.008), (0.016, 0.042, 0.026), 0.006, (k, 0, 0.2)) for k in (-1, 1)], "_head"); p.refine(solid_parts); s = 2048; sand = [(72, 50, 32), (120, 88, 56), (170, 132, 90)]
-    skin.basic(p, (220, 166, 138)); skin.scalp(p, (92, 66, 44)); y = skin.grid(s)[1]; skin.rehair(p, sand, np.maximum(*(skin.blob(s, e, 0.062, 0.095, 0.2) for e in skin.EARS)) * pt.smooth(0.45, 0.8, pt.blur(p.head["hair"], 6)) * (y < 0.352)); skin.rest(p, 0.85); skin.pores(p, 0.35, 0.35); skin.freckles(p, 0.34, (166, 98, 66)); skin.flush(p, 0.20); skin.brows(p, sand[0], 0.5, thick=0.8); skin.eyes(p, ((62, 84, 88), (134, 160, 156)), red=0.2)
-    crop(p, sand, top=0.046, sides=0.026, spacing=0.0066, messy=0.6, up=0.08, wavy=0.05, lie=7, wide=1.8, root_tone=0.72)
+    skin.basic(p, (220, 166, 138)); skin.scalp(p, (92, 66, 44)); y = skin.grid(s)[1]; over = np.maximum(*(skin.blob(s, e, 0.066, 0.100, 0.4) for e in skin.EARS)) * pt.smooth(0.45, 0.8, pt.blur(p.head["hair"], 6)) * pt.smooth(0.358, 0.338, y + 0.012 * pt.noise(s, 40, 3, 2)); skin.rest(p, 0.7); skin.alive(p, 0.9, 0.16); whiskers.strands(p, sand, over.astype(np.float32), np.pi / 2, 34, 9, 0.9, 0.5); skin.pores(p, 0.45, 0.5); skin.freckles(p, 0.36, (166, 98, 66)); skin.brows(p, sand[0], 0.5, thick=0.8); skin.eyes(p, ((62, 74, 72), (120, 136, 124)), red=0.25)
+    crop(p, whiskers.calm(sand), top=0.046, sides=0.026, spacing=0.0066, messy=0.6, up=0.08, wavy=0.05, lie=7, wide=1.8, root_tone=0.72)
     for box in TAB(.87, .13) + TAB(.46, .625): p.scrub(box)
     for k in ("torso", "sleeves", "legs"): p.dye(k, (152, 130, 96), 0.05, 0.85)
-    x, y = skin.grid(s); under = p.where("torso") * np.maximum((y > 0.720) * (y < 0.772), (y < 0.075) * (np.abs(x - 0.503) < 0.05)); p.dye(under, (176, 172, 162), 0.0, 0.8); p.dye("shoes", (92, 66, 44), 0.3); wear.fabric(p, ["torso", "sleeves", "legs"], weave=0.3, fade=0.14); wear.leather(p); skin.arms(p, sand[1], 0.2, 0.6); wear.dust(p, 0.45); wear.grease(p, 0.75); return p.finish(BOY, 0.965, quality=SCENE)
+    x, y = skin.grid(s); under = p.where("torso") * np.maximum((y > 0.720) * (y < 0.772), (y < 0.075) * (np.abs(x - 0.503) < 0.05)); p.dye(under, (176, 172, 162), 0.0, 0.8); p.dye("shoes", (92, 66, 44), 0.3); wear.fabric(p, ["torso", "sleeves", "legs"], weave=0.3, fade=0.14); wear.folds(p, amount=0.9, deep=0.0034); wear.leather(p); skin.arms(p, sand[1], 0.2, 0.6); hands.knuckles(p); wear.dust(p, 0.45); wear.grease(p, 0.75); faces.expressive(p.m); return p.finish(BOY, 0.965, quality=SCENE)
 
 def ofelia():
-    p = Person("ofelia", "Female_Adult_01", "Female_Adult_02", faces=True, size=2048); s = 2048; chain = [(0.0, 0.565), (0.07, 0.574), (0.17, 0.603), (0.285, 0.647), (0.37, 0.676), (0.43, 0.690), (0.50, 0.693)]; p.scrub(pt.line(s, chain, 0.016, 0.3) + pt.line(s, [(1 - x, y) for x, y in chain], 0.016, 0.3), "head"); p.drop((0.14, 0.69, 0.185, 0.77), k="head"); p.settle(MouthSmile=0.20, BrowInnerUp=0.15); p.refine(solid_parts)
-    skin.basic(p, (188, 132, 100)); skin.pores(p, 0.55, 0.8); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD[:2], skin.FOLDS, skin.NECK], 0.30); skin.freckles(p, 0.14, (120, 74, 52)); skin.brows(p, (40, 28, 23), 0.45, 9, shape=skin.BROW_THIN); skin.eyes(p, ((44, 26, 14), (88, 54, 28))); skin.grey(p)
-    wear.even(p, ["torso", "sleeves"], 0.5); p.dye("torso", (104, 118, 134), 0.05, 0.85); p.dye("sleeves", (104, 118, 134), 0.05, 0.85); p.dye("legs", (58, 66, 80), 0.3); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (60, 44, 36), 0.05, 0.7); wear.dust(p, 0.15, knees=0.0); props.apron(p); props.reading_glasses(p); return p.finish(STOUT, 0.955, quality=SCENE)
+    p = Person("ofelia", "Female_Adult_01", "Female_Adult_02", faces=True, size=2048); faces.softer_vowels(p.m); s = 2048; chain = [(0.0, 0.565), (0.07, 0.574), (0.17, 0.603), (0.285, 0.647), (0.37, 0.676), (0.43, 0.690), (0.50, 0.693)]; p.scrub(pt.line(s, chain, 0.016, 0.3) + pt.line(s, [(1 - x, y) for x, y in chain], 0.016, 0.3), "head"); p.drop((0.14, 0.69, 0.185, 0.77), k="head"); p.settle(MouthSmile=0.20, BrowInnerUp=0.15); p.refine(solid_parts)
+    skin.basic(p, (188, 132, 100)); [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.alive(p, 0.8, 0.10); skin.tired(p, 0.35); skin.pores(p, 0.6, 0.8); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD[:2], skin.FOLDS, skin.NECK], 0.38); skin.freckles(p, 0.14, (120, 74, 52)); skin.brows(p, (40, 28, 23), 0.45, 9, shape=skin.BROW_THIN); skin.eyes(p, ((44, 26, 14), (88, 54, 28))); skin.grey(p, 0.36, (164, 158, 150)); round_tail(p)
+    wear.even(p, ["torso", "sleeves"], 0.5); p.dye("torso", (104, 118, 134), 0.05, 0.85); p.dye("sleeves", (104, 118, 134), 0.05, 0.85); p.dye("legs", (58, 66, 80), 0.3); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.folds(p, amount=0.6); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (60, 44, 36), 0.05, 0.7); hands.knuckles(p, 0.45); wear.dust(p, 0.15, knees=0.0); props.apron(p); props.reading_glasses(p); faces.expressive(p.m); return p.finish(STOUT, 0.955, quality=SCENE)
 
 
 # ---------------------------------------------------------------- roughnecks and locals

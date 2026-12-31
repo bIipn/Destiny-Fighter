@@ -40,14 +40,15 @@ def save(d):
     k, s, o, ts, to = sides(d); M = mount(); c = Clip("save_" + tag(d), 30)
     # the arm that held him has fallen open
     ride = M.but(*B_.hips(.06 * k, .56, .12, turn=2 * d, lean=30, tip=10 * k, w=.5, w_turn=1), *B_.chest(0, 44, 12 * k),
-        *B_.post(s, .66 * k, .46, fingers=(.8 * k, 0, .5), w=.5), *T_.hips(.02 * k, .22, -.12, turn=0, lean=-88, roll=-8 * k, w=.7, w_turn=1),
+        *B_.hand(s, .58 * k, .38, .34, palm=(0, -1, 0), fingers=(.5 * k, -.3, .9)), *B_.elbow(s, .52 * k, .68, .16),
+        *T_.hips(.02 * k, .22, -.12, turn=0, lean=-88, roll=-8 * k, w=.7, w_turn=1),
         *T_.head(0, -76), *T_.hand(ts, .66 * k, .22, .84, palm=(-.3 * k, .8, 0), fingers=(.5 * k, .2, .8)), *T_.elbow(ts, .50 * k, .11, .66),
-        hands={f"boone {s}": "flat", f"truck {ts}": "open"})
+        hands={f"boone {s}": "open", f"truck {ts}": "open"}).like(M, "boone L foot", "boone R foot")
     back = ride.but(*B_.hand(s, .32 * k, .62, .38, palm=(0, -1, 0), fingers=(-.2 * k, 0, 1)), *B_.elbow(s, .46 * k, .82, .22),
         hands={f"boone {s}": "open"})
-    c.key(0, tipped(d)).key(6, caught(d), (1.3, .8)).key(17, ride).key(24, back, only=f"boone {s} arm").key(30, M).via(20, f"boone {s} arm",
-        *B_.hand(s, .58 * k, .46, .32), *B_.elbow(s, .52 * k, .72, .18))
-    return c.event("slap", 6).thud("boone", 6, (3, 0, -4 * k), ("trunk", "head")).thud("truck", 17, (-4, 0, 0), ("trunk", "head"))
+    c.key(0, tipped(d)).key(6, caught(d), (1.3, .8)).key(17, ride).key(25, back, only=f"boone {s} arm").key(30, M)
+    c.hold(6, 10, B_.post(s, .82 * k, .42, fingers=(.9 * k, 0, .4)))                                                # and pushes off
+    return c.event("slap", 6).sharp(0, 8).thud("boone", 6, (3, 0, -4 * k), ("trunk", "head")).thud("truck", 17, (-4, 0, 0), ("trunk", "head"))
 
 
 @cache
@@ -85,6 +86,9 @@ def thrown(d):
         *T_.hand(ts, .36 * k, .07, .72, palm=(0, -1, 0), fingers=(.1 * k, -.2, 1)), *T_.elbow(ts, .34 * k, .14, .46))
     # his legs stay outside the big thigh; Truck lets go upward, then the arm folds under his own chest
     c.via(35, f"boone {o} leg", *B_.knee(o, .68 * k, -.14, y=.60), *B_.ankle(o, .52 * k, .48, -.46))
+    # and his feet are set down on the gravel, not dragged into place
+    c.via(46, "boone legs", *B_.knee("L", .98 * k + .16, -.60, y=.09), *B_.ankle("L", 1.10 * k + .05, .28, -.95),
+        *B_.knee("R", .98 * k - .16, -.60, y=.09), *B_.ankle("R", 1.10 * k - .21, .28, -.93))
     return c.fall("boone", 2, 13).event("land", 14).thud("boone", 14, (8, 0, 6 * k)).thud("truck", 26, (-4, 0, 0), ("trunk", "head"))
 
 

@@ -12,6 +12,9 @@ What to watch for:
   - In a waypoint give places for hand and elbow, no palm or finger directions: those make the wrist whip.
   - An arm that spins between two keys has settled twisted the other way round in one of them. Start it from its neighbour:
     pose.but(..., base=pose.like(other_pose, "boone L arm")).
+  - A blow whose wind-up gets lost, or that is there before its hit frame: c.sharp(first, last) over the wind-up and the blow.
+  - A step or a limb that jumps: count its frames. A foot that travels 0.8 m wants 9 of them, and c.step() only counts if a key for
+    that leg lies at or before its first frame and at or after its last one, with none in between.
 """
 import importlib
 import pkgutil

@@ -140,7 +140,7 @@ void Book::goals(int each) const {
     }
   }
   const double real = sum / 91 - sd * sd;
-  goal("a pair is off by, typically, luck taken out", real > 0 ? sqrt(real) : 0, 0, 4 + sd / 4, ""); snprintf(line, sizeof line, "the pair furthest from even: %s, %s", styles[wa].id, styles[wb].id); goal(line, 50 + worst, 50, 58 + 3.3 * sd);
+  goal("a pair is off by, typically, luck taken out", real > 0 ? sqrt(real) : 0, 0, sqrt(16 + 0.37 * sd * sd), ""); snprintf(line, sizeof line, "the pair furthest from even: %s, %s", styles[wa].id, styles[wb].id); goal(line, 50 + worst, 50, 58 + 3.3 * sd);
   snprintf(line, sizeof line, "the friends furthest from even: %s, %s", styles[fa].id, styles[fb].id); goal(line, 50 + friends, 50, 54 + 2.6 * sd);
   snprintf(line, sizeof line, "the one furthest from even: %s", styles[who].id); goal(line, 50 + alone, 50, 53 + 2.6 * luck(13.0 * each)); const double side = 0.5 + 2 * luck(91.0 * each); goal("the man on the left wins", left.rate(), 50 - side, 50 + side);
   printf("  %-46s %6d of 91      (luck alone would give %.0f)\n", "pairs outside 42 to 58", outside, 91 * erfc(8 / sd / sqrt(2.0)));
@@ -205,7 +205,7 @@ static bool writeTrims(const char* path, const double (&trim)[MANY], const doubl
 }
 
 static int trims(const char* path, int each) {
-  constexpr double WORTH = 1.1, MOST = 80;                                       // one percent more damage one way and less the other way is worth this many points; no edge above this many thousandths
+  constexpr double WORTH = 2.3, MOST = 80;                                       // one percent more damage one way and less the other way is worth this many points; no edge above this many thousandths
   static Book good, mash; double off[MANY][MANY] = {}, trim[MANY], between[MANY][MANY] = {}, worst = 0; const double sure = 2500.0 / (2 * each);
   for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) { good.play(a, b, each, NO_TRICK); mash.play(a, b, each, CHILD); off[a][b] = (good.pairs[a][b].rate() + mash.pairs[a][b].rate()) / 2 - 50; off[b][a] = -off[a][b]; }
   for (int a = 0; a < MANY; a++) { double sum = 0; for (double d : off[a]) sum += d; trim[a] = -0.01 * sum / MANY / WORTH; }

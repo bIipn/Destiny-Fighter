@@ -131,7 +131,7 @@ def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True, fr
     if free:
         from clip import pick
         stay = np.ones((2, NV), bool)
-        for i, j in pick(free): stay[i, 3 + 3 * j:6 + 3 * j] = False
+        for i, j in pick(free): stay[i, 3 + 3 * j if j else 0:6 + 3 * j] = False
         # and a wrist should not bend only to reach a spot
         S.w_ref[:, stay] = 3e3
         hands = [3 * J[f"{s} Hand"] + d for s in "LR" for d in (3, 4, 5)]

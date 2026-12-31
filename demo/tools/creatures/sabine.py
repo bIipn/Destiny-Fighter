@@ -1,4 +1,4 @@
-"""Sabine Jack: an alligator as old as the bridge he lives under, who got tired of crawling. A back like a road of broken stone with duckweed in the ruts, a belly the colour of the river bottom, half a century of other people's fishing tackle round his middle."""
+"""Sabine Jack: an alligator as old as the bridge he lives under, who got tired of crawling. A back like a road of broken stone with duckweed in the ruts, a belly the colour of the river bottom, half a century of other people's fishing tackle round his middle, and round his neck the whitewall tyre from the landing stage, which he swam through as a young one and never got off again."""
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -147,7 +147,7 @@ def paint(k):
     lip = near(q, (-.080, -.008, .146), (.014, .014, .016)); col = over(col, np.array((.46, .335, .285)) * (1 + .35 * fine_)[:, None], np.clip(scar + lip, 0, 1) * .72 * hide_); lids = sum(near(q, (s * .048, .050, .014), (.017, .017, .017)) for s in (1, -1)); col = over(col, (.045, .038, .028), np.clip(lids, 0, 1) * .75 * hide_)
     col = over(col, np.array((.47, .300, .240)) * (1 + .3 * fine_ + .2 * mid)[:, None], gum_); mud = np.clip(step(.10, .60, .40 - p[:, 1] * 1.5 + .5 * soft(p, 9, 3, seed=9)) + .55 * step(.25, .6, soft(p, 7, 3, seed=10)) * rut + .75 * k.belly * step(.02, .50, soft(p * [1, .45, 1], 10, 3, seed=49) + .55 * (b["Spine1"][1] - p[:, 1])), 0, 1); col = over(col, np.array((.265, .215, .150)) * (1 + .35 * fine_)[:, None], mud * .72 * hide_)
     leaf = np.stack([.235 + .16 * k.leaf, .385 + .16 * k.leaf, .050 + .03 * k.leaf], 1); col = over(col, leaf, step(.15, .5, k.weed) * .95); col *= (.42 + .58 * step(.05, .62, k.ao))[:, None]; col[:, 0] *= 1 + .05 * mid
-    wet = np.clip(gum_ + (.42 * step(-.05, .55, big + .2) + .45 * k.belly) * (1 - mud) + .6 * lids, 0, 1); rough = noise.mix(.66 + .12 * mid + .10 * rut, .32 + .06 * fine_, wet); rough = noise.mix(rough, .94, mud * .85); rough = noise.mix(rough, .40, step(.15, .5, k.weed)); return {"colour": np.clip(col, .004, 1), "rough": np.clip(rough, .14, 1), "bare": np.ones(len(p))}
+    wet = np.clip(gum_ + (.42 * step(-.05, .55, big + .2) + .45 * k.belly) * (1 - mud) + .6 * lids, 0, 1); rough = noise.mix(.66 + .12 * mid + .10 * rut, .32 + .06 * fine_, wet); rough = noise.mix(rough, .94, mud * .85); rough = noise.mix(rough, .40, step(.15, .5, k.weed)); return {"colour": np.clip(col, .004, 1) ** .78, "rough": np.clip(rough, .14, 1), "bare": np.ones(len(p))}          # .78: the dark tones lifted, so that he does not turn into a black shape at night
 
 
 # ---------------------------------------------------------------- eyes, teeth, claws, and what the river hung on him
@@ -162,7 +162,7 @@ def pieces(b, f):
     out += [pt.Piece("teeth_up", *pt.join(up), "head", "Head", look=ivory, size=1.3), pt.Piece("teeth_low", *pt.join(dn), "head", "Head", jaw=1.0, look=ivory, size=1.3), heads.tongue(F, 0, -.034, .072, .050, 1.8, .22, 0)]; horn = heads.horny((.040, .036, .028), (.27, .23, .165))
     out += [pt.Piece(f"claw{s}{i}", *heads.claw(e - w * .007, w, u, .036 if i else .030, r_ * .72, .62), "head", f"{s}Finger{i}2", look=horn, size=.8) for s in f.ends for i, (e, w, u, r_) in f.ends[s].items() if i < 4]
     for s in ("L ", "R "): out.append(pt.Piece(f"toes{s}", *pt.join([heads.claw(e - w * .006, w + (0, -.12, 0), u, .040, r_ * .68, .5) for e, w, u, r_ in f.toes[s][:3]]), "head", s + "Toe0", look=horn, size=.8))
-    return out + tackle(b, f)
+    return out + tackle(b, f) + tyre(b, f)
 
 
 def hook(at, way, side, size, thick=.0021):
@@ -217,13 +217,45 @@ def floats(b, f, y):
     return out
 
 
+TYRE = dict(at=(0, .004, .020), axis=(0, .80, .60), inner=.168, outer=.262, half=.056)
+
+
+def on_tyre(b, turn, r, h):
+    """A place on the tyre. turn: 0 in front, 90 his left (radians); r: metres from its middle; h: up along its axle. Also gives the way out from the axle."""
+    c = b["Neck"] + TYRE["at"]; x = np.array(TYRE["axis"]) / np.linalg.norm(TYRE["axis"]); fw = np.cross((1.0, 0, 0), x); turn = np.asarray(turn, float); o = np.sin(turn)[..., None] * np.array([1.0, 0, 0]) + np.cos(turn)[..., None] * fw; return c + o * np.asarray(r, float)[..., None] + x * np.asarray(h, float)[..., None], o
+
+
+def tyre(b, f):
+    """The old tyre round his neck: worn tread, a whitewall gone yellow, river mussels on it, and the rope it used to hang from."""
+    n = 44; g = np.linspace(0, 2 * np.pi, n + 1); i, o, h = TYRE["inner"], TYRE["outer"], TYRE["half"]; cut = np.array([(i, -.62), (i + .010, -.86), (i + .034, -1.04), (i + .060, -1.02), (o - .014, -.90), (o - .002, -.66), (o + .003, 0), (o - .002, .66), (o - .014, .90), (i + .060, 1.02), (i + .034, 1.04), (i + .010, .86), (i, .62)]); dent = 1 - .045 * np.exp(-((g - 2.3) / .5) ** 2) - .035 * np.exp(-((g - 5.4) / .4) ** 2)
+    P = np.stack([on_tyre(b, g, c * (.35 + .65 * dent) + .003 * np.sin(3 * g), w * h * (1 + .05 * np.sin(2 * g + 1)))[0] for c, w in cut]); v, t, a = pt.sheet(P); a = np.column_stack([a[:, 0], a[:, 1], np.repeat(cut[:, 0], n + 1)]); q = v[t]; out_ = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); ring = q.mean(1) - on_tyre(b, np.repeat(0.0, 1), np.zeros(1), np.zeros(1))[0]; ax = np.array(TYRE["axis"]) / np.linalg.norm(TYRE["axis"]); rad = ring - (ring @ ax)[:, None] * ax; mid = rad / np.linalg.norm(rad, axis=1, keepdims=True) * (i + .040)
+    if (out_ * (ring - mid)).sum() < 0: t = t[:, ::-1]
+    bone = np.zeros((1, 81)); bone[0, bd.B["Spine2"]], bone[0, bd.B["Neck"]] = .55, .45; hang = lambda x: np.repeat(bone, len(x), 0); r = np.random.default_rng(12)  # noqa: E731
+
+    def rubber(P, N, a):
+        u, w, rr = a[:, 0] * 2 * np.pi, a[:, 1] * 2 - 1, a[:, 2]; k, fine = soft(P, 22, 3, seed=2), soft(P, 160, 2, seed=3); tread = step(.50, .56, np.abs(w)) * 0 + (rr > o - .010); z = np.abs(((u * 34 / (2 * np.pi) + .30 * np.abs(((w * 5) % 2) - 1)) % 1) - .5) * 2; groove = tread * np.maximum(step(.72, .86, z), step(.10, .04, np.abs(np.abs(w) - .17)))
+        c = np.array((.105, .102, .098)) * (1 + .35 * k + .3 * fine)[:, None]; wall = step(i + .030, i + .034, rr) * step(o - .036, o - .040, rr) * (1 - tread); white = np.array((.66, .615, .49)) * (1 + .14 * fine)[:, None]; crack = step(.72, .92, noise.ridged(P, 85, 2, seed=6)); c = noise.mix(c, white, (wall * (1 - .85 * step(.05, .45, k)) * (1 - .6 * crack))[:, None])
+        mud = np.clip(step(-.15, .55, k + .5 * N[:, 1] - .10) * .75 + groove * .85, 0, .92); c = noise.mix(c, np.array((.355, .285, .180)) * (1 + .3 * fine)[:, None], (mud * (1 - .55 * wall))[:, None]); c = noise.mix(c, np.array((.150, .215, .055)) * (1 + .5 * fine)[:, None], (step(.10, .50, soft(P, 13, 2, seed=8) + .25 * N[:, 1]) * .75)[:, None])
+        return {"colour": np.clip(c, 0, 1), "rough": np.clip(.70 + .2 * mud - .25 * step(.2, .6, soft(P, 9, 2, seed=9)), .2, 1), "bare": np.full(len(P), .1), "height": -.0055 * groove - .0012 * crack * wall + .0008 * fine}
+
+    def shell(P, N, a): k = soft(P, 90, 2, seed=5); ring_ = np.sin(a[:, 0] * 34 + 3 * k); c = noise.mix(np.array((.480, .415, .310)), np.array((.205, .150, .095)), step(-.2, .6, ring_)[:, None]); return {"colour": c * (1 + .25 * k)[:, None], "rough": np.full(len(P), .45), "bare": np.full(len(P), .1), "height": .0005 * ring_}
+    shells = []
+    for turn, side, count in ((.55, .5, 7), (-.9, -.2, 5), (2.6, .6, 6), (4.2, .1, 5), (1.7, -.3, 4)):          # mussels sit in clusters
+        for _ in range(count): p_, d = on_tyre(b, turn + r.normal() * .16, o + .002, np.clip(side + r.normal() * .4, -.9, .9) * h); up = np.cross(d, r.normal(size=3)); up = up / np.linalg.norm(up) + d * r.uniform(.15, .75); up /= np.linalg.norm(up); w_ = r.uniform(.0110, .0165); shells.append(pt.ball(p_ + up * w_ * .7 + d * w_ * .25, w_, 5, 7, front=up, up=d, stretch=(.85, .62, 1.45)))          # half open, lying against each other
+    p0, d0 = on_tyre(b, -.62, o, 0); loop = [on_tyre(b, -.62 + .05 * np.sin(q), i + .046 + (.066) * np.cos(q), (h + .016) * np.sin(q))[0] for q in np.linspace(0, 2 * np.pi, 11)]; tail = [p0 + d0 * .020, p0 + d0 * .032 + (0, -.07, 0)] + [f.meet(np.array([[p0[0] * k_, p0[1] - y_, .60]]), (0, 0, -1), .7)[0] + (0, 0, .016) for y_, k_ in ((.16, .95), (.26, .84), (.36, .88), (.46, .80))]; line = fd.curve(tail, 16)
+    rope = [pt.tube(np.array(loop), .0125, 7), pt.ball(p0 + d0 * .022, .024, 7, 9), pt.tube(line, .0125, 7)] + [pt.tube([line[-1], line[-1] + (x, -.035, .004), line[-1] + (x * 2.1, -.075, .002)], [.0052, .0040, .0020], 4) for x in (-.014, -.004, .006, .016)]; rope = pt.join(rope)
+    return [pt.Piece("tyre", v, t, a, "head", hang(v), look=rubber, size=.62), pt.Piece("mussels", *pt.join(shells), "head", hang(pt.join(shells)[0]), look=shell, size=.8), pt.Piece("mooring", *rope, "head", hang(rope[0]), look=cord, size=.6)]
+
+
 # ---------------------------------------------------------------- weed that hangs from him
-CELLS = (3, 1); STYLES = [dict(tones=((.050, .070, .018), (.16, .205, .050)), count=70, clumps=6, wave=.09, waves=2.2, fray=.6, thick=2.0, long=.35), dict(tones=((.085, .080, .035), (.22, .205, .095)), count=46, clumps=5, wave=.12, waves=2.6, fray=.7, thick=1.8, long=.35), dict(tones=((.12, .19, .035), (.31, .42, .075)), count=60, clumps=8, wave=.10, waves=3.0, fray=.8, thick=2.4, long=.3)]
+CELLS = (3, 1); STYLES = [dict(tones=((.085, .115, .032), (.250, .315, .085)), count=70, clumps=6, wave=.09, waves=2.2, fray=.6, thick=2.0, long=.35), dict(tones=((.130, .122, .058), (.330, .305, .150)), count=46, clumps=5, wave=.12, waves=2.6, fray=.7, thick=1.8, long=.35), dict(tones=((.165, .250, .050), (.400, .530, .105)), count=60, clumps=8, wave=.10, waves=3.0, fray=.8, thick=2.4, long=.3)]
 
 
 def coat(b, f, v, t, vn):
     r = np.random.default_rng(6); own = np.maximum(f(v)[2], 0); z, th, _ = places(f, v, own); y = b["Spine"][1]; a = np.abs(th); belt = np.exp(-((v[:, 1] - y - .05) / .055) ** 2) * (z == 0); w = 1.0 * belt + .55 * (z == 0) * step(1.6, .8, a) * step(y, y + .3, v[:, 1]) * step(-.1, .4, soft(v, 6, 2, seed=30)) + .7 * (z == 1) * step(1.0, .4, a) * step(-.1, .4, soft(v, 6, 2, seed=31)) + .8 * sum(near(v, b[s + "UpperArm"] + (0, .05, 0), (.12, .10, .12)) for s in ("L ", "R ")) * step(.0, .4, soft(v, 8, 2, seed=32)); w = np.where(z == 3, .25 * near(frame(b).seen(v), (0, -.05, .05), (.06, .02, .12)), w) * (f(v)[1][:, 0] > .5)
-    i, u, p = fur.scatter(v, t, np.clip(w, 0, 2), 330, 5); m = len(p); n = np.einsum("nij,ni->nj", vn[t[i]], u); n /= np.linalg.norm(n, axis=1, keepdims=True); P, uv, N = fur.grow(f, p, n, np.tile([0, -1.0, 0], (m, 1)), r.uniform(.07, .19, m), r.uniform(.018, .034, m), r.uniform(.02, .2, m), r.uniform(.5, .95, m), r.choice(3, m, p=(.45, .30, .25)), CELLS, 5, curl=.2, off=.008); return [dict(p=P, uv=uv, n=N, root=p, shade=(.8, .95, 1, 1), soft=(0, .10, .24, .42))]
+    i, u, p = fur.scatter(v, t, np.clip(w, 0, 2), 330, 5); m = len(p); n = np.einsum("nij,ni->nj", vn[t[i]], u); n /= np.linalg.norm(n, axis=1, keepdims=True); P, uv, N = fur.grow(f, p, n, np.tile([0, -1.0, 0], (m, 1)), r.uniform(.07, .19, m), r.uniform(.018, .034, m), r.uniform(.02, .2, m), r.uniform(.5, .95, m), r.choice(3, m, p=(.45, .30, .25)), CELLS, 5, curl=.2, off=.008); out = [dict(p=P, uv=uv, n=N, root=p, shade=(.8, .95, 1, 1), soft=(0, .10, .24, .42))]
+    m = 34; g = np.r_[r.uniform(-1.5, 1.5, 24), r.uniform(1.9, 4.4, 10)]; q, o = on_tyre(b, g, np.full(m, TYRE["outer"] + .002), r.uniform(-.8, .3, m) * TYRE["half"]); t_ = np.array([0, .34, .67, 1.0]); long = r.uniform(.07, .20, m); P = q[:, None] + o[:, None] * (.012 + .020 * np.sin(np.pi * t_ * .8))[None, :, None] + np.array([0, -1.0, 0]) * (long[:, None] * t_)[..., None]; x = np.cross(o, (0, 1.0, 0)); x /= np.linalg.norm(x, axis=1, keepdims=True); w = r.uniform(.024, .050, m)[:, None, None, None]; p = P[:, :, None] + x[:, None, None] * w * np.array([-.5, .5])[None, None, :, None]; c = r.choice(3, m, p=(.4, .3, .3)); uv = np.zeros((m, 4, 2, 2)); uv[..., 0] = ((c[:, None] + np.array([.03, .97])) / CELLS[0])[:, None]; uv[..., 1] = (.01 + .98 * t_)[None, :, None]
+    out.append(dict(p=p, uv=uv, n=np.broadcast_to(o[:, None, None], p.shape).copy(), root=q, bone=("Spine2", "Spine2"), shade=(.8, .95, 1, 1), soft=(0, .10, .24, .42))); return out
 
 
 # ---------------------------------------------------------------- how he moves

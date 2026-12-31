@@ -165,15 +165,15 @@ def paint(k):
     # ash: pale on what looks up, on the edges of the blocks, and in patches
     edge = step(.05, .35, k.crack) * (1 - step(.45, .8, k.crack)); ash = np.clip(step(.05, .9, up + .5 * mid + .3 * big) * .55 + edge * .5 * step(-.2, .4, big + mid) + .35 * step(.1, .6, soft(p, 7, 3, seed=5)) * step(.3, .9, k.plate), 0, 1) * (wood + .5 * core); col = mix(col, np.array([.60, .585, .56]) * (1 + .25 * mid)[:, None], (np.clip(ash, 0, .92) * (1 - .8 * k.crack))[:, None])
     # the head: bone burnt through, warm grey and blue grey, black where the fire licked last
-    top = seen(k.body, p); pale = np.clip(step(-.05, .80, .70 * up + .55 * mid + .40 * big + .55 * step(.70, .98, open_) - .25) * (1 - .80 * step(.050, .085, np.abs(top[:, 0])) * step(.12, .06, top[:, 2])) * (1 - .65 * step(-.05, -.09, top[:, 1])), 0, .95); burnt = mix(np.array([.50, .455, .385]), np.array([.355, .385, .415]), step(-.15, .30, soft(p, 7, 2, seed=21))[:, None]) * (1 + .22 * k.grain + .25 * (k.block - .5))[:, None]; col = mix(col, mix(np.array([.085, .078, .077]), burnt, pale[:, None]), face[:, None])
+    top = seen(k.body, p); pale = np.clip(step(-.05, .80, .70 * up + .55 * mid + .40 * big + .55 * step(.70, .98, open_) - .02) * (1 - .80 * step(.050, .085, np.abs(top[:, 0])) * step(.12, .06, top[:, 2])) * (1 - .65 * step(-.05, -.09, top[:, 1])), 0, .95); burnt = mix(np.array([.70, .640, .530]), np.array([.500, .525, .550]), step(-.15, .30, soft(p, 7, 2, seed=21))[:, None]) * (1 + .22 * k.grain + .25 * (k.block - .5))[:, None]; col = mix(col, mix(np.array([.150, .136, .128]), burnt, pale[:, None]), face[:, None])
     glass = np.array([.125, .140, .150]) * (1 + .5 * mid)[:, None]; rust = np.array([.34, .165, .075]) * (1 + .5 * soft(p, 40, 2, seed=8))[:, None]; stone = mix(glass, rust, (step(.0, .5, soft(p * [1, .35, 1], 9, 3, seed=9) + .4 * (1 - open_)) * .8)[:, None]); stone = mix(stone, np.array([.50, .49, .47]), (step(.35, 1, up + .6 * mid) * .5)[:, None]); col = mix(col, stone, slg[:, None])
-    bone = mix(np.array([.40, .355, .285]), np.array([.10, .088, .082]), step(-.25, .55, soft(p, 9, 3, seed=11) + .8 * step(.24, .40, k.along) + .5 * (1 - step(0, .10, k.along)) - .1)[:, None]) * (1 + .35 * k.grain)[:, None]; col = mix(col, bone, hrn[:, None]); col = mix(col, np.array([.05, .045, .045]), core[:, None])
+    bone = mix(np.array([.62, .555, .440]), np.array([.17, .150, .135]), step(-.25, .55, soft(p, 9, 3, seed=11) + .8 * step(.24, .40, k.along) + .5 * (1 - step(0, .10, k.along)) - .1)[:, None]) * (1 + .35 * k.grain)[:, None]; col = mix(col, bone, hrn[:, None]); col = mix(col, np.array([.05, .045, .045]), core[:, None])
     col *= (.45 + .55 * step(.05, .6, open_))[:, None] * (1 - .55 * k.small * (wood + .6 * face))[:, None]
     # heat: it shows in the deep cracks and between the logs, brightest where the fire sits
     flick = .55 + .45 * step(-.3, .35, soft(p, 8, 2, seed=12)); deep = 1 - step(.18, .62, open_); t = (wood * np.maximum(np.maximum(k.crack ** 3 * .95, k.split ** 2), deep * .42) + face * k.crack ** 3 * .45 + slg * step(.55, .95, deep) * .5 + core * (.42 + .45 * deep)) * step(.22, .85, hot + .25 * big) * flick * (.55 + .6 * hot)
     f = lambda c, r: np.exp(-(((p - c) / r) ** 2).sum(1))  # noqa: E731
     split = np.abs(p[:, 0] - .010 * np.sin(p[:, 1] * 95) - .006 * soft(p, 45, 1)); t = np.maximum(t, face * (1 - step(.0015, .0070, split)) * f(on(k.body, 0, .11, .05), (.05, .09, .09)) * .85); shut = 1 - step(.25, .62, open_)          # one split down the forehead
-    for q, r, much in ((on(k.body, 0, -.05, .16), (.070, .040, .12), 1.5), (on(k.body, 0, .006, .235), (.050, .036, .070), 1.6), (k.body["LEye"], .042, 1.0), (k.body["REye"], .042, 1.0)): t = np.maximum(t, np.clip(f(q, r) * much, 0, 1) * shut * .92 * (face + core))          # mouth, nose, and round the eyes
+    for q, r, much in ((on(k.body, 0, -.05, .16), (.070, .040, .12), 1.2), (on(k.body, 0, .006, .235), (.050, .036, .070), 1.0), (k.body["LEye"], .034, .8), (k.body["REye"], .034, .8)): t = np.maximum(t, np.clip(f(q, r) * much, 0, 1) * shut * .92 * (face + core))          # mouth, nose, and round the eyes
     for q in CHIMNEY[:2]: t = np.maximum(t, np.clip(f(q, .115) * 1.7, 0, 1) * (1 - step(.30, .70, open_)) * .95 * wood)          # and down in the hollow stump
     t = np.clip(t, 0, 1)
     rough = mix(mix(.92, .97, ash), .34 + .3 * step(0, .6, mid), slg); rough = mix(rough, .55, hrn); return {"colour": col, "rough": np.clip(rough, .2, 1), "bare": np.full(len(p), .1), "glow": fire(t)}
@@ -224,7 +224,7 @@ def leather(P, n, a):
 
 def eyes(b):
     def look(P, n, a):      # a coal with a slit across it, like cattle have
-        r = a[:, 0] * np.pi; slit = np.exp(-(a[:, 2] / .16) ** 4) * (np.abs(a[:, 1]) < .52); ring = 1 - step(.55, 1.05, r); k = soft(P, 220, 2); t = np.clip(ring * (.80 + .35 * k) * (1 - .93 * slit) + (1 - ring) * .28 * step(0, .4, k), 0, 1); return {"colour": np.tile([.06, .05, .045], (len(P), 1)), "rough": np.full(len(P), .15), "bare": np.full(len(P), .1), "glow": fire(t)}
+        r = a[:, 0] * np.pi; slit = np.exp(-(a[:, 2] / .16) ** 4) * (np.abs(a[:, 1]) < .52); ring = 1 - step(.38, .74, r); k = soft(P, 220, 2); t = np.clip(ring * (.80 + .35 * k) * (1 - .93 * slit) + (1 - ring) * .28 * step(0, .4, k), 0, 1); return {"colour": np.tile([.06, .05, .045], (len(P), 1)), "rough": np.full(len(P), .15), "bare": np.full(len(P), .1), "glow": fire(t)}
     out = []
     for s, n in ((1, "LEye"), (-1, "REye")): front = TILT @ fd.turned(-4, s * EYE[3], 0).T @ np.array([0, 0, 1.0]); v, t, a = pt.ball(b[n], .0225, 9, 14, front=front); out.append(pt.Piece(n, v, t, a, "head", "Head", look=look, size=1.6))
     return out
@@ -269,7 +269,7 @@ def care(b, v): h = b["Head"] + (0, .03, .14); w = 1 + 3.5 * np.exp(-(np.linalg.
 def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "Head"), "head", "body")
 
 
-MATERIAL = {"body": "glowk=7 metal=0 flags=char", "head": "glowk=8 metal=0 flags=char", "gear": "glowk=5 metal=0.85 flags=char,twoside"}; SCALE = {"gear": .5}; CRUMBS = 0.002; BIND = {"soft": .022, "rounds": 3, "much": .5}
+MATERIAL = {"body": "glowk=7 metal=0 flags=char", "head": "glowk=5 metal=0 flags=char", "gear": "glowk=5 metal=0.25 flags=char,twoside"}; SCALE = {"gear": .5}; CRUMBS = 0.002; BIND = {"soft": .022, "rounds": 3, "much": .5}
 RIG = "# the loose end of the chain\nchain end " + " ".join(map(str, LOOSE)) + " stiff=0.05 damp=0.25 heavy=1.6 reach=70\n"
 
 

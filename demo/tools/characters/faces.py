@@ -57,6 +57,16 @@ def bring_teeth(m, down=0.0025, forward=0.0025):
         if any([tuck(m, ids, full) for ids in (up, low)]): m.morphs[name] = mx.sparse(full)
     return f
 
+def softer_vowels(m, shapes=(("AA_VI_10_aa", 0.72), ("AA_VI_13_O", 0.82), ("AA_VI_11_E", 0.90))):
+    """The avatars shout every open vowel. People who only talk open the mouth about three quarters as far. Call before Person.finish, which fits the teeth to the shapes."""
+    for name, k in shapes: m.morphs[name]["dpos"] *= k
+
+def expressive(m, gains=(("BrowDown", 1.9), ("NoseSneer", 1.9), ("CheekSquint", 1.6), ("MouthSmile", 2.0), ("MouthStretch", 1.4), ("EyeSquint", 1.25))):
+    """The avatars' feelings are timid: a full smile lifts the corners of the mouth by 4 mm, pain looks like sleep. Let these shapes go as far as in a real face. Call after Person.settle and before Person.finish."""
+    for name, d in m.morphs.items():
+        for part, k in gains:
+            if part in name: d["dpos"] *= k
+
 def skin_of(m, p):
     """The skin of the face alone, with all points at p, ready to be looked through."""
     from embreex import rtcore_scene as rs
@@ -69,13 +79,14 @@ def coming_through(m, ids, p, skin, margin=0.0008, thick=0.008):
     T = mx.tris(m, "_head").astype(int); t = np.searchsorted(ids, T[np.isin(T, ids).all(1)]); r = p[ids]; q = np.concatenate([r, r[t].mean(1)]); a = np.append(r.mean(0)[:2], r[:, 2].min()) - q; a = mx.unit(a * (1, 0.2, 1))
     bad = skin.run((q - a * margin).astype(np.float32), a.astype(np.float32), query="DISTANCE") < thick; return np.union1d(np.nonzero(bad[: len(ids)])[0], t[bad[len(ids):]]).astype(int), a[: len(ids)] * (1, 0, 1)
 
-def tuck(m, ids, full, step=0.0003, width=0.004):
-    """Draw teeth that would come through the skin in this shape (full: how it moves every point) back into the mouth, their neighbours a little less. Says whether there were any."""
+def tuck(m, ids, full, step=0.0003, width=0.008, margin=0.0016):
+    """Draw teeth that would come through the skin in this shape (full: how it moves every point) back into the mouth, their neighbours a little less. Says whether there were any.
+    margin: how far under the skin they must stay; the phone's face has fewer corners and lies up to a millimetre deeper."""
     rest = m.verts["pos"].astype(float); x = rest[ids, 0]; found = False
     for k in (0.4, 0.55, 0.7, 0.85, 1):                                            # a shape is often only half there
         skin = skin_of(m, rest + full * k)
         for _ in range(40):
-            bad, inward = coming_through(m, ids, rest + full * k, skin)
+            bad, inward = coming_through(m, ids, rest + full * k, skin, margin)
             if not len(bad): break
             full[ids] += inward * (step / k * np.exp(-(np.abs(x[:, None] - x[bad]).min(1) / width) ** 2))[:, None]; found = True
     return found

@@ -56,7 +56,8 @@ void main() {
   vec4 g0 = texelFetch(uG0, px, 0), g1 = texelFetch(uG1, px, 0), g2 = texelFetch(uG2, px, 0); vec3 al = g0.rgb * g0.rgb, N = octDecode(g1.xy), P = uEye + vRay * z, V = normalize(-vRay); float rough = max(g1.z, 0.07), metal = g2.x, wet = g2.y, thin = g2.z; int id = int(g1.w * 3.0 + 0.5); float wetA = id == ID_SKIN ? 0.12 : 0.035;
   float glow = exp2(g2.w * 10.0) - 1.0; if (id == ID_GLOW) { o = vec4(al * glow + beams, 1.0); return; }
   float ao = min(g0.a, 1.0) * occ, nv = max(dot(N, V), 0.02), a = rough * rough, noise = ignAt(gl_FragCoord.xy, uFrame + 11.0) * 6.2832; vec3 F0 = mix(vec3(id == ID_SKIN ? 0.032 : 0.04), al, metal), diff = al * (1.0 - metal), sumD = vec3(0.0), sumS = vec3(0.0); float cs = cos(noise), sn = sin(noise);
-  float fuzz = id == ID_CLOTH ? 0.9 : id == ID_SKIN ? 0.28 : 0.0, edge = pow(1.0 - nv, 3.0);
+  float fuzz = id == ID_CLOTH ? mix(0.9, 0.22, thin) : id == ID_SKIN ? 0.28 : 0.0,      // cloth fibres catch the light at the edges; dark hair must stay dark
+     edge = pow(1.0 - nv, 3.0);
   for (int i = 0; i < uNumLights; i++) {
     float pw = uL0[i].w; if (pw <= 0.0) continue;
     vec3 d = P - uL0[i].xyz, q = toLight(i, d); float bm = beam(q, uL2[i].w); float r2 = dot(d, d), E = pw * bm / (r2 + 0.4); if (E < 0.0015) continue;
