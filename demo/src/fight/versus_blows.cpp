@@ -56,7 +56,10 @@ Versus::Blow Versus::judge(int who) const {
 }
 
 // The other man has eyes: what he has seen three times in a row does less, and less again.
-float Versus::stale(int who, Move mv) const { return 1 / (1 + SEEN_IT * maxf(0, man[who].often[mv == MV_BODY_R ? MV_BODY_L : mv] - 1 - (mv == MV_JAB ? SEEN_FREE_JAB : SEEN_FREE))); }      // left or right makes no difference to his ribs
+float Versus::stale(int who, Move mv) const {
+  const float often = maxf(0, man[who].often[mv == MV_BODY_R ? MV_BODY_L : mv] - 1 - (mv == MV_JAB ? SEEN_FREE_JAB : SEEN_FREE));      // left or right makes no difference to his ribs
+  return 1 / (1 + (SEEN_IT[0] + SEEN_IT[1] * often) * often);
+}
 
 void Versus::strike(const Blow& b) {
   Fighter& x = f[b.who]; Man &m = man[b.who], &hm = man[1 - b.who]; const Fighter& h = f[1 - b.who]; const bool own = b.move == MV_SIGNATURE, stopped = x.state != S_ATTACK || x.move != b.move;
@@ -114,24 +117,25 @@ bool Versus::chained(int who, Move mv) {
   m.links = 0; return true;
 }
 
-// Something light doesn't stop a man who is already letting a big one go; and it doesn't stop a giant in the middle of anything.
+// Something light doesn't stop a man who is already letting a big one go.
 bool Versus::walksThrough(int who, const Blow& b) const {
   const Fighter& x = f[who]; if (x.state != S_ATTACK || x.move == MV_NONE || b.move == MV_SIGNATURE || b.counter || x.frame > x.hitFrame + 2) return false;
-  const bool big = x.move == MV_SIGNATURE || STRIKE[x.move].heavy, light = STRIKE[b.move].hurt == HURT_LIGHT || STRIKE[b.move].where == AT_LEG; const float ratio = heft(who) / heft(1 - who);
-  return light && (big || ratio > 1.7f) && x.frame * 2 >= x.hitFrame;
+  const bool big = x.move == MV_SIGNATURE || STRIKE[x.move].heavy, light = STRIKE[b.move].hurt == HURT_LIGHT || STRIKE[b.move].where == AT_LEG;
+  return light && big && x.frame * 2 >= x.hitFrame;
 }
 
 void Versus::land(const Blow& b) {
   const int v = 1 - b.who; Fighter &x = f[b.who], &h = f[v]; Man &m = man[b.who], &hm = man[v]; const Style &a = *style[b.who], &st = *style[v];
   const bool own = b.move == MV_SIGNATURE, last = !own || m.blow >= a.sig.hits; const Strike s = own ? partOf(a.sig, m.blow - 1) : STRIKE[b.move];
   const vec3 away = normalize(flat(h.pos - x.pos)), at = h.pos + vec3{0, tall(st, s.where), 0} - away * (0.12f + thick(v)); const float push = shoves(b.who);
+  const bool takesHold = own && (a.sig.grabs || a.sig.sting == STING_SHOT), falling = x.state == S_DOWN || x.state == S_KO; if (takesHold && falling) return;      // he was hit in the same moment: nobody grabs anybody on his way down
   tally[b.who].landed++; if (withLegs(b.move)) tally[b.who].kicksLanded++;
   score(b.who, SCORE_LANDED);
 
-  if (own && (a.sig.grabs || a.sig.sting == STING_SHOT)) { gone(b.who); return; }              // he has hold of him: versus_tied.cpp
+  if (takesHold) { gone(b.who); return; }                              // he has hold of him: versus_tied.cpp
   float hurt = b.hurt * rng.range(0.94f, 1.06f); const bool whole = !own && chained(b.who, b.move);
   if (whole) { hurt *= WHOLE_COMBO; tally[b.who].combos++; warm(b.who, HEAT_COMBO); emit(E_COMBO, b.who, 1, combo[b.who], b.move, at); }
-  const float before = hp[v]; const bool falling = x.state == S_DOWN || x.state == S_KO; hurtHim(v, falling ? minf(hurt, maxf(0, hp[v] - 0.01f)) : hurt); if (hp[v] <= 0 && b.move == MV_JAB) hp[v] = minf(before, 0.01f);                       // a jab never finished anybody
+  const float before = hp[v]; hurtHim(v, falling ? minf(hurt, maxf(0, hp[v] - 0.01f)) : hurt); if (hp[v] <= 0 && b.move == MV_JAB) hp[v] = minf(before, 0.01f);                       // a jab never finished anybody
   spend(v, b.wind); hm.leg = minf(1, hm.leg + b.leg / st.chin); h.balance = maxf(0, h.balance - s.shake * (b.counter ? 1.8f : 1) * push); h.body = minf(1, h.body + (s.where == AT_BODY ? hurt * 2 : 0));
   hm.taken++; hm.sinceHit = 0; hm.sprawl = 0;
 
@@ -147,8 +151,13 @@ void Versus::land(const Blow& b) {
   if (walksThrough(v, b)) return;
   const bool staggered = (h.balance <= 0.02f && s.hurt != HURT_LEG && b.move != MV_JAB) || (own && last && a.sig.sting == STING_PUSH); const Hurt how = staggered ? HURT_STAGGER : b.counter && s.hurt == HURT_LIGHT ? HURT_HEAVY : s.hurt;
   const float share = FADES[hm.taken - 1 < 4 ? hm.taken - 1 : 4]; const int side = s.side;
-  enter(v, S_HIT, HURT_LENGTH[how], side); h.hurt = how; h.guard = false; h.vel = normalize(away + rightOf(h.yaw) * (-0.4f * float(side))) * (HURT_PUSH[how] * push);
-  hm.stun = staggered ? STAGGER_FREE : int(float(s.stun) * share * (own ? 1 : lerpf(0.6f, 1, stale(b.who, b.move)) * lerpf(0.5f, 1, strength(b.who))) * (b.counter ? 1.3f : 1) * lerpf(1, push, 0.6f)); if (staggered) h.balance = 0.5f;
+  const int stun = staggered ? STAGGER_FREE : int(float(s.stun) * share * (own ? 1 : lerpf(0.6f, 1, stale(b.who, b.move)) * lerpf(0.5f, 1, strength(b.who))) * (b.counter ? 1.3f : 1) * lerpf(1, push, 0.4f));
+  if (!staggered && !s.heavy && !b.counter && h.state == S_ATTACK && h.move != MV_NONE && h.move != MV_SIGNATURE && h.frame < h.hitFrame && h.frame >= h.hitFrame - (st.weight > GIANT ? TRADE_GIANT : TRADE)) { hm.reels = stun; hm.reelSide = side; hm.reel = how; return; }
+  reel(v, how, stun, side); h.vel = normalize(away + rightOf(h.yaw) * (-0.4f * float(side))) * (HURT_PUSH[how] * push);
+}
+
+void Versus::reel(int who, Hurt how, int stun, int side) {
+  Fighter& h = f[who]; enter(who, S_HIT, HURT_LENGTH[how], side); h.hurt = how; h.guard = false; man[who].stun = stun; if (how == HURT_STAGGER) h.balance = 0.5f;
 }
 
 // ---------------------------------------------------------------- going down, and getting up

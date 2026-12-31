@@ -6,7 +6,13 @@
 #   CHAR_WORK  a folder for the original avatars, the anatomy data and half-finished files, normally assets_raw/characters (git leaves it alone)
 #   CHAR_OUT   where the people go, normally assets/characters; the materials file is written beside it
 #   DFPACK     the converter that is built together with the game
-# Afterwards run tools/phone/build.sh (small models for the phone) and tools/portraits.sh (pictures for the menu).
+# Afterwards run tools/phone/build.sh (small models for the phone, which draws nothing else: without this step it goes on showing the old man) and
+# tools/portraits.sh everett nathan jonathan billy (pictures for the menu).
+#
+# Where to change what: who a man is stands in fighters.py (his line of numbers, one function for his face, one for his body and clothes). Hairlines, sideburns,
+# beards and moustaches are drawn in whiskers.py; chest, back, belly and the place where neck and chest meet in torso.py; the shorts in shorts.py.
+# To try a face or a body quickly, build half a man into another folder:  DRAFT=face CHAR_OUT=/some/folder/characters fighters.sh nathan  (or DRAFT=body).
+# check_fighters.py looks at the finished files: bones, height, size, skin that tears in the moves, and whether the seam between neck and chest could be seen.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); rocketbox=${DF_EXT:-$here/../../../../ext}/rocketbox
 export CHAR_WORK=${CHAR_WORK:-$here/../../assets_raw/characters} DFPACK=${DFPACK:-$here/../../build/dfpack} PYTHONDONTWRITEBYTECODE=1 NUMBA_NUM_THREADS=2 OMP_NUM_THREADS=2
@@ -32,6 +38,6 @@ fi
 # 3. Python with the few packages the scripts need.
 if [ ! -x "$CHAR_WORK/py/bin/python" ]; then python3 -m venv "$CHAR_WORK/py"; "$CHAR_WORK/py/bin/pip" install -q -r "$here/requirements.txt"; fi
 
-# 4. Build them, then check them.
+# 4. Build them, then check them (half a man would not pass).
 cd "$here"; "$CHAR_WORK/py/bin/python" -W ignore fighters.py "$@"
-"$CHAR_WORK/py/bin/python" -W ignore check_fighters.py ${CHAR_OUT:+"$CHAR_OUT"}
+[ -n "${DRAFT:-}" ] || "$CHAR_WORK/py/bin/python" -W ignore check_fighters.py ${CHAR_OUT:+"$CHAR_OUT"}

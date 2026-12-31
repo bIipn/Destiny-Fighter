@@ -115,7 +115,7 @@ def paint(k):
 # ---------------------------------------------------------------- eyes, teeth, claws, quills and the bell
 def pieces(b, f):
     # a goat's eyes, with a bar across: he has drunk from so many of them
-    F = frame(b); amber = dict(dark=(.270, .150, .040), light=(.640, .430, .140), white=((.34, .20, .13), (.13, .060, .05)), edge=.80, pupil=("bar", .44, .150), veins=.8); out = heads.eyes(b, F, EYE, 2, 34, heads.iris(**amber), size=2.8)
+    F = frame(b); amber = dict(dark=(.270, .150, .040), light=(.640, .430, .140), white=((.34, .20, .13), (.13, .060, .05)), edge=.80, pupil=("bar", .44, .150), veins=.8, shine=(.80, .60, .16)); out = heads.eyes(b, F, EYE, 2, 34, heads.iris(**amber), size=2.8)
     r = np.random.default_rng(4); up, dn = [], []; yel = heads.ivory((.70, .62, .42), (.30, .17, .085), (.52, .42, .28), .8)
     for low, y in ((0, -.0345), (1, -.0495)):
         line = fd.curve(gum(F, y, low), 60); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; at = np.linspace(.012, s[-1] - .012, 23 if low else 24)
@@ -185,5 +185,5 @@ def finish(b, m, tags):
     q = frame(b).seen(m.verts["pos"][:len(tags)].astype(float)); thin = np.clip(near(q, (.078, .050, -.110), (.035, .05, .06)) + near(q, (-.078, .050, -.110), (.035, .05, .06)), 0, 1) * (tags == "skin"); m.verts["color"][:len(tags), 2] = (thin * 210).astype(np.uint8)
 
 
-MATERIAL = {"body": "metal=0 flags=char", "head": "metal=0 flags=char,twoside"}; HAIR = "rough=0.7 metal=0 flags=char,alpha,twoside"; BIND = {"soft": .014, "rounds": 4, "much": .5}; PATCHES = {"body": 90, "head": 46}
+MATERIAL = {"body": "metal=0 flags=char", "head": "glowk=6 metal=0 flags=char,twoside"}; HAIR = "rough=0.7 metal=0 flags=char,alpha,twoside"; BIND = {"soft": .014, "rounds": 4, "much": .5}; PATCHES = {"body": 90, "head": 46}
 RIG = "chain tail " + " ".join(map(str, TAIL)) + " stiff=0.42 damp=0.35 heavy=0.35 reach=38\nchain bell " + " ".join(map(str, BELL)) + " stiff=0.03 damp=0.12 heavy=1.5 reach=80\n"

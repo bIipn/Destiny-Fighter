@@ -2,7 +2,7 @@
 #include "lite_common.glsl"
 #include "lite_lamps.glsl"
 #include "lite_people.glsl"
-layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUv; layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights; layout(location=6) in vec4 aCol; layout(location=7) in vec3 aFace; layout(location=9) in float aPart;
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUv; layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights; layout(location=6) in vec4 aCol; layout(location=7) in vec3 aFace; layout(location=12) in vec3 aFaceN; layout(location=9) in float aPart;
 uniform mat4 uVP; uniform vec3 uPosK, uPosB; uniform float uUvK; uniform int uRow;
 out vec3 vN; out vec2 vUv; out vec4 vCol; out vec3 vAmb; out vec4 vP; flat out vec4 vTint;
 #ifdef NEAR
@@ -15,7 +15,7 @@ out vec4 vLight; flat out float vLayer;
 #endif
 void main() {
   int row = uRow + gl_InstanceID; vec4 r0, r1, r2, p = vec4(aPos * uPosK + uPosB + aFace, 1.0), f0 = fact(0, row), f1 = fact(1, row), f2 = fact(2, row);
-  boneRows(row, aJoints, aWeights, r0, r1, r2); vec3 P = vec3(dot(r0, p), dot(r1, p), dot(r2, p)) + f1.xyz * (1.0 - aCol.a), N = normalize(vec3(dot(r0.xyz, aNrm.xyz), dot(r1.xyz, aNrm.xyz), dot(r2.xyz, aNrm.xyz)));
+  boneRows(row, aJoints, aWeights, r0, r1, r2); vec3 P = vec3(dot(r0, p), dot(r1, p), dot(r2, p)) + f1.xyz * (1.0 - aCol.a), n0 = aNrm.xyz + aFaceN, N = normalize(vec3(dot(r0.xyz, n0), dot(r1.xyz, n0), dot(r2.xyz, n0)));
   gl_Position = uVP * vec4(P, 1.0); vN = N; vUv = aUv * uUvK; vP = vec4(P, gl_Position.w); vTint = f0;
   vAmb = max(vec3(dot(fact(3, row), vec4(1.0, N)), dot(fact(4, row), vec4(1.0, N)), dot(fact(5, row), vec4(1.0, N))), vec3(0.0));
   float ring = exp(-dot(P.xz, P.xz) * 0.012), up = ring * exp(-max(P.y, 0.0) * 0.35);      // how near to the middle of the ring, and what the pale ground throws up there

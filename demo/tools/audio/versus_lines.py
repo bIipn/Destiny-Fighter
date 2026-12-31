@@ -33,7 +33,7 @@ def counting(numbers, after, seed):
 
 def count(wanted):
     """Every number, the best of all the times he said it. Each one is a little higher and a little louder than the one before, the way people count when he might still get up."""
-    said = [counting(part, after, s) for part, after in ((COUNT[:4], ""), (COUNT[3:7], ""), (COUNT[6:], ""), (COUNT[1:4], " And that is that!"), (COUNT[7:], " And that is that!")) for s in range(1, 9)]
+    said = [counting(part, after, s) for part, after, tries in ((COUNT[:4], "", 8), (COUNT[3:7], "", 8), (COUNT[6:], "", 8), (COUNT[1:4], " And that is that!", 8), (COUNT[7:], " And that is that!", 20)) for s in range(1, tries + 1)]
     for i, n in enumerate(COUNT):
         if f"vs_count_{i + 1}" not in wanted: continue
         best = None; goal = 225 * 1.069 ** i; tries = []
@@ -43,10 +43,10 @@ def count(wanted):
                 lift = float(np.clip(goal / mid, 0.92, 1.08)) ** much; y = respeed(x, lift); long = len(y) / SR; y = cut_short(finish(edges(y, 0.003, 0.03), "far"), EVERY); tries.append((alive(y) - 3 * max(0, long - 0.5) - 3 * abs(np.log2(mid * lift / goal)), y, long, mid * lift))
         for score, y, long, mid in sorted(tries, key=lambda t: -t[0]):                         # the listener is slow: only ask him about those that can still win
             if best and score + 2 <= best[0]: break
-            sure = 1 - missed(n, understood(y))
+            sure = 1 - (missed(n, understood(y)) + missed(n, through(y)) + missed(n, through(y, 1.1))) / 3      # alone, and with everybody shouting behind him
             if best is None or score + 2 * sure > best[0]: best = (score + 2 * sure, y, sure, long, mid)
         if best is None: print(f"   {n}: nobody heard it"); continue
-        yield f"vs_count_{i + 1}", level(best[1], -15.2 + 0.27 * i, -1); print(f"   {n}: heard {best[2]:.0f}, {best[3]:.2f} s, {best[4]:.0f} Hz")
+        yield f"vs_count_{i + 1}", level(best[1], -15.2 + 0.27 * i, -1); print(f"   {n}: heard {best[2]:.1f}, {best[3]:.2f} s, {best[4]:.0f} Hz")
 
 QUICK = {"vs_name": 0.72, "vs_round": 0.9}                                                 # called in a row or against the clock: a short take beats a grand one
 

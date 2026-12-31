@@ -168,16 +168,16 @@ bool Bank::load(const char* root) {
   Decoder d; bool a = readSounds(folder, d), b = readLines(folder, d); next = gaps.size(); return a && b;
 }
 bool Bank::fill(u32 frames) {
-  if (!open) {
+  if (now.clip < 0) {
     if (next >= gaps.size()) return false;
     if (!late) late = std::make_unique<Decoder>();
-    if (!(open = late->open(gaps[next].path.c_str()))) next++;
+    if (late->open(gaps[next].path.c_str())) { now = std::move(gaps[next]); gaps.erase(gaps.begin() + long(next)); } else next++;
     return true;
   }
   if (late->more(frames)) return true;
-  const Gap g = gaps[next]; gaps.erase(gaps.begin() + long(next)); open = false; const Clip c = late->close(g.loop); clips[size_t(g.clip)] = c;
-  if (g.line >= 0) { Spoken& s = lines[size_t(g.line)]; s.line.seconds = c.seconds(); s.clip = g.clip; }
-  if (gaps.empty()) late.reset();
+  const Clip c = late->close(now.loop); clips[size_t(now.clip)] = c;
+  if (now.line >= 0) { Spoken& s = lines[size_t(now.line)]; s.line.seconds = c.seconds(); s.clip = now.clip; }
+  now.clip = -1; if (gaps.empty()) late.reset();
   return true;
 }
 void Bank::clear() { for (Clip& c : clips) free(c.memory); *this = Bank(); }

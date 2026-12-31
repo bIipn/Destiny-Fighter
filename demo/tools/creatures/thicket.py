@@ -157,7 +157,7 @@ def eyes(b):
         r = a[:, 0] * np.pi; k = soft(P, 700, 3, seed=2); th = np.arctan2(a[:, 2], a[:, 1]); ray = .5 + .5 * np.sin(th * 23 + 5 * soft(P, 300, 2)) * step(.16, .30, r); iris = 1 - step(.50, .545, r); pupil = 1 - step(.17, .20, r); rim = np.exp(-((r - .50) / .055) ** 2)
         white = mix(np.array([.30, .20, .14]), np.array([.13, .075, .055]), step(.55, 1.1, r)[:, None]) * (1 + .3 * k)[:, None]; vein = noise.ridged(P, 260, 2, seed=6); white = mix(white, np.array([.36, .07, .045]), (step(.80, 1, vein) * .6)[:, None])
         amber = mix(np.array([.20, .085, .022]), np.array([.62, .30, .065]), (ray * .65 + .35 * step(.45, .25, r))[:, None]); c = mix(white, amber, iris[:, None]); c = mix(c, np.array([.03, .018, .012]), (np.clip(rim * .85, 0, 1) * iris)[:, None]); c = mix(c, np.array([.004, .004, .005]), pupil[:, None])
-        return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .07), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r)}
+        return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .07), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r), "glow": np.array((.90, .48, .11)) * (iris * (1 - pupil) * (.45 + .55 * ray) * step(.56, .20, r))[:, None]}          # headlights shine back out of them
     out = []
     for s, n in ((1, "LEye"), (-1, "REye")): front = TILT @ fd.turned(-4, s * 7, 0).T @ np.array([0, 0, 1.0]); v, t, a = pt.ball(b[n], EYE, 12, 18, front=front); out.append(pt.Piece(n, v, t, a, "head", "Head", look=look, size=2.6))
     return out
@@ -271,4 +271,4 @@ def beard(b, f, v, t, vn):
     return out
 
 
-MATERIAL = {"body": "metal=0 flags=char", "head": "metal=0 flags=char"}; HAIR = "rough=0.82 metal=0 flags=char,alpha,twoside"; SCALE = {}; BIND = {"soft": .030, "rounds": 8, "much": .6}
+MATERIAL = {"body": "metal=0 flags=char", "head": "glowk=6 metal=0 flags=char"}; HAIR = "rough=0.82 metal=0 flags=char,alpha,twoside"; SCALE = {}; BIND = {"soft": .030, "rounds": 8, "much": .6}

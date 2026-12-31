@@ -21,7 +21,7 @@ If anybody who sees one of them says the name of a character from a film, a comi
 python3 -m venv venv && venv/bin/pip install numpy scipy numba opencv-python-headless scikit-image pillow xatlas embreex pymeshlab
 cd demo/tools/creatures
 export CREATURE_WORK=/some/folder/outside/the/repository NUMBA_CACHE_DIR=/some/other/folder PYTHONDONTWRITEBYTECODE=1
-python make.py sabine --tris 32000          # all of it: 4 to 8 minutes, about 2 GB
+python make.py sabine --tris 32000          # all of it: 3 to 8 minutes, about 2 GB
 python make.py sabine --from paint          # only new colours; the shape is kept from last time
 python check.py sabine --assets $CREATURE_WORK/out
 ```
@@ -48,4 +48,6 @@ The mesh cutter in `surface.py` calls pymeshlab, which is under the GPL. It is o
 - Movement: `body.py`, `weigh.py`, `faces.py`. The files the game reads: `model.py`.
 - `look.py` shows a shape as grey clay from several sides while it is being made.
 
-Light that comes out of a creature is painted into its glow picture; `glowk=` in the materials says how strong it is. White paper in a lit room is 1. The night in the game is far darker than that, so .2 can be seen, 3 is a lamp shade, and from about 15 the air around it begins to shine too.
+Light that comes out of a creature is painted into its glow picture; `glowk=` in the materials says how strong it is. White paper in a lit room is 1. The night in the game is far darker than that, so .2 can be seen, 3 is a lamp shade, and from about 15 the air around it begins to shine too. Eyes can give back a little of the headlights, as real animals' eyes do at night: `shine=` in `heads.iris`.
+
+Look at every change in the game itself, by night, in both renderers (`build/headlights --lite` and `--quality 1`), and from the side: the fight camera sees the fighters from the side nearly all the time.

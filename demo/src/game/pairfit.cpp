@@ -488,7 +488,8 @@ void PairFit::raise(Man* m, std::vector<Change>& at, bool loop) {
 
 const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
   for (auto& l : learnt_) if (l.clip == &top) return l;
-  const Trail& tr = trail(top, other); const Clip* clip[2] = {&top, &other}; const int n = tr.n, last = n - 1; Calm calm{n, tr.loop, {}}; std::unique_ptr<Man[]> men[2] = {std::make_unique<Man[]>(size_t(n)), std::make_unique<Man[]>(size_t(n))}; std::vector<Hold> hold(static_cast<size_t>(n)); float knees[2][2] = {}, elbows[2][2] = {};
+  // round: a loop is smoothed right round, but one that goes on from another clip begins and ends exactly in that clip's pose
+  const Trail& tr = trail(top, other); const Clip* clip[2] = {&top, &other}; const int n = tr.n, last = n - 1; const bool round = tr.loop && !tr.like[0]; Calm calm{n, round, {}}; std::unique_ptr<Man[]> men[2] = {std::make_unique<Man[]>(size_t(n)), std::make_unique<Man[]>(size_t(n))}; std::vector<Hold> hold(static_cast<size_t>(n)); float knees[2][2] = {}, elbows[2][2] = {};
   for (int f = 0; f < n; f++) {
     for (int i = 0; i < 2; i++) {
       Man& m = men[i][f]; m.take(*clip[i], tr.step * float(f), i ? truck() : boone(), build_[i]); memcpy(m.k, tr.at(f, i), sizeof m.k);
@@ -507,9 +508,9 @@ const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
       for (int g = a; g <= f; g++) { const float u = float(g - a + 1) / float(f - a + 2); for (int j = 0; j < JOINTS; j++) by[j] = lerp(b0[j], b1[j], u); m[g].bend(m[g].R[0].p + lerp(h0, h1, u), by); } }
   }
   for (int i = 0; i < 2; i++) {                                                               // a body that falls hits the ground when it gets there, not later: whatever would still be under it lifts him, a little before and after as well
-    Man* m = men[i].get(); easy(m); std::vector<float> under(static_cast<size_t>(n)), wide(static_cast<size_t>(n)); auto wrap = [&](int f) { return size_t(tr.loop ? (f + last) % last : f < 0 ? 0 : f > last ? last : f); };
+    Man* m = men[i].get(); easy(m); std::vector<float> under(static_cast<size_t>(n)), wide(static_cast<size_t>(n)); auto wrap = [&](int f) { return size_t(round ? (f + last) % last : f < 0 ? 0 : f > last ? last : f); };
     for (int f = 0; f < n; f++) { float low = -0.01f; for (const Build::Corner& c : m[f].real->corner) low = minf(low, (m[f].X[c.bone] * c.at).y); under[size_t(f)] = -0.01f - low; } for (int f = 0; f < n; f++) { float v = 0; for (int e = -2; e <= 2; e++) v = maxf(v, under[wrap(f + e)]); wide[size_t(f)] = v; }
-    for (int f = 0; f < n; f++) { float v = 0; for (int e = -2; e <= 2; e++) v += wide[wrap(f + e)] * (e ? abs(e) == 1 ? 0.25f : 0.0625f : 0.375f); v = lerpf(under[size_t(f)], v, tr.loop ? 1 : smooth01(minf(float(f), float(last - f)) / 5)); if (v < 0.001f) continue; vec3 bent[JOINTS]; for (int j = 0; j < JOINTS; j++) bent[j] = m[f].bent(j); m[f].bend(m[f].X[0].p + vec3{0, v, 0}, bent); }
+    for (int f = 0; f < n; f++) { float v = 0; for (int e = -2; e <= 2; e++) v += wide[wrap(f + e)] * (e ? abs(e) == 1 ? 0.25f : 0.0625f : 0.375f); v = lerpf(under[size_t(f)], v, round ? 1 : smooth01(minf(float(f), float(last - f)) / 5)); if (v < 0.001f) continue; vec3 bent[JOINTS]; for (int j = 0; j < JOINTS; j++) bent[j] = m[f].bent(j); m[f].bend(m[f].X[0].p + vec3{0, v, 0}, bent); }
   }
   for (int i = 0; i < 2; i++) { for (int s = 0; s < 2; s++) { knees[i][s] = signf(knees[i][s]); elbows[i][s] = signf(elbows[i][s]); } }
   for (int i = 0; i < 2; i++) {
@@ -540,7 +541,9 @@ const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
       for (int s = 0; s < 2; s++) {
         bool near = false; for (int f = 0; f < n; f++) { const auto& h = m[f].arm[s]; steady[size_t(f)] = h.wrist0 + h.byWrist - m[f].X[kArm[s]].p; near |= m[f].k[PALM + s] > 0.001f && length(steady[size_t(f)]) < m[f].folds(s); }
         if (near) { for (int again = 0; again < 40; again++) calm([&](int f) -> vec3& { return steady[size_t(f)]; }); for (int f = 0; f < n; f++) m[f].slide(men[1 - i][f], s, steady[size_t(f)]); }
-        calm([&](int f) -> vec3& { return m[f].arm[s].byWrist; }); calm([&](int f) -> vec3& { return m[f].arm[s].byElbow; }); calm([&](int f) -> vec3& { return m[f].arm[s].byTurn; }); for (int again = 0; again < 2; again++) calm([&](int f) -> vec3& { return m[f].arm[s].side; }); }
+        for (int f = 0; f < n; f++) steady[size_t(f)] = m[f].arm[s].byWrist; calm([&](int f) -> vec3& { return m[f].arm[s].byWrist; });
+        for (int f = 0; f < n; f++) m[f].arm[s].byWrist = lerp(m[f].arm[s].byWrist, steady[size_t(f)], 0.7f * m[f].k[PALM + s]);      // (a hand that holds something goes with it, however fast)
+        calm([&](int f) -> vec3& { return m[f].arm[s].byElbow; }); calm([&](int f) -> vec3& { return m[f].arm[s].byTurn; }); for (int again = 0; again < 2; again++) calm([&](int f) -> vec3& { return m[f].arm[s].side; }); }
       for (int f = 0; f < n; f++) m[f].armsGo(elbows[i]);
     }
   };
@@ -552,13 +555,13 @@ const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
   Learnt l{&top, n, {}, {}}; for (int e = 0; e < 2; e++) for (int i = 0; i < 2; i++) for (int k = 0; k < 4; k++) l.swing[e][i][k] = men[i][e ? last : 0].clear[k].swing;
   for (int i = 0; i < 2; i++) { l.at[i].resize(size_t(n)); for (int f = 0; f < n; f++) { const Man& m = men[i][f]; Change& c = l.at[i][size_t(f)]; c.hip = m.X[0].p - m.R[0].p; for (int b = 0; b < BONES; b++) c.turn[b] = normalize(conj(m.in.q[b]) * (b ? conj(m.X[kParent[b]].q) * m.X[b].q : m.X[0].q)); } }
   // Whatever still flips, flips in several pictures and not in one; limbs that move calmly stay exactly where they are.
-  struct Limb { int from, to; }; std::vector<quat> turn(static_cast<size_t>(n)); std::vector<float> hasty(static_cast<size_t>(n)), wide(static_cast<size_t>(n)); auto wrap = [&](int f) { return tr.loop ? (f + last) % last : f < 0 ? 0 : f > last ? last : f; };
+  struct Limb { int from, to; }; std::vector<quat> turn(static_cast<size_t>(n)); std::vector<float> hasty(static_cast<size_t>(n)), wide(static_cast<size_t>(n)); auto wrap = [&](int f) { return round ? (f + last) % last : f < 0 ? 0 : f > last ? last : f; };
   for (auto& at : l.at) for (const Limb limb : {Limb{B_L_ARM, B_L_HAND}, Limb{B_R_ARM, B_R_HAND}, Limb{B_L_THIGH, B_L_TOE}, Limb{B_R_THIGH, B_R_TOE}}) {
     for (int f = 0; f < n; f++) { float v = 0; for (int b = limb.from; b < limb.to; b++) v = maxf(v, 1 - fabsf(dot(at[size_t(f)].turn[b], at[size_t(wrap(f + 1))].turn[b]))); hasty[size_t(f)] = smoothstepf(0.10f, 0.25f, 2 * sqrtf(2 * v)); }
     for (int f = 0; f < n; f++) { float v = 0; for (int e = -4; e <= 3; e++) v = maxf(v, hasty[size_t(wrap(f + e))] * falls(2, 5, fabsf(float(e) + 0.5f))); wide[size_t(f)] = v; }
-    for (int b = limb.from; b <= limb.to; b++) { for (int f = 0; f < n; f++) turn[size_t(f)] = at[size_t(f)].turn[b]; for (int again = 0; again < 3; again++) calmTurns(turn, tr.loop); for (int f = 0; f < n; f++) { quat& q = at[size_t(f)].turn[b]; q = nlerp(q, turn[size_t(f)], wide[size_t(f)]); } }
+    for (int b = limb.from; b <= limb.to; b++) { for (int f = 0; f < n; f++) turn[size_t(f)] = at[size_t(f)].turn[b]; for (int again = 0; again < 3; again++) calmTurns(turn, round); for (int f = 0; f < n; f++) { quat& q = at[size_t(f)].turn[b]; q = nlerp(q, turn[size_t(f)], wide[size_t(f)]); } }
   }
-  for (int i = 0; i < 2; i++) for (int again = 0; again < 3; again++) raise(men[i].get(), l.at[i], tr.loop);      // (each time softly, so it takes a few)
+  for (int i = 0; i < 2; i++) for (int again = 0; again < 3; again++) raise(men[i].get(), l.at[i], round);      // (each time softly, so it takes a few)
   learnt_.push_back(std::move(l)); return learnt_.back();
 }
 

@@ -106,7 +106,7 @@ int addModel(const char* path, const Defs& defs) {
     const std::string& n = s.materials[i]; m.mesh.subs.push_back({n, s.levels[0].subs[i].first, s.levels[0].subs[i].count}); Mat mt; mt.d = findMaterial(defs, n); auto ends = [&](const char* e) { size_t l = strlen(e); return n.size() > l && n.compare(n.size() - l, l, e) == 0; }; mt.part = ends("_head") ? 1.0f : ends("_body") ? 0.0f : -1.0f; m.mats.push_back(int(gMats.size())); gMats.push_back(mt);
   }
   if (!m.mesh.morphs.empty()) {                                 // expressions, and what is needed to paint wounds
-    glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size(), vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
+    glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size() * 2, vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
     glGenVertexArrays(1, &m.shVao); GLuint b[2]; glGenBuffers(2, b); m.vbo = b[0]; m.ibo = m.shIbo = b[1]; glBindVertexArray(m.shVao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.mesh.verts.size() * sizeof(Vertex)), m.mesh.verts.data(), GL_STATIC_DRAW); vertexAttribs(false); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(m.mesh.indices.size() * 4), m.mesh.indices.data(), GL_STATIC_DRAW); glBindVertexArray(0);
   }
   const int id = placeModel(std::move(m)); if (person) addPerson(id, s, defs); else addThing(id, std::move(s), defs); return id;

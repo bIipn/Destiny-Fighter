@@ -36,7 +36,7 @@ Part upload(const SmallMesh& s, const Level& l, const std::vector<Skin>* skins, 
   if (skins) { for (int g = 0; g < 3; g++) { p.group[g].first = u32(order.size()); for (size_t i = 0; i < l.subs.size(); i++) if ((*skins)[i].group == g) { p.subs[i].first = u32(order.size()); order.insert(order.end(), l.indices.begin() + l.subs[i].first, l.indices.begin() + l.subs[i].first + l.subs[i].count); } p.group[g].count = u32(order.size()) - p.group[g].first; } }
   else { order = l.indices; p.group[0].count = u32(order.size()); }
   glGenVertexArrays(1, &p.vao); GLuint* b = p.buf; glGenBuffers(2, b); glBindVertexArray(p.vao); glBindBuffer(GL_ARRAY_BUFFER, b[0]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(l.verts.size()), l.verts.data(), GL_STATIC_DRAW); peopleAttribs(s.stride());
-  if (face) { glBindBuffer(GL_ARRAY_BUFFER, face); glEnableVertexAttribArray(7); glVertexAttribPointer(7, 3, GL_FLOAT, GL_FALSE, 12, nullptr); }
+  if (face) { glBindBuffer(GL_ARRAY_BUFFER, face); for (int k = 0; k < 2; k++) { GLuint at = k ? 12 : 7; glEnableVertexAttribArray(at); glVertexAttribPointer(at, 3, GL_FLOAT, GL_FALSE, 24, reinterpret_cast<const void*>(size_t(k) * 12)); } }
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b[1]); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(order.size() * 2), order.data(), GL_STATIC_DRAW); glBindVertexArray(0); return p;
 }
 void shape(Shader& s, const Body& b) { s.v3("uPosK", b.posK); s.v3("uPosB", b.posB); }

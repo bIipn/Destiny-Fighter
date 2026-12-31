@@ -154,7 +154,7 @@ static bool obeys(Versus v, int who, u32 button, const Keys& how) {
   }
   if (v.phase != PH_FIGHT || v.ending != END_NONE) return true;                                                    // the bell
   if (tied) return s != P_CHOKE && s != P_CLINCH && s != P_MOUNT && s != P_REST;                                  // in the middle of being thrown about there is nothing to do; everywhere else there is
-  return idle < 2 || (button == KEY_SHOOT && dot(v.f[who].vel, v.f[1 - who].pos - v.f[who].pos) > 0) || (button == KEY_SHOOT && how.guard) || v.f[1 - who].state == S_ATTACK;
+  return idle < 2 || (button == KEY_SHOOT && dot(v.f[who].vel, v.f[1 - who].pos - v.f[who].pos) > 0) || v.f[1 - who].state == S_ATTACK;
 }
 
 // ---------------------------------------------------------------- can it be stopped?

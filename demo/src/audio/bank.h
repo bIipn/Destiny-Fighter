@@ -41,7 +41,7 @@ struct Bank {
 
  private:
   struct Gap { int clip, line; bool loop; std::string path; };   // a recording that was not there; line: whose it is, or -1
-  std::vector<Gap> gaps; size_t next = 0; bool open = false; std::unique_ptr<Decoder> late;
+  std::vector<Gap> gaps; size_t next = 0; Gap now{-1, -1, false, {}}; std::unique_ptr<Decoder> late;      // now: the one being taken in; it has left the list, so look() may start over at any moment
   std::vector<i32> soundHash, lineHash; std::vector<char> soundText, voiceText;
   bool readSounds(const char* folder, Decoder& d); bool readLines(const char* folder, Decoder& d); void missed(size_t from, const char* what);
 };

@@ -36,9 +36,34 @@ All creatures are our own designs. None may look or sound like a character from 
 | Triangle | right hand: straight. Stick at him: overhand. L2: to the body. Out of a slip: uppercut | short right | right | | | |
 | R1 | low kick. Stick at him: high. L2: to the body | knee | | | | |
 | Cross | takedown; clinch when chest to chest; **sprawl** when he shoots | slam him | lie heavy | buck | peel his hands (mash) | get up (mash) |
-| Circle, or the right stick | slip, where the stick points | break | | | | |
+| Circle, or the right stick | slip, where the stick points | break | get up | | | |
 | R2 (hold) | guard | | | cover up | | |
 | L1 | signature move, when the bar is full | | | | | |
+
+## Balance
+How often the fighter in the row beats the one in the column, in percent; a draw counts half. Two computers play, both at the same good level (a mix of skill 0.5, 0.75 and 1), 240 fights a pair, so luck alone moves a number by about 3. "mashing" is the same fighter against everybody else when two people just press whatever they like.
+
+|  | everett | nathan | jonathan | billy | boone | truck | tizon | thicket | chupa | sabine | lechuza | jack | pumpjack | marfa | all | mashing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **everett** | | 53 | 55 | 58 | 52 | 58 | 55 | 51 | 52 | 55 | 53 | 52 | 47 | 50 | **53** | 50 |
+| **nathan** | 47 | | 56 | 52 | 54 | 52 | 50 | 52 | 47 | 50 | 59 | 60 | 49 | 60 | **53** | 52 |
+| **jonathan** | 45 | 44 | | 49 | 46 | 55 | 50 | 48 | 56 | 57 | 41 | 42 | 60 | 43 | **49** | 51 |
+| **billy** | 42 | 48 | 51 | | 47 | 38 | 44 | 44 | 54 | 53 | 46 | 45 | 48 | 47 | **47** | 48 |
+| **boone** | 48 | 46 | 54 | 53 | | 47 | 49 | 53 | 55 | 52 | 51 | 57 | 48 | 54 | **51** | 47 |
+| **truck** | 42 | 48 | 45 | 62 | 53 | | 46 | 48 | 47 | 53 | 56 | 52 | 48 | 51 | **50** | 52 |
+| **tizon** | 45 | 50 | 50 | 56 | 51 | 54 | | 51 | 48 | 54 | 51 | 43 | 54 | 49 | **50** | 53 |
+| **thicket** | 49 | 48 | 52 | 56 | 47 | 52 | 49 | | 48 | 51 | 50 | 54 | 48 | 52 | **50** | 49 |
+| **chupa** | 48 | 53 | 44 | 46 | 45 | 53 | 52 | 52 | | 60 | 48 | 55 | 54 | 54 | **51** | 49 |
+| **sabine** | 45 | 50 | 43 | 47 | 48 | 47 | 46 | 49 | 40 | | 43 | 43 | 47 | 44 | **46** | 53 |
+| **lechuza** | 47 | 41 | 59 | 54 | 49 | 44 | 49 | 50 | 52 | 57 | | 48 | 56 | 44 | **50** | 46 |
+| **jack** | 48 | 40 | 58 | 55 | 43 | 48 | 57 | 46 | 45 | 57 | 52 | | 64 | 52 | **51** | 49 |
+| **pumpjack** | 53 | 51 | 40 | 52 | 52 | 52 | 46 | 52 | 46 | 53 | 44 | 36 | | 51 | **48** | 49 |
+| **marfa** | 50 | 40 | 57 | 53 | 46 | 49 | 51 | 48 | 46 | 56 | 56 | 48 | 49 | | **50** | 51 |
+
+- The table: `versus_fight_balance --table 240` (some minutes). `versus_fight_balance` alone takes about a minute and says which goal is missed: how even it is, how fights end, how far somebody with only one trick gets.
+- What makes a fighter himself are his numbers in `src/fight/versus_styles.cpp`. After a change there, or to a clip's length: `versus_fight_balance --trim src/fight/versus_styles.cpp`, build, and look again. It only touches `trim` (how strong he is over all) and `EDGE` (what is left between two styles: a few percent more or less damage for that one pair).
+- `TAKES` in `src/fight/versus_tuning.h` is the one number for longer or shorter fights.
+- `versus_fight_test` plays 1500 fights and checks every step: no jumps, nobody stuck, no button lost, every signature move can be stopped. `versus_fight_watch everett billy 5 0.5` tells one fight in words; add `--mash` for two people mashing.
 
 ## Folders
 | Part | Folder |

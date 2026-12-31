@@ -14,7 +14,7 @@ constexpr int BONE_W = NUM_BONES * 3, GROUND_SIZE = 2048, WOUND_SIZE = 1024;
 constexpr float CAM_NEAR = 0.08f, CAM_FAR = 900.0f, PUDDLE_SPAN = 32.0f;
 
 struct Mat { MaterialDef d; GLuint alb = 0, nrm = 0, orm = 0, emis = 0; float head = 0, part = -1; };      // part: which half of the wound map it is painted on. 0 body, 1 head, -1 not at all (hair, caps)
-struct Model { Mesh mesh; GLuint vao = 0, shVao = 0, vbo = 0, ibo = 0, shIbo = 0, inst = 0, shInst = 0, face = 0; int shCount = 0; std::vector<int> mats; bool faceOn = false; vec3 center; float radius = 1; std::vector<vec3> faceD; std::vector<u8> faceTouched; };
+struct Model { Mesh mesh; GLuint vao = 0, shVao = 0, vbo = 0, ibo = 0, shIbo = 0, inst = 0, shInst = 0, face = 0; int shCount = 0; std::vector<int> mats; bool faceOn = false; vec3 center; float radius = 1; std::vector<vec3> faceD /* for every point: how far it moved, how its normal turned */; std::vector<u8> faceTouched; };
 struct PropInst { float r0[4], r1[4], r2[4], tint[4], misc[4]; };                                // three rows of a matrix; colour and fade; misc[0]: glow
 struct Scatter { int model; GLuint buf; int count; std::vector<Prop> at; };                      // at: the same pieces one by one, only kept for the phone renderer
 

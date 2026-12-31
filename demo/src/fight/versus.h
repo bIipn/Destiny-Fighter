@@ -35,6 +35,7 @@ struct Style {
   float likes[MOVE_COUNT];                                       // for the computer: how fond he is of each move
 };
 extern const Style kStyles[]; extern const int kNumStyles;
+float edge(int style, int other);                                // what is left between two styles: how much of his blows arrives in the other man's bar, 1.03 is three percent more. Also set by the balance tool
 int styleIndex(const char* id);                                  // -1 if there is nobody of that name
 
 // ---------------------------------------------------------------- what the players do

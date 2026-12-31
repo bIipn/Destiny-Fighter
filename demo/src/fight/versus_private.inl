@@ -6,9 +6,11 @@ struct Man {                               // what the rules remember about each
   Keys asked; int waited = 0;              // the last button he pressed, with the stick as it was then: kept a few frames until it can be used
   int handsUp = 0, hiding = 0;             // frames his hands are up; and how long he has been behind them lately
   int slipFrom = 0, slipTo = 0, ducks = 0; // the frames of this slip in which a straight goes over him; slips at nothing, one after another
+  int shy = 0;                             // frames since he last tried anything: the lot notices
   int sharp = 0, open = 0;                 // frames left in which his next blow is a counter; frames left in which he is out of position
   int dive = 0, sprawl = 0;                // frames he has been running in to shoot (0: he isn't); frames left with his hips ready to go back
   int stun = 0;                            // of this S_HIT: the frame from which he can do something again
+  int reels = 0, reelSide = 0; Hurt reel = HURT_LIGHT;      // hit just before his own blow got there: he lands it, and then he feels it. The stun, the side and the kind of it; 0 if there is nothing
   bool landed = false, blocked = false;    // what became of the blow he is throwing
   Move before = MV_NONE; int blow = 0;     // the blow he threw before this one; which blow of his signature comes next
   float often[MOVE_COUNT] = {};            // how often he has thrown each of them lately: the other man has eyes
@@ -45,7 +47,7 @@ void emit(Ev type, int who = 0, float power = 1, int dir = 0, Move move = MV_NON
 void enter(int who, State s, int length = 0, int dir = 0);
 void spend(int who, float amount); void work(int who, float amount); void breatheIn(int who, float amount); void warm(int who, float amount); void score(int who, float amount);
 float gap() const; float bearing(int who) const; float strength(int who) const; float legs(int who) const;
-float girth(int who) const; float thick(int who) const { return girth(who) - 0.28f; }
+float girth(int who) const; float thick(int who) const;      // half the width of him; and how much more that is than an ordinary man's
 float heft(int who) const; float shoves(int who) const;       // his weight, as far as it counts in a fight; and how hard his blows move the other man, 1 between equals
 float hurts(int who) const;                // how much of what he does to the other man arrives in his bar
 void remember(int who, const Keys& k); bool pressed(int who, u32 keys);
@@ -60,14 +62,14 @@ struct Blow { int who = 0; Move move = MV_NONE; Fate fate = MISSES; float flush 
 int incoming(int who) const;               // frames until the other man's blow arrives, 0 if none is on the way
 bool lands(int who) const;                 // he is throwing something, and this is the frame it gets there
 Blow judge(int who) const; void strike(const Blow& b); void block(const Blow& b); void land(const Blow& b);
-bool walksThrough(int who, const Blow& b) const; float stale(int who, Move m) const;
+bool walksThrough(int who, const Blow& b) const; float stale(int who, Move m) const; void reel(int who, Hurt how, int stun, int side);
 bool chained(int who, Move m); void hurtHim(int who, float amount);
 void knockDown(int who, int dir, float power, bool lying = false); void sweep(int who, int dir); void lyingThere(int who, const Keys& k);
 
 // ---------------------------------------------------------------- versus_tied.cpp: holding on to each other
 void tie(State s, int frames, int dir = 0, int from = 0); void untie(); void place(); void drift(float back, float ahead, float fastest); void swapParts();
-void tiedUp(const Keys* k); void inTheChoke(const Keys* k); void lockUp(int who); void inTheClinch(const Keys* k); void wantsOut(int who, const Keys& k); void shortPunches(const Keys* k); void slam(const Keys* k); void hayBale();
-void climbOn(float ahead); void onTheGround(const Keys* k); void landElbow(const Keys* k); void bucking(const Keys* k); void breakUp(); void gone(int who);
+void tiedUp(const Keys* k); void inTheChoke(const Keys* k); void lockUp(int who); void inTheClinch(const Keys* k); void wantsOut(int who, const Keys& k); void shortPunches(); void slam(); void hayBale();
+void climbOn(float ahead); void onTheGround(const Keys* k); void landElbow(); void bucking(const Keys* k); void breakUp(); void gone(int who);
 float grip(float mine, float his) const { return clampf(mine / his, 0.6f, 1.6f); }                // how one man's skill at something compares with the other's
 
 // ---------------------------------------------------------------- versus_lot.cpp: who is ahead, and how loud it gets

@@ -29,7 +29,7 @@ void updateFace(Model& m, const float* w) {
   if (!m.face) return;
   bool any = false; for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (w && fabsf(w[i]) > 0.002f) any = true;
   if (!any && !m.faceOn) return;
-  std::fill(m.faceD.begin(), m.faceD.end(), vec3{}); if (any) for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (fabsf(w[i]) > 0.002f) for (auto& d : m.mesh.morphs[i].deltas) { vec3& o = m.faceD[d.vertex]; o.x += d.dpos[0] * w[i]; o.y += d.dpos[1] * w[i]; o.z += d.dpos[2] * w[i]; }
+  std::fill(m.faceD.begin(), m.faceD.end(), vec3{}); if (any) for (size_t i = 0; i < m.mesh.morphs.size(); i++) if (fabsf(w[i]) > 0.002f) for (auto& d : m.mesh.morphs[i].deltas) { vec3 *o = &m.faceD[d.vertex * 2], *n = o + 1; o->x += d.dpos[0] * w[i]; o->y += d.dpos[1] * w[i]; o->z += d.dpos[2] * w[i]; n->x += d.dnrm[0] * w[i]; n->y += d.dnrm[1] * w[i]; n->z += d.dnrm[2] * w[i]; }
   m.faceOn = any; glBindBuffer(GL_ARRAY_BUFFER, m.face); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
 }
 
@@ -156,7 +156,7 @@ int addModel(const char* path) {
   bool person = m.mesh.skinned(); for (auto& s : m.mesh.subs) m.mats.push_back(material(s.material)); m.center = (m.mesh.bmin + m.mesh.bmax) * 0.5f; m.radius = length(m.mesh.bmax - m.mesh.bmin) * 0.5f;
   glGenVertexArrays(1, &m.vao); glGenVertexArrays(1, &m.shVao); GLuint b[5]; glGenBuffers(5, b); m.vbo = b[0]; m.ibo = b[1]; m.shIbo = b[2]; m.inst = b[3]; m.shInst = b[4];
   glBindVertexArray(m.vao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.mesh.verts.size() * sizeof(Vertex)), m.mesh.verts.data(), GL_STATIC_DRAW); vertexAttribs(person); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(m.mesh.indices.size() * 4), m.mesh.indices.data(), GL_STATIC_DRAW);
-  if (!m.mesh.morphs.empty()) { glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size(), vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW); glEnableVertexAttribArray(7); glVertexAttribPointer(7, 3, GL_FLOAT, GL_FALSE, 12, nullptr); }
+  if (!m.mesh.morphs.empty()) { glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size() * 2, vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW); for (int k = 0; k < 2; k++) { GLuint at = k ? 12 : 7; glEnableVertexAttribArray(at); glVertexAttribPointer(at, 3, GL_FLOAT, GL_FALSE, 24, reinterpret_cast<const void*>(size_t(k) * 12)); } }
   glBindBuffer(GL_ARRAY_BUFFER, m.inst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.inst, person ? 4 : 5, person ? int(sizeof(PersonInst)) : int(sizeof(PropInst)));
   std::vector<u32> li = lighten(m.mesh, person ? 0.024f : maxf(m.radius * 0.02f, 0.01f)); m.shCount = int(li.size()); glBindVertexArray(m.shVao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); vertexAttribs(person); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(li.size() * 4), li.data(), GL_STATIC_DRAW);
   glBindBuffer(GL_ARRAY_BUFFER, m.shInst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.shInst, person ? 1 : 4, person ? int(sizeof(ShPerson)) : int(sizeof(ShProp))); glBindVertexArray(0); return placeModel(std::move(m));

@@ -30,6 +30,13 @@ def turn(name, sounds):
     return 1 if who in FRIENDS or who == "vs" else 2 if who in BEASTS else 0
 
 
+def workshop(root):
+    """Who is still being worked on (assets/workshop.txt): nothing with his name on it goes out."""
+    path = os.path.join(root, "workshop.txt")
+    away = {row.strip() for row in open(path, encoding="utf8") if row.strip() and row[0] != "#"} if os.path.exists(path) else set()
+    return lambda name: any(word in away for part in name.split("/") for word in part.split(".")[0].split("_"))
+
+
 def small(path):
     """The bytes to ship for one file."""
     ext = os.path.splitext(path)[1]
@@ -54,6 +61,8 @@ def main():
     names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP
                    and os.path.relpath(d, root).split(os.sep)[0] != "private"      # names that are nobody else's business stay at home
                    and not (f.endswith(".dfm") and os.path.exists(os.path.join(root, "lite", f[:-1] + "l"))))
+    away = workshop(root)
+    names = [n for n in names if not away(n)]
     listed = os.path.join(root, "audio/versus_only.txt")          # the recordings nobody hears before Versus
     sounds = {row.strip() for row in open(listed, encoding="utf8") if row.strip() and row[0] != "#"} if os.path.exists(listed) else set()
     names.sort(key=lambda n: (turn(n, sounds), n))

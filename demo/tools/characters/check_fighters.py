@@ -1,7 +1,8 @@
 """Check the four fighters of Versus mode.   python check_fighters.py [folder of characters] [folder of anims]
 
 Same 81 bones as Boone, every body bone pointing the same way as his, feet on the ground, right height, right number of triangles and materials, pictures there,
-files small enough. Then a few clips are played on each man, and his hands, feet and belly are measured for places that tear or fold.
+files small enough, and no seam to be seen where the neck joins the chest. Then a few clips are played on each man, and his hands, feet and belly are
+measured for places that tear or fold.
 """
 import glob
 import os
@@ -10,7 +11,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import cv2                                                                       # noqa: E402
 import dfio                                                                      # noqa: E402
+import paint as pt                                                               # noqa: E402
+from PIL import Image                                                            # noqa: E402
+from scipy.spatial import cKDTree                                                # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 CAST = {"everett": 1.727, "nathan": 1.803, "jonathan": 1.727, "billy": 1.575}
@@ -22,6 +27,22 @@ def tears(mesh, clip, count=8):
     T = mesh.indices.reshape(-1, 3); edges = lambda p: np.linalg.norm(p[T] - p[np.roll(T, 1, 1)], axis=2); rest = edges(mesh.verts["pos"].astype(float)); pick = np.linspace(0, len(clip.rot) - 1, count).astype(int); P, Q = dfio.fk(mesh, clip.hip[pick], clip.rot[pick]); worst, low = 0.0, 9.0
     for i in range(count): p = dfio.skin(mesh, P, Q, i); worst = max(worst, float((edges(p) > 3 * rest + 0.004).any(1).mean())); low = min(low, float(p[:, 1].min()))
     return worst, low
+
+def neck(folder, name, m):
+    """The skin of the head reaches down onto the chest and ends there on another picture. Returns what would give that seam away: corners that lie apart (or drift apart, when
+    one side is softer than the other), light that breaks, and a chest of another colour than the neck."""
+    part = lambda k: np.unique(np.concatenate([m.indices[s[1]:s[1] + s[2]] for s in m.subs if s[0].endswith(k)]).astype(int)); q = m.verts["pos"].astype(float); a, b = part("_head"), part("_body"); d, i = cKDTree(q[a]).query(q[b]); near = d < 0.0015; b, i, d = b[near], a[i[near]], d[near]; bad = []
+    if len(b) < 40: return [f"only {len(b)} corners of neck and chest meet"]
+    soft = np.abs(m.verts["color"][b, 3].astype(int) - m.verts["color"][i, 3].astype(int)).max(); turn = np.degrees(np.arccos(np.clip((m.verts["normal"][b] * m.verts["normal"][i]).sum(1), -1, 1))).max(); side = []
+    if d.max() > 5e-5: bad.append(f"neck and chest are {d.max() * 1000:.2f} mm apart")
+    if soft: bad.append(f"the chest is softer than the neck by {soft}: a crack opens when he moves")
+    if turn > 3: bad.append(f"the light breaks by {turn:.0f} degrees between neck and chest")
+    for k, s in (("head", 1024), ("body", 512)):
+        cv = pt.Canvas(m, "_" + k, s); c = cv2.resize(np.asarray(Image.open(os.path.join(folder, f"{name}_{k}.jpg")).convert("RGB")).astype(np.float32) / 255, (s, s), interpolation=cv2.INTER_AREA); c = pt.blur_in(c, cv.on.astype(np.float32), 2.0)
+        side.append(np.stack([c[cv.on][j].mean(0) for j in cKDTree(cv.pos[cv.on]).query(q[b], k=12)[1]]))
+    off = np.median(side[1] / np.maximum(side[0], 0.02), axis=0) - 1
+    if np.abs(off).max() > 0.025: bad.append(f"the chest has another colour than the neck (red, green, blue off by {', '.join(f'{x * 100:+.0f}%' for x in off)})")
+    return bad
 
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets/characters"); anims = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets/anim"); boone = dfio.Mesh.load(os.path.join(ROOT, "assets/characters/boone.dfm")); good = True
@@ -39,7 +60,7 @@ def main():
         if len(m.subs) > 5: bad.append(f"has {len(m.subs)} materials, 5 are allowed")
         size = sum(os.path.getsize(f) for f in glob.glob(os.path.join(folder, name + "[._]*"))) / 1e6
         if size > 7: bad.append(f"takes {size:.1f} MB")
-        lines = []
+        bad += neck(folder, name, m); lines = []
         for c in CLIPS:
             f = os.path.join(anims, c + ".dfa")
             if os.path.exists(f): t, low = tears(m, dfio.Clip.load(f)); lines.append(f"{c.split('/')[1]} {t * 100:.2f}%"); (t > 0.01) and bad.append(f"tears in {c}")

@@ -20,6 +20,7 @@ constexpr float SPEED_DIVE = 3.0f;                    // running in to shoot
 constexpr float STEP_MOST = 0.085f;                   // metres per frame: the fastest a blow carries anybody
 constexpr float THROWN_MOST = 5.4f;                   // metres per second: and the fastest anybody is knocked about
 constexpr float SPEED_EASE = 19.0f;                   // speeds settle in about 0.12 s
+constexpr int SHY = 6 * HZ; constexpr float HANDS = 0.70f;                     // whoever has tried nothing for this long is running away: the crowd reaches further in for him, up to this much
 constexpr float GUARD_PACE = 0.55f;                   // hands up, feet slow
 constexpr float LIMP = 0.45f;                         // how much of his speed a man loses with a leg that has had enough
 constexpr float TURN = 7.5f, TURN_HEAVY = 5.0f;       // radians per second: a man of 70 kg, and one of 250 or more
@@ -37,18 +38,18 @@ struct Strike {
 };
 constexpr Strike STRIKE[MOVE_COUNT] = {
   {}, //  hit land miss  next miss  reach  at     step    dmg    wind   leg    shake  cost   power  stun hurt      side where    heavy
-  /* jab */        { 8, 13, 15,   4, 10,  1.22f, 1.06f, 0.36f,  0.0153f,     0,     0,  0.05f, 0.015f, 0.30f,  11, HURT_LIGHT,  0, AT_HEAD, false},
+  /* jab */        { 8, 13, 15,   4, 10,  1.22f, 1.06f, 0.36f,  0.0138f,     0,     0,  0.05f, 0.019f, 0.30f,  11, HURT_LIGHT,  0, AT_HEAD, false},
   /* right */      {13, 20, 24,   5, 15,  1.22f, 1.06f, 0.38f,  0.0315f,     0,     0,  0.14f, 0.032f, 0.60f,  15, HURT_LIGHT, -1, AT_HEAD, false},
   {}, /* paw: only in the story */
-  /* hook */       {15, 22, 28,   6, 18,  1.06f, 0.94f, 0.42f,  0.0387f,     0,     0,  0.20f, 0.040f, 0.68f,  19, HURT_HEAVY,  1, AT_HEAD, false},
+  /* hook */       {15, 22, 28,   6, 18,  1.06f, 0.94f, 0.42f,  0.0450f,     0,     0,  0.20f, 0.036f, 0.68f,  19, HURT_HEAVY,  1, AT_HEAD, false},
   {}, /* the wide right: only in the story */
   /* overhand */   {21, 26, 38,  10, 28,  1.18f, 1.02f, 0.52f,  0.063f,     0,     0,  0.34f, 0.064f, 0.92f,  28, HURT_HEAVY, -1, AT_HEAD, true},
   /* uppercut */   {11, 24, 34,   8, 24,  1.00f, 0.86f, 0.42f,  0.0522f,     0,     0,  0.30f, 0.050f, 0.90f,  26, HURT_HEAVY,  0, AT_HEAD, true},
-  /* body, left */ {13, 19, 24,   5, 15,  1.04f, 0.92f, 0.40f,  0.0225f, 0.050f,    0,  0.06f, 0.034f, 0.50f,  15, HURT_BODY,   1, AT_BODY, false},
-  /* body, right */{15, 21, 26,   6, 17,  1.08f, 0.96f, 0.40f,  0.0252f, 0.055f,    0,  0.08f, 0.038f, 0.56f,  16, HURT_BODY,  -1, AT_BODY, false},
-  /* low kick */   {15, 21, 32,   9, 22,  1.32f, 1.14f, 0.30f,  0.0171f,     0, 0.160f, 0.10f, 0.036f, 0.55f,  13, HURT_LEG,   -1, AT_LEG,  false},
-  /* body kick */  {19, 25, 36,  11, 27,  1.36f, 1.20f, 0.32f,  0.036f, 0.080f,    0,  0.16f, 0.055f, 0.76f,  20, HURT_BODY,  -1, AT_BODY, true},
-  /* high kick */  {23, 28, 44,  13, 33,  1.38f, 1.22f, 0.34f,  0.072f,     0,     0,  0.45f, 0.074f, 1.00f,  30, HURT_HEAVY, -1, AT_HEAD, true},
+  /* body, left */ {13, 19, 24,   5, 15,  1.08f, 0.95f, 0.40f,  0.0290f, 0.050f,    0,  0.06f, 0.031f, 0.50f,  15, HURT_BODY,   1, AT_BODY, false},
+  /* body, right */{15, 21, 26,   6, 17,  1.12f, 0.99f, 0.40f,  0.0320f, 0.055f,    0,  0.08f, 0.035f, 0.56f,  16, HURT_BODY,  -1, AT_BODY, false},
+  /* low kick */   {15, 21, 32,   9, 22,  1.32f, 1.14f, 0.30f,  0.0216f,     0, 0.160f, 0.10f, 0.031f, 0.55f,  13, HURT_LEG,   -1, AT_LEG,  false},
+  /* body kick */  {19, 25, 36,  11, 27,  1.36f, 1.20f, 0.32f,  0.0306f, 0.070f,    0,  0.16f, 0.052f, 0.76f,  20, HURT_BODY,  -1, AT_BODY, true},
+  /* high kick */  {23, 28, 44,  13, 33,  1.38f, 1.22f, 0.34f,  0.063f,     0,     0,  0.45f, 0.074f, 1.00f,  30, HURT_HEAVY, -1, AT_HEAD, true},
   /* knee */       {F_KNEE_HIT, 20, 20, 20, 20, 1, 1, 0, 0.0243f, 0.050f,   0,  0.10f, 0.036f, 0.62f,   0, HURT_BODY,   0, AT_BODY, false},      // in the clinch: it always gets there
   /* signature */  {},                                                          // see Style::sig
 };
@@ -56,14 +57,15 @@ constexpr int BUFFER = 10, BUFFER_BLOW = 24;          // a button pressed a litt
 constexpr int FLOW = 2;                               // thrown right as the last one lands, a blow gets there this many frames sooner
 constexpr int BLOCKED_LATER = 4, SAME_AGAIN = 5;      // after a blocked blow the next one waits a little; and so does the same blow twice
 constexpr float SHORT_ARMS = 0.7f;                    // a man with short arms may step in further, by this much of what he lacks
+constexpr float TAKES = 1.00f;                        // how much of a bar every blow, elbow, slam and signature takes: the one number for shorter or longer fights
 constexpr float DESPERATE = 0.50f;                    // a man who is behind gives it everything he has: his blows hurt this much more for a whole bar between them. It keeps a fight open to the end
 constexpr float COUNTER = 1.55f;                      // after making him miss
-constexpr float CAUGHT = 1.20f, OVER_THE_TOP = 1.45f;  // catching him in the middle of a blow of his own, or slipping the wrong way; and in the head while he digs to the body, because then his hands are down there
+constexpr float CAUGHT = 1.20f, OVER_THE_TOP = 1.25f;  // catching him in the middle of a blow of his own, or slipping the wrong way; and in the head while he digs to the body, because then his hands are down there
 constexpr float UNDER_HIM = 1.60f;                    // an uppercut or a kick to the body that meets a man coming in for the legs
 constexpr float WHOLE_COMBO = 1.60f;                  // the last blow of a combination of which everything landed
 constexpr int COMBO_GAP = 44;                         // frames from one landing to the next before a combination is forgotten
 constexpr float FADES[5] = {1, 0.88f, 0.76f, 0.64f, 0.52f}; constexpr int CATCHES_HIS_BREATH = 36;                      // each blow in a string hurts him less and holds him shorter: after the fourth he is out of it. The string ends when nothing has landed for this long
-constexpr float SEEN_IT = 0.32f, SEEN_FADES = 0.80f; constexpr float SEEN_FREE = 0.9f, SEEN_FREE_JAB = 1.8f;             // the same blow again and again: he sees it coming, and it does less every time. A jab may be repeated once more than the rest
+constexpr float SEEN_IT[2] = {0.20f, 0.15f}, SEEN_FADES = 0.80f; constexpr float SEEN_FREE = 0.9f, SEEN_FREE_JAB = 1.8f;             // the same blow again and again: he sees it coming, and it does less every time. A jab may be repeated once more than the rest
 constexpr float READ = 0.9f;                          // and whoever is caught in the middle of a blow that everybody saw coming pays for it: this much more, at the worst
 
 // ---------------------------------------------------------------- the guard
@@ -77,6 +79,7 @@ constexpr int GUARD_HIT = 21, GUARD_HIT_FREE = 8, GUARD_BLOWN = 36, GUARD_BLOWN_
 // ---------------------------------------------------------------- getting hit
 constexpr int HURT_LENGTH[5] = {24, 48, 72, 36, 36};  // light, heavy, stagger, body, leg: as long as the clips
 constexpr int STAGGER_FREE = 50;
+constexpr int TRADE = 4, TRADE_GIANT = 6; constexpr float GIANT = 200;          // nothing but a heavy one stops a blow that is this near to landing: they trade, and both feel it. From so many kilos on, a little sooner
 constexpr float HURT_PUSH[5] = {0.6f, 1.9f, 2.6f, 0.5f, 0.3f};
 constexpr float KNOCK[5] = {0.06f, 0.24f, 0.40f, 0.12f, 0.05f}, KNOCK_BLOCK = 0.05f;          // metres
 constexpr float KNOCK_FADES = 9.0f;                   // per second
@@ -84,6 +87,7 @@ constexpr float BALANCE_BACK = 0.30f;                 // per second
 constexpr int SHOVED = 36, SHOVED_FREE = 16;
 constexpr int TAUNT = 132, TAUNT_FREE = 44;
 constexpr float SORE = 0.30f, LEG_BACK = 0.012f;      // from here a leg makes him limp; and how much of it he walks off per second
+constexpr float LAME = 0.18f;                         // and how much of his power goes with it: nobody hits hard off a leg he can't stand on
 
 // ---------------------------------------------------------------- slipping
 constexpr int SLIP = 26, SLIP_FROM = 3, SLIP_TO = 15; // length, and the frames in which a straight goes over him
@@ -121,6 +125,7 @@ constexpr float SLAM_HURTS = 0.058f, SLAM_COST = 0.12f, SLAM_WINDS = 0.10f;
 // ---------------------------------------------------------------- on the ground
 constexpr int GROUND_MOST = 10 * HZ, STALLING = 4 * HZ;                         // from landing until the lot has seen enough; and sooner if the man on top does nothing
 constexpr float ELBOW_HURTS = 0.025f, ELBOW_COST = 0.022f, DEAR_LIFE = 0.28f;                  // the last: how little they do to a man with nothing left, who hangs on to whatever he can reach
+constexpr int UP_AFTER = 20;                          // he climbs off this long after the button, unless he presses something else in between: so a stray press doesn't give a takedown away
 constexpr int REST_LEAST = 36;                        // who lies down on him stays there for this long at least
 constexpr int ELBOW_AIM = 44; constexpr float FLURRY = 0.55f, COVERED = 0.36f;                // a clean one takes this long to aim; as fast as he can does only this much; into the forearms only this much
 constexpr float BASE_SITTING = 0.05f, BASE_RESTING = 0.28f, BASE_ELBOW = 0.050f, BASE_CAUGHT = 0.09f;

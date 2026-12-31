@@ -152,7 +152,7 @@ def paint(k):
 
 # ---------------------------------------------------------------- eyes, teeth, claws, and what the river hung on him
 def pieces(b, f):
-    F = frame(b); out = heads.eyes(b, F, EYE, -8, 52, heads.iris((.17, .135, .025), (.66, .57, .17), ((.26, .20, .08), (.10, .075, .045)), .98, ("slit", .105, .74), .25), size=2.8); r = np.random.default_rng(4); up, dn = [], []; ivory = heads.ivory((.68, .58, .37), (.24, .15, .075), (.50, .38, .22), .9)
+    F = frame(b); out = heads.eyes(b, F, EYE, -8, 52, heads.iris((.17, .135, .025), (.66, .57, .17), ((.26, .20, .08), (.10, .075, .045)), .98, ("slit", .105, .74), .25, shine=(.95, .50, .12)), size=2.8); r = np.random.default_rng(4); up, dn = [], []; ivory = heads.ivory((.68, .58, .37), (.24, .15, .075), (.50, .38, .22), .9)
     for low, line, n in ((0, edge(F, -.0170, .0060, .003), 36), (1, edge(F, -.0270, .0145, .014), 34)):
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
         for i, a in enumerate(np.linspace(.020, s[-1] - .020, n)):
@@ -248,5 +248,5 @@ def care(b, v):
 def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "Head"), "head", "body")
 
 
-MATERIAL = {"body": "metal=0 flags=char", "head": "metal=0 flags=char,twoside"}; HAIR = "rough=0.55 metal=0 flags=char,alpha,twoside"; BIND = {"soft": .024, "rounds": 7, "much": .55}; PATCHES = {"body": 100, "head": 46}
+MATERIAL = {"body": "metal=0 flags=char", "head": "glowk=6 metal=0 flags=char,twoside"}; HAIR = "rough=0.55 metal=0 flags=char,alpha,twoside"; BIND = {"soft": .024, "rounds": 7, "much": .55}; PATCHES = {"body": 100, "head": 46}
 RIG = "chain tail " + " ".join(map(str, TAIL)) + " stiff=0.52 damp=0.45 heavy=0.75 reach=24\n" + "".join(f"chain line{i} " + " ".join(map(str, x)) + " stiff=0.02 damp=0.14 heavy=1.3 reach=85\n" for i, x in enumerate(LINES))

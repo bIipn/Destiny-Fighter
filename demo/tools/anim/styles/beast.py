@@ -5,7 +5,7 @@ friends would all throw Boone's.
 A fighter says how he goes about it with  way = beast.Way(...)  and versus.py then makes everything in MOVES for him. DOWN is for
 those whose body is so thick that they would sink into the ground when they fall."""
 
-from dfio import Clip, fk, skin
+from dfio import BONES, Clip, fk, skin
 from styles.kit import *
 
 BLOWS = {"jab": "L", "right": "R", "hook": "L", "overhand": "R", "upper": "R", "body_l": "L", "body_r": "R"}  # the hand that lands
@@ -61,6 +61,7 @@ def stepping(m, home, take):
         for part in ("x", "z", "yaw", "pitch", "roll", "lift"):
             v = getattr(went, part)
             setattr(f, part, getattr(f, part) + v - v[0])
+        f.lift = np.maximum(f.lift, np.minimum(home.feet[s].lift, 0))  # long toes would dip into the ground when the heel comes up
         f.pitch = np.clip(f.pitch, -20, 65)
         feet[s] = f
     return m.set_feet(feet)
@@ -237,6 +238,13 @@ def make(way, clip):
         m.touching = clip == "hit_body"  # a hand that goes to the belly may stay there
     if way.lag:
         m.late([ARM[s][k] for s in "LR" if s != BLOWS.get(clip) for k in (2, 3)], way.lag, wrap=False)
+    if clip == "hit_leg":  # he drops onto that leg, and a hand that hangs low stops at the ground
+        for s in "LR":
+            P = m.world()[0]
+            low = P[:, [i for i, b in enumerate(BONES) if b.startswith(s) and ("Hand" in b or "Finger" in b)], 1].min(1)
+            up = blur(np.maximum(0.03 - low, 0), 2.0) * 1.3
+            if up.max() > 0.005:
+                m.reach(s, P[:, ARM[s][3]] + up[:, None] * [0, 1, 0], w=np.minimum(up / 0.01, 1))
     for t, name in way.common(clip)[1]:
         m.event(t, name)
     return m

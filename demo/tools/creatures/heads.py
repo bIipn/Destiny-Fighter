@@ -24,15 +24,15 @@ class Frame:
 
 
 # ---------------------------------------------------------------- eyes
-def iris(dark, light, white=((.30, .20, .14), (.13, .075, .055)), edge=.52, pupil=("round", .18), veins=.6, fog=None):
-    """How an eyeball is painted. dark, light: colours of the iris; white: colours of the eyeball next to it and further back; edge: size of the iris in radians; pupil: ("round", size), ("slit", width, height) or ("bar", width, height); fog: colour of a blind eye."""
+def iris(dark, light, white=((.30, .20, .14), (.13, .075, .055)), edge=.52, pupil=("round", .18), veins=.6, fog=None, shine=None):
+    """How an eyeball is painted. dark, light: colours of the iris; white: colours of the eyeball next to it and further back; edge: size of the iris in radians; pupil: ("round", size), ("slit", width, height) or ("bar", width, height); fog: colour of a blind eye; shine: what comes back out of it when headlights hit it at night, as with many animals."""
     def look(P, n, a):
         r = a[:, 0] * np.pi; x, y = a[:, 1], a[:, 2]; k = soft(P, 700, 3, seed=2); th = np.arctan2(y, x); ray = .5 + .5 * np.sin(th * 23 + 5 * soft(P, 300, 2)) * step(.3 * edge, .6 * edge, r); inside = 1 - step(edge * .96, edge * 1.05, r)
         hole = 1 - step(pupil[1] * .94, pupil[1] * 1.10, r) if pupil[0] == "round" else 1 - step(.86, 1.14, np.sqrt((np.abs(x) / pupil[1]) ** 2.6 + (np.abs(y) / pupil[2]) ** 2.6))
         w = mix(np.array(white[0]), np.array(white[1]), step(.55, 1.1, r)[:, None]) * (1 + .3 * k)[:, None]; w = mix(w, np.array([.36, .07, .045]), (step(.80, 1, noise.ridged(P, 260, 2, seed=6)) * veins)[:, None]); ring = np.exp(-((r - edge) / .055) ** 2)
         c = mix(w, mix(np.array(dark), np.array(light), np.clip(ray * .65 + .45 * step(edge * .95, edge * .45, r), 0, 1)[:, None]), inside[:, None]); c = mix(c, np.array(dark) * .16, (ring * .85 * inside)[:, None]); c = mix(c, np.array([.004, .004, .005]), hole[:, None])
         if fog: c = mix(c, np.array(fog) * (1 + .16 * k - .10 * step(.22, .10, r))[:, None], ((1 - step(edge * .8, edge * 1.2, r + .06 * k)) * .93)[:, None])
-        return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .13 if fog else .07), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r)}
+        return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .13 if fog else .07), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r), "glow": np.array(shine or (0, 0, 0)) * (inside * (1 - hole) * (.45 + .55 * ray) * step(edge * 1.1, edge * .4, r))[:, None]}
     return look
 
 

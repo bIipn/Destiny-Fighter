@@ -74,6 +74,7 @@ def stitch(p, near=0.0015):
     a, b = (np.unique(mx.tris(m, k).astype(int)) for k in ("_head", "_body")); a = a[np.isin(w[a], e[n == 1])]; d, i = cKDTree(q[a]).query(q[b]); far = d[d < near].max(); b, i = b[d < near], a[i[d < near]]      # b: corners of the body on the edge of the head, i: the head's own there
     n = m.verts["normal"][b] + m.verts["normal"][i]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); print(f"  neck: {len(b)} corners joined, up to {far * 1000:.2f} mm apart")
     for name, v in (("pos", m.verts["pos"][i]), ("normal", n), ("joints", m.verts["joints"][i]), ("weights", m.verts["weights"][i])): m.verts[name][b] = v; m.verts[name][i] = v
+    m.verts["color"][b, 3] = m.verts["color"][i, 3]                 # a soft chest that shakes must not shake away from the neck
     p.changed(); torso.seam(p, 0.07, m.verts["pos"][b].astype(float))
 
 def shave(p):

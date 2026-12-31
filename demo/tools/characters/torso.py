@@ -86,7 +86,7 @@ def seam(p, reach=0.12, ring=None):
     """Bring the body to the colour of the neck where the two meet, and let what difference is left fade out over chest and shoulders. ring: places on the seam; needed once the body has other open edges too."""
     ring = p.m.verts["pos"][mx.open_edge(p.m, "_body")].astype(float) if ring is None else ring; near = []
     for k in ("head", "body"):
-        cv = p.canvas(k, 1024 if k == "head" else 512); c = cv2.resize(p.t[k]["color"], cv.on.shape[::-1], interpolation=cv2.INTER_AREA); c = pt.blur_in(c, cv.on.astype(np.float32), 2.0)
+        cv = p.canvas(k, 1024 if k == "head" else 512); c = cv2.resize(pt.spread(p.t[k]["color"][..., :3], p.canvas(k).on), cv.on.shape[::-1], interpolation=cv2.INTER_AREA); c = pt.blur_in(c, cv.on.astype(np.float32), 2.0)      # spread: what lies beside the used area must not count, the seam runs right along its edge
         near.append(np.stack([c[cv.on][i].mean(0) for i in cKDTree(cv.pos[cv.on]).query(ring, k=12)[1]]))
     g = near[0] / np.maximum(near[1], 0.02); mean = np.median(g, axis=0); cv = p.canvas("body", 512); d, i = cKDTree(ring).query(cv.pos[cv.on], k=8); w = 1 / np.maximum(d, 0.004) ** 2; w /= w.sum(1, keepdims=True)
     own = np.einsum("nk,nkj->nj", w, g[i]); f = np.exp(-(d[:, :1] / reach) ** 2); gain = np.ones((512, 512, 3), np.float32) * mean.astype(np.float32); gain[cv.on] = mean * (1 - f) + own * f

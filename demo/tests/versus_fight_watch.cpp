@@ -1,29 +1,40 @@
-// Watch one Versus fight in words:  versus_fight_watch [one] [other] [seed] [--skill 0..1] [--skills A B] [--quiet]
-// The computer plays both sides. Names are the fighters' ids (everett, nathan, ...). --quiet leaves out the misses, the blocks and the light ones.
+// Watch one Versus fight in words:  versus_fight_watch [one] [other] [seed] [--skill 0..1] [--skills A B] [--mash] [--quiet]
+// The computer plays both sides; with --mash they are two people who press whatever they like. Names are the fighters' ids (everett, nathan, ...). --quiet leaves out the misses, the blocks and the light ones.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include "fight/versus.h"
 using namespace fight;
 
+// Somebody who has never played: a button three to six times a second, mostly walking at the other man.
+struct Masher {
+  int me = 0, wait = 0; Rng rng{1};
+  Keys think(const Versus& v) {
+    static const u32 KEY[] = {KEY_LEFT, KEY_RIGHT, KEY_KICK, KEY_SHOOT, KEY_SLIP, KEY_LEFT, KEY_RIGHT, KEY_KICK, KEY_SIGNATURE}; Keys k; if (v.phase != PH_FIGHT || v.ending != END_NONE) return k;
+    if (--wait <= 0) { k.press = KEY[rng.i(9)]; k.low = rng.f() < 0.2f; wait = 9 + rng.i(10); }
+    const vec3 to = flat(v.f[1 - me].pos - v.f[me].pos); k.move = rng.f() < 0.8f || length(to) > 1.4f ? normalize(to) : yawDir(rng.f() * 2 * PI); return k;
+  }
+};
+
 static const char* sideOf(int dir) { return dir < 0 ? "left" : dir > 0 ? "right" : "front"; }
 
 int main(int argc, char** argv) {
-  Card c; float skill[2] = {0.5f, 0.5f}; bool quiet = false; int named = 0;
+  Card c; float skill[2] = {0.5f, 0.5f}; bool quiet = false, mash = false; int named = 0;
   for (int i = 1; i < argc; i++) {
     const char* a = argv[i]; const int s = styleIndex(a);
     if (s >= 0) { c.style[named & 1] = s; if (!named) c.style[1] = s; named++; }
     else if (!strcmp(a, "--quiet")) quiet = true;
+    else if (!strcmp(a, "--mash")) mash = true;
     else if (!strcmp(a, "--skill") && i + 1 < argc) skill[0] = skill[1] = float(atof(argv[++i]));
     else if (!strcmp(a, "--skills") && i + 2 < argc) { skill[0] = float(atof(argv[++i])); skill[1] = float(atof(argv[++i])); }
     else c.seed = u32(strtoul(a, nullptr, 10));
   }
-  Versus v; v.begin(c); Brain b[2]; b[0].begin(0, skill[0], c.seed); b[1].begin(1, skill[1], c.seed); double real = 0; Prompt asked[2] = {PR_NONE, PR_NONE};
+  Versus v; v.begin(c); Brain b[2]; b[0].begin(0, skill[0], c.seed); b[1].begin(1, skill[1], c.seed); Masher m[2] = {{0, 0, Rng(c.seed * 31 + 7)}, {1, 0, Rng(c.seed * 93 + 8)}}; double real = 0; Prompt asked[2] = {PR_NONE, PR_NONE};
   const char* const name[2] = {v.style[0]->id, c.style[0] == c.style[1] ? "the other one" : v.style[1]->id};
   printf("%s against %s, seed %u\n", name[0], name[1], c.seed);
   while (v.phase != PH_OVER) {
     if (v.phase == PH_BREAK) { printf("            -- a minute on an upturned bucket. Rounds %d : %d --\n", v.points[0], v.points[1]); v.nextRound(); }
-    const Keys k[2] = {b[0].think(v), b[1].think(v)}; v.step(k[0], k[1]); real += 1.0 / HZ / double(v.timeScale);
+    const Keys k[2] = {mash ? m[0].think(v) : b[0].think(v), mash ? m[1].think(v) : b[1].think(v)}; v.step(k[0], k[1]); real += 1.0 / HZ / double(v.timeScale);
     const float d = length(flat(v.f[1].pos - v.f[0].pos));
     const auto clockAt = [&] { printf("%5.1fs  R%d %d:%02d  ", real, v.round, int(v.clock) / 60, int(v.clock) % 60); };
     for (int i = 0; i < 2; i++) { if (v.prompt[i] != asked[i] && v.prompt[i] != PR_NONE && !quiet) { clockAt(); printf("%50s[ %s: %s%s ]\n", "", name[i], promptName(v.prompt[i]), v.prompt[i] != PR_LEAN ? "" : v.promptDir[i] < 0 ? " left" : " right"); } asked[i] = v.prompt[i]; }

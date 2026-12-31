@@ -92,7 +92,7 @@ void Versus::runClock() {
   // Nobody rings a bell over a man who is lying there, flying through the air, or about to be hit with everything the other one has.
   const auto busy = [](const Fighter& x) { return x.state == S_DOWN || x.state == S_RISE || (x.state == S_ATTACK && x.move == MV_SIGNATURE); };
   if (busy(f[0]) || busy(f[1]) || a == P_SHOT || a == P_SLAM || a == P_SIGNATURE || a == P_TAP || a == P_THROWN || a == P_GETUP) return;
-  if (round >= card.rounds && together(a) && a != P_CHOKE_OUT && a != P_CLINCH_OUT) { breakUp(); return; }      // the last bell: on your feet for the decision
+  if (round >= card.rounds && together(a) && a != P_CHOKE_OUT && a != P_CLINCH_OUT) { if (f[0].frame > 0 && (a != P_STUFF || holdFor > 0)) breakUp(); return; }      // the last bell: on your feet for the decision. A hold that has only just begun gets its first step
   if (round >= card.rounds && together(b)) return;
   emit(E_ROUND_END); prompt[0] = prompt[1] = PR_NONE; timeScale = 1; judgeRound();
   if (round < card.rounds) { phase = PH_BREAK; return; }
@@ -113,7 +113,7 @@ void Versus::slowTime() {
 void Versus::emit(Ev type, int who, float power, int dir, Move move, vec3 pos) { if (numEv < 32) ev[numEv++] = {type, Who(who), move, dir, power, pos}; }
 
 void Versus::enter(int who, State s, int length, int dir) {
-  Fighter& x = f[who]; x.state = s; x.frame = 0; x.length = length; x.hitFrame = 0; x.dir = dir; x.move = MV_NONE; man[who].dive = 0;
+  Fighter& x = f[who]; x.state = s; x.frame = 0; x.length = length; x.hitFrame = 0; x.dir = dir; x.move = MV_NONE; man[who].dive = man[who].reels = 0;
 }
 
 void Versus::spend(int who, float amount) { f[who].stamina = maxf(0, f[who].stamina - amount / style[who]->gas); man[who].effort = minf(1, man[who].effort + amount * 2.5f); }
@@ -125,23 +125,24 @@ void Versus::score(int who, float amount) { man[who].score += amount; }
 float Versus::gap() const { return length(flat(f[1].pos - f[0].pos)); }
 float Versus::bearing(int who) const { return -wrapPi(yawOf(f[1 - who].pos - f[who].pos) - f[who].yaw); }      // how far to his own right the other man is
 float Versus::girth(int who) const { return clampf(BODY + (style[who]->weight / style[who]->height - 45.9f) * 0.0055f, BODY_LEAST, BODY_MOST); }
+float Versus::thick(int who) const { return girth(who) - BODY; }
 
 // Above 300 kilos more iron doesn't make much of a difference to whoever gets hit with it.
 float Versus::heft(int who) const { const float w = style[who]->weight; return w < 300 ? w : 300 + (w - 300) * 0.1f; }
 float Versus::shoves(int who) const { return clampf(powf(heft(who) / heft(1 - who), 0.28f), 0.70f, 1.40f); }
 
 // How much a blow of his takes out of the other man's bar, compared with two ordinary men who are level.
-float Versus::hurts(int who) const { const Style &a = *style[who], &v = *style[1 - who]; return a.trim / (v.chin * v.trim) * (1 + DESPERATE * maxf(0, hp[1 - who] - hp[who])); }
+float Versus::hurts(int who) const { const Style &a = *style[who], &v = *style[1 - who]; return TAKES * a.trim / (v.chin * v.trim) * edge(card.style[who], card.style[1 - who]) * (1 + DESPERATE * maxf(0, hp[1 - who] - hp[who])); }
 
-// A tired man hits softer and moves slower, and a man with a sore leg limps.
-float Versus::strength(int who) const { return lerpf(WEAK, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)) * (1 - DEBT_WEAK / DEBT * man[who].owes); }
+// A tired man hits softer and moves slower, and so does a man with a sore leg.
+float Versus::strength(int who) const { return lerpf(WEAK, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)) * (1 - DEBT_WEAK / DEBT * man[who].owes) * (1 - LAME * smoothstepf(SORE, 1, man[who].leg)); }
 float Versus::legs(int who) const { return style[who]->pace * lerpf(0.76f, 1, smoothstepf(0.02f, 0.35f, f[who].stamina)) * (1 - LIMP * smoothstepf(SORE, 1, man[who].leg)); }
 
 // ---------------------------------------------------------------- buttons
 void Versus::remember(int who, const Keys& k) {
   Man& m = man[who];
   if (k.press) { m.asked = k; m.waited = 0; }
-  else if (m.asked.press && ++m.waited > (f[who].state == S_ATTACK ? BUFFER_BLOW : BUFFER) && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
+  else if (const State s = f[who].state; m.asked.press && ++m.waited > (s == S_ATTACK || (who == top && s >= P_MOUNT && s <= P_ELBOW) ? BUFFER_BLOW : BUFFER) && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
 }
 bool Versus::pressed(int who, u32 keys) { if (!(man[who].asked.press & keys)) return false; man[who].asked.press = 0; return true; }
 
@@ -192,7 +193,7 @@ void Versus::control(int who, const Keys& k) {
   }
   const bool can = x.state == S_IDLE || x.state == S_GUARD_HIT || ((x.state == S_ATTACK || x.state == S_HIT || x.state == S_SHOVED || x.state == S_SLIP || x.state == S_TAUNT) && n >= cutIn(who, KEY_SLIP) + 1);
   x.guard = k.guard && can && m.dive == 0 && m.sprawl <= 0;
-  if (x.guard && (m.asked.press & BLOWS) && x.state != S_IDLE) x.guard = x.state == S_GUARD_HIT; else if (x.guard && x.state != S_IDLE && x.state != S_GUARD_HIT) enter(who, S_IDLE);      // a blow he has asked for goes first
+  if (x.guard && m.asked.press && x.state != S_IDLE) x.guard = x.state == S_GUARD_HIT; else if (x.guard && x.state != S_IDLE && x.state != S_GUARD_HIT) enter(who, S_IDLE);      // whatever he has asked for goes first
 }
 
 void Versus::throwBlow(int who, Move mv) {
@@ -255,6 +256,8 @@ void Versus::onTheFeet(const Keys* k) {
   for (int i = 0; i < 2; i++) {
     Fighter& x = f[i]; Man& m = man[i];
     if (x.length && x.frame >= x.length) { if (x.state == S_DOWN) { enter(i, S_RISE, RISE, x.dir); emit(E_RISE, i, 0.3f); } else enter(i, S_IDLE); }
+    if (m.reels && x.state == S_ATTACK && x.frame > x.hitFrame + 1) reel(i, m.reel, m.reels, m.reelSide);
+    m.shy = x.state == S_ATTACK || x.state == S_DOWN || f[1 - i].state == S_DOWN ? 0 : m.shy + 1;
     if (m.sharp > 0) m.sharp--;
     if (m.open > 0) m.open--;
     if (m.sprawl > 0 && !man[1 - i].dive) m.sprawl--;                  // he can see him coming all the way
@@ -359,13 +362,13 @@ void Versus::keepApart() {
   for (int i = 0; i < 2; i++) { const vec3 o = i ? -out : out; const float into = dot(f[i].vel, o); if (into < 0) f[i].vel -= o * into; }
 }
 
-// The crowd is the fence: hands shove whoever backs into it.
+// The crowd is the fence: hands shove whoever backs into it, and they reach for whoever only runs.
 void Versus::theFence(int who) {
-  Fighter& x = f[who]; const float r = length(x.pos); if (r < CIRCLE - 0.03f) return;
+  Fighter& x = f[who]; const float r = length(x.pos), hands = r > 0.1f && dot(x.vel, x.pos) > -0.3f * r ? HANDS * smoothstepf(float(SHY), float(SHY + 90), float(man[who].shy)) : 0; if (r < CIRCLE - 0.03f - hands) return;
   if (r > CIRCLE) x.pos *= CIRCLE / r;
   const State o = f[1 - who].state; const vec3 out = x.pos * (1 / r);
   if ((x.state != S_IDLE && x.state != S_GUARD_HIT) || o == S_DOWN || o == S_RISE) { x.vel -= out * maxf(0, dot(x.vel, out)); return; }
-  enter(who, S_SHOVED, SHOVED); x.vel = out * -2.7f; x.guard = false; x.balance = maxf(0, x.balance - 0.35f); spend(who, 0.05f);
+  man[who].shy = man[who].shy > SHY ? SHY / 2 : 0; enter(who, S_SHOVED, SHOVED); x.vel = out * -2.7f; x.guard = false; x.balance = maxf(0, x.balance - 0.35f); spend(who, 0.05f);
   emit(E_SHOVE, who, 0.8f, 0, MV_NONE, x.pos + vec3{0, 1.2f, 0});
 }
 

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "audio/audio.h"
+#include "audio/bank.h"
 
 static int gFailed = 0;
 static void check(bool ok, const char* what, double value = 0) { printf("%s  %s (%.4g)\n", ok ? "ok  " : "FAIL", what, value); if (!ok) gFailed++; }
@@ -168,6 +169,13 @@ int main(int argc, char** argv) {
   for (const char* d : folders) fs::create_directory_symlink(real / d, page / d, no);
   double longest = 0; int steps = 0, idle = 0; for (aud::moreFiles(); idle < 120 && steps < 60 * 240; steps++) { const double t = worked(); aud::update(1.0f / 60); const double ms = worked() - t; longest = std::max(longest, ms); idle = ms < 0.03 ? idle + 1 : 0; if (steps % 4 == 0) aud::mix(buffer, CHUNK, nullptr); }
   check(aud::play("punch_heavy", {}) && aud::loop("title_theme", {}), "and afterwards it does, all of it in this many pictures", steps); check(longest < 25, "with no picture held up longer than, ms", longest); check(fabsf(aud::line("in_13")->seconds - guess) > 1e-4f, "a line learns its true length", aud::line("in_13")->seconds); aud::shutdown();
+
+  // The page says "more files are in" after every pack, also while a recording is just being taken in. Each must still end up under its own name.
+  for (const char* d : folders) fs::remove(page / d, no);
+  { aud::Bank whole_, late_; whole_.load(((real.parent_path()).string() + "/").c_str()); late_.load((page.parent_path().string() + "/").c_str()); fs::create_directory_symlink(real / "voice", page / "voice", no);
+    int turns = 0, wrong = 0; for (late_.look(); late_.fill(48000 / 50) && turns < 400000; turns++) { if (turns == 900) for (const char* d : {"sfx", "music"}) fs::create_directory_symlink(real / d, page / d, no); if (turns % 113 == 5) late_.look(); }
+    check(whole_.clips.size() == late_.clips.size() && !whole_.clips.empty(), "as many recordings as without a wait", double(late_.clips.size())); for (size_t i = 0; i < std::min(whole_.clips.size(), late_.clips.size()); i++) wrong += whole_.clips[i].seconds() != late_.clips[i].seconds();
+    check(!wrong, "recordings under a wrong name", wrong); whole_.clear(); late_.clear(); }
 
   printf(gFailed ? "%d checks failed\n" : "all good\n", gFailed); return gFailed ? 1 : 0;
 }
