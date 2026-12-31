@@ -11,7 +11,7 @@ struct Man {                               // what the rules remember about each
   int stun = 0;                            // of this S_HIT: the frame from which he can do something again
   bool landed = false, blocked = false;    // what became of the blow he is throwing
   Move before = MV_NONE; int blow = 0;     // the blow he threw before this one; which blow of his signature comes next
-  float stepLeft = 0;                      // how far this blow may still carry him forward
+  float stepLeft = 0; vec3 leap;           // how far this blow may still carry him forward; and which way, once he has left the ground
   vec3 knock;                              // how the last blow is still moving him, metres per second
   float leg = 0, effort = 0;               // how sore his legs are, 0 to 1; recent hard work, heard in the breathing
   Move chain[5] = {}; int links = 0, sinceLanded = 9999;      // what he has landed, one after another
@@ -25,6 +25,7 @@ Rng rng{1};
 bool rung = false, bellDue = false;        // this round's bell has sounded; the clock has run out, but something has to finish first
 int first = 0;                             // whose turn it is to go first when both do something in the same step: a fresh coin every step
 float freeze = 0;                          // seconds both men hang still because a blow has just landed
+float squeezed = 0;                        // they have just let go of each other: how much nearer than two standing men they still are. Eases away
 int endFor = 0;                            // frames since it was decided
 
 // tied up together
@@ -32,7 +33,7 @@ vec3 anchorVel, carry[2]; float twist[2] = {};                // the pile eases 
 int holdFor = 0, groundFor = 0, idleOnTop = 0;                // frames since they locked up, since they landed, since the man on top last did anything
 int sinceElbow = 9999, elbowSide = 0, sameSide = 0;           // what kind of elbow the next one will be
 int buckWait = 0, leaned = 0; bool heavy = false;             // frames until he can buck again; frames leaned the right way; he was lying on him when it began
-int liftLatest = 0; bool sure = false;                        // up to this frame of a slam it can still be stopped; this takedown can't be
+int latest = 0;                                               // up to this frame of a takedown or a slam it can still be stopped. 0: this one can't
 
 // ---------------------------------------------------------------- versus.cpp: the round, the buttons and the feet
 void toTheMarks(); void close(); void theEnd(); void finish(Ending e, int who); void runClock(); void slowTime(); void breathe(); void prompts();
@@ -48,7 +49,7 @@ bool diving(int who) const;                // he is coming for the legs: running
 void footwork(const Keys* k); void drive(int who, const Keys& k); void stepIn(int who); void behindHim(int who); void turn(int who); void keepApart(); void theFence(int who);
 
 // ---------------------------------------------------------------- versus_blows.cpp: what happens when a fist gets there
-enum Fate : u8 { MISSES, SLIPPED, OVER_HIM, BLOCKED, LANDS };
+enum Fate : u8 { MISSES, SLIPPED, OVER_HIM, STUFFED, BLOCKED, LANDS };
 struct Blow { int who = 0; Move move = MV_NONE; Fate fate = MISSES; float flush = 0, hurt = 0, wind = 0, leg = 0, power = 0; bool counter = false, under = false, whole = false; };
 int incoming(int who) const;               // frames until the other man's blow arrives, 0 if none is on the way
 bool lands(int who) const;                 // he is throwing something, and this is the frame it gets there

@@ -17,6 +17,7 @@ class Duel {
  public:
   bool create(const Look& one, const Look& two);
   bool create();                                               // the two men of the story
+  bool cast(int who, const Look& l);                            // somebody else on one side
   void reset(const fight::Bout& f);
   void update(const fight::Bout& was, const fight::Bout& now, float alpha, float dt, float real);     // alpha: how far between the last two steps of the rules. dt runs slower than real while time hangs
   void event(const fight::Event& e, const fight::Bout& f);

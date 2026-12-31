@@ -4,6 +4,7 @@
 
 Small and grainy on purpose: it shows whether the ring works as a picture, not what the game looks like.
 """
+
 import os
 import sys
 

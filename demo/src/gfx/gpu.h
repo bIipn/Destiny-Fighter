@@ -28,6 +28,9 @@ struct Shader {
 enum TexFlags { TEX_SRGB = 1, TEX_CLAMP = 2, TEX_NOMIP = 4, TEX_NEAREST = 8 };
 struct Image { int w = 0, h = 0; std::vector<u8> px; };                                          // RGBA8, top row first
 bool loadImage(const char* path, Image& out);
+void imageAhead(const char* path);                                                               // start opening it now, on a second thread: loadImage() then has it at once
+bool imageReady(const char* path);                                                               // is it open? In a browser there is no second thread: this opens it, if nothing else was opened since the last picture
+void imagesNewFrame();                                                                           // once per picture
 void halve(Image& im);                                                                           // half as wide, half as high
 extern int gMostPixels;                                                                          // no picture wider or higher than this (0: as they come); people in the crowd get half. DF_PICTURES sets it too
 GLuint uploadTexture(const Image& im, u32 flags);

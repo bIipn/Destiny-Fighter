@@ -39,7 +39,9 @@ def markers(b):
     for z, y, art in ((s.axle_f + s.arch_w + 0.115, s.bumper_y + 0.135, TAIL_AMBER), (s.bed_r + 0.125, s.bed_low + 0.30, TAIL_RED)):
         x = float(b.half(z, y))
         b.m.add("truck_trim", plate(rect(0.108, 0.050, 0.010), 0.008, 0.003).turned("y", 90).at(x + 0.002, y, z), both=True)
-        b.m.add("truck_marker", plate(rect(0.092, 0.034, 0.007), 0.012, 0.004, back=False).mapped_box(art).turned("y", 90).at(x + 0.006, y, z), both=True)
+        b.m.add(
+            "truck_marker", plate(rect(0.092, 0.034, 0.007), 0.012, 0.004, back=False).mapped_box(art).turned("y", 90).at(x + 0.006, y, z), both=True
+        )
 
 
 def fuel_door(b):

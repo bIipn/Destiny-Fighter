@@ -242,11 +242,4 @@ def save_normal(name, n, quality=92, half=False):
 def save_orm(name, occlusion, rough, metal=0.0, quality=88, half=False):
     shape = np.broadcast_shapes(np.shape(occlusion), np.shape(rough), np.shape(metal))
     a = np.stack([np.broadcast_to(x, shape) for x in (occlusion, rough, metal)], -1)
-    _put(
-        Image.fromarray(_bytes(halved(a) if half else a)),
-        name + "_orm.jpg",
-        format="JPEG",
-        quality=quality,
-        optimize=True,
-        subsampling=0,
-    )
+    _put(Image.fromarray(_bytes(halved(a) if half else a)), name + "_orm.jpg", format="JPEG", quality=quality, optimize=True, subsampling=0)

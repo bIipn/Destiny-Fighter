@@ -583,5 +583,7 @@ def roof_markers(name):
         lean = np.degrees(np.arctan2(q[1] - p[1], 0.06))
         lamp = lathe([(0.032, 0), (0.030, 0.012), (0.018, 0.022), (0, 0.025)], 12, 50).scaled(1, 1, 1.7).mapped_box(TAIL_AMBER)
         m.add("truck_marker", lamp.turned("x", lean).at(x, p[1] + 0.004, z))
-        m.add("truck_trim", lathe([(0.040, -0.01), (0.038, 0.006), (0.030, 0.008)], 12, 50).scaled(1, 1, 1.6).turned("x", lean).at(x, p[1] + 0.002, z))
+        m.add(
+            "truck_trim", lathe([(0.040, -0.01), (0.038, 0.006), (0.030, 0.008)], 12, 50).scaled(1, 1, 1.6).turned("x", lean).at(x, p[1] + 0.002, z)
+        )
     return m.build({}, rays=0)

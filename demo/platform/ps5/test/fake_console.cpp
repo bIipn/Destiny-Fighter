@@ -181,14 +181,14 @@ EGLBoolean __wrap_eglSwapBuffers(EGLDisplay d, EGLSurface s) {
   glFinish(); houseKeeping(); twoPeople(); static int n = 0; n++; if (broken("swap") && n > 8) return EGL_FALSE;            // glFinish: or pictures pile up faster than they are drawn
   if (broken("latecrash") && ps5::startupIsFinished()) *reinterpret_cast<volatile int*>(uintptr_t(0x28)) = 1;
   if (broken("pictures") && n == 8) printf("[ps5-gallium] resource-allocate-failed rc=80020023 target=2 format=84 bytes=39190528 alignment=65536 limit=0000000080000000\n");      // the words of the real driver
-  if (n == 2 || shotDue()) { std::vector<u8> px(size_t(gWide) * size_t(gHigh) * 4); GLint read = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, gWide, gHigh, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(read)); picture("tv", gWide, gHigh, px.data(), true); }
+  if (n == 2 || shotDue()) { static auto photo = reinterpret_cast<PFNGLREADPIXELSPROC>(__real_eglGetProcAddress("glReadPixels")); std::vector<u8> px(size_t(gWide) * size_t(gHigh) * 4); GLint read = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); glPixelStorei(GL_PACK_ALIGNMENT, 1); photo(0, 0, gWide, gHigh, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(read)); picture("tv", gWide, gHigh, px.data(), true); }
   static double due = 0; double t = now(); due = due + 1 / 60.0 > t ? due + 1 / 60.0 : t; rest(due - t); return __real_eglSwapBuffers(d, s);
 }
 static EGLBoolean setMode(EGLDisplay, EGLint w, EGLint h) { SAY("[fake %.1f] picture size %dx%d\n", now(), w, h); return EGL_TRUE; }
 static EGLBoolean setRate(EGLDisplay, EGLint r) { SAY("[fake %.1f] %d pictures a second\n", now(), r); return EGL_TRUE; }
 static EGLBoolean getMode(EGLDisplay, EGLint* w, EGLint* h, EGLint* r) { *w = gWide; *h = gHigh; *r = 60; return EGL_TRUE; }
-static void readsBlack(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, void* px) {      // after the two readings of the shader test
-  static int n = 0; static auto real = reinterpret_cast<PFNGLREADPIXELSPROC>(__real_eglGetProcAddress("glReadPixels")); real(x, y, w, h, format, type, px); if (++n > 2) memset(px, 0, size_t(w) * size_t(h) * 4);
+static void readsBlack(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, void* px) {      // the shader test still reads what it drew, the game does not
+  static auto real = reinterpret_cast<PFNGLREADPIXELSPROC>(__real_eglGetProcAddress("glReadPixels")); real(x, y, w, h, format, type, px); if (ps5::startupIsFinished() || ps5::runningStep(nullptr) == ps5::S_FIRST) memset(px, 0, size_t(w) * size_t(h) * 4);
 }
 __eglMustCastToProperFunctionPointerType __wrap_eglGetProcAddress(const char* name) {
   using P = __eglMustCastToProperFunctionPointerType; if (!strcmp(name, "eglSetDisplayModePS5")) return P(setMode); if (!strcmp(name, "eglSetDisplayRefreshPS5")) return P(setRate); if (!strcmp(name, "eglGetDisplayModePS5")) return P(getMode); if (!strcmp(name, "glReadPixels") && broken("black")) return P(readsBlack); return __real_eglGetProcAddress(name);

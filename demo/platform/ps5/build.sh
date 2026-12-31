@@ -83,4 +83,5 @@ rm -rf -- "$app.old"; mkdir -p "${app%/*}"; [[ ! -e $app ]] || mv "$app" "$app.o
 keep=${app%/*}/symbols; mkdir -p "$keep"; gzip -1 -c "$out/headlights-symbols.elf" > "$keep/$build.elf.gz"; ls -1 "$keep"/*.elf.gz | sort -r | tail -n +9 | xargs -r rm -f    # tools/where.py needs them to read a crash report
 python3 -I "$here/tools/check_app.py" "$app" "$T"
 echo "Ready to copy: $app ($(du -sh "$app" | cut -f1)), build $build"
-if [[ ${PS5_ZIP:-0} != 0 ]]; then python3 -I "$here/tools/make_zip.py" "$app" "$here/INSTALL.md" "${app%/*}/Headlights-PS5.zip"; fi
+# A zip goes to somebody, so what it takes to read its crash report is kept for good, not only for the last eight builds.
+if [[ ${PS5_ZIP:-0} != 0 ]]; then python3 -I "$here/tools/make_zip.py" "$app" "$here/INSTALL.md" "${app%/*}/Headlights-PS5.zip"; mkdir -p "$keep/given"; mv "$keep/$build.elf.gz" "$keep/given/"; fi

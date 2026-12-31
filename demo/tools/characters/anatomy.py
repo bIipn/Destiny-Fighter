@@ -82,3 +82,53 @@ def weights():
         o = our_name(n)
         if o: r = np.array(rows); np.add.at(out[:, mx.B[o]], r[:, 0].astype(int), r[:, 1])
     s = out.sum(1, keepdims=True); return out / np.maximum(s, 1e-6)
+
+
+# ---------------------------------------------------------------- onto our skeleton
+HEIGHT = 1.804                                                    # the avatars' height with bare feet
+LIMBS = [(f"{s} {a}", f"{s} {b}") for s in "LR" for a, b in (("UpperArm", "Forearm"), ("Forearm", "Hand"), ("Thigh", "Calf"), ("Calf", "Foot"))]
+
+def posed(v, m):
+    """Bring the points of `shaped` into the pose of the avatar `m` at its original size: the trunk keeps its own form, arms and legs turn and stretch to our joints. Metres."""
+    faces = base()[1]; body = np.unique(faces); at = v[body]; k = HEIGHT / np.ptp(at[:, 1]); mid = np.array([0, at[:, 1].min(), 0]); p = (v - mid) * k; J = {b: ((a - mid) * k, (c - mid) * k) for b, (a, c) in joints(v).items()}; P = m.bind_world()[0][0]; w = weights()
+    own = {b: P[mx.B[b]] for b in ("Neck", "Pelvis", "L Thigh", "L UpperArm")}; back = np.array([0, 0, (own["Neck"][2] + own["Pelvis"][2]) / 2 - (J["Neck"][0][2] + J["Pelvis"][0][2]) / 2]); p = p + back; J = {b: (a + back, c + back) for b, (a, c) in J.items()}
+    out = p * (1 - sum(w[:, mx.B[a]] for a, _ in LIMBS) - sum(w[:, i] for i, n in enumerate(mx.BONES[:53]) if n.endswith((" Hand", " Foot", " Toe0")) or "Finger" in n))[:, None]
+    for a, b in LIMBS:
+        s, e = J[a]; to_s, to_e = P[mx.B[a]].copy(), P[mx.B[b]].copy()
+        if "Thigh" in a: to_s = s * 0.75 + to_s * 0.25                                                     # hips stay as wide as the anatomy says
+        R = mx.to_mat(mx.dfio.from_to(e - s, to_e - to_s)); d = mx.unit(e - s); q = p - s; along = (q @ d)[:, None]; stretch = np.linalg.norm(to_e - to_s) / np.linalg.norm(e - s); moved = (q + d * along * (stretch - 1)) @ R.T + to_s; carry = w[:, mx.B[a]].copy()
+        tail = [i for i, n in enumerate(mx.BONES[:53]) if n[0] == a[0] and (("Forearm" in a and (n.endswith(" Hand") or "Finger" in n)) or ("Calf" in a and n.endswith((" Foot", " Toe0"))))]; carry += w[:, tail].sum(1); out += moved * carry[:, None]
+    return out
+
+def surface(p, count=500000, smooth_out=()):
+    """Points and normals spread evenly over the posed body. smooth_out: (place, radius) of small bumps to level, such as the nipples, which our own skin already has elsewhere."""
+    F = base()[1]; T = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); p = p.copy()
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 3]], F[:, [3, 0]]]), 1), axis=0); deg = np.maximum(np.bincount(E.ravel(), minlength=len(p)), 1)[:, None]
+    for at, r in smooth_out:
+        k = np.exp(-np.sum(((p - np.asarray(at)) / r) ** 2, 1))[:, None]
+        for _ in range(12): s = np.zeros_like(p); np.add.at(s, E[:, 0], p[E[:, 1]]); np.add.at(s, E[:, 1], p[E[:, 0]]); p += (s / deg - p) * k * 0.6 * (deg > 1)
+    A = p[T]; n = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); size = np.linalg.norm(n, axis=1); vn = np.zeros_like(p)
+    for i in range(3): np.add.at(vn, T[:, i], n)
+    vn = mx.unit(vn); r = np.random.default_rng(1); j = r.choice(len(T), count, p=size / size.sum()); b = r.random((count, 2)); f = b.sum(1) > 1; b[f] = 1 - b[f]; c = np.column_stack([1 - b.sum(1), b]); return np.einsum("nk,nkj->nj", c, A[j]), mx.unit(np.einsum("nk,nkj->nj", c, vn[T[j]]))
+
+def wrap(m, name, build, strength=1.0, rounds=14):
+    """Draw the skin of person `m` (parts <name>_body and the neck of <name>_head) onto the anatomical body: same mesh, same picture, new form.
+    build: arguments of `shaped`. Hands, feet and everything above the neck stay as they are."""
+    from scipy.sparse import coo_matrix, diags
+    from scipy.spatial import cKDTree
+    q, qn = surface(posed(shaped(**build), m)); tree = cKDTree(q); T = np.concatenate([mx.tris(m, "_body"), mx.tris(m, "_head")]).astype(int); ids = np.unique(T); weld = mx.weld(m.verts["pos"]); first = np.unique(weld, return_index=True)[1]; W = weld[T]; n = weld.max() + 1; x = m.verts["pos"][first].astype(float)
+    e = np.unique(np.sort(np.concatenate([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]), 1), axis=0); e = e[e[:, 0] != e[:, 1]]; A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    bw = mx.weights(m); far = np.zeros(len(m.verts)); tips = [i for i, b in enumerate(mx.BONES[:53]) if b.endswith((" Hand", " Foot", " Toe0")) or "Finger" in b]; far = bw[:, tips].sum(1) + bw[:, mx.B["Head"]] + bw[:, 53:].sum(1); hold = np.zeros(n); np.maximum.at(hold, weld[ids], far[ids]); on = np.zeros(n, bool); on[weld[ids]] = True
+    k = (1 - mx.smooth(0.05, 0.75, hold)) * mx.smooth(1.590, 1.500, x[:, 1]) * on
+    for _ in range(4): k = k * 0.4 + (A @ k) * 0.6
+    k = (k * strength)[:, None]; start = x.copy()
+    def normals(x):
+        a = x[W]; f = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); s = np.zeros_like(x)
+        for i in range(3): np.add.at(s, W[:, i], f)
+        return mx.unit(s)
+    for r in range(rounds):
+        nn = normals(x); d, j = tree.query(x, k=24); fit = np.einsum("nkj,nj->nk", qn[j], nn); cost = d + 0.05 * np.clip(0.6 - fit, 0, 2); b = cost.argmin(1); j = j[np.arange(n), b]; sure = mx.smooth(0.1, 0.5, fit[np.arange(n), b]) * mx.smooth(0.10, 0.05, d[np.arange(n), b]); gap = q[j] - x; gap = nn * np.sum(gap * nn, 1, keepdims=True) * 0.9 + gap * 0.1
+        c = (sure * on)[:, None]; top, low = gap * c, c
+        for _ in range(max(2, 40 >> (r // 2))): top, low = 0.5 * top + 0.5 * (A @ top), 0.5 * low + 0.5 * (A @ low)
+        x = x + top / np.maximum(low, 0.02) * (0.8 if r else 0.9)
+    x = start + (x - start) * k; new = m.verts["pos"].astype(float); new[ids] = x[weld[ids]]; mx.move(m, new); return m

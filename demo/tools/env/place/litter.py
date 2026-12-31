@@ -108,5 +108,9 @@ def broken_bottle(seed=5):
         a, r = rng.uniform(0, 6.3), 0.05 + 0.32 * rng.random() ** 1.5
         s = rng.uniform(0.010, 0.032)
         shard = plate(ccw(np.stack([np.cos(q := np.sort(rng.uniform(0, 6.3, 4))), np.sin(q)], -1) * s), 0.003, 0)
-        parts.append(paint(shard.turned("x", -90 + rng.uniform(-22, 22)).turned("y", rng.uniform(0, 360)).at(r * np.sin(a), 0.004, r * np.cos(a)), "brown_glass"))
+        parts.append(
+            paint(
+                shard.turned("x", -90 + rng.uniform(-22, 22)).turned("y", rng.uniform(0, 360)).at(r * np.sin(a), 0.004, r * np.cos(a)), "brown_glass"
+            )
+        )
     return small(*parts, dust=0.1)

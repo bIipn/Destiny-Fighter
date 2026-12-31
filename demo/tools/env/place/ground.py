@@ -16,12 +16,7 @@ SIZE = 20.0  # the lot mesh runs from -20 to 20 m
 CALICHE, DIRT = 2.5, 3.0  # metres covered by one picture
 
 # Old ruts round the soft edges: from, to, distance between the wheels.
-RUTS = [
-    ((-26, 9), (2, 24), 1.62),
-    ((-24, -13), (12, -25), 1.70),
-    ((25, -8), (13, -27), 1.66),
-    ((-9, 26), (-27, -2), 1.60),
-]
+RUTS = [((-26, 9), (2, 24), 1.62), ((-24, -13), (12, -25), 1.70), ((25, -8), (13, -27), 1.66), ((-9, 26), (-27, -2), 1.60)]
 # Where somebody drove across the lot today, before the ring closed: points along the way, distance between the wheels.
 PASSES = [
     ([(-19, -8.5), (-10, -5.8), (-4.6, -4.3), (0.2, -5.6), (5.0, -9.2), (9.0, -15.5)], 1.62),
@@ -158,7 +153,9 @@ def border(count=620):
 
 def beyond_border(x, z):
     line = border()
-    return np.hypot(x, z) > np.interp(np.arctan2(x, z) % (2 * np.pi), np.arange(len(line)) * 2 * np.pi / len(line), np.hypot(*line.T), period=2 * np.pi)
+    return np.hypot(x, z) > np.interp(
+        np.arctan2(x, z) % (2 * np.pi), np.arange(len(line)) * 2 * np.pi / len(line), np.hypot(*line.T), period=2 * np.pi
+    )
 
 
 def lot_points():
@@ -269,9 +266,9 @@ def footprints():
         line = CubicSpline(s, p)
         for i, q in enumerate(np.arange(0.1, s[-1], 0.70)):
             d, foot = unit(line(q, 1)), (-1, 1)[i % 2]
-            yield line(q) + 0.09 * foot * np.array([-d[1], d[0]]) + rng.normal(0, 0.02, 2), np.degrees(
-                np.arctan2(*d)
-            ) - 7 * foot + rng.normal(0, 4), foot, rng.choice(4, p=(0.45, 0.35, 0.12, 0.08))
+            yield line(q) + 0.09 * foot * np.array([-d[1], d[0]]) + rng.normal(0, 0.02, 2), np.degrees(np.arctan2(*d)) - 7 * foot + rng.normal(
+                0, 4
+            ), foot, rng.choice(4, p=(0.45, 0.35, 0.12, 0.08))
     for _ in range(34):  # people who stood and watched
         a, r = rng.uniform(0, 2 * np.pi), rng.uniform(5.0, 6.7)
         turn_ = np.degrees(a) + 180 + rng.normal(0, 14)
@@ -334,9 +331,7 @@ def wet(name):
         o = o + d * (s**3 * ran)[:, None] - (o - (o @ d)[:, None] * d) * (0.55 * np.clip(s, 0, 1) ** 2)[:, None]
         v, f = fill(ccw(o))
         v = v + (x, z)
-        m.add(
-            "caliche_wet", oriented(np.stack([v[:, 0], height(*v.T) + 0.004, v[:, 1]], -1), np.tile([0, 1.0, 0], (len(v), 1)), f, v / CALICHE)
-        )
+        m.add("caliche_wet", oriented(np.stack([v[:, 0], height(*v.T) + 0.004, v[:, 1]], -1), np.tile([0, 1.0, 0], (len(v), 1)), f, v / CALICHE))
     return m.build({}, rays=0)
 
 

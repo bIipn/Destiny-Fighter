@@ -41,7 +41,7 @@ READ = {
     "in_16": "And Ofelia, God help you. /.45/ Out of Rig 9, /.15/ named for the rock layer drill bits hate: /.4/ Boone Hardpan Escalante!",
     "in_08": "Somebody dies in my lot, Lonnie, /.12/ I'm burying you with him.",
     "co_ate_2": "You're all right! You're all right! /.75/ {close} Is he all right?",
-    "co_shoot_1": "Now! Go under him! Now!", "co_ten_1": "Ten seconds! Ten!", "co_base_1": "Post! Post your hand!", "co_elbow_1": "Short ones! Short elbows!", "co_letgo_1": "He's done! Boone! He's done!",
+    "co_jab_2": "Jab! Boone! That's what it's for!", "co_shoot_1": "Now! Go under him! Now!", "co_ten_1": "Ten seconds! Ten!", "co_base_1": "Post! Post your hand!", "co_elbow_1": "Short ones! Short elbows!", "co_letgo_1": "He's done! Boone! He's done!",
     "co_circle_2": "Don't you back up straight! Circle!", "tr_tap_1": "Okay! Okay!", "tr_gassed_1": "{breath} Hold on. /.1/ {breath} Hold on now.", "tr_taunt_2": "Come on. Stand still a second.",
     "ro_win_1": "Look at him. He's breathing like a leaf blower and you ain't hardly sweating. /.2/ Don't get cute. Same thing again.",
     "ro_even_1": "You keep backing straight up, you're going to back into Ofelia's truck, /.15/ and she will bill you for the dent.",

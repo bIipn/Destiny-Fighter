@@ -187,10 +187,10 @@ def hat_line(p, y=0.205, amount=0.10):
     """The pale strip of forehead that a hat or cap has kept out of the sun."""
     t = p.t["head"]; s = p.size["head"]; k = pt.smooth(y + 0.012, y - 0.012, grid(s)[1] + 0.006 * pt.noise(s, s / 30, 5, 2)) * p.head["skin"] * (np.abs(grid(s)[0] - 0.5) < 0.2) * amount; t["color"] = np.clip(t["color"] * (1 + k[..., None] * np.array([0.8, 1.25, 1.5], np.float32)), 0, 1)
 
-def freckles(p, amount=0.35, rgb=(150, 82, 52), seed=14, body=True):
-    """A scatter of small soft spots over nose, cheeks, forehead and forearms."""
+def freckles(p, amount=0.35, rgb=(150, 82, 52), seed=14, body=True, top=0.0):
+    """A scatter of small soft spots over nose, cheeks, forehead and forearms. top: height on the head picture from which they fade out upward, for people in hats."""
     for part, k in (("head", p.head["skin"]), ("body", p.t["body"]["skin"])) if body else (("head", p.head["skin"]),):
-        t = p.t[part]; s = p.size[part]; z = s / 2048; where = np.clip(0.35 + pt.noise(s, 90 * z, seed, 3), 0.05, 1) * k; a = np.zeros((s, s), np.float32)
+        t = p.t[part]; s = p.size[part]; z = s / 2048; where = np.clip(0.35 + pt.noise(s, 90 * z, seed, 3), 0.05, 1) * k * (pt.smooth(top - 0.06, top, grid(s)[1]) if part == "head" and top else 1); a = np.zeros((s, s), np.float32)
         for size, per in ((1.6, 260), (2.6, 900), (3.8, 3800)): b, _ = pt.strokes(where, 0.0, 1.6 * z, size * z, per * z * z, seed + int(size * 10), 3.0, 0.0, 0.0); a = np.maximum(a, pt.blur(b, 1.1 * z) * (0.6 + 0.1 * size))
         t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * (0.9 + 0.2 * pt.luma(t["color"]) / max(float(np.median(pt.luma(t["color"])[k > 0.8])), 0.05))[..., None], np.clip(a, 0, 1) * k * amount)
 

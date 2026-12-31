@@ -9,7 +9,7 @@ namespace fight {
 constexpr float DT = 1.0f / HZ;
 constexpr int NEVER = 9999;
 constexpr int EVERYTHING = 3;                         // knocked down this often and it is over
-constexpr u32 SLIPS = KEY_SLIP | KEY_SLIP_LEFT | KEY_SLIP_RIGHT, BLOWS = KEY_LEFT | KEY_RIGHT | KEY_KICK;
+constexpr u32 SLIPS = KEY_SLIP | KEY_SLIP_LEFT | KEY_SLIP_RIGHT, BLOWS = KEY_LEFT | KEY_RIGHT | KEY_KICK, EVERY_KEY = ~0u;
 inline vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }           // what is on your right when you face that way
 
 // ---------------------------------------------------------------- feet
@@ -18,6 +18,7 @@ constexpr float ELBOW_ROOM = 0.29f;                   // nearer than this, on to
 constexpr float SPEED_IN = 1.70f, SPEED_BACK = 1.40f, SPEED_SIDE = 1.65f;     // metres per second
 constexpr float SPEED_DIVE = 3.0f;                    // running in to shoot
 constexpr float STEP_MOST = 0.085f;                   // metres per frame: the fastest a blow carries anybody
+constexpr float THROWN_MOST = 5.4f;                   // metres per second: and the fastest anybody is knocked about
 constexpr float SPEED_EASE = 19.0f;                   // speeds settle in about 0.12 s
 constexpr float GUARD_PACE = 0.55f;                   // hands up, feet slow
 constexpr float LIMP = 0.45f;                         // how much of his speed a man loses with a leg that has had enough
@@ -89,12 +90,13 @@ constexpr int SLIP_STRIKE = 8;                        // the frame from which he
 
 // ---------------------------------------------------------------- taking him down
 constexpr float SHOT_FROM = 1.52f;                    // from further out he runs in first
-constexpr int DIVE = 18, DIVE_LEAST = 14, DIVE_MOST = 24;                       // frames he drops his hips before he goes: the other man's warning. Drawn with the first SHOT_ENTRY frames of the takedown
+constexpr int DIVE = 18, DIVE_LEAST = 16, DIVE_MOST = 22;                       // frames he drops his hips before he goes: the other man's warning. Drawn with the first SHOT_ENTRY frames of the takedown
 constexpr int SHOT_ENTRY = 8;                         // so the takedown itself starts here
 constexpr int SPRAWL_LATEST = 13;                     // up to this frame of P_SHOT he can still be stuffed: until about then the two clips are the same
 constexpr int DIVE_LONGEST = 52;                      // and as long as he can keep running
 constexpr int SHOT_MISSED = 26;                       // there was nobody there any more: on his hands and knees for this long
 constexpr int SPRAWL_HOLDS = 20;                      // a sprawl a little early is good for this long
+constexpr int GUARD_BLINDS = 5;                       // a man behind his own hands sees it coming this many frames later
 constexpr float SHOT_COST = 0.11f, STUFFED_COST = 0.05f, SPRAWL_COST = 0.025f;
 constexpr float SHOT_HURTS = 0.045f, SHOT_WINDS = 0.09f;                        // his back hitting the gravel
 
@@ -113,12 +115,13 @@ constexpr int LIFT = 24, LIFT_LEAST = 17, LIFT_MOST = 34;                       
 constexpr float SLAM_HURTS = 0.085f, SLAM_COST = 0.12f, SLAM_WINDS = 0.10f;
 
 // ---------------------------------------------------------------- on the ground
-constexpr int GROUND_MOST = 11 * HZ, STALLING = 4 * HZ;                         // from landing until the lot has seen enough; and sooner if the man on top does nothing
+constexpr int GROUND_MOST = 10 * HZ, STALLING = 4 * HZ;                         // from landing until the lot has seen enough; and sooner if the man on top does nothing
 constexpr float ELBOW_HURTS = 0.036f, ELBOW_COST = 0.022f;
 constexpr int ELBOW_AIM = 44; constexpr float FLURRY = 0.55f, COVERED = 0.36f;                // a clean one takes this long to aim; as fast as he can does only this much; into the forearms only this much
 constexpr float BASE_SITTING = 0.05f, BASE_RESTING = 0.28f, BASE_ELBOW = 0.050f, BASE_CAUGHT = 0.09f;
 constexpr int BUCK_FIRST = 40, BUCK_AGAIN = 48, LEAN_WINDOW = 38;
 constexpr float SAVED_LOSES = 0.26f, MISSED_LOSES = 0.72f, BUCK_PRESS = 0.035f, HEAVY = 0.55f;
+constexpr float SQUIRM = 0.012f;                      // what any other button does for the man underneath: a little of the other one's balance
 constexpr float BUCK_COST = 0.040f, COVER_COST = 0.02f, LAIN_ON_COST = 0.035f, UNDER_COST = 0.006f;
 constexpr int TAP_FOR = 50;                           // he slaps the gravel three or four times, then the other man lets go
 constexpr int SLAPS[4] = {6, 20, 33, 47};
@@ -145,6 +148,9 @@ constexpr float BREAK_HEALTH = 0.12f, BREAK_WIND = 0.50f, BREAK_LEG = 0.40f;    
 constexpr float HEAT_LAND = 0.80f, HEAT_TAKE = 0.62f, HEAT_SLIP = 0.045f, HEAT_COMBO = 0.06f, HEAT_TAUNT = 0.05f;      // per bar of damage dealt and taken; for a clean slip; for a whole combination
 constexpr int VANISHES = 10;                          // the frame of LIGHTS OUT from which nobody can see him
 constexpr int GRAB_MISSED = 40;                       // frames of recovery for a signature that grabs and gets nothing
+constexpr float FOLLOWS = 0.30f;                      // metres he may still come after him with each further blow of it
+constexpr float LEAPS = 1.5f;                         // who travels further than this has left the ground: he can't change direction any more, so step aside
+constexpr float WAVE_FADES = 0.55f;                   // what is left of a blow through the ground at the end of its reach
 constexpr float THROWN_AWAY = 2.20f, HAY_BALE = 0.60f;                          // where the two that grab leave the other man, along +Z of the anchor
 
 // ---------------------------------------------------------------- the moment of impact, in seconds both men hang still

@@ -30,7 +30,7 @@ bool Actor::create(const char* name, float sc) {
   model = person(name); scale = sc; if (model < 0) return false;
   mesh = &meshOf(model); bones.assign(NUM_BONES, {}); below_.assign(NUM_BONES, 0); static int count = 0; seed_ = ++count; blinkT_ = 1 + fabsf(hash1(seed_ * 7)) * 3;
   Pose b; bindPose(*mesh, b); std::vector<xform> w(NUM_BONES); poseToWorld(*mesh, b, {}, 1, w.data()); headFwd_ = conj(w[B_HEAD].q); morph_.assign(mesh->morphs.size(), 0.0f);
-  visIdx_.assign(15, -1);
+  visIdx_.assign(15, -1); loose.load((std::string(plat::assetRoot()) + "characters/" + name + ".rig").c_str(), *mesh);
   for (size_t k = 0; k < mesh->morphs.size(); k++) {
     const std::string& n = mesh->morphs[k].name; char vi[8]; for (int i = 0; i < 15; i++) { snprintf(vi, sizeof vi, "VI_%02d", i); if (has(n, vi)) visIdx_[size_t(i)] = int(k); } if (!has(n, "AK_")) continue;
     if (has(n, "EyeBlink")) lids_.push_back(int(k)); if (has(n, "JawOpen")) jaws_.push_back(int(k)); for (auto& f : kFace) if (has(n, f.part)) shapes_.push_back({f.f, int(k), f.w, has(n, "Mouth") || has(n, "Jaw")});
@@ -38,7 +38,7 @@ bool Actor::create(const char* name, float sc) {
   return true;
 }
 
-void Actor::snap() { fresh_ = true; feetSet_ = holding_ = false; bellySet_ = false; neck_ = spine_ = Spring3(); lookK_ = 0; bend = {}; sink = 0; for (auto& b : blow_) b.clip = nullptr; }
+void Actor::snap() { loose.forget(); fresh_ = true; feetSet_ = holding_ = false; bellySet_ = false; neck_ = spine_ = Spring3(); lookK_ = 0; bend = {}; sink = 0; for (auto& b : blow_) b.clip = nullptr; }
 void Actor::again(const Clip* c, float blend, float start, float sp) { clip_ = c; time = start; speed = sp; blendLife = maxf(blend * 0.27f, 0.008f); joined_ = true; }
 void Actor::play(const Clip* c, float blend, float start, float sp) { if (c == clip_) { speed = sp; return; } again(c, blend, start, sp); }
 void Actor::update(float dt) { updateAt(time + dt * speed, dt); }
@@ -102,7 +102,7 @@ void Actor::pose(float dt) {
   for (int i = 0; i < 2; i++) shown_[i] = bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p;
   // ---- the belly lags behind the body
   vec3 b = bones[B_SPINE].p; if (!bellySet_ || dt > 0.2f) { bellyWorld_ = b; bellyVel_ = {}; bellySet_ = true; } { int n = 1 + int(dt * 240); float hh = dt / n, w = TAU * 3.1f; for (int i = 0; i < n; i++) { bellyVel_ += ((b - bellyWorld_) * (w * w) - bellyVel_ * (2 * 0.22f * w)) * hh; bellyWorld_ += bellyVel_ * hh; } if (length(bellyWorld_ - b) > 0.35f) { bellyWorld_ = b; bellyVel_ = {}; } }
-  faceUpdate(dt); fresh_ = false;
+  faceUpdate(dt); loose.update(bones, *mesh, scale, dt); fresh_ = false;
 }
 
 // What being hit adds: how far the reaction clip has moved from where it began, on top of the pose. It comes up at once and goes slowly.

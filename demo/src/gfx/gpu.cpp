@@ -2,10 +2,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <list>
 #include "asset/formats.h"
 #include "platform/platform.h"
 #include "stb/stb_image.h"
 #include "stb/stb_image_write.h"
+#ifndef __EMSCRIPTEN__
+#include <pthread.h>
+#endif
 
 #ifdef __EMSCRIPTEN__
 static const char* kHead = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\nprecision highp sampler2DArray;\n#define GLES 1\n";
@@ -48,10 +52,57 @@ bool Shader::load(const char* n, const char* defines, const char* vert) {
 }
 GLint Shader::loc(const char* n) { for (auto& l : locs) if (l.first == n) return l.second; GLint g = glGetUniformLocation(id, n); locs.push_back({n, g}); return g; }
 
-bool loadImage(const char* path, Image& out) {
+static bool openImage(const char* path, Image& out) {
   std::vector<u8> d; if (!readFile(path, d)) return false;
   int c = 0; u8* p = stbi_load_from_memory(d.data(), int(d.size()), &out.w, &out.h, &c, 4); if (!p) return false;
   out.px.assign(p, p + size_t(out.w) * out.h * 4); stbi_image_free(p); return true;
+}
+namespace {
+struct Ahead { std::string path; Image im; int state = 0; };      // 0 waiting, 1 being opened, 2 open, 3 not there
+std::list<Ahead> gAhead; bool gOpened = false;
+Ahead* ahead(const char* p) { for (auto& a : gAhead) if (a.path == p) return &a; return nullptr; }
+#ifndef __EMSCRIPTEN__
+pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER; pthread_cond_t gMore = PTHREAD_COND_INITIALIZER, gDone = PTHREAD_COND_INITIALIZER; bool gRuns = false;
+struct Hold { Hold() { pthread_mutex_lock(&gLock); } ~Hold() { pthread_mutex_unlock(&gLock); } };
+void* opener(void*) {
+  pthread_mutex_lock(&gLock);
+  for (;;) {
+    Ahead* a = nullptr; for (auto& x : gAhead) if (!x.state) { a = &x; break; } if (!a) { pthread_cond_wait(&gMore, &gLock); continue; }
+    a->state = 1; const std::string p = a->path; pthread_mutex_unlock(&gLock); Image im; const bool ok = openImage(p.c_str(), im); pthread_mutex_lock(&gLock); a->im = std::move(im); a->state = ok ? 2 : 3; pthread_cond_broadcast(&gDone);      // nobody takes a picture away while it is being opened
+  }
+  return nullptr;
+}
+#else
+struct Hold { Hold() {} };
+#endif
+}
+void imageAhead(const char* p) {
+  Hold h; if (ahead(p)) return; gAhead.push_back({p, {}, 0});
+#ifndef __EMSCRIPTEN__
+  if (!gRuns) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20); gRuns = pthread_create(&t, &a, opener, nullptr) == 0; pthread_attr_destroy(&a); if (gRuns) pthread_detach(t); }
+  pthread_cond_signal(&gMore);
+#endif
+}
+bool imageReady(const char* p) {
+  Hold h; Ahead* a = ahead(p); if (!a) return true;
+#ifdef __EMSCRIPTEN__
+  if (!a->state) { if (gOpened) return false; gOpened = true; a->state = openImage(p, a->im) ? 2 : 3; }
+#else
+  if (!gRuns && !a->state) a->state = openImage(p, a->im) ? 2 : 3;
+#endif
+  return a->state >= 2;
+}
+void imagesNewFrame() { gOpened = false; }
+bool loadImage(const char* path, Image& out) {
+  {
+    Hold h; if (Ahead* a = ahead(path)) {
+#ifndef __EMSCRIPTEN__
+      while (a->state == 1) pthread_cond_wait(&gDone, &gLock);
+#endif
+      const int s = a->state; if (s == 2) out = std::move(a->im); for (auto it = gAhead.begin(); it != gAhead.end(); ++it) if (&*it == a) { gAhead.erase(it); break; } if (s == 2) return true;
+    }
+  }
+  return openImage(path, out);
 }
 float maxAnisotropy() { static float a = -1; if (a < 0) { a = 0; glGetFloatv(0x84FF, &a); while (glGetError()) a = 0; } return a; }
 GLuint uploadTexture(const Image& im, u32 fl) {

@@ -205,7 +205,7 @@ def save(name, x, quality=5, loop=False, rate=None):
     """Write assets/audio/<name>.ogg whole: nobody ever sees half a file. Loops carry their first 30 ms again at the end; the game blends the two.
     Anything longer than two seconds goes in at 32 kHz, which takes a third less memory on a phone. Nobody can hear the difference in a crowd or a voice."""
     rate = rate or (32000 if loop or len(x) > 2 * SR else SR); x = np.concatenate([x, x[:n_of(0.03)]]) if loop else x; x = x if rate == SR else signal.resample_poly(x, rate // 16000, 3, axis=0)
-    path = os.path.join(OUT, name + ".ogg"); os.makedirs(os.path.dirname(path), exist_ok=True); part = path + ".part"
+    path = os.path.join(OUT, name + ".ogg"); os.makedirs(os.path.dirname(path), exist_ok=True); part = f"{path}.{os.getpid()}.part"
     raw = np.clip(x, -1, 1).astype("<f4").tobytes(); ch = 1 if x.ndim == 1 else x.shape[1]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(quality), "-f", "ogg", part], input=raw, check=True)
     os.replace(part, path); return path

@@ -51,14 +51,15 @@ def stances(zb, zt):
 
 @cache
 def tipped(d):
-    """The top of the bridge: Boone well past balance, and Truck still has hold of the arm he would catch himself with. d = -1 to his left (+X), +1 to his right."""
+    """The top of the bridge: Boone well past balance, and Truck still has hold of the arm he would catch himself with. d = -1 to his left (+X), +1 to his right;
+    Truck's holding arm on the right starts from the left one in a mirror, so that both look alike."""
     k = -d; s, o = ("L", "R") if d < 0 else ("R", "L"); ts, to = ("R", "L") if d < 0 else ("L", "R"); M = mount()
     return M.but(
         *T_.hips(.10 * k, .46, -.14, turn=0, lean=-72, roll=-34 * k), *T_.chest(0, -82, 0, -34 * k), *T_.head(-10 * k, -58), *T_.down(f"{ts} shoulder blade"),  *T_.foot(ts, .24 * k, -.46, turn=-6 * k), *T_.foot(to, -.20 * k, -.42, turn=6 * k, kind=.5),
         *T_.grab(ts, f"boone {s} forearm", .45), *T_.elbow(ts, .60 * k, .28, .36, w=.4), *T_.hand(to, -.30 * k, .74, .30, palm=(k, 0, 0), fingers=(0, .9, .2)),
         *B_.hips(.30 * k, .68, .16, turn=8 * d, lean=34, tip=48 * k), *B_.chest(6 * d, 40, 56 * k), *B_.head(-12 * k, 10, 18 * k), *B_.foot(s, .40 * k, -.24, turn=-14 * k, kind=1.6, w=.6), *B_.knee(s, .46 * k, .16, y=.12, w=.6), *B_.ankle(o, -.16 * k, .66, -.18, toe=(-.2 * k, -.2, -1)), *B_.knee(o, -.06 * k, .22, y=.80),
         *B_.hand(s, .76 * k, .50, .56, palm=(.3 * k, -.9, 0), fingers=(.7 * k, -.2, .6)), *B_.hand(o, .02 * k, .92, .66, palm=(.2 * k, -.8, .3), fingers=(.3 * k, 0, .9)),
-        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {to}": "open"}, loose=1.6)
+        drop=("boone L knee", "boone R knee"), hands={f"boone {s}": "open", f"boone {o}": "open", f"truck {to}": "open"}, loose=1.6, base=M.like(tipped(-1).mirror(), f"truck {ts} arm") if d > 0 else None)
 
 
 @cache

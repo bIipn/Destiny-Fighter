@@ -361,7 +361,13 @@ def clutter(trucks):
     for i in (6, 16):  # gloves over a mirror
         model, _, p, yaw = trucks[i]
         s = fleet.spec(model)
-        drop(props.gloves(""), local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, stands(model, p, yaw) + s.belt + 0.265, i + 1)
+        drop(
+            props.gloves(""),
+            local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17),
+            yaw + 80,
+            stands(model, p, yaw) + s.belt + 0.265,
+            i + 1,
+        )
 
 
 def dropped(rng):
@@ -375,7 +381,12 @@ def dropped(rng):
         drop(caps[i % 4], anywhere(1.5, 6.6), rng.uniform(0, 360))
     for i in range(6):
         drop(litter.nut(), anywhere(2.0, 6.5), rng.uniform(0, 360))
-    for art, seed_, a, r, turn in (("can_a", 1, 128.0, 2.75, 40), ("can_b", 2, 305.0, 3.3, 200), ("can_b", 3, 38.0, 4.1, 120), ("can_a", 4, 214.0, 4.7, 300)):
+    for art, seed_, a, r, turn in (
+        ("can_a", 1, 128.0, 2.75, 40),
+        ("can_b", 2, 305.0, 3.3, 200),
+        ("can_b", 3, 38.0, 4.1, 120),
+        ("can_a", 4, 214.0, 4.7, 300),
+    ):
         drop(litter.flat_can(art, seed_), spot(a, r), turn)
     for k, (a, r) in enumerate(((176.0, 4.35), (189.0, 5.0), (171.0, 5.2), (3.0, 4.6), (12.0, 5.3))):  # tape at both corners
         drop(litter.tape_strip(k, rng.uniform(0.10, 0.18)), spot(a, r), rng.uniform(0, 360))

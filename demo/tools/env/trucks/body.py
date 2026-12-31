@@ -412,12 +412,7 @@ class Body:
             "truck_trim",
             grid(
                 lambda a, b: np.stack(
-                    [
-                        a,
-                        s.ws_base - 0.02 + 0.012 - 0.01 * (a / g) ** 2 + (b - (s.cowl - s.ws_gap)) * (-0.05),
-                        b - s.ws_bow * 0.6 * (a / g) ** 2,
-                    ],
-                    -1,
+                    [a, s.ws_base - 0.02 + 0.012 - 0.01 * (a / g) ** 2 + (b - (s.cowl - s.ws_gap)) * (-0.05), b - s.ws_bow * 0.6 * (a / g) ** 2], -1
                 ),
                 np.linspace(-g, g, 9),
                 np.linspace(s.cowl - s.ws_gap - 0.02, s.cowl + 0.03, 3),

@@ -1,8 +1,8 @@
 // The phone renderer: the same night as render.cpp draws, made light and sharp. Chosen with Quality::lite before init(); render.cpp then hands everything over to it.
 // It draws lite.cpp (the picture, glow and film), lite_people, lite_world, lite_ground (lamp maps, the fighters' shadows, puddles) and lite_sun; small models come from assets/lite, made by tools/phone/build.sh.
-// What makes it faster, in the order in which to give things up:
-//   Quality::scale    0.6 to 1, may change at any time and costs nothing to change; most of the time goes into pixels, so 0.8 saves a third of that and 0.6 two thirds
-//   Quality::extras   false: no glow, no dust in the beams, no mirrored people in the puddles (the lamps still shine in them), no smear; a few percent
+// What makes it faster. The savings were measured on a processor (a software renderer, 1280x576), not on a phone:
+//   Quality::scale    0.6 to 1, may change at any time: 0.8 saves about a quarter of the time, 0.6 about half
+//   Quality::extras   false: no glow, no dust in the beams, no mirrored people in the puddles (the lamps still shine in them), no smear; saves little, about 4%
 // Built with -DLITE_STATS it writes down what every step costs.
 #pragma once
 #include <string>

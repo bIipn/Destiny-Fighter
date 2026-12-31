@@ -61,7 +61,7 @@ Fourteen steps: log, memory, game files, controller, sound, EGL, window, OpenGL 
 
 Two things the game has to do: log a line that begins with `loading finished` when it is loaded, and stop when `PadState::connected` is false, which is also the case while the PS menu is open.
 
-**Reading a crash:** `tools/where.py headlights.log` turns the numbers in it into function names. Each build keeps what that needs in `demo/dist/ps5/symbols/`, under the build's name, which is the first line of the log.
+**Reading a crash:** `tools/where.py headlights.log` turns the numbers in it into function names. Each build keeps what that needs in `demo/dist/ps5/symbols/`, under the build's name, which is in the first line of the log. The last eight stay there, and those of every zip for good, in `given/`: do not delete it while somebody has that zip.
 
 ## Checking without a console
 
@@ -73,7 +73,7 @@ Two things the game has to do: log a line that begins with `loading finished` wh
 
 ## What is slow on the PS5
 
-Measured with `test/real.sh`, by the makers of the graphics library, or read from its code. Per picture, the full one has 160 draws in 34 batches with 7.2 million corners and costs the processor of our PC 8.2 ms; the light one has 85 draws, 1.2 million corners and 7.2 ms. About half of that is the driver handing every vertex and index buffer to the chip again, every time: fewer and smaller meshes help more than fewer draws. The full one spends another tenth on looking through its index lists.
+Measured with `test/real.sh`, by the makers of the graphics library, or read from its code. Per picture, the full one has 160 draws in 34 batches with 7.2 million corners and costs the processor of our PC 8.5 ms. The light one has 120 draws in 37 batches with 0.8 million corners and costs it 9 ms: it spares the graphics chip and the memory, not the processor. About half of the time is the driver handing every vertex and index buffer to the chip again, every time: fewer and smaller meshes help more than fewer draws. The full one spends another tenth on looking through its index lists.
 
 | Free on a PC; here the processor copies pixels, or waits | What we do |
 |---|---|
@@ -82,6 +82,7 @@ Measured with `test/real.sh`, by the makers of the graphics library, or read fro
 | clearing depth with several samples per pixel | draws it instead |
 | drawing into `GL_RGBA32F` | makes the target `GL_RGBA16F` |
 | copying a finished page into the window | draws it as a texture |
+| corner positions as 16-bit integers, which *light* uses for people | nothing yet: the library turns them into floats anew for every draw, about a twentieth of the processor's time. It reads floats, half floats (two or four), 10-10-10-2 and four bytes as they are |
 | `glReadPixels`, `glFinish` | never while playing, except three small looks at whether the picture is black |
 | `glTexSubImage2D`, `glBufferSubData` on something still in use | hand over new storage with `glBufferData`, or take turns between two |
 

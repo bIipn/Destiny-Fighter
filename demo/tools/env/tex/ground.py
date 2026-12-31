@@ -215,13 +215,19 @@ def worn():
             depth = step(0, 0.35, end + 0.5 * rough) * step(wide_, wide_ * 0.45, side)
             lines = 0.30 * np.sin(off * 0.5 + 2.2 * np.sin(off * 0.17 + a)) + 0.12 * np.sin(off * 1.7 + a)
             floor[tuple(box)] += depth * (-1.5 + lines) * (1 + 1.6 * rough)
-            floor[tuple(box)] += 1.1 * np.exp(-(((side - wide_ * 1.08) / 8) ** 2)) * step(0.05, 0.5, end) * clamp(0.6 + 3 * rough + 1.0 * step(0.8, 1.0, end))
+            floor[tuple(box)] += (
+                1.1 * np.exp(-(((side - wide_ * 1.08) / 8) ** 2)) * step(0.05, 0.5, end) * clamp(0.6 + 3 * rough + 1.0 * step(0.8, 1.0, end))
+            )
             fresh[tuple(box)] = np.maximum(fresh[tuple(box)], depth)
         cx = half * n + n / 2
         b = np.arctan2(yy - n / 2, xx - cx)
         r = np.hypot(xx - cx, yy - n / 2) / (n / 2) * (1 + 0.10 * np.sin(2 * b + half * 1.7) + 0.07 * np.sin(3 * b + 1 + half))
         there = np.where((xx >= half * n) & (xx < (half + 1) * n), 0.66 - r, there)
-    there += 0.62 * (noise(size, (5, 10), 108, 4, 0.7) - 0.5) + 0.40 * (noise(size, (24, 48), 109, 3, 0.7) - 0.5) + 0.25 * (noise(size, (90, 180), 110, 2) - 0.5)
+    there += (
+        0.62 * (noise(size, (5, 10), 108, 4, 0.7) - 0.5)
+        + 0.40 * (noise(size, (24, 48), 109, 3, 0.7) - 0.5)
+        + 0.25 * (noise(size, (90, 180), 110, 2) - 0.5)
+    )
     color = pressed("worn", floor, unit, [(90, 9, 24, 0.70, 0.95), (2800, 4, 9, 0.50, 0.93), (8000, 1.8, 4, 0.30, 0.85)], 102, 82, 0.4)
     color = color * (1.10 + 0.07 * fresh + 0.10 * (noise(size, (4, 8), 111, 3) - 0.5))[..., None]
     save_color("worn", halved(color), alpha=halved(clamp(0.4 + 6 * there)), colours=256)

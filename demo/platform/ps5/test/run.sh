@@ -46,7 +46,8 @@ wanted light && { fresh; before 'step 13 of 14: loading the game' 'start-up fini
   fresh; before 'picture quality: light' 'step 13 of 14: loading the game' '*** CRASH: bad address'; try lightfails 'because the light one did not work|picture quality: normal|Another picture quality is chosen now' FAKE_BUTTONS=4:CROSS FAKE_SHOTS=3 FAKE_SECONDS=5; }
 wanted plainpage && { fresh; before 'picture quality: normal' 'step 13 of 14: loading the game' 'start-up finished'; try plainpage 'plain page asked for|plain page shown|picture quality: light, because nothing was to be seen|phone renderer ready' FAKE_BUTTONS='0-1:L2+R2,2-2.3:CROSS' FAKE_SHOTS=1.5 FAKE_SIZE=640x360 FAKE_SECONDS=5; }
 wanted black && { fresh; before 'step 13 of 14: loading the game' 'start-up finished' 'too slow: only 19 pictures a second'      # the light picture, because only a window of full size is looked at
-  try black 'a look at the picture|completely black' FAKE_BREAK=black FAKE_SPEED=1 DF_PICTURES=512 FAKE_BUTTONS=80:CROSS FAKE_SHOTS=75 FAKE_SECONDS=85; }
+  try black 'a look at the picture|completely black' FAKE_BREAK=black FAKE_SPEED=1 DF_PICTURES=512 FAKE_BUTTONS=80:CROSS FAKE_SHOTS=75 FAKE_SECONDS=85
+  try afterblack 'because the light one did not work|picture quality: normal|Another picture quality is chosen now' FAKE_BUTTONS=4:CROSS FAKE_SHOTS=3 FAKE_SECONDS=5; }
 wanted hang && { fresh; try hang 'is taking very long' FAKE_BREAK=hang FAKE_SECONDS=20; }
 wanted nofile && { fresh; rm -r data download0; try nofile 'MESSAGE ON THE TV (3120): Headlights: graphics library (EGL)|MESSAGE ON THE TV (3120): Headlights: sound' FAKE_SIZE=640x360 FAKE_SECONDS=6; }
 wanted halfcopied && { fresh; rm app0; mkdir -p app0/assets; ln -s "$demo"/dist/ps5/PPSA99280/assets/* app0/assets/; rm app0/assets/files.list; { cat "$demo/dist/ps5/PPSA99280/assets/files.list"; echo '12345 assets/characters/not_copied.dfm'; } > app0/assets/files.list

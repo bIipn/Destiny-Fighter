@@ -903,7 +903,7 @@ class Motion:
         if turn.any():
             Q = Q[:, :N]
             need = np.linalg.norm(turn, axis=1)
-            turn = blur(turn, fade * self.fps / 2)  # the turn as a whole: when the lowest point changes sides, it goes over smoothly
+            turn = blur(turn, fade * self.fps / 2)  # the turn as a whole, or it snaps when the lowest point changes sides
             size = np.linalg.norm(turn, axis=1)
             q = axis_angle(turn, size * np.clip(self._ahead(need, fade) / np.maximum(size, 1e-4), 1, 2))
             Q[:, CARRIED[bone]] = qmul(q[:, None], Q[:, CARRIED[bone]])

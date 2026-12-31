@@ -129,7 +129,7 @@ def hook():
             (0.08, (0.32, 1.18, 0.24), (0.7, -0.5, -0.6), (-0.9, 0.0, 0.2)),
             (0.145, (0.43, 1.05, 0.05), (0.6, 0.0, -0.9), (-0.9, 0.2, 0.3)),  # down by his belt and behind him
             (0.20, (0.56, 1.25, 0.09), (0.7, 0.15, -0.8), (-0.8, 0.0, 0.0)),
-            (0.26, (0.61, 1.51, 0.29), (0.75, 0.35, -0.6), (-0.6, -0.4, -0.2)),  # up early and wide: to be ducked, not leaned away from
+            (0.26, (0.61, 1.51, 0.29), (0.75, 0.35, -0.6), (-0.6, -0.4, -0.2)),  # up early and wide, to be ducked
             (0.30, (0.48, 1.60, 0.56), (0.8, 0.45, -0.4), (-0.5, -0.6, -0.4)),
             (hit, (0.25, 1.605, 0.73), (0.95, 0.4, 0.0), (-0.2, -0.6, -0.8)),
             (0.37, (-0.02, 1.60, 0.74), (0.9, 0.35, 0.3), (0.0, -0.6, -0.9)),
@@ -172,7 +172,8 @@ def wide(seconds, retime, back):
     fold = m.c([(0, 0), (0.62, 0), (HIT, 0.45), (0.92, 1), (1.12, 0.85), (e - 0.2, 0), (e, 0)])
     m.borrow(swing, m.c([(0, 0), (0.3, 1), (1.1, 1), (e - 0.15, 0.4), (e, 0)]), hip=0)
     m.move(x=-0.07 * hips + 0.05 * drive, y=-0.09 * hips - 0.06 * drive, z=-0.17 * hips + 0.21 * drive)
-    m.bend("Bip01", turn=-24 * hips, tilt=6 * hips).torso(turn=-36 * chest, nod=-8 * chest + 15 * fold, tilt=8 * chest - 11 * fold)
+    m.bend("Bip01", turn=-24 * hips, tilt=6 * hips)
+    m.torso(turn=-36 * chest, nod=-8 * chest + 15 * fold, tilt=8 * chest - 11 * fold)
     m.bend("R Clavicle", turn=-14 * chest, tilt=-6 * fold)
     r, l = held(home, "R"), held(home, "L")
     arm(
@@ -182,7 +183,7 @@ def wide(seconds, retime, back):
             (0.00, *r),
             (0.17, (-0.43, -0.40, 0.12), (-0.70, -0.45, -0.55), (0.6, -0.3, 0.6)),  # the hand falls away from the guard
             (0.33, (-0.54, -0.10, -0.17), (-0.75, -0.25, -0.65), (0.7, -0.5, 0.4)),
-            (0.52, (-0.49, 0.19, -0.22), (-0.92, 0.05, -0.40), (0.4, -0.4, 0.8)),  # cocked above his ear, where the whole lot can see it
+            (0.52, (-0.49, 0.19, -0.22), (-0.92, 0.05, -0.40), (0.4, -0.4, 0.8)),  # cocked above his ear for all to see
             (0.62, (-0.56, 0.16, -0.16), (-0.90, 0.15, -0.42), (0.5, -0.6, 0.6)),  # the elbow leads, the hand is still behind
             (0.70, (-0.79, 0.09, 0.06), (-0.80, 0.40, -0.35), (0.5, -0.8, 0.1)),
             (HIT, (-0.64, 0.01, 0.33), (-0.80, 0.55, 0.00), (0.5, -0.8, -0.2)),
@@ -203,7 +204,7 @@ def wide(seconds, retime, back):
             (0.12, (0.20, -0.30, 0.38), (0.9, -0.9, 0.0), l[2]),
             (0.42, (0.06, -0.36, 0.27), (0.9, -0.9, -0.2), (-0.3, -0.2, -0.9)),
             (0.72, (0.20, -0.34, 0.21), (0.8, -0.6, -0.8), (-0.5, -0.2, -0.7)),
-            (0.95, (0.31, -0.41, 0.15), (0.7, -0.5, -0.9), (-0.9, 0.0, -0.2)),  # the left elbow goes back as the right comes through
+            (0.95, (0.31, -0.41, 0.15), (0.7, -0.5, -0.9), (-0.9, 0.0, -0.2)),  # the left elbow goes back for it
             (e, *l),
         ],
     )
@@ -239,8 +240,8 @@ def wide_right_miss():
     over = bump(m, 0.76, 1.02, 1.22, 1.78)
     go = bump(m, 0.76, 1.0, 1.35, 1.75)
     m.move(x=0.10 * over, y=-0.07 * over, z=0.24 * over).torso(nod=17 * over, turn=8 * over, eyes=0.3)
-    high = [(0, (0, 0, 0)), (HIT, (0, 0, 0)), (0.80, (0.04, 0.18, -0.04)), (0.87, (0.05, 0.26, -0.06)), (1.02, (0, 0.10, 0)), (1.2, (0, 0, 0))]
-    m.reach("R", m.pos("R Hand") + m.c(high))  # it sails over the man who went under it, whichever way he went
+    over_him = [(HIT, (0, 0, 0)), (0.80, (0.04, 0.18, -0.04)), (0.87, (0.05, 0.26, -0.06)), (1.02, (0, 0.1, 0)), (1.2, (0, 0, 0))]
+    m.reach("R", m.pos("R Hand") + m.c(over_him))  # it sails over the man who went under it, whichever way he went
     steps(
         m,
         home(),

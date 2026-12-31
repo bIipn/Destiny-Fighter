@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Builds the clips of Versus: the common set in assets/anim/vs/ and every fighter's own folder.
+
+    python3 versus.py                   everything, and clips.txt
+    python3 versus.py vs/hook tizon     only clips whose path contains one of these words
+
+The table below is the whole list. The clips of the story (boone, truck, scene, crowd) come from build.py.
+"""
+
+import os
+import sys
+import time
+import traceback
+from build import OUT
+from styles import common
+
+# clip: (is it a loop, pictures a second, how to make it)
+CLIPS = {
+    "vs/hook": (False, 60, common.hook),
+    "vs/overhand": (False, 60, common.overhand),
+    "vs/upper": (False, 60, common.upper),
+    "vs/body_l": (False, 60, common.body_l),
+    "vs/body_r": (False, 60, common.body_r),
+    "vs/low_kick": (False, 60, common.low_kick),
+    "vs/body_kick": (False, 60, common.body_kick),
+    "vs/high_kick": (False, 60, common.high_kick),
+}
+
+
+def listing():
+    """clips.txt is simply what is there."""
+    names = sorted(os.path.relpath(os.path.join(d, f), OUT) for d, _, fs in os.walk(OUT) for f in fs if f.endswith(".dfa"))
+    with open(os.path.join(OUT, "clips.txt.tmp"), "w") as f:
+        f.write("\n".join(names) + "\n")
+    os.replace(os.path.join(OUT, "clips.txt.tmp"), os.path.join(OUT, "clips.txt"))
+    return len(names)
+
+
+def build(words):
+    failed = []
+    for clip, (loops, fps, make) in CLIPS.items():
+        if words and not any(w in clip for w in words):
+            continue
+        start = time.time()
+        path = os.path.join(OUT, clip + ".dfa")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            m = make()
+        except Exception:
+            traceback.print_exc()
+            failed.append(clip)
+            continue  # keep the old file and carry on with the rest
+        if not getattr(m, "touching", False):
+            m.off_body(wrap=loops)
+        m.save(path, fps, loops)
+        kind, events = "loop" if loops else "    ", " ".join(f"{e}@{t:.3f}" for t, e in m.events)
+        print(f"{clip:26s} {m.seconds:5.2f} s {kind} {events}  ({time.time() - start:.1f} s to make)", flush=True)
+    print(listing(), "clips listed", "FAILED: " + ", ".join(failed) if failed else "")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(build(sys.argv[1:]))

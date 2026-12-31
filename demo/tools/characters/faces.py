@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import mesh as mx
-from dfio import DELTA, from_to, qrot
+from dfio import DELTA
 
 LIPS, TEETH = (0.500, 0.403), (0.15, 0.78, 0.84)       # middle of the mouth; and the rows of teeth: left of this, between these heights
 UPPER_LID, LOWER_LID = ((0.5584, 0.2740), (0.5703, 0.2741), (0.5783, 0.2752)), ((0.5622, 0.2928), (0.5718, 0.2943), (0.5805, 0.2948))      # edges that must meet when his left eye closes
@@ -99,9 +99,9 @@ def close_eyes(m, overlap=0.0004):
 
 def turn_normals(m, least=0.03):
     """Light has to follow a face that moves: keep with every shape how far it turns the skin."""
-    ids = np.unique(mx.tris(m, "_head").astype(int)); n = m.verts["normal"][ids].astype(float); rest = mx.smooth_normals(m)[ids]
+    ids = np.unique(mx.tris(m, "_head").astype(int)); rest = mx.smooth_normals(m)[ids]
     for name, d in m.morphs.items():
-        go, turn = np.zeros((2, len(m.verts), 3)); go[d["vertex"]] = d["dpos"]; turn[ids] = qrot(from_to(rest, mx.smooth_normals(m, m.verts["pos"] + go)[ids]), n) - n; turn[np.linalg.norm(turn, axis=1) < least] = 0
+        go, turn = np.zeros((2, len(m.verts), 3)); go[d["vertex"]] = d["dpos"]; turn[ids] = mx.smooth_normals(m, m.verts["pos"] + go)[ids] - rest; turn[np.linalg.norm(turn, axis=1) < least] = 0
         i = np.nonzero(np.any(go != 0, axis=1) | np.any(turn != 0, axis=1))[0]; m.morphs[name] = d = np.zeros(len(i), DELTA); d["vertex"], d["dpos"], d["dnrm"] = i, go[i], turn[i]
 
 def light_lids(m):
@@ -109,7 +109,8 @@ def light_lids(m):
     n = m.verts["normal"]
     for name, d in m.morphs.items():
         if "EyeBlink" not in name: continue
-        k = np.linalg.norm(d["dpos"], axis=1); k /= k.max(); i = d["vertex"]; shut = mx.unit(n[i] + d["dnrm"]); n[i] = mx.unit(n[i] + (shut - n[i]) * mx.smooth(0.15, 0.5, k)[:, None]); d["dnrm"] = shut - n[i]; up = i[k > 0.3]; m.verts["color"][up, 0] = np.maximum(m.verts["color"][up, 0], 225)
+        i = d["vertex"]; p = m.verts["pos"].astype(float); p[i] += d["dpos"]; shut = mx.smooth_normals(m, p)[i]; k = np.linalg.norm(d["dpos"], axis=1); k /= k.max()
+        n[i] = mx.unit(n[i] + (shut - n[i]) * mx.smooth(0.15, 0.5, k)[:, None]); lid = k > 0.15; d["dnrm"][lid] = (shut - n[i])[lid]; up = i[k > 0.3]; m.verts["color"][up, 0] = np.maximum(m.verts["color"][up, 0], 225)
 
 def faults(m):
     """For check.py, on a finished person: face shapes in which a tooth comes through the skin or an eye stays open."""

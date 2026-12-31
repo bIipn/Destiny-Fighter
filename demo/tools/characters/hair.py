@@ -104,9 +104,9 @@ def beard_cards(p, zone, tones, spacing=0.0074, seed=9):
     moustache(p, "beard", (4, 2), range(6), seed=seed + 3)
     lashes(p, "beard", (4, 2), (6, 7))
 
-def moustache(p, part, grid, cells, rows=((0.3705, 0.017, 34), (0.3775, 0.017, 34), (0.3845, 0.015, 30)), wide=0.062, long=0.016, width=0.0105, patchy=0.0, seed=12):
-    """Combed out to both sides over the lip. rows: (height on the picture, length in the middle, how many); patchy: share of tufts that never grew."""
+def moustache(p, part, grid, cells, rows=((0.3705, 0.017, 34), (0.3775, 0.017, 34), (0.3845, 0.015, 30)), wide=0.062, long=0.016, width=0.0105, patchy=0.0, shade=0.7, seed=12):
+    """Combed out to both sides over the lip. rows: (height on the picture, length in the middle, how many); patchy: share of tufts that never grew; shade: darkness at the roots, near 1 for white hair."""
     r = np.random.default_rng(seed)
     for k, (dy, L0, n) in enumerate(rows):
         u = np.linspace(-1, 1, n) + r.normal(0, 0.015, n); u = u[r.random(n) >= patchy * (0.5 + np.abs(np.abs(u) - 0.45))]; n = len(u); pos, nn = p.spot("head", np.stack([0.5 + wide * u, dy + 0.016 * np.abs(u) ** 1.7], 1)); side = np.sign(pos[:, 0] + r.normal(0, 0.002, n)); f = np.clip(np.abs(pos[:, 0]) / 0.035, 0, 1); flow = np.stack([side * (0.40 + 1.1 * f), np.full(n, -1.0) + 0.40 * f, np.full(n, 0.2)], 1) + r.normal(0, 0.14, (n, 3))
-        cards(p, part, pos, nn, flow, (L0 + long * f) * r.uniform(0.85, 1.15, n), width, 20 + r.normal(0, 6, n), grid, pull=(0, -0.10, 0), curl=20, segments=3, twist=0.25, sink=0.002, shade=0.7, seed=seed + k, order=r.choice(list(cells), n))
+        cards(p, part, pos, nn, flow, (L0 + long * f) * r.uniform(0.85, 1.15, n), width, 20 + r.normal(0, 6, n), grid, pull=(0, -0.10, 0), curl=20, segments=3, twist=0.25, sink=0.002, shade=shade, seed=seed + k, order=r.choice(list(cells), n))

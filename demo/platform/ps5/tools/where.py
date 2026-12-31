@@ -18,10 +18,10 @@ with tempfile.TemporaryDirectory() as temp:
 
     def symbols(name):
         if name not in ready:
-            packed = folder / f"{name}.elf.gz"; ready[name] = None
-            if packed.exists():
+            ready[name] = None; packed = [p for p in (folder / f"{name}.elf.gz", folder / "given" / f"{name}.elf.gz") if p.exists()]      # given: builds that somebody got as a zip
+            if packed:
                 ready[name] = Path(temp) / f"{name}.elf"
-                with gzip.open(packed) as src, open(ready[name], "wb") as dst: shutil.copyfileobj(src, dst)
+                with gzip.open(packed[0]) as src, open(ready[name], "wb") as dst: shutil.copyfileobj(src, dst)
         return ready[name]
 
     for line in log.splitlines():

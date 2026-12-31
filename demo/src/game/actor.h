@@ -2,6 +2,7 @@
 #pragma once
 #include <vector>
 #include "asset/formats.h"
+#include "game/strands.h"
 #include "gfx/render.h"
 
 namespace game {
@@ -56,7 +57,7 @@ class Actor {
   float breathRate = 0.25f, breathDepth = 0.3f;
   Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;
   vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f, glow = 1; int wounds = -1; bool shadow = true;
-  std::vector<xform> bones;
+  std::vector<xform> bones; Strands loose;                     // loose: tails, ears, chains
   xform plain[15];                                             // pelvis to hands the way the clip alone has them: before leaning, sinking, flinching and looking
 
  private:

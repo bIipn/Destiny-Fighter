@@ -375,7 +375,7 @@ def lifted(b):
             (lit, lens(o, picture, 0.006, -0.034)),
             both=True,
         )
-    x0, x1 = cx + 0.185 / 2 + 0.022, out - 0.014                                                                                  # side marker between the lamps and the fender
+    x0, x1 = cx + 0.185 / 2 + 0.022, out - 0.014  # side marker between the lamps and the fender
     o = rect(x1 - x0, tall - 0.012, 0.012, x=(x0 + x1) / 2, y=f.low + 0.035 + tall / 2)
     f.add((T, ring(offset(o, 0.007), 0.007, -0.012, 0.008)), (TL, lens(o, TAIL_AMBER, 0.006, -0.026)), both=True)
 

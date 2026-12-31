@@ -47,7 +47,7 @@ void lookAtPicture(double since) {
   static constexpr double when[] = {3, 8, 20}; static int looks = 0; if (looks == 3 || since < when[looks]) return;
   int brightest = 0; float average = 0; if (!ps5::graphicsLook(brightest, average)) { looks = 3; return; }
   logf("a look at the picture after %.0f seconds: brightness %.0f of 255, the brightest spot %d", since, double(average), brightest); glCheck("the first pictures of the game");
-  if (brightest >= 8) looks = 3; else if (++looks == 3) plat::fatal("The game is running, but its picture is completely black. That is a mistake in the game, not in your console.");
+  if (brightest >= 8) looks = 3; else if (++looks == 3) plat::fatal("The game is running, but its picture is completely black. That is a mistake in the game, not in your console. Please close the game and start it once more: it then draws in its other way.");
 }
 }
 

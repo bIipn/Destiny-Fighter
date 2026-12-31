@@ -41,9 +41,11 @@ Want it on the console itself? The start message of ShadowMountPlus shows an add
 
 ## Two players
 
+For **Versus** in the main menu. (Not in your menu? Then it comes with the next version.)
+
 1. Switch on the second controller with its PS button. A controller this console does not know yet first needs its USB cable: plug it in and press the PS button.
 2. The console asks who is using it. Choose **another user, not yours**: with the same user, both controllers would move the same fighter. If there is no second user, choose *Add User* there: your friend can play as a guest or get a user without PSN.
-3. That is all. The game notices the second controller by itself, also in the middle of the game. Whoever pressed a button last when the match is set up is player one.
+3. That is all. The game notices the second controller by itself, also in the middle of the game. Normally the one who started the game is player one.
 
 To check it, open the test page: the line *controllers* must say **2 signed in, 2 connected**, and the picture of the controller follows whoever presses something.
 

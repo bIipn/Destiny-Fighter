@@ -235,7 +235,11 @@ def work_lamp(b):
     m.add(C, aim(lathe([(0, -0.052), (0.030, -0.050), (0.052, -0.030), (0.078, 0.030)], 18, 60)), both=True)
     m.add(T, aim(lathe([(0, -0.128), (0.022, -0.126), (0.026, -0.052), (0.020, -0.046)], 10, 50)))
     m.add("lamp_warm", aim(lathe([(0, -0.045), (0.024, -0.030), (0.029, -0.008), (0.020, 0.012), (0, 0.019)], 10, 80)))
-    m.add(T, rod((x, y - 0.012, z - 0.045), (x + 0.03, y - 0.075, z - 0.10), 0.008, 6), box(0.05, 0.045, 0.06, 0.010, 1).at(x + 0.035, y - 0.070, z - 0.11))
+    m.add(
+        T,
+        rod((x, y - 0.012, z - 0.045), (x + 0.03, y - 0.075, z - 0.10), 0.008, 6),
+        box(0.05, 0.045, 0.06, 0.010, 1).at(x + 0.035, y - 0.070, z - 0.11),
+    )
     cord = curve([(x, y + 0.04, z - 0.09), (x + 0.10, y + 0.02, z - 0.20), (x + 0.16, y - 0.12, z - 0.34), (x + 0.13, y - 0.26, z - 0.40)], 0.07, 4)
     m.add(T, tube(cord, 0.0045, 5))
 
@@ -255,4 +259,11 @@ def booster(b):
         )
 
 
-MODELS = {"cargo_rack": rack, "cargo_toolbox": toolbox, "cargo_drums": drums, "cargo_whip": whip, "cargo_roof_bar": roof_bar, "cargo_spotlight": spotlight}
+MODELS = {
+    "cargo_rack": rack,
+    "cargo_toolbox": toolbox,
+    "cargo_drums": drums,
+    "cargo_whip": whip,
+    "cargo_roof_bar": roof_bar,
+    "cargo_spotlight": spotlight,
+}

@@ -27,8 +27,10 @@ float warp(const Clip* c, const char* mark, float frame, float markFrame, float 
 }
 }
 
-bool Duel::create(const Look& one, const Look& two) {
-  bool ok = true; for (int i = 0; i < 2; i++) { const Look& l = i ? two : one; if (look[i].id != l.id || !a[i].ok()) { a[i] = Actor(); ok &= a[i].create(l.id.c_str(), l.scale); skin_[i].create(a[i]); } look[i] = l; known_[i].clear(); a[i].wounds = i; a[i].stepTime = l.heavy ? 0.30f : 0.23f; } return ok;
+bool Duel::create(const Look& one, const Look& two) { const bool a = cast(0, one), b = cast(1, two); return a && b; }
+bool Duel::cast(int i, const Look& l) {
+  bool ok = true; if (look[i].id != l.id || !a[i].ok()) { a[i] = Actor(); ok = a[i].create(l.id.c_str(), l.scale); if (ok) skin_[i].create(a[i]); }
+  look[i] = l; known_[i].clear(); a[i].wounds = i; a[i].stepTime = l.heavy ? 0.30f : 0.23f; return ok;
 }
 bool Duel::create() { Look b, t; t.id = t.spare = "truck"; t.heavy = true; t.temper = FACE_ANGRY; return create(b, t); }
 void Duel::reset(const Bout& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); } sway_ = Spring3(); haul_ = {}; ride_ = tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }

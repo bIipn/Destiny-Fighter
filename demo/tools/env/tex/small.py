@@ -73,7 +73,7 @@ def shells():
         a, k, m = _shell(80, 44, 40 + i, i >= 6)
         y0, x0 = (SHELL_STRIP - m.shape[0]) // 2, i * s // SHELLS + (s // SHELLS - m.shape[1]) // 2
         q = (slice(y0, y0 + m.shape[0]), slice(x0, x0 + m.shape[1]))
-        c[: SHELL_STRIP, i * s // SHELLS : (i + 1) * s // SHELLS] = a[m > 0.9].mean(0)
+        c[:SHELL_STRIP, i * s // SHELLS : (i + 1) * s // SHELLS] = a[m > 0.9].mean(0)
         c[q], h[q] = mix(c[q], a, m), 0.0
     grime = noise(s, 11, 33, 4)
     c *= (0.70 + 0.45 * grime)[..., None]

@@ -20,6 +20,8 @@ const Clip* clip(const char* p) { const bool known = gClips.find(p) != gClips.en
 const Clip* clip(const char* p, const char* fallback) { const Clip* c = findClip(p); return c ? c : clip(fallback); }
 
 int person(const char* n) { auto it = gPeople.find(n); if (it != gPeople.end()) return it->second; return gPeople[n] = gfx::addModel((root() + "characters/" + n + ".dfm").c_str()); }
+bool fetch(const char* n) { if (gPeople.count(n)) return true; return gfx::ready((std::string(n) + "_").c_str()); }
+void release(const char* n) { auto it = gPeople.find(n); if (it == gPeople.end()) return; gfx::dropModel(it->second); gPeople.erase(it); }
 const Mesh& meshOf(int m) { return gfx::mesh(m); }
 
 bool loadLibrary() {

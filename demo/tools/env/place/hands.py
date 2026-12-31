@@ -26,7 +26,17 @@ def ice_bag(name):
         wide = np.sqrt(1 - ((y + 0.012) / 0.058) ** 2) * rng.uniform(0.80, 1.0)
         q = box(*rng.uniform(0.023, 0.034, 3), 0.003).turned("x", rng.uniform(0, 90)).turned("y", rng.uniform(0, 90)).turned("z", rng.uniform(0, 90))
         lumps.append(q.at(0.058 * wide * np.cos(a), y, 0.035 + 0.019 * wide * np.sin(a)))
-    skin = [(0, -0.058), (0.034, -0.050), (0.054, -0.028), (0.057, -0.004), (0.046, 0.016), (0.030, 0.032), (0.017, 0.050), (0.0085, 0.066), (0, 0.072)]
+    skin = [
+        (0, -0.058),
+        (0.034, -0.050),
+        (0.054, -0.028),
+        (0.057, -0.004),
+        (0.046, 0.016),
+        (0.030, 0.032),
+        (0.017, 0.050),
+        (0.0085, 0.066),
+        (0, 0.072),
+    ]
     lumps.append(lathe(skin, 22).scaled(1, 1, 0.42).at(0, 0, 0.035))
     body = melt(join(lumps), 0.0040, 2, 1000)
     p = body.p
@@ -46,7 +56,10 @@ def ice_bag(name):
     for i in range(3):
         np.add.at(n, t[:, i], f)
     tail = Geo(p, unit(n), t, np.concatenate(uv))
-    knot = [lathe([(0.004, -0.004), (0.0105, -0.002), (0.0110, 0.002), (0.004, 0.004)], 12, 80).turned("x", k).at(0, 0.0725 + 0.004 * i, 0.035) for i, k in enumerate((14, -18))]
+    knot = [
+        lathe([(0.004, -0.004), (0.0105, -0.002), (0.0110, 0.002), (0.004, 0.004)], 12, 80).turned("x", k).at(0, 0.0725 + 0.004 * i, 0.035)
+        for i, k in enumerate((14, -18))
+    ]
     flat = lambda g: g.mapped(np.stack([0.5 + g.p[:, 0] * 6, 0.05 + 0 * g.p[:, 1]], -1))
     m.add("ice_bag", body, tail, *[flat(k) for k in knot])
     return _held(m, -32, 0.036, -0.018)
@@ -97,16 +110,22 @@ def bills(name):
     m.add(P, _note(1, True, 0.0).turned("y", 180).at(0, 0, -0.0004))
     for i in range(5):
         a = rng.normal(0, 1.2 + 0.8 * i)
-        g = _note(10 + i, i == 2, 0.0012 * i).turned("z", a).at(rng.normal(0, 0.0015 + 0.0012 * i), rng.normal(0, 0.001 + 0.0009 * i), t + 0.0006 + 0.0005 * i)
+        g = (
+            _note(10 + i, i == 2, 0.0012 * i)
+            .turned("z", a)
+            .at(rng.normal(0, 0.0015 + 0.0012 * i), rng.normal(0, 0.001 + 0.0009 * i), t + 0.0006 + 0.0005 * i)
+        )
         m.add(P, g)
     return _held(m)
 
 
 def bills_two(name):
-    """Two notes lying in a hand, sagging over its edges."""
+    """Two notes lying in a hand, sagging over its edges, so both their sides show."""
     m = Model(name)
-    m.add(P, _note(31, False, 0.002, 0.010).turned("z", -9).at(0.004, -0.002, 0.0032))
-    m.add(P, _note(32, True, 0.003, 0.009).turned("z", 14).at(-0.003, 0.004, 0.0046))
+    for back in (False, True):
+        under = (lambda g: g.inside_out().at(0, 0, -0.0002)) if back else (lambda g: g)
+        m.add(P, under(_note(31, back, 0.002, 0.010)).turned("z", -9).at(0.004, -0.002, 0.0032))
+        m.add(P, under(_note(32, not back, 0.003, 0.009)).turned("z", 14).at(-0.003, 0.004, 0.0046))
     return _held(m)
 
 
@@ -146,6 +165,11 @@ def seed_shells(name):
         far = i >= 172
         r = rng.uniform(0.14, 0.26) if far else R * rng.random() ** 0.4 * 1.12
         b = rng.uniform(0, 2 * np.pi)
-        g = _shell(rng.integers(0, 8)).turned("x", rng.normal(0, 7 if far else 20)).turned("z", rng.normal(0, 8 if far else 22)).turned("y", rng.uniform(0, 360))
+        g = (
+            _shell(rng.integers(0, 8))
+            .turned("x", rng.normal(0, 7 if far else 20))
+            .turned("z", rng.normal(0, 8 if far else 22))
+            .turned("y", rng.uniform(0, 360))
+        )
         m.add(M, g.at(r * np.sin(b), rise(r) + (0.0012 if far else 0.0024), r * np.cos(b)))
     return m.build({}, rays=32, reach=0.03, ground=0.4)

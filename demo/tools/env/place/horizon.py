@@ -139,20 +139,34 @@ def rig(tall=46.0):
         for z in (-4.8, 4.8):
             dark.append(rod((x, 0, z), (x, 8, z), 0.35, 4))
         dark.append(rod((x, 0, -4.8), (x, 8, 4.8), 0.22, 4))
-    dark += [box(5, 3.2, 3, 0.05).at(7.5, 9.9, -2), box(14, 3.4, 4, 0.05).at(-17, 1.7, 3), box(9, 5, 4, 0.05).at(15, 2.5, 4), box(24, 2.4, 3, 0.05).at(4, 1.2, 10)]
+    dark += [
+        box(5, 3.2, 3, 0.05).at(7.5, 9.9, -2),
+        box(14, 3.4, 4, 0.05).at(-17, 1.7, 3),
+        box(9, 5, 4, 0.05).at(15, 2.5, 4),
+        box(24, 2.4, 3, 0.05).at(4, 1.2, 10),
+    ]
     dark.append(rod((-3, 9, 6), (-13, 1, 12), 0.35, 4))  # the slide up to the floor
     lit = [lamp(0, tall + 1.9, 0, 0.7, "red")]
     for k, y in enumerate(np.linspace(12, tall - 1.5, 8)):
         w = np.interp(y, (8, tall), (3.2, 1.3)) + 0.25
         lit += [lamp(-w, y, w, 0.42, "white"), lamp(w, y + 1.6, w, 0.42, "white_dim")]
-    lit += [lamp(-6, 11.4, 5.6, 0.6, "white"), lamp(5.2, 12.2, 5.6, 0.7, "sodium"), lamp(-17, 4.4, 5.4, 0.5, "sodium"), lamp(14, 6.2, 6.4, 0.5, "white_dim")]
+    lit += [
+        lamp(-6, 11.4, 5.6, 0.6, "white"),
+        lamp(5.2, 12.2, 5.6, 0.7, "sodium"),
+        lamp(-17, 4.4, 5.4, 0.5, "sodium"),
+        lamp(14, 6.2, 6.4, 0.5, "white_dim"),
+    ]
     lit += [wall(12, 2.6, POOL_WARM).at(0.5, 9.7, 5.4), wall(14, 3.3, POOL_COOL).at(-17, 1.65, 5.1), wall(9, 4.9, POOL_WARM).at(15, 2.45, 6.1)]
     return dark, lit
 
 
 def farm():
     """A frame house with one window still lit, a yard lamp on a pole, a windmill, two trees."""
-    dark = [box(12, 3.2, 7.5, 0.02).at(0, 1.6, 0), plate([(-6.6, 3.1), (6.6, 3.1), (6.0, 5.7), (-6.0, 5.7)], 4.0, 0.02).at(0, 0, 0), box(0.7, 1.8, 0.7, 0.02).at(3.6, 6.0, 0)]
+    dark = [
+        box(12, 3.2, 7.5, 0.02).at(0, 1.6, 0),
+        plate([(-6.6, 3.1), (6.6, 3.1), (6.0, 5.7), (-6.0, 5.7)], 4.0, 0.02).at(0, 0, 0),
+        box(0.7, 1.8, 0.7, 0.02).at(3.6, 6.0, 0),
+    ]
     dark += [rod((-14, 0, 2), (-14, 8.2, 2), 0.11, 5), rod((-14, 8.1, 2), (-12.6, 8.5, 2.6), 0.06, 4)]
     dark.append(lattice(0, 11, 3.0, 0.5, 5, 0.07, 0.04).at(17, 0, -4))
     for a in np.arange(0, 360, 20):
@@ -200,11 +214,23 @@ def far_flare():
 def town(rng):
     """Saltcedar, ten miles down the road: a handful of lamps on the line of the horizon and the lamp on the water tower."""
     tank = lathe([(0, 21), (3.4, 21.6), (4.3, 23.5), (4.3, 26.5), (3.0, 28.4), (0, 29)], 12, 50)
-    dark = [tank, *[rod((3.6 * c, 0, 3.6 * s), (2.9 * c, 22, 2.9 * s), 0.22, 4) for c, s in ((0.7, 0.7), (-0.7, 0.7), (-0.7, -0.7), (0.7, -0.7))], rod((0, 0, 0), (0, 22, 0), 0.5, 5)]
+    dark = [
+        tank,
+        *[rod((3.6 * c, 0, 3.6 * s), (2.9 * c, 22, 2.9 * s), 0.22, 4) for c, s in ((0.7, 0.7), (-0.7, 0.7), (-0.7, -0.7), (0.7, -0.7))],
+        rod((0, 0, 0), (0, 22, 0), 0.5, 5),
+    ]
     lit = [lamp(0, 30.0, 0, 1.1, "red")]
     for i in range(26):
         x = rng.normal(0, 34) + (20 if i % 3 else -28)
-        lit.append(lamp(x, rng.uniform(1.5, 5.0) + 6.0 * (i % 9 == 0), rng.uniform(0, 16), rng.uniform(0.75, 1.15), rng.choice(["sodium", "amber_dim", "white_dim", "mercury", "sodium"])))
+        lit.append(
+            lamp(
+                x,
+                rng.uniform(1.5, 5.0) + 6.0 * (i % 9 == 0),
+                rng.uniform(0, 16),
+                rng.uniform(0.75, 1.15),
+                rng.choice(["sodium", "amber_dim", "white_dim", "mercury", "sodium"]),
+            )
+        )
     for i in range(7):
         w = rng.uniform(8, 20)
         dark.append(box(w, rng.uniform(4, 7.5), 5, 0).at(rng.uniform(-60, 60), 2, -4))

@@ -161,6 +161,14 @@ int addModel(const char* path) {
   glBindBuffer(GL_ARRAY_BUFFER, m.shInst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.shInst, person ? 1 : 4, person ? int(sizeof(ShPerson)) : int(sizeof(ShProp))); glBindVertexArray(0); return placeModel(std::move(m));
 }
 int placeModel(Model&& m) { if (gFree.empty()) { gModels.push_back(std::move(m)); return int(gModels.size()) - 1; } const int i = gFree.back(); gFree.pop_back(); gModels[size_t(i)] = std::move(m); return i; }
+bool ready(const char* prefix) {
+  const size_t n = strlen(prefix); bool all = true, sent = false;
+  for (auto& [name, d] : gDefs) {
+    if (name.compare(0, n, prefix) != 0) continue; const struct { const std::string* p; u32 fl; } pic[4] = {{&d.albedo, TEX_SRGB}, {&d.normal, 0}, {&d.orm, 0}, {&d.emissive, TEX_SRGB}};
+    for (auto& q : pic) { if (q.p->empty() || gTex.count(*q.p + char('0' + q.fl))) continue; const std::string at = std::string(plat::assetRoot()) + *q.p; imageAhead(at.c_str()); if (!imageReady(at.c_str())) { all = false; continue; } if (gQ.lite) continue; if (sent) { all = false; continue; } tex(*q.p, q.fl, gWhite); sent = true; }
+  }
+  return all && !sent;
+}
 void dropModel(int id) {
   if (id < 0 || id >= int(gModels.size())) return; if (gQ.lite) lite::dropModel(id);
   Model& m = gModels[size_t(id)]; std::vector<int> mine = m.mats; for (GLuint b : {m.vbo, m.ibo, m.shIbo, m.inst, m.shInst, m.face}) if (b) glDeleteBuffers(1, &b); for (GLuint v : {m.vao, m.shVao}) if (v) glDeleteVertexArrays(1, &v); m = Model(); gFree.push_back(id); if (gQ.lite) return;
@@ -263,7 +271,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   GLuint src = gLens.color[0]; vec2 sp{px}; int first = 1; for (auto& b : gBloom) { screenPass(sDown, b); sDown.tex("uTex", 0, src); sDown.v2("uPx", sp); sDown.f("uFirst", first ? 1.0f : 0.0f); first = 0; drawFullscreen(); src = b.color[0]; sp = {1.0f / b.w, 1.0f / b.h}; }
   glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); for (int i = 5; i >= 0; i--) { screenPass(sUp, gBloom[i]); sUp.tex("uTex", 0, gBloom[i + 1].color[0]); sUp.v2("uPx", {1.0f / gBloom[i + 1].w, 1.0f / gBloom[i + 1].h}); sUp.f("uGain", 0.85f); drawFullscreen(); } glDisable(GL_BLEND);
   // ---- the film
-  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", gQ.extras ? L.bloom : 0); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.f("uHurt", L.hurt); sFinal.f("uPunch", gQ.extras ? L.blur : 0); sFinal.f("uAspect", asp); sFinal.v2("uPx", px); drawFullscreen();
+  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", gQ.extras ? L.bloom : 0); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.v2("uHurt", {L.hurt, L.hurtR < 0 ? L.hurt : L.hurtR}); sFinal.f("uPunch", gQ.extras ? L.blur : 0); sFinal.f("uAspect", asp); sFinal.v2("uPx", px); drawFullscreen();
   glDepthMask(GL_TRUE); gTime.ms = float((plat::seconds() - t0) * 1000);
 }
 }  // namespace gfx

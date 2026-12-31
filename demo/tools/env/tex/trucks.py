@@ -132,7 +132,11 @@ def _bed():
     c = mix(c, STEEL * 0.8, bare)
     c = mix(c, RUST * (0.6 + 0.7 * noise(n, 90, 10, 3))[..., None], rust * 0.92)
     c = mix(c, MUD, clamp(0.32 * noise(n, 9, 11, 4) + grit))
-    return c, normals(blur(height, 0.6), 1000 / n, 1.0, 1.4), _orm(1 - 0.3 * rust, clamp(0.55 + 0.35 * rust - 0.15 * bare + 0.2 * grit), clamp(bare * 0.7 - rust))
+    return (
+        c,
+        normals(blur(height, 0.6), 1000 / n, 1.0, 1.4),
+        _orm(1 - 0.3 * rust, clamp(0.55 + 0.35 * rust - 0.15 * bare + 0.2 * grit), clamp(bare * 0.7 - rust)),
+    )
 
 
 # ---------------------------------------------------------------- tyres
@@ -211,14 +215,25 @@ def truck_parts():
     bumps[..., 2] = 1
     chrome = _chrome()
     grey = chrome[0] * rgb(0.42, 0.43, 0.44), chrome[1], _orm(np.ones((h, h)), 0.42, 0.0)
-    made = {"truck_chrome": chrome, "truck_grey": grey, "truck_bed": _bed(), "truck_interior": _interior(), "truck_rubber": _rubber(), "truck_trim": _trim()}
+    made = {
+        "truck_chrome": chrome,
+        "truck_grey": grey,
+        "truck_bed": _bed(),
+        "truck_interior": _interior(),
+        "truck_rubber": _rubber(),
+        "truck_trim": _trim(),
+    }
     for kind, (first, wide) in STRIPS.items():
         for sheet, a in zip((color, bumps, orm), made[kind]):
             sheet[:, first - EDGE : first + wide + EDGE] = np.pad(a[:, :wide], ((0, 0), (EDGE, EDGE), (0, 0)), "symmetric")
         for side in (slice(first - EDGE, first), slice(first + wide, first + wide + EDGE)):
             bumps[:, side, 0] *= -1  # a mirrored edge leans the other way
     first, wide = SWATCH_STRIP[0] - EDGE, SWATCH_STRIP[1] + 2 * EDGE
-    looks = {"truck_felt": (rgb(0.16, 0.145, 0.12), 0.90), "truck_booster": (rgb(0.30, 0.05, 0.12), 0.80), "truck_flag": (rgb(0.62, 0.16, 0.012), 0.75)}
+    looks = {
+        "truck_felt": (rgb(0.16, 0.145, 0.12), 0.90),
+        "truck_booster": (rgb(0.30, 0.05, 0.12), 0.80),
+        "truck_flag": (rgb(0.62, 0.16, 0.012), 0.75),
+    }
     for i, name in enumerate(SWATCHES):
         cell = slice(i * SWATCH_HIGH, (i + 1) * SWATCH_HIGH), slice(first, first + wide)
         cloth = 1 + 0.10 * grain((SWATCH_HIGH, wide), 1.2, 60 + i)
@@ -320,7 +335,13 @@ def truck_glass_dark():
     line = np.where(x < w / 2, 300 - 10 * np.abs(x - 256) / 256, 330 + 9 * np.sin(x / 70) - 14 * step(700, 760, x) * step(980, 900, x))
     sky = mix(rgb(0.055, 0.065, 0.105), rgb(0.235, 0.215, 0.235), np.exp(-np.clip(line - y, 0, None) / 105))
     c = mix(sky, rgb(0.040, 0.036, 0.032), step(-5, 9, y - line))
-    for cx, cy, r, colour in ((600, 282, 7, (1.0, 0.55, 0.16)), (655, 300, 5, (1.0, 0.5, 0.14)), (742, 262, 6, (0.62, 0.9, 0.8)), (846, 246, 5, (0.95, 0.08, 0.05)), (850, 296, 6, (1.0, 0.55, 0.16))):
+    for cx, cy, r, colour in (
+        (600, 282, 7, (1.0, 0.55, 0.16)),
+        (655, 300, 5, (1.0, 0.5, 0.14)),
+        (742, 262, 6, (0.62, 0.9, 0.8)),
+        (846, 246, 5, (0.95, 0.08, 0.05)),
+        (850, 296, 6, (1.0, 0.55, 0.16)),
+    ):
         c = c + (0.9 * step(r + 3, r - 3, np.hypot(x - cx, y - cy)) + 0.10 * np.exp(-np.hypot(x - cx, y - cy) / 16))[..., None] * colour
     film = 0.012 * noise((h, w), (6, 12), 5, 4) + 0.02 * step(0.80, 1.0, y / h) + 0.02 * specks((h, w), 0.002, 0.9, 6)
     c = blur(c, 1.5) + film[..., None] * rgb(1, 0.9, 0.7)
@@ -359,7 +380,14 @@ def cab_light():
         c = mix(c, np.array([0.012, 0.013, 0.018]), dark)
         seat = np.array([0.34, 0.17, 0.10])
         if not side:
-            back = np.maximum.reduce([frame((s, s), 60, 262, 244, 640, 26), frame((s, s), 268, 262, 452, 640, 26), blob(0.32, 0.47, 0.075, 0.055), blob(0.68, 0.47, 0.075, 0.055)])
+            back = np.maximum.reduce(
+                [
+                    frame((s, s), 60, 262, 244, 640, 26),
+                    frame((s, s), 268, 262, 452, 640, 26),
+                    blob(0.32, 0.47, 0.075, 0.055),
+                    blob(0.68, 0.47, 0.075, 0.055),
+                ]
+            )
             head, cap, body = blob(0.675, 0.44, 0.055, 0.105), blob(0.675, 0.375, 0.062, 0.062) * (y < 0.40), blob(0.675, 0.80, 0.150, 0.25)
             peak = blob(0.672, 0.402, 0.066, 0.018)
         else:
@@ -373,7 +401,9 @@ def cab_light():
             c = mix(c, np.array(colour) * (0.6 + 0.8 * near)[..., None], m)
             c = c + edge(m)[..., None] * np.array(colour) * 4.0
         if not side:
-            c = mix(c, np.array([0.02, 0.016, 0.012]), np.maximum(frame((s, s), 0, 452, 512, 560), frame((s, s), 222, 74, 290, 98, 8)))  # dash, mirror
+            c = mix(
+                c, np.array([0.02, 0.016, 0.012]), np.maximum(frame((s, s), 0, 452, 512, 560), frame((s, s), 222, 74, 290, 98, 8))
+            )  # dash, mirror
             wheel = step(0.020, 0.012, np.abs(np.hypot((x - 0.68) / 1.0, (y - 0.96) / 1.35) - 0.125))
             c = mix(c, np.array([0.03, 0.022, 0.016]), wheel)
         halves.append(c)
