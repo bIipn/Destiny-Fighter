@@ -40,9 +40,9 @@ void Crowd::wince(int side, float chance) { for (auto& f : fans_) if (f.side == 
 void Crowd::cheer(int side, float s) { for (auto& f : fans_) if (side == 0 || f.side == side) { f.joy = s * r_.range(0.7f, 1.3f); f.next = minf(f.next, r_.range(0, 0.5f)); } }
 void Crowd::shove(vec3 at) { for (int n = 0; n < 2; n++) { Fan* b = nullptr; float best = 2.6f; for (auto& f : fans_) { if (arena().scene.seats[size_t(f.seat)].kind != SEAT_STAND || (f.a.playing() && !f.a.playing()->loop())) continue; float d = length(flat(f.a.pos - at)); if (d < best) { best = d; b = &f; } } if (b) b->a.again(cc("shove_1"), 0.08f, 0, 1.15f); } }
 vec3 Crowd::voiceAt(int side) { for (int k = 0; k < 12 && !fans_.empty(); k++) { Fan& f = fans_[size_t(r_.i(size()))]; if (side == 0 || f.side == side) return f.a.pos + vec3{0, 1.6f, 0}; } return {side < 0 ? -5.5f : 5.5f, 1.6f, 1}; }
+bool inTheWay(vec3 who, vec3 eye, vec3 target) { const vec3 d = flat(target - eye), q = flat(who - eye); const float len = length(d); const vec3 u = normalize(d); const float along = dot(q, u), off = length(q - u * along); return (along < len - 0.3f && along > -0.6f && off < 0.75f + 0.2f * maxf(along, 0)) || length(q) < 0.9f; }
 void Crowd::submit(gfx::Frame& out, vec3 eye, vec3 target) {
-  if (hidden) return;
-  vec3 d = flat(target - eye); float len = length(d); vec3 u = normalize(d); int key = 100;
-  for (auto& f : fans_) { key++; vec3 q = flat(f.a.pos - eye); float along = dot(q, u), off = length(q - u * along); float want = along < len - 0.3f && along > -0.6f && off < 0.75f + 0.2f * maxf(along, 0) ? 0.0f : 1.0f; if (length(q) < 0.9f) want = 0; f.a.fade = out.cut || atOnce ? want : f.a.fade + (want - f.a.fade) * 0.16f; f.a.submit(out, key); }
+  if (hidden) return; int key = 100;
+  for (auto& f : fans_) { key++; const float want = inTheWay(f.a.pos, eye, target) ? 0.0f : 1.0f; f.a.fade = out.cut || atOnce ? want : f.a.fade + (want - f.a.fade) * 0.16f; f.a.submit(out, key); }
 }
 }  // namespace game

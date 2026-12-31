@@ -37,6 +37,22 @@ def warp(sp, ratio):
     """Move every resonance of the mouth and throat up (above 1, smaller person) or down (bigger)."""
     n = sp.shape[1]; at = np.clip(np.arange(n) / np.broadcast_to(np.asarray(ratio, float), n), 0, n - 1); return np.exp(np.array([np.interp(at, np.arange(n), row) for row in np.log(sp + 1e-16)]))
 
+def sized(x, ratio):
+    """Move the resonances of a recording (above 1 = smaller person) and leave the rest of it alone: the pitch, the cracks, the spit. Slowing a man down makes his throat grow with him; this puts it back."""
+    x = np.ascontiguousarray(x, float); f, t = pyworld.harvest(x, SR, 50, 620, 5.0); sp = pyworld.cheaptrick(x, pyworld.stonemask(x, f, t, SR), t, SR, f0_floor=50.0); g = np.clip(np.sqrt(warp(sp, ratio) / (sp + 1e-16)), 0.03, 20)
+    n = 2 * (sp.shape[1] - 1); h = n_of(0.005); w = np.hanning(n + 1)[:n]; y = np.pad(x, (n // 2, n)); out = np.zeros(len(y)); s = np.zeros(len(y))
+    for i in range(min(len(g), (len(y) - n) // h + 1)): a = i * h; out[a:a + n] += np.fft.irfft(np.fft.rfft(y[a:a + n] * w) * g[i]) * w; s[a:a + n] += w * w
+    return (out / np.maximum(s, 1e-3))[n // 2:n // 2 + len(x)]
+
+def quicker(x, k, piece=0.024):
+    """k times as fast at the same pitch: pieces laid over each other where the waves fit best."""
+    n = n_of(piece); h = n // 2; far = n_of(0.009); w = np.hanning(n + 1)[:n]; m = int((len(x) - n - far) / (h * k)); out = np.zeros(m * h + n); s = np.zeros(m * h + n); at = 0
+    for i in range(m):
+        want = int(i * h * k); tail = x[at + h:at + h + n]; lo = max(0, want - far); hi = min(len(x) - n, want + far)
+        if i and len(tail) == n and hi > lo: c = signal.correlate(x[lo:hi + n], tail, "valid"); want = lo + int(np.argmax(c / (np.sqrt(np.convolve(x[lo:hi + n] ** 2, np.ones(n), "valid")) + 1e-9)))
+        at = min(want, len(x) - n); out[i * h:i * h + n] += x[at:at + n] * w; s[i * h:i * h + n] += w
+    return out / np.maximum(s, 1e-2)
+
 def reshape(x, pitch=1.0, swing=1.0, size=1.0, bright=0.0, slowly=1.0, rough=0.0, breath=0.0, lift=None, r=None, drawl=0.0):
     """Take a voice apart and put it back differently. pitch and size are ratios (size above 1 = bigger body), swing exaggerates the melody, bright tilts the tone (dB per octave above 700 Hz),
     slowly stretches time, drawl stretches only the vowels, rough adds a torn edge, breath adds air, lift = pitch curve in semitones over the whole line."""

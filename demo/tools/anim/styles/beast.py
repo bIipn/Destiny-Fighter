@@ -32,12 +32,12 @@ class Way:
     """home, guard: how he stands, and how he stands behind his arms. rise: how far he gives up his own posture for a blow (0 to
     1), kick: the same for a kick, knock: when he is hit. follow: how much his loose arms are thrown about, lag: how many seconds
     they come after him. hand: what his fingers do when he hits. aside: how many degrees a long face turns away from his own fist,
-    so that it passes beside the other man and not through him. heavy: he is knocked about like Truck, not like Boone. leave:
-    moves he does like everybody else."""
+    so that it passes beside the other man and not through him. heavy: he is knocked about like Truck, not like Boone. slow:
+    over how many pictures the throw of a loose arm is drawn out. leave: moves he does like everybody else."""
 
-    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, leave=()):
+    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, slow=2.5, leave=()):
         self.home, self.guard, self.rise, self.kick, self.knock, self.follow, self.lag = home, guard, rise, kick, knock, follow, lag
-        self.hand, self.aside, self.heavy, self.leave = hand, aside, heavy, leave
+        self.hand, self.aside, self.heavy, self.slow, self.leave = hand, aside, heavy, slow, leave
 
     def common(self, clip, who=None):
         """The move everybody else makes, on his bones (or on who's), and the moments that matter in it."""
@@ -60,11 +60,11 @@ def stepping(m, home, take):
     return m.set_feet(feet)
 
 
-def thrown(m, home, take, side, follow):
+def thrown(m, home, take, side, follow, slow=2.5):
     """An arm that does nothing: where his stance has it, thrown about like the other man's, only heavier."""
     n, c = chest_space(take)
     seen = np.einsum("nj,nij->ni", take.world()[0][:, ARM[side][3]] - n, c)
-    seen = blur(np.concatenate([np.repeat(seen[:1], 12, 0), seen]), 2.5)[12:]
+    seen = blur(np.concatenate([np.repeat(seen[:1], 24, 0), seen, np.repeat(seen[-1:], 24, 0)]), slow)[24:-24]
     return home.arm(m, side, follow * (seen - seen[0]) / home.a)
 
 
@@ -103,7 +103,7 @@ def kick(way, clip):
     air = m.t[take.feet()["R"].lift > 0.03]
     m.mix(take, bump(m, air[0] - 0.05, air[0] + 0.05, air[-1] - 0.06, air[-1] + 0.04), LEG["R"])
     for s in "LR":
-        thrown(m, home, take, s, 0.6 * way.follow)
+        thrown(m, home, take, s, 0.6 * way.follow, way.slow)
     return m.hands(*home.fingers)
 
 
@@ -116,7 +116,7 @@ def knock(way, clip, home, k):
     m.mix(take, k * bump(m, 0.0, 0.25 * e, 0.5 * e, 0.95 * e), HIPS + BACK)
     stepping(m, home, take)
     for s in "LR":
-        thrown(m, home, take, s, way.follow)
+        thrown(m, home, take, s, way.follow, way.slow)
     return m.hands(*home.fingers)
 
 

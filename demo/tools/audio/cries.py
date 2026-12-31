@@ -1,5 +1,5 @@
 """Efforts, grunts and hurt noises. All of it starts as a real person: hurt men slowed to the right size, real breath, and coughs and laughs taken apart and put back as somebody straining.    python cries.py [name ...]"""
-import functools, sys
+import functools, itertools, sys
 import fetch
 from throat import *
 
@@ -42,14 +42,21 @@ def grunt_boone(r): return cry(HEAVE[r.integers(4)], r, r.uniform(.5, .72), some
 def ouch(r, speed, which=(1, 2, 4)):
     """A real man getting hurt, slowed down until he is the right size."""
     k = which[int(r.integers(len(which)))]; x = high(load(fetch.path(f"hurt{k}")), 120, 2)[n_of({1: 0.04, 2: 0.012, 3: 0.004, 4: 0.004}[k]):]; return respeed(edges(x, 0.004, 0.03), speed)
+def pain(r, name, pitch, size, long):
+    """A real man getting hurt, deeper but no giant. pitch is against the recording, size is his throat against an ordinary man's (1.2 is as big as men get), long is how much longer he takes over it."""
+    x = high(load(fetch.path(name)), 110, 2)[n_of(dict(hurt1=0.04, hurt2=0.012, moan1=0.06, moan2=0.02).get(name, 0.004)):]; p = pitch * r.uniform(.96, 1.04); x = sized(respeed(edges(x, 0.004, 0.03), p), 1 / (size * r.uniform(.98, 1.02) * p))
+    k = 1 / p / long / r.uniform(.93, 1.07); x = edges(quicker(x, k) if k > 1.03 else x, 0.003, 0.05); return x / np.abs(x).max()
+def in_turn(make, *each):
+    """Every version starts from another recording."""
+    left = itertools.cycle(each); return lambda r: make(r, *next(left))
 def huff(r, speed, voice, share):
     """Breath let go on a punch: one real sharp breath, with a little voice caught in it."""
     x = respeed(high(load(fetch.path("breath_man")), 150, 2)[n_of(1.035):], speed); x = edges(x, 0.002, 0.15) * np.exp(-clock(len(x) / SR) / (0.16 / speed)); v = ouch(r, voice, (3, 2, 4))[:len(x)]; return mix(x / np.abs(x).max(), edges(v, 0.012, 0.08) / np.abs(v).max(), share)
 def effort_boone(r): return huff(r, r.uniform(1.15, 1.5), r.uniform(.68, .8), r.uniform(.08, .3))
-def hurt_boone(r): return mix(ouch(r, r.uniform(.67, .78)), np.pad(gust(r, r.uniform(.25, .4), r.uniform(.8, 1), 3000), (n_of(.12), 0)), r.uniform(.05, .16))
+def hurt_boone(r, name, pitch): return mix(pain(r, name, pitch, 1.05, 1.1), np.pad(gust(r, r.uniform(.25, .4), r.uniform(.8, 1), 3000), (n_of(.12), 0)), r.uniform(.05, .16))
 def grunt_truck(r): return cry((("throat1", 1.94, .27), ("throat1", 1.16, .16), ("throat5", .66, .16), ("throat3", .23, .24))[r.integers(4)], r, r.uniform(.42, .7), some(r, 100, 118, 88, 60), r.uniform(1.14, 1.2), r.uniform(.6, .85), r.uniform(.25, .45), r.uniform(.45, .65), 1.7)
 def effort_truck(r): return huff(r, r.uniform(.8, .98), r.uniform(.5, .58), r.uniform(.25, .5))
-def hurt_truck(r): return mix(ouch(r, r.uniform(.52, .6)), np.pad(gust(r, r.uniform(.3, .5), r.uniform(.6, .75), 2200), (n_of(.16), 0)), r.uniform(.06, .18))
+def hurt_truck(r, name, pitch): return mix(pain(r, name, pitch, 1.17, 1.3), np.pad(gust(r, r.uniform(.3, .5), r.uniform(.6, .75), 2200), (n_of(.16), 0)), r.uniform(.06, .18))
 
 def choke_boone(r):
     """Forearm across the throat: thin, high, stuck. Air going the wrong way, and again."""
@@ -61,8 +68,8 @@ def choke_boone(r):
 
 
 TABLE = {
-    "grunt_boone": (grunt_boone, 6, -20, dict(floor=70)), "effort_boone": (effort_boone, 7, -22, dict(floor=70)), "hurt_boone": (hurt_boone, 6, -19, dict(floor=70)), "choke_boone": (choke_boone, 3, -22, dict(floor=70)),
-    "grunt_truck": (grunt_truck, 6, -19, dict(floor=50)), "effort_truck": (effort_truck, 6, -20, dict(floor=50)), "hurt_truck": (hurt_truck, 6, -18, dict(floor=50)),
+    "grunt_boone": (grunt_boone, 6, -20, dict(floor=70, picks=(2, 3, 5, 8, 11, 13))), "effort_boone": (effort_boone, 7, -22, dict(floor=70, picks=(4, 8, 9, 11, 13, 14, 18))), "hurt_boone": (in_turn(hurt_boone, ("hurt1", .76), ("moan3", 1.5), ("hurt2", .7), ("moan2", 1.15), ("moan1", .95), ("hurt1", .67), ("hurt2", .77), ("hurt4", .72)), 8, -19, dict(floor=70, picks=(3, 2, 3, 1, 2, 2, 2, 0))), "choke_boone": (choke_boone, 3, -22, dict(floor=70)),
+    "grunt_truck": (grunt_truck, 6, -19, dict(floor=50, picks=(1, 3, 5, 15, 16, 18))), "effort_truck": (effort_truck, 6, -20, dict(floor=50, picks=(2, 10, 11, 16, 18, 19))), "hurt_truck": (in_turn(hurt_truck, ("hurt1", .62), ("moan1", .78), ("hurt2", .57), ("moan2", .9), ("hurt4", .64), ("moan3", 1.2), ("hurt1", .56), ("hurt2", .65)), 8, -18, dict(floor=50, picks=(5, 5, 2, 3, 2, 2, 4, 0))),
 }
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])

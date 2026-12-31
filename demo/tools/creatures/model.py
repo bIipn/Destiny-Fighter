@@ -40,7 +40,11 @@ def _hang(c, b, m, coat, pos, wts, jaws, skin, shapes):
     ids = np.flatnonzero(skin); tree = cKDTree(pos[ids]); base = len(m.verts); P = np.concatenate([g["p"] for g in coat]); n = len(P); root = np.repeat(np.concatenate([g["root"] for g in coat]), 8, 0); x = P.reshape(-1, 3); x[:, 1] = np.maximum(x[:, 1], .004); t = np.tile(np.repeat([0, .33, .67, 1.0], 2), n)
 
     def near(p): d, i = tree.query(p, 4); k = 1 / (d + .004); return ids[i], k / k.sum(1, keepdims=True)
-    (ri, rk), (ni, nk) = near(root), near(x); take = lambda a: np.einsum("nk,nk...->n...", rk, a[ri]); W = take(wts) * (1 - .6 * t)[:, None] + np.einsum("nk,nkj->nj", nk, wts[ni]) * (.6 * t)[:, None]; J = take(jaws)
+    (ri, rk), (ni, nk) = near(root), near(x); take = lambda a: np.einsum("nk,nk...->n...", rk, a[ri]); W = take(wts) * (1 - .6 * t)[:, None] + np.einsum("nk,nkj->nj", nk, wts[ni]) * (.6 * t)[:, None]; J = take(jaws); k = 0
+    for g in coat:          # strips with bones of their own: one bone, or one for the root and one for the end
+        q = k + 8 * len(g["p"])
+        if "bone" in g: one, two = (dfio.B[x] for x in ([g["bone"]] * 2 if isinstance(g["bone"], str) else g["bone"])); W[k:q] = 0; W[k:q, one] = 1 - .5 * t[k:q]; W[k:q, two] += .5 * t[k:q]; J[k:q] = 0
+        k = q
     q = dfio.make_verts(c.rest(b, x, J) if hasattr(c, "rest") else x, np.concatenate([g["n"] for g in coat]).reshape(-1, 3), np.concatenate([g["uv"] for g in coat]).reshape(-1, 2)); weigh.pack(q, W); red = np.concatenate([np.tile(np.repeat(g["shade"], 2), len(g["p"])) * np.repeat(g.get("open", np.ones(len(g["p"]))), 8) for g in coat]); soft = np.concatenate([np.tile(np.repeat(g["soft"], 2), len(g["p"])) for g in coat]); q["color"] = np.stack([red * 255, 0 * red, 0 * red, 255 * (1 - soft)], 1).clip(0, 255).astype(np.uint8)
     m.verts = np.concatenate([m.verts, q]); first = len(m.indices); m.indices = np.concatenate([m.indices, fur.triangles(n) + base]).astype("<u4"); m.subs.append([f"{c.ID}_hair", first, len(m.indices) - first]); return {k: np.concatenate([d, take(d)]) for k, d in shapes.items()}
 

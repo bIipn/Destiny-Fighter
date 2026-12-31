@@ -2,9 +2,6 @@
 thicket_body albedo=characters/thicket_body.jpg normal=characters/thicket_body_n.jpg orm=characters/thicket_body_orm.jpg metal=0 flags=char
 thicket_head albedo=characters/thicket_head.jpg normal=characters/thicket_head_n.jpg orm=characters/thicket_head_orm.jpg metal=0 flags=char
 thicket_hair albedo=characters/thicket_hair.png normal=characters/thicket_hair_n.jpg rough=0.82 metal=0 flags=char,alpha,twoside
-tizon_body albedo=characters/tizon_body.jpg normal=characters/tizon_body_n.jpg orm=characters/tizon_body_orm.jpg emissive=characters/tizon_body_glow.jpg glowk=7 metal=0 flags=char
-tizon_head albedo=characters/tizon_head.jpg normal=characters/tizon_head_n.jpg orm=characters/tizon_head_orm.jpg emissive=characters/tizon_head_glow.jpg glowk=8 metal=0 flags=char
-tizon_gear albedo=characters/tizon_gear.jpg normal=characters/tizon_gear_n.jpg orm=characters/tizon_gear_orm.jpg emissive=characters/tizon_gear_glow.jpg glowk=5 metal=0.85 flags=char,twoside
 sabine_body albedo=characters/sabine_body.jpg normal=characters/sabine_body_n.jpg orm=characters/sabine_body_orm.jpg metal=0 flags=char
 sabine_head albedo=characters/sabine_head.jpg normal=characters/sabine_head_n.jpg orm=characters/sabine_head_orm.jpg metal=0 flags=char,twoside
 sabine_hair albedo=characters/sabine_hair.png normal=characters/sabine_hair_n.jpg rough=0.55 metal=0 flags=char,alpha,twoside
@@ -22,3 +19,6 @@ pumpjack_head albedo=characters/pumpjack_head.jpg normal=characters/pumpjack_hea
 marfa_body albedo=characters/marfa_body.jpg normal=characters/marfa_body_n.jpg orm=characters/marfa_body_orm.jpg emissive=characters/marfa_body_glow.jpg glowk=6 metal=0 flags=char,twoside
 marfa_head albedo=characters/marfa_head.jpg normal=characters/marfa_head_n.jpg orm=characters/marfa_head_orm.jpg emissive=characters/marfa_head_glow.jpg glowk=9 metal=0 flags=char,twoside
 marfa_hair albedo=characters/marfa_hair.png normal=characters/marfa_hair_n.jpg rough=0.7 metal=0 flags=char,alpha,twoside
+tizon_body albedo=characters/tizon_body.jpg normal=characters/tizon_body_n.jpg orm=characters/tizon_body_orm.jpg emissive=characters/tizon_body_glow.jpg glowk=7 metal=0 flags=char
+tizon_head albedo=characters/tizon_head.jpg normal=characters/tizon_head_n.jpg orm=characters/tizon_head_orm.jpg emissive=characters/tizon_head_glow.jpg glowk=8 metal=0 flags=char
+tizon_gear albedo=characters/tizon_gear.jpg normal=characters/tizon_gear_n.jpg orm=characters/tizon_gear_orm.jpg emissive=characters/tizon_gear_glow.jpg glowk=5 metal=0.85 flags=char,twoside

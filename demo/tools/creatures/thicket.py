@@ -35,7 +35,7 @@ def sculpt(b):
     for s, side in ((1, "L "), (-1, "R ")):
         an.arm(f, b, side, upper=.120, fore=.116, wrist=.064, part="coat", shoulder=1.12, k=.04); an.hand(f, b, side, thick=.0205, palm=.050, tip=.030, part="skin", k=.010); an.leg(f, b, side, thigh=.170, knee=.104, calf=.108, ankle=.074, part="coat", k=.05); an.foot(f, b, side, wide=.072, high=.058, toe=.0215, reach=.062, part="skin", splay=1.1)
         f.egg(b[side + "UpperArm"] + (s * -.02, .05, -.02), (.15, .13, .15), k=.07, bone=side + "Clavicle", part="coat")
-    f.egg((0, top - .165, .195), (.13, .075, .03), k=.05, bone="Spine2", part="skin"); head(f, b); f.body = b; f.long_ones = np.array([i for i, n in enumerate(f.bone) if n and any(k in n for k in LIMBS)]); return f
+    f.egg((0, top - .165, .195), (.13, .075, .03), k=.05, bone="Spine2", part="skin"); head(f, b); f.body = b; f.long_ones = np.array([i for i, n in enumerate(f.bone) if n and any(k in n for k in fur.LIMBS)]); return f
 
 
 def head(f, b):
@@ -73,16 +73,13 @@ def arc(b, wide, y, z, deep, n=9): t = np.radians(np.linspace(-82, 82, n)); retu
 
 
 # ---------------------------------------------------------------- surface
-LIMBS = ("UpperArm", "Forearm", "Thigh", "Calf", "Hand", "Finger", "Foot", "Toe")
-
-
 def way(b, f, p, own):
     """Which way the hair lies: down the body, along the limbs, away from the face."""
     if not hasattr(f, "ways"):
         f.ways = np.tile([0, -1.0, -.15], (len(f.bone), 1))
         for i, n in enumerate(f.bone):
             n = (n or "").split("+")[0]
-            if any(k in n for k in LIMBS): f.ways[i] = b.R[bd.B[n]][:, 0]
+            if any(k in n for k in fur.LIMBS): f.ways[i] = b.R[bd.B[n]][:, 0]
     d = f.ways[own].copy(); q = seen(b, p); h = np.exp(-((q / [.16, .22, .20]) ** 2).sum(1) ** 2)[:, None]; r = q * [1.4, .8, -.2] + [0, .02, -.16]; r /= np.linalg.norm(r, axis=1, keepdims=True); d = d * (1 - h) + (r @ TILT.T) * h; return d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
 
 
@@ -103,7 +100,7 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-BARK, SMOKE, EARTH, MOSS = np.array([.255, .176, .118]), np.array([.40, .385, .365]), np.array([.115, .078, .054]), np.array([.145, .165, .075])
+BARK, SMOKE, EARTH, MOSS = np.array([.190, .142, .102]), np.array([.330, .315, .295]), np.array([.078, .057, .042]), np.array([.120, .132, .064])
 
 
 def old(b, p): return step(-.35, .55, soft(p, 4.2, 2, seed=21) + 1.6 * (p[:, 1] - 1.62) / .4 - 1.1 * (p[:, 2] + .02) / .4 - .25)        # where the coat has gone grey: hump, crest, shoulders
@@ -243,19 +240,21 @@ def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "He
 
 # ---------------------------------------------------------------- the coat
 CELLS = (4, 2)
-STYLES = [dict(tones=((.190, .132, .090), (.300, .212, .142)), count=170, clumps=5, wave=.035, waves=1.6, fray=.60, thick=1.7, early=.55), dict(tones=((.150, .102, .070), (.235, .160, .106)), count=170, clumps=6, wave=.045, waves=1.4, fray=.60, thick=1.7, early=.55), dict(tones=((.215, .155, .108), (.370, .272, .190)), count=160, clumps=5, wave=.055, waves=1.7, fray=.60, long=.6, thick=1.7, early=.5), dict(tones=((.280, .258, .235), (.500, .480, .450)), count=170, clumps=5, wave=.040, waves=1.5, fray=.55, thick=1.7, early=.55),
-          dict(tones=((.200, .162, .130), (.375, .330, .288)), count=170, clumps=6, wave=.050, waves=1.6, fray=.60, thick=1.7, early=.55), dict(tones=((.190, .205, .140), (.420, .440, .345)), count=95, clumps=6, wave=.09, curly=.020, thick=2.4, fray=.5, long=.55), dict(tones=((.100, .118, .054), (.215, .245, .110)), count=200, clumps=7, wave=.06, curly=.012, thick=2.1, fray=.6, long=.45), dict(tones=((.150, .145, .090), (.315, .315, .200)), count=110, clumps=6, wave=.10, curly=.016, thick=2.3, fray=.6, long=.5)]
+FUR = dict(count=210, fray=.62, thick=1.45, early=.60); STYLES = [dict(tones=((.105, .076, .054), (.255, .188, .134)), clumps=6, wave=.035, waves=1.6, **FUR), dict(tones=((.080, .058, .042), (.190, .138, .098)), clumps=7, wave=.045, waves=1.4, **FUR), dict(tones=((.125, .094, .068), (.315, .245, .180)), clumps=6, wave=.055, waves=1.7, long=.6, **FUR), dict(tones=((.170, .156, .140), (.420, .400, .370)), clumps=6, wave=.040, waves=1.5, **FUR), dict(tones=((.125, .105, .088), (.320, .285, .250)), clumps=7, wave=.050, waves=1.6, **FUR),
+          dict(tones=((.150, .162, .118), (.390, .405, .330)), count=80, clumps=4, wave=.10, waves=2.2, curly=.030, thick=1.9, fray=.6, long=.55, early=.35), dict(tones=((.060, .072, .034), (.185, .202, .098)), count=230, clumps=8, wave=.06, curly=.012, thick=1.7, fray=.65, long=.45), dict(tones=((.110, .108, .066), (.285, .280, .180)), count=120, clumps=6, wave=.10, curly=.016, thick=1.9, fray=.6, long=.5)]          # five of hair, then Spanish moss, green moss, dry moss
 
 
 def coat(b, f, v, t, vn):
-    """All the strips: where they grow, how long they are, which way they lie and which picture they carry."""
-    k = f(v)[2]; k = np.maximum(k, 0); grow_ = furry(b, v, vn, None); q = seen(b, v); head_ = np.exp(-(np.linalg.norm(q / [.16, .22, .20], axis=1)) ** 6); under = step(-.95, -.55, vn[:, 1]); w = grow_ ** 2 * (.35 + .65 * under) * (1 + 1.3 * head_) * step(.12, .22, v[:, 1]); r = np.random.default_rng(2); out = []
-    for n, share, seed in ((1500, "under", 3), (620, "locks", 4)):
-        i, u, p = fur.scatter(v, t, w if share == "under" else w * (.25 + step(1.15, 1.6, v[:, 1]) + .5 * step(-.05, -.2, v[:, 2])), n, seed); nn = np.einsum("nij,ni->nj", vn[t[i]], u); nn /= np.linalg.norm(nn, axis=1, keepdims=True); own = np.maximum(f(p)[2], 0); d = way(b, f, p, own); g = np.einsum("ni,ni->n", grow_[t[i]], u); h = np.einsum("ni,ni->n", head_[t[i]], u); m = len(p); long = (.150 + .070 * step(1.0, 1.7, p[:, 1]) + .03 * step(0, -.2, p[:, 2])) * r.uniform(.65, 1.35, m) * (.40 + .60 * g)
-        if share == "locks": long *= 1.30
-        long = long * (1 - h) + h * (.070 + .05 * step(.05, -.10, seen(b, p)[:, 2])) * r.uniform(.8, 1.2, m); wide = r.uniform(.034, .056, m) * (1 - .25 * h); grey, moss = old(b, p), green(b, p); tone = soft(p, 4.5, 2, seed=31) + r.normal(size=m) * .10; x = .5 + .9 * soft(p, 7, 2, seed=32) + r.normal(size=m) * .12; cell = np.where(x < grey * .95, np.where(tone < .12, 3, 4), np.where(tone < -.10, 1, np.where(tone < .16, 0, 2))); cell = np.where(.5 + .8 * soft(p, 9, 2, seed=33) + r.normal(size=m) * .15 < moss * (.62 if share == "locks" else .42), np.where(tone < .05, 6, 7), cell)
-        P, uv, N = fur.grow(f, p, nn, d, long, wide, r.uniform(.10, .30, m) * (1 if share == "under" else 1.5), r.uniform(.12, .34, m) if share == "under" else r.uniform(.25, .55, m), cell, CELLS, seed); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.74, .88, .97, 1.0) if share == "under" else (.80, .92, 1, 1), soft=(0, .06, .16, .30)))
-    return out
+    """All the strips: where they grow, how long they are, which way they lie and which picture they carry. Under fur, longer locks over it, and Spanish moss that hangs from his arms and shoulders."""
+    grow_ = furry(b, v, vn, None); head_ = np.exp(-(np.linalg.norm(seen(b, v) / [.16, .22, .20], axis=1)) ** 6); under = step(-.95, -.55, vn[:, 1]); w = grow_ ** 2 * (.35 + .65 * under) * (1 + 1.6 * head_) * step(.12, .22, v[:, 1]); r = np.random.default_rng(2); out = []
+    for n, over, seed in ((1780, False, 3), (700, True, 4)):
+        i, u, p = fur.scatter(v, t, w * (.25 + step(1.15, 1.6, v[:, 1]) + .5 * step(-.05, -.2, v[:, 2])) if over else w, n, seed); at = lambda x: np.einsum("ni...,ni->n...", x[t[i]], u); nn = at(vn); nn /= np.linalg.norm(nn, axis=1, keepdims=True); own = np.maximum(f(p)[2], 0); g, h = at(grow_), at(head_); m = len(p); q = seen(b, p)  # noqa: E731
+        fore = np.exp(-(np.linalg.norm((q - [0, .095, .095]) / [.085, .050, .060], axis=1)) ** 4)          # above the brow the hair is short and lies flat
+        long = (.145 + .075 * step(1.0, 1.7, p[:, 1]) + .03 * step(0, -.2, p[:, 2])) * r.uniform(.55, 1.40, m) * (.40 + .60 * g) * (1.30 if over else 1); long = (long * (1 - h) + h * (.070 + .05 * step(.05, -.10, q[:, 2])) * r.uniform(.8, 1.2, m)) * (1 - .55 * fore); wide = r.uniform(.026, .048, m) * (1 - .30 * h)
+        grey, moss = old(b, p), green(b, p); tone = soft(p, 4.5, 2, seed=31) + r.normal(size=m) * .13; x = .5 + .9 * soft(p, 7, 2, seed=32) + r.normal(size=m) * .15; cell = np.where(x < grey * .95, np.where(tone < .12, 3, 4), np.where(tone < -.10, 1, np.where(tone < .16, 0, 2))); cell = np.where(.5 + .8 * soft(p, 9, 2, seed=33) + r.normal(size=m) * .18 < moss * (.52 if over else .38), np.where(tone < .05, 6, 7), cell)
+        P, uv, N = fur.grow(f, p, nn, way(b, f, p, own), long, wide, r.uniform(.10, .30, m) * (1.5 if over else 1) * (1 - .8 * fore), r.uniform(.25, .55, m) if over else r.uniform(.12, .34, m), cell, CELLS, seed, twist=.45); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.62, .84, .96, 1.0) if over else (.42, .72, .92, 1.0), soft=(0, .06, .16, .30)))
+    arms = sum(np.exp(-(np.linalg.norm((v - b.between(s + a, s + c, x)) / r_, axis=1)) ** 4) for s in ("L ", "R ") for a, c, x, r_ in (("Forearm", "Hand", .40, .20), ("UpperArm", "Forearm", .55, .20))); low = step(.1, -.7, vn[:, 1]); back = np.exp(-(np.linalg.norm((v - b["Spine2"] - (0, .10, -.20)) / [.34, .20, .16], axis=1)) ** 4) * .35
+    i, u, p = fur.scatter(v, t, arms * low + back + 1e-6, 74, 6); nn = np.einsum("nij,ni->nj", vn[t[i]], u); m = len(p); P, uv, N = fur.grow(f, p, nn, np.tile([0, -1.0, -.05], (m, 1)), r.uniform(.16, .36, m), r.uniform(.050, .085, m), np.full(m, .15), np.full(m, .95), np.full(m, 5), CELLS, 7, curl=.05, twist=.6); return out + [dict(p=P, uv=uv, n=N, root=p, shade=(.7, .85, 1, 1), soft=(0, .16, .40, .75))]
 
 
 MATERIAL = {"body": "metal=0 flags=char", "head": "metal=0 flags=char"}; HAIR = "rough=0.82 metal=0 flags=char,alpha,twoside"; SCALE = {}; BIND = {"soft": .030, "rounds": 8, "much": .6}

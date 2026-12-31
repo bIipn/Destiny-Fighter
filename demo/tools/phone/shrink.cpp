@@ -195,11 +195,11 @@ void straightBand(Mesh& m, const Mesh& big) {
 
 bool newer(const std::string& a, const std::string& b) { struct stat x, y; return stat(a.c_str(), &x) == 0 && stat(b.c_str(), &y) == 0 && x.st_mtime > y.st_mtime; }
 
-// Is everything still there? A level that has lost an arm or a leg must never get into the game.
-bool whole(const Mesh& m, const SmallMesh& s, const Level& l) {
+// Is everything still there? A level that has lost an arm or a leg must never get into the game. slack: how much may be gone all round, in metres; a shadow can do without the tips of the hair
+bool whole(const Mesh& m, const SmallMesh& s, const Level& l, float slack = 0.03f) {
   if (!m.skinned()) return true; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}, big = m.bmax - m.bmin;
   for (u16 i : l.indices) { Vertex v = unpack(s, l, i); vec3 p{v.pos[0], v.pos[1], v.pos[2]}; lo = vmin(lo, p); hi = vmax(hi, p); }
-  for (int k = 0; k < 3; k++) if (lo[k] > m.bmin[k] + 0.08f * big[k] + 0.03f || hi[k] < m.bmax[k] - 0.08f * big[k] - 0.03f) return false; return true;
+  for (int k = 0; k < 3; k++) if (lo[k] > m.bmin[k] + 0.08f * big[k] + slack || hi[k] < m.bmax[k] - 0.08f * big[k] - slack) return false; return true;
 }
 
 bool shrink(const std::string& root, const std::string& name, bool force, const char* dfm, int level) {
@@ -219,8 +219,8 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
     std::vector<std::vector<u32>> next; std::vector<u32> order; Level l; for (float more = 1; more < 3; more *= 1.25f) { next = reduce(w, now, int(float(t) * more), false, false); order.clear(); l = makeLevel(m, s, next, &order); if (whole(m, s, l)) break; }
     if (!whole(m, s, l)) { printf("%s: something is missing at %d triangles\n", name.c_str(), t); return false; } now = next; s.levels.push_back(l); if (first) addMorphs(m, order, s); first = false;
   }
-  if (plan.shadow) { for (float more = 1; more < 3; more *= 1.25f) { s.shadow = makeLevel(m, s, reduce(w, all, int(float(plan.shadow) * more), true, plan.loose)); if (whole(m, s, s.shadow)) break; } } else s.shadow = makeLevel(m, s, std::vector<std::vector<u32>>(m.subs.size()));
-  if (plan.shadow && !whole(m, s, s.shadow)) { printf("%s: something is missing in the shadow\n", name.c_str()); return false; }
+  if (plan.shadow) { for (float more = 1; more < 3; more *= 1.25f) { s.shadow = makeLevel(m, s, reduce(w, all, int(float(plan.shadow) * more), true, plan.loose)); if (whole(m, s, s.shadow, 0.08f)) break; } } else s.shadow = makeLevel(m, s, std::vector<std::vector<u32>>(m.subs.size()));
+  if (plan.shadow && !whole(m, s, s.shadow, 0.08f)) { printf("%s: something is missing in the shadow\n", name.c_str()); return false; }
   std::string tmp = to + ".new"; if (!saveSmall(tmp.c_str(), s)) { printf("could not write %s\n", tmp.c_str()); return false; } rename(tmp.c_str(), to.c_str());
   std::vector<u8> d; readFile(to.c_str(), d); printf("%-28s %6zu ->", name.c_str(), m.indices.size() / 3); for (auto& l : s.levels) printf(" %5zu (%5u corners)", l.indices.size() / 3, l.numVerts); printf(", shadow %4zu, %4zu K\n", s.shadow.indices.size() / 3, d.size() / 1024);
   if (dfm) { const Level& l = level < 0 ? s.shadow : s.levels[size_t(level)]; Mesh o = m; o.verts.clear(); o.indices.clear(); o.subs.clear(); o.morphs.clear(); for (u32 i = 0; i < l.numVerts; i++) o.verts.push_back(unpack(s, l, i)); for (u16 i : l.indices) o.indices.push_back(i); for (size_t i = 0; i < l.subs.size(); i++) o.subs.push_back({s.materials[i], l.subs[i].first, l.subs[i].count}); saveMesh(dfm, o); }

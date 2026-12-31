@@ -4,6 +4,7 @@
 #include "game/actor.h"
 
 namespace game {
+bool inTheWay(vec3 who, vec3 eye, vec3 target);                // he stands between the camera and what it looks at
 class Crowd {
  public:
   void create(int count);

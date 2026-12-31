@@ -114,25 +114,44 @@ def win():
 
 
 def sig():
-    """PIT FIRE: up go both fists, over that broken horn, and down into the ground with everything he is made of. He has to pull
-    them out again."""
+    """PIT FIRE: up go both fists, over that broken horn, up comes a foot, and down into the ground goes everything he is made of.
+    He has to pull the fists out again."""
     e, hit = 96 / 60, 40 / 60
     m = home(e)
     up = m.c([(0, 0), (0.33, 1), (0.40, 1), (hit, 0), (e, 0)])
     down = swell(m, (0.42, 0), (hit, 1), (0.98, 0.95), (1.32, 0.15))
     shock = swell(m, (hit - 0.02, 0), (hit + 0.03, 1), (hit + 0.30, 0))
-    m.move(0, 0.18 * up - 0.20 * down, -0.02 * up + 0.13 * down).bend("Pelvis", nod=-28 * up + 12 * down, turn=16 * np.maximum(up, down)).torso(nod=-56 * up + 15 * down, tilt=-10 * np.maximum(up, down), eyes=0.5)
+    side = np.maximum(up, down)
+    m.move(0, 0.18 * up - 0.30 * down, -0.02 * up + 0.30 * down).bend("Pelvis", nod=-28 * up + 22 * down, turn=16 * side)
+    m.torso(nod=-56 * up + 20 * down, tilt=-10 * side, eyes=0.5)
     for s, x in (("L", 1), ("R", -1)):
         m.bend(f"{s} Clavicle", tilt=14 * x * up)
-    both = lambda x: [(0.13, (0.44 * x, -0.10, 0.40), (0.9 * x, 0, -0.5), (-0.7 * x, -0.2, -0.6)), (0.31, (0.29 * x, 0.52, 0.16), (1.0 * x, 0.1, 0.2), (-0.5 * x, -0.6, -0.6)), (0.42, (0.27 * x, 0.55, 0.05), (1.0 * x, 0.1, 0.2), (-0.5 * x, -0.6, -0.6)),
-                      (0.55, (0.24 * x, 0.30, 0.50), (1.0 * x, 0.3, 0.2), (-0.4 * x, -0.9, -0.2)), (hit, (0.15 * x, -0.36, 0.60), (1.0 * x, 0.2, -0.1), (-0.4 * x, -0.5, -0.8)), (1.0, (0.16 * x, -0.36, 0.56), (1.0 * x, 0.2, -0.1), (-0.4 * x, -0.5, -0.8)),
-                      (1.22, (0.30 * x, -0.26, 0.46), (0.9 * x, 0.1, -0.6), (-0.5 * x, -0.2, -0.8))]
-    home.table(m, "L", [(0,), *both(1), (e,)])
-    home.table(m, "R", [(0,), *both(-1), (e,)])
-    for s, x in (("L", 1), ("R", -1)):  # into the ground, both at once, as deep as knuckles go
-        m.reach(s, np.tile([0.17 * x, 0.17, 0.86], (m.n, 1)), w=bump(m, hit - 0.16, hit, 0.98, 1.18), elbow=(x, 0.3, -0.5), fingers=(-0.1 * x, -0.9, 0.35), palm=(-0.4 * x, -0.3, -0.85))
-    m.look(yaw=0, pitch=-2 - 8 * up + 12 * down, tilt=6 * (1 - np.maximum(up, down)), w=0.9)
-    home.planted(m, L=dict(pitch=10 * up), R=dict(pitch=24 * up))
+        over, low = ((1.0 * x, 0.1, 0.2), (-0.5 * x, -0.6, -0.6)), ((1.0 * x, 0.2, -0.1), (-0.4 * x, -0.5, -0.8))
+        home.table(m, s, [
+            (0,),
+            (0.13, (0.44 * x, -0.10, 0.40), (0.9 * x, 0, -0.5), (-0.7 * x, -0.2, -0.6)),
+            (0.31, (0.29 * x, 0.52, 0.16), *over),
+            (0.42, (0.27 * x, 0.55, 0.05), *over),
+            (0.55, (0.24 * x, 0.30, 0.50), (1.0 * x, 0.3, 0.2), (-0.4 * x, -0.9, -0.2)),
+            (hit, (0.15 * x, -0.36, 0.60), *low),
+            (1.0, (0.16 * x, -0.36, 0.56), *low),
+            (1.22, (0.30 * x, -0.26, 0.46), (0.9 * x, 0.1, -0.6), (-0.5 * x, -0.2, -0.8)),
+            (e,),
+        ])
+        # into the ground, both at once, as deep as knuckles go
+        spot, w = np.tile([0.17 * x, 0.15, 1.10], (m.n, 1)), bump(m, hit - 0.16, hit, 0.98, 1.18)
+        m.reach(s, spot, w=w, elbow=(x, 0.3, -0.5), fingers=(-0.1 * x, -0.9, 0.35), palm=(-0.4 * x, -0.3, -0.85))
+    m.look(yaw=0, pitch=-2 - 8 * up + 12 * down, tilt=6 * (1 - side), w=0.9)
+    home.planted(
+        m,
+        L=dict(
+            pitch=10 * up,
+            z=[(0, 0), (0.16, 0), (0.36, 0.12), (hit, 0.32), (1.08, 0.32), (1.32, 0), (e, 0)],
+            lift=[(0, 0), (0.16, 0), (0.36, 0.17), (hit - 0.02, 0), (1.08, 0), (1.20, 0.06), (1.32, 0), (e, 0)],
+        ),
+        R=dict(pitch=24 * up + 22 * down),
+    )
     m = shiver(m, shock, 13.0, 2.0, 1.6, 1.2)
     m.touching = True  # his fists pass the horns at full speed: nothing may push them aside
-    return soften(m, 0.8).event(hit, "hit").hands([(0, "half"), (0.3, "fist"), (1.15, "fist"), (e, "half")], [(0, "half"), (0.3, "fist"), (1.15, "fist"), (e, "half")])
+    fists = [(0, "half"), (0.3, "fist"), (1.15, "fist"), (e, "half")]
+    return soften(m, 0.8).event(hit, "hit").hands(fists, fists)

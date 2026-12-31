@@ -37,11 +37,11 @@ breath_hard      sfx/breath_hard.ogg  gain=0.48 near=1.5 far=12 loop focus vary=
 breath_truck     sfx/breath_truck.ogg  gain=0.56 near=1.8 far=14 loop focus vary=0 bus=body
 grunt_boone      sfx/grunt_boone_1.ogg sfx/grunt_boone_2.ogg sfx/grunt_boone_3.ogg sfx/grunt_boone_4.ogg sfx/grunt_boone_5.ogg sfx/grunt_boone_6.ogg  gain=0.93 near=2 far=22 vary=0.04 bus=body
 effort_boone     sfx/effort_boone_1.ogg sfx/effort_boone_2.ogg sfx/effort_boone_3.ogg sfx/effort_boone_4.ogg sfx/effort_boone_5.ogg sfx/effort_boone_6.ogg sfx/effort_boone_7.ogg  gain=0.92 near=2 far=20 vary=0.05 bus=body
-hurt_boone       sfx/hurt_boone_1.ogg sfx/hurt_boone_2.ogg sfx/hurt_boone_3.ogg sfx/hurt_boone_4.ogg sfx/hurt_boone_5.ogg sfx/hurt_boone_6.ogg  gain=0.99 near=2.5 far=28 vary=0.04 bus=body
+hurt_boone       sfx/hurt_boone_1.ogg sfx/hurt_boone_2.ogg sfx/hurt_boone_3.ogg sfx/hurt_boone_4.ogg sfx/hurt_boone_5.ogg sfx/hurt_boone_6.ogg sfx/hurt_boone_7.ogg sfx/hurt_boone_8.ogg  gain=0.99 near=2.5 far=28 vary=0.04 bus=body
 choke_boone      sfx/choke_boone_1.ogg sfx/choke_boone_2.ogg sfx/choke_boone_3.ogg  gain=0.99 near=2 far=22 vary=0.03 bus=body
 grunt_truck      sfx/grunt_truck_1.ogg sfx/grunt_truck_2.ogg sfx/grunt_truck_3.ogg sfx/grunt_truck_4.ogg sfx/grunt_truck_5.ogg sfx/grunt_truck_6.ogg  gain=0.96 near=2.5 far=30 vary=0.04 bus=body
 effort_truck     sfx/effort_truck_1.ogg sfx/effort_truck_2.ogg sfx/effort_truck_3.ogg sfx/effort_truck_4.ogg sfx/effort_truck_5.ogg sfx/effort_truck_6.ogg  gain=0.92 near=2.5 far=26 vary=0.05 bus=body
-hurt_truck       sfx/hurt_truck_1.ogg sfx/hurt_truck_2.ogg sfx/hurt_truck_3.ogg sfx/hurt_truck_4.ogg sfx/hurt_truck_5.ogg sfx/hurt_truck_6.ogg  gain=1.01 near=3 far=36 vary=0.04 bus=body
+hurt_truck       sfx/hurt_truck_1.ogg sfx/hurt_truck_2.ogg sfx/hurt_truck_3.ogg sfx/hurt_truck_4.ogg sfx/hurt_truck_5.ogg sfx/hurt_truck_6.ogg sfx/hurt_truck_7.ogg sfx/hurt_truck_8.ogg  gain=1.01 near=3 far=36 vary=0.04 bus=body
 heart            sfx/heart.ogg  gain=0.75 near=2 far=20 loop focus vary=0 bus=body
 ring             sfx/ring.ogg  gain=0.70 near=2 far=20 focus vary=0.02 bus=body
 

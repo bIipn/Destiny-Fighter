@@ -46,10 +46,14 @@ def slam(r):
     air = low(puff(r, 0.34, ((430, 90), (860, 140), (2100, 260))), 2600); x = layers(T, (flat, 0, 1), (body, 0.022, 0.55), (down, 0.001, 0.8), (low(middle(r, 620), 1700), 0.001, 1.2), (dirt, 0.004, 0.55), (rain, 0.03, 0.22), (air, 0.05, 0.16)); return drive(x, 1.9)
 
 
+PICKS = dict(       # Of many tries each, the ones that sound right and least like each other
+    kick_leg=(10, 12, 13, 2, 4, 3), kick_body=(6, 3, 2, 5, 9), kick_head=(10, 9, 2, 5, 8), knee=(2, 3, 9, 6, 1), slam=(3, 4, 2, 10),
+)
+
 TABLE = {
     "kick_leg": (kick_leg, 6, -14), "kick_body": (kick_body, 5, -14), "kick_head": (kick_head, 5, -12.5, dict(quality=6)), "knee": (knee, 5, -15), "slam": (slam, 4, -12, dict(quality=6)),
 }
 
-for name_, takes in globals().get("PICKS", {}).items(): TABLE[name_] = (*TABLE[name_][:3], {**dict(*TABLE[name_][3:]), "picks": takes})
+for name_, takes in PICKS.items(): TABLE[name_] = (*TABLE[name_][:3], {**dict(*TABLE[name_][3:]), "picks": takes})
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])
