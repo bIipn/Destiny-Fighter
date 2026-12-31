@@ -18,7 +18,7 @@ Hand handOf(Move m) { switch (m) { case MV_JAB: case MV_HOOK: case MV_BODY_L: re
 void Hud::fighters(const FighterScreen& s, float t, float a) {
   if (a < 0.01f) return; const float L = left(), R = right(), cx = mid();
   // ---- shade where the words go, so that they read on any light
-  glow(L - 160, 40, 640, 780, {0, 0, 0, 0.58f * a}, 230); glow(R - 480, 40, 640, 780, {0, 0, 0, 0.58f * a}, 230); glow(cx - 520, -120, 1040, 270, {0, 0, 0, 0.62f * a}, 130);
+  glow(L - 160, 40, 640, 780, {0, 0, 0, 0.66f * a}, 230); glow(R - 480, 40, 640, 780, {0, 0, 0, 0.66f * a}, 230); glow(cx - 520, -120, 1040, 270, {0, 0, 0, 0.62f * a}, 130);
   // ---- the pictures, all in one row
   std::vector<int> who; for (int i = 0; i < kRosterSize; i++) if (available(i)) who.push_back(i);
   const float n = float(who.size()), gap = 10, w = minf(150.0f, (R - L - 112 - gap * (n - 1)) / maxf(n, 1)), h = w * 1.24f, x0 = cx - (w * n + gap * (n - 1)) * 0.5f, y0 = H - 46 - h, in = (1 - ease(t * 2.2f)) * 60; tiles.assign(size_t(kRosterSize), {-1, -1, -1, -1});
@@ -33,7 +33,7 @@ void Hud::fighters(const FighterScreen& s, float t, float a) {
   for (int q = 0; q < 2; q++) {
     const Picker& P = s.side[q]; if (P.at < 0) continue; const Entry& e = kRoster[P.at]; const vec4 c = mine(q); const float x = q ? R - 76 : L + 76, sg = q ? -1.0f : 1.0f; const Align al = q ? RIGHT : LEFT; const bool idle = !s.two && s.turn != q && !P.ready; const float k = a * (idle ? 0.72f : 1.0f);
     const char* tag = P.here ? (q ? "PLAYER 2" : "PLAYER 1") : "COMPUTER"; text(BOLD, 28, x, 150, tag, A(c, k), al, 5); if (P.ready) { const float tw = width(BOLD, 28, tag, 5) + 26; text(BOLD, 28, x + sg * tw, 150, "READY", A(GREEN, k), al, 5); }
-    const std::string& name = nameOf(P.at); text(HEAD, fit(HEAD, 100, name.c_str(), 540, 1), x, 246, name.c_str(), A(PAPER, k), al, 1, 0.8f); text(BOLD, 36, x, 296, e.kind, A(c, k), al, 1); text(TEXT, 28, x, 338, e.size, A(DIM, k), al);
+    const std::string& name = nameOf(P.at); text(HEAD, fit(HEAD, 100, name.c_str(), 500, 1), x, 246, name.c_str(), A(PAPER, k), al, 1, 0.8f); text(BOLD, 36, x, 296, e.kind, A(c, k), al, 1); text(TEXT, 28, x, 338, e.size, A(DIM, k), al);
     for (int j = 0; j < STATS; j++) { const float y = 398 + float(j) * 38, bw = 210, bx = q ? x - 158 - bw : x + 158, v = statOf(P.at, j) * ease(P.shown * 3 - 0.12f * float(j)); text(BOLD, 23, x, y, kStatNames[j], A(DIM, k), al, 1); panel(bx, y - 13, bw, 8, {1, 1, 1, 0.14f * k}, 4); if (v > 0.03f) panel(q ? bx + bw * (1 - v) : bx, y - 13, bw * v, 8, A(mix4(c, PAPER, 0.25f), k), 4); }
     paragraph(TEXT, 29, x, 624, 440, e.about, A(PAPER, 0.92f * k), al, 1.28f); const fight::Style& st = kStyles[maxf(float(styleIndex(e.id)), 0.0f) > 0 ? styleIndex(e.id) : 0]; const float bw = button(BTN_L1, pad, x + sg * 30, 738, 46, k); (void)bw; text(BOLD, 34, x + sg * 72, 734, st.sig.name, A(c, k), al, 1); paragraph(TEXT, 25, x + sg * 72, 768, 380, e.special, A(DIM, k), al, 1.2f);
   }

@@ -3,6 +3,7 @@
 #include <string>
 #include "fight/bout.h"
 #include "game/actor.h"
+#include "game/pairfit.h"
 #include "game/touch.h"
 
 namespace game {
@@ -19,6 +20,7 @@ class Duel {
   bool create(const Look& one, const Look& two);
   bool create();                                               // the two men of the story
   bool cast(int who, const Look& l);                            // somebody else on one side
+  bool pairUp(int clips = 1);                                   // Versus, once both are there: work out how these two hold each other, so many clips at a time; true when that is done. The fight does the rest by itself when it needs it
   void reset(const fight::Bout& f);
   void update(const fight::Bout& was, const fight::Bout& now, float alpha, float dt, float real);     // alpha: how far between the last two steps of the rules. dt runs slower than real while time hangs
   void event(const fight::Event& e, const fight::Bout& f);
@@ -36,6 +38,7 @@ class Duel {
   void tussle(const fight::Bout& f, float dt); void keepOff(float dt);
   Spring3 sway_; vec3 haul_; float ride_ = 0, tussle_ = 0, swayT_ = 0, pull_ = 1;     // both men together while they hold on: x sideways, y turning, z forward; how hard they are at it; which way the last pull went
   int top_ = 0;                                                // who has Boone's part when they are tied up
+  PairFit fit_[2]; Pose fitted_[2]; bool paired_ = false; size_t learnt_ = 0;      // fit_[i]: when i has Boone's part
   Skin skin_[2]; struct Known { const char *name, *fallback; const Clip* clip; }; std::vector<Known> known_[2];
 };
 }

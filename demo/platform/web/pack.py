@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 PACK = 22_000_000                      # aim for packs of about this size once squeezed
-KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf"}
+KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf", ".rig"}
 
 
 def small(path):
@@ -35,6 +35,7 @@ def main():
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP
+                   and os.path.relpath(d, root).split(os.sep)[0] != "private"      # names that are nobody else's business stay at home
                    and not (f.endswith(".dfm") and os.path.exists(os.path.join(root, "lite", f[:-1] + "l"))))
     with ThreadPoolExecutor(2) as pool:
         data = list(pool.map(lambda n: small(os.path.join(root, n)), names))

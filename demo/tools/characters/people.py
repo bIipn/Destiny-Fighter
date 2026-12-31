@@ -86,7 +86,7 @@ def truck():
     skin.clean(p, skin.blob(s, (0.5, 0.275), 0.190, 0.130, 0.12) * below * (1 - np.clip(wide(zone, 20) + pt.region(s, both([(0.27, 0.42), (0.27, 0.30), (0.3227, 0.270), (0.336, 0.30), (0.345, 0.42)]), 0.004), 0, 1)))
     skin.rehair(p, deep, np.clip(wide(zone, 26) + locks, 0, 1) * below * (1 - ears), thick); skin.rehair(p, red, wide(skin.brow_area(s), 16))
     skin.flush(p, 0.36); skin.freckles(p, 0.26); skin.pores(p, 0.65, 0.8); skin.lines(p, [skin.CROW, skin.FOREHEAD[:2], skin.BAGS[:1]], 0.32); skin.brows(p, red[1], 0.9, length=18); skin.eyes(p, ((52, 74, 84), (122, 150, 152))); hair.full_beard(p, zone); hair.beard_cards(p, zone, red)
-    p.dye("shoes", (40, 38, 37)); p.dye("legs", (70, 86, 102), 0.4); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (190, 104, 52), 0.45, 0.6); wear.dust(p); wear.sweat(p); props.hair_tie(p); p.keep_light((0.33, 0.17, 0.67, 0.28))
+    p.dye("shoes", (25, 24, 24)); p.dye("legs", (70, 86, 102), 0.4); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (190, 104, 52), 0.45, 0.6); wear.dust(p, boots=0.12); wear.sweat(p); props.hair_tie(p); p.keep_light((0.33, 0.17, 0.67, 0.28))
     return p.finish(SHAPE("truck"), 1.085, FROZEN("truck"))
 
 def lonnie():

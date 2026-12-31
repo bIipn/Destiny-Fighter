@@ -11,7 +11,7 @@
 #include <map>
 #include <string>
 #include "anim/skin.h"
-#include "game/pairfit.h"
+#include "../src/game/pairfit.cpp"                                   // part of this program: the tests are not linked with the game
 
 using namespace game; using std::string; using std::vector;
 static string gRoot; static bool gSay = false;
@@ -54,11 +54,11 @@ static float sole(const Shape& s, int side) { float y = 9; const int F = side ? 
 static float inside(const Shape& a, const Grid& b, float* mean) { float deep = 0, sum = 0; int n = 0, c = 0; for (int i : outer(*a.m).v) { if (++c % 7) continue; int o = owner(a.m->verts[size_t(i)]); if (o >= B_L_FINGER0 && o < B_FACE0) continue; const float* p = a.skin[size_t(i)].pos; float d = b.outside({p[0], p[1], p[2]}, 1); if (d < 0) { deep = std::max(deep, -d); sum -= d; n++; } } if (mean) *mean = n ? sum / float(n) * std::min(1.0f, float(n) / 100) : 0; return deep; }
 
 struct Result { float handOff = 0, handIn = 0, hands = 0; int nHands = 0; float deep = 0, deepWas = 0, under = 0, footOff = 0, jump = 0, slide = 0, time = 0; int jumpFrame = 0, deepFrame = 0, handFrame = 0; float reachMiss = 0; };
-static Clip load(const string& n) { Clip c; if (!loadClip((gRoot + "anim/" + n + ".dfa").c_str(), c)) die("no clip " + n); c.name = n; return c; }
+static const Clip& load(const string& n) { static std::map<string, Clip> have; auto it = have.find(n); if (it != have.end()) return it->second; Clip& c = have[n]; if (!loadClip((gRoot + "anim/" + n + ".dfa").c_str(), c)) die("no clip " + n); c.name = n; return c; }
 
 static Result measure(const string& clip, const string& a, const string& b, int every) {
   static PairFit fit, plain; static string made; const Mesh &A = body(a), &B = body(b), &Boone = body("boone"), &Truck = body("truck"); if (made != a + "," + b) { fit.create(A, 1, B, 1); if (made.empty()) plain.create(Boone, 1, Truck, 1); made = a + "," + b; }
-  const Clip cb = load(clip + "_b"), ct = load(clip + "_t"); Result r; const int n = int(cb.frames.size()); Shape s[2], w[2]; vector<xform> last[2], lastW[2]; const Mesh* M[2] = {&A, &B}; const Mesh* W[2] = {&Boone, &Truck};
+  const Clip &cb = load(clip + "_b"), &ct = load(clip + "_t"); Result r; fit.learn(cb, ct); const int n = int(cb.frames.size()); Shape s[2], w[2]; vector<xform> last[2], lastW[2]; const Mesh* M[2] = {&A, &B}; const Mesh* W[2] = {&Boone, &Truck};
   for (int f = 0; f < n; f++) {
     Pose p[2], q[2]; const float t = float(f) / cb.fps; auto t0 = std::chrono::steady_clock::now(); fit.pose(cb, ct, t, p[0], p[1]); r.time += std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() / float(n); plain.pose(cb, ct, t, q[0], q[1]);
     const bool full = f % every == 0; for (int i = 0; i < 2; i++) { s[i].set(*M[i], p[i], full); w[i].set(*W[i], q[i], full); }
@@ -89,8 +89,8 @@ static void table(const string& path) {
   if (!writeFile(path.c_str(), o.data(), o.size())) die("cannot write " + path);
 }
 static void save(const string& folder, const string& clip, const string& a, const string& b) {
-  PairFit fit; const Mesh *m[2] = {&body(a), &body(b)}; fit.create(*m[0], 1, *m[1], 1); Clip c[2] = {load(clip + "_b"), load(clip + "_t")}, o[2] = {c[0], c[1]}; string flatName = clip; std::replace(flatName.begin(), flatName.end(), '/', '_');
-  for (size_t f = 0; f < c[0].frames.size(); f++) { Pose p[2]; fit.pose(c[0], c[1], float(f) / c[0].fps, p[0], p[1]); for (int i = 0; i < 2; i++) { ClipFrame& k = o[i].frames[f]; const float h = m[i]->bindLocal[0].p.y; for (int j = 0; j < 3; j++) k.hip[j] = p[i].hip[j] / h; for (int q = 0; q < NUM_BODY_BONES; q++) { const quat r = p[i].q[q]; const float v[4] = {r.x, r.y, r.z, r.w}; for (int j = 0; j < 4; j++) k.rot[q][j] = i16(lroundf(clampf(v[j], -1, 1) * 32767)); } } }
+  PairFit fit; const Mesh *m[2] = {&body(a), &body(b)}; fit.create(*m[0], 1, *m[1], 1); const Clip *c[2] = {&load(clip + "_b"), &load(clip + "_t")}; Clip o[2] = {*c[0], *c[1]}; string flatName = clip; std::replace(flatName.begin(), flatName.end(), '/', '_');
+  for (size_t f = 0; f < c[0]->frames.size(); f++) { Pose p[2]; fit.pose(*c[0], *c[1], float(f) / c[0]->fps, p[0], p[1]); for (int i = 0; i < 2; i++) { ClipFrame& k = o[i].frames[f]; const float h = m[i]->bindLocal[0].p.y; for (int j = 0; j < 3; j++) k.hip[j] = p[i].hip[j] / h; for (int q = 0; q < NUM_BODY_BONES; q++) { const quat r = p[i].q[q]; const float v[4] = {r.x, r.y, r.z, r.w}; for (int j = 0; j < 4; j++) k.rot[q][j] = i16(lroundf(clampf(v[j], -1, 1) * 32767)); } } }
   for (int i = 0; i < 2; i++) { saveClip((folder + "/" + flatName + (i ? "_t" : "_b") + ".dfa").c_str(), o[i]); saveMesh((folder + (i ? "/other.dfm" : "/top.dfm")).c_str(), *m[i]); }
 }
 

@@ -16,10 +16,20 @@ from moves import load
 
 
 def one(name, out):
-    t = time.time(); c = load()[name]().build(); pair = c.save(out); over, joint = c.past(); return name, f"{line(measure(*pair, contacts=c.contacts()))}  limit {over:2.0f} ({joint})", time.time() - t
+    t = time.time()
+    c = load()[name]().build()
+    pair = c.save(out)
+    over, joint = c.past()
+    return name, f"{line(measure(*pair, contacts=c.contacts()))}  limit {over:2.0f} ({joint})", time.time() - t
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("names", nargs="*"); a.add_argument("--out", default=clips.OUT); a.add_argument("--jobs", type=int, default=2); a = a.parse_args(); names = a.names or list(load()); print(f"{'':14s}{line(None)}")
+    a = argparse.ArgumentParser()
+    a.add_argument("names", nargs="*")
+    a.add_argument("--out", default=clips.OUT)
+    a.add_argument("--jobs", type=int, default=2)
+    a = a.parse_args()
+    names = a.names or list(load())
+    print(f"{'':14s}{line(None)}")
     with ProcessPoolExecutor(a.jobs) as ex:
         for f in as_completed([ex.submit(one, n, a.out) for n in names]): n, r, s = f.result(); print(f"{n:14s}{r}   {s:5.1f} s", flush=True)

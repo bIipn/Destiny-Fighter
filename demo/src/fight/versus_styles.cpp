@@ -4,10 +4,10 @@
 // The signature moves, for whoever draws them (60 frames a second, frame 0 is the one after the button):
 //   `hit` are the frames on which it lands, `length` is all of it, `travel` how far he comes in with it, from a third of the way to the first hit until he lands.
 //   The clip is <id>/sig, played one to one, never stretched. If it misses, the same clip plays to its end.
-//   The two that take hold of him (grabs): <id>/sig is the reaching, 62 or 64 frames, and hit[0] is the frame he gets hold; if there is nobody there, it plays to its end.
+//   The two that take hold of him (grabs): <id>/sig is the reaching, hit[0] + 40 frames (64 for everett, 66 for thicket), and hit[0] is the frame he gets hold; if there is nobody there, it plays to its end.
 //   If there is, <id>/sig_b and <id>/sig_t take over: `length` frames, and hit[1] is the frame the other man meets the ground. They start with the two of them 0.95 m apart (like pair/clinch_in).
 //     everett ends on top of him, in pair/mount_loop with the anchor 0.60 m further on (like pair/slam). thicket is left standing where he was, and the other man lies on his back 2.20 m away from him.
-//   boone's takes him down with pair/shot from frame 8 on, and nobody stuffs it: boone/sig is only the way in, 18 frames, and what happens when nobody is there.
+//   boone's takes him down with pair/shot from frame 8 on, and nobody stuffs it: boone/sig is only the way in, 22 frames, and what happens when nobody is there, 62 frames in all.
 //   billy goes under everything straight on his way in. marfa can't be seen from frame 10 until the hit.
 #include "fight/versus_tuning.h"
 

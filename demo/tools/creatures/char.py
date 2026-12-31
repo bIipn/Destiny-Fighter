@@ -2,7 +2,7 @@
 import numpy as np
 
 import noise
-from noise import mix, step
+from noise import step
 
 
 def blocks(q, wide, long, seed, own=0, loose=0.75):

@@ -19,6 +19,7 @@ void Versus::untie() {
   place();
   for (int i = 0; i < 2; i++) { enter(i, S_IDLE); f[i].vel = {}; f[i].guard = false; f[i].balance = maxf(f[i].balance, 0.6f); man[i].asked.press = 0; man[i].sharp = man[i].open = 0; }
   choke = peel = 0; squeezed = maxf(0, girth(0) + girth(1) - gap());
+  if (freed >= 0) { man[freed].sharp = BROKE_FREE; man[1 - freed].open = LEFT_STANDING; freed = -1; }
 }
 
 // Where each man is along the anchor's +Z when a state begins and when it ends.
@@ -69,7 +70,7 @@ void Versus::tiedUp(const Keys* k) {
   switch (s) {
     case P_SHOT:
       drift(SHOT_DRIVE - GETUP_DIST, SHOT_DRIVE + GETUP_DIST, 1.8f);
-      if (latest && n <= latest && (man[t].sprawl > 0 || pressed(t, KEY_SHOOT) || x.stamina < SPENT)) {      // hips back, chest on his shoulders, and an arm around his neck
+      if (latest && n <= latest && (man[t].sprawl > 0 || pressed(t, KEY_SHOOT))) {      // hips back, chest on his shoulders, and an arm around his neck
         spend(b, STUFFED_COST); spend(t, SPRAWL_COST); man[t].sprawl = 0; holdFor = 0; peel = 0; tie(P_STUFF, F_STUFF, 0, n); break;
       }
       if (n == F_SHOT_LAND) {
@@ -89,10 +90,10 @@ void Versus::tiedUp(const Keys* k) {
     case P_CLINCH_IN: drift(-0.55f, 0.85f, 0.5f); if (ends) { tie(P_CLINCH, 0); emit(E_CLINCH, b, 0.6f); } break;
     case P_CLINCH: inTheClinch(k); break;
     case P_KNEE:
-      drift(-0.55f, 0.85f, 0.5f);
+      drift(-0.55f, 0.85f, 0.5f); wantsOut(t, k[t]);
       if (n == F_KNEE_HIT) {
         const Strike& w = STRIKE[MV_KNEE]; const float hurt = w.damage * style[b]->kick * style[b]->trim * strength(b) / (style[t]->chin * style[t]->trim) * rng.range(0.94f, 1.06f);
-        tally[b].landed++; tally[b].kicksLanded++; hurtHim(t, hurt); spend(t, w.wind); score(b, SCORE_LANDED); h.balance = maxf(0, h.balance - w.shake); freeze = FREEZE_SOLID;
+        tally[b].landed++; tally[b].kicksLanded++; peel = minf(1, peel + ON_ONE_LEG); hurtHim(t, hurt); spend(t, w.wind * strength(b)); score(b, SCORE_LANDED); h.balance = maxf(0, h.balance - w.shake); freeze = FREEZE_SOLID;
         const vec3 at = h.pos + vec3{0, style[t]->height * 0.60f, 0}; emit(E_HIT, b, w.power, x.dir, MV_KNEE, at);
         if (hp[t] <= 0) { untie(); knockDown(t, 1, 0.8f); return; }
       }
@@ -124,17 +125,18 @@ void Versus::inTheChoke(const Keys* k) {
   if (peel < 1) peel = maxf(0, peel - PEEL_SLIPS * DT);
   man[b].asked.press = man[t].asked.press = 0;
   choke = lerpf(0.3f, 1, sat(float(n) / float(CHOKE_MOST))) * (1 - 0.65f * peel); spend(b, CHOKED_COST * DT); score(t, SCORE_CONTROL * DT);
+  hurtHim(b, minf(maxf(0, hp[b] - 0.01f), CHOKED_HURTS * choke * DT * style[t]->ground / style[b]->chin));
   if (n % 40 == 18) emit(E_SQUEEZE, t, sat(0.4f + choke * 0.6f));
   if (peel >= 1 && n >= CHOKE_LEAST) { f[t].balance = maxf(0, f[t].balance - 0.25f); tie(P_CHOKE_OUT, F_CHOKE_OUT, 1); emit(E_CHOKE_OUT, b, 1); return; }
   if (n < CHOKE_MOST) return;
   if (hp[b] < SLEEPS) { hp[b] = 0; tie(P_CHOKE_FINISH, F_CHOKE_FINISH); emit(E_CHOKED, b, 1); finish(END_CHOKE, t); return; }      // he had nothing left to pull with
-  spend(b, THROWN_OFF); hurtHim(b, minf(hp[b] - 0.01f, THROWN_OFF_HURTS * style[t]->power / style[b]->chin)); freeze = FREEZE_LIGHT; tie(P_CHOKE_OUT, F_CHOKE_OUT, -1); emit(E_CHOKE_OUT, t, 1);
+  spend(b, THROWN_OFF); hurtHim(b, minf(hp[b] - 0.01f, THROWN_OFF_HURTS * style[t]->power / style[b]->chin)); freeze = FREEZE_LIGHT; freed = t; tie(P_CHOKE_OUT, F_CHOKE_OUT, -1); emit(E_CHOKE_OUT, t, 1);
 }
 
 // ---------------------------------------------------------------- chest to chest
 void Versus::lockUp(int who) {
   const Fighter &x = f[who], &h = f[1 - who]; const vec3 to = normalize(flat(h.pos - x.pos)); top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (gap() - GRAB_DIST));
-  holdFor = 0; peel = 0; for (Man& m : man) { m.shortWait = SHORT_WAIT / 2; m.shortLands = 0; }
+  holdFor = 0; peel = fought[0] = fought[1] = 0; for (Man& m : man) { m.shortWait = SHORT_WAIT / 2; m.shortLands = 0; }
   spend(who, 0.015f); tie(P_CLINCH_IN, F_CLINCH_IN);
 }
 
@@ -146,23 +148,25 @@ void Versus::shortPunches(const Keys* k) {
       const float hurt = SHORT_HURTS * style[i]->power * style[i]->trim * strength(i) / (style[o]->chin * style[o]->trim); tally[i].landed++; hurtHim(o, minf(hurt, hp[o] - 0.01f)); spend(o, SHORT_WINDS); score(i, SCORE_LANDED * 0.5f); freeze = maxf(freeze, 0.035f);
       emit(E_HIT, i, 0.30f, m.shortSide < 0 ? 1 : -1, m.shortSide < 0 ? MV_BODY_L : MV_BODY_R, f[o].pos + vec3{0, style[o]->height * 0.62f, 0});
     }
-    if (m.shortWait > 0 || !(m.asked.press & (KEY_LEFT | KEY_RIGHT))) continue;
+    if (!(m.asked.press & (KEY_LEFT | KEY_RIGHT))) continue;
+    if (m.shortWait > 0) { m.waited = 0; continue; }                   // the other hand first; this one is not forgotten
     m.shortSide = m.asked.press & KEY_LEFT ? -1 : 1; m.asked.press = 0; m.shortWait = SHORT_WAIT; m.shortLands = SHORT_HIT; tally[i].thrown++; spend(i, SHORT_COST);
     emit(E_SWING, i, 0.3f, m.shortSide, m.shortSide < 0 ? MV_BODY_L : MV_BODY_R, f[i].pos + vec3{0, 1.2f, 0});
   }
 }
 
+// Moving off, and fighting the hands.
+void Versus::wantsOut(int who, const Keys& k) {
+  const vec3 to = yawDir(anchorYaw) * (who == top ? 1.0f : -1.0f); const float back = sat(-dot(k.move, to)), across = fabsf(dot(k.move, rightOf(anchorYaw))), better = grip(style[who]->escape, style[1 - who]->escape) * lerpf(0.6f, 1, strength(who)) * (f[who].state == P_KNEE ? 2.0f : 1.0f);
+  const float work = CLINCH_AWAY * DT * maxf(back, 0.4f * across) * better + (pressed(who, SLIPS) ? CLINCH_PRESS * better : 0); peel = minf(1, peel + work); fought[who] += work; if (work > 0.05f) emit(E_PEEL, who, peel);
+}
+
 // Forehead to forehead. Short punches, a knee, or pick him up; and whoever wants out moves off and fights the hands.
 void Versus::inTheClinch(const Keys* k) {
   const int n = holdFor; drift(-0.55f, 0.85f, 0.5f); shortPunches(k); peel = minf(1, peel + CLINCH_FADE * DT);
-  for (int i = 0; i < 2; i++) {
-    const vec3 to = yawDir(anchorYaw) * (i == top ? 1.0f : -1.0f); const float back = sat(-dot(k[i].move, to)), across = fabsf(dot(k[i].move, rightOf(anchorYaw))), better = grip(style[i]->escape, style[1 - i]->escape) * strength(i);
-    peel = minf(1, peel + CLINCH_AWAY * DT * maxf(back, 0.4f * across) * better);
-    if (pressed(i, SLIPS)) { peel = minf(1, peel + CLINCH_PRESS * better); emit(E_PEEL, i, peel); }
-    spend(i, 0.020f * DT);
-  }
+  for (int i = 0; i < 2; i++) { wantsOut(i, k[i]); spend(i, 0.020f * DT); }
   if (n < F_CLINCH_IN + CLINCH_LEAST) { man[0].waited = man[1].waited = 0; return; }                              // first they have to get hold of each other; what they press meanwhile is kept
-  if (peel >= 1 || n >= F_CLINCH_IN + CLINCH_MOST) { const bool lot = peel < 1; tie(P_CLINCH_OUT, F_CLINCH_OUT); emit(E_CLINCH_OUT, top, 0.6f); if (lot) emit(E_BREAK_UP, top); return; }
+  if (peel >= 1 || n >= F_CLINCH_IN + CLINCH_MOST) { const bool lot = peel < 1; const float more = fought[0] - fought[1]; freed = lot || fabsf(more) < 0.2f ? -1 : more > 0 ? 0 : 1; tie(P_CLINCH_OUT, F_CLINCH_OUT); emit(E_CLINCH_OUT, top, 0.6f); if (lot) emit(E_BREAK_UP, top); return; }
   for (int j = 0; j < 2; j++) {
     const int i = first ^ j; Man& m = man[i]; if (m.shortLands > 0) continue;
     if ((m.asked.press & KEY_KICK) && n + F_KNEE < HOLD_MOST) {
@@ -243,9 +247,9 @@ void Versus::onTheGround(const Keys* k) {
 
 void Versus::landElbow(const Keys* k) {
   (void)k; const int b = top, t = 1 - top; Fighter& h = f[t];
-  // He covers up under a flurry, and covers the side he has just been hit on: take your time and change hands.
-  const float q = lerpf(FLURRY, 1, sat(float(sinceElbow - F_ELBOW) / float(ELBOW_AIM - F_ELBOW))) * (sameSide >= 2 ? 0.6f : sameSide == 1 ? 0.85f : 1.0f) * strength(b) * (h.guard ? COVERED : 1.0f);
-  sinceElbow = 0; const float hurt = ELBOW_HURTS * q * style[b]->ground * style[b]->trim / (style[t]->chin * style[t]->trim) * rng.range(0.92f, 1.08f);
+  // He covers up under a flurry, covers the side he has just been hit on, and holds on for dear life when he has little left: take your time and change hands.
+  const float q = lerpf(FLURRY, 1, sat(float(sinceElbow - F_ELBOW) / float(ELBOW_AIM - F_ELBOW))) * (sameSide >= 2 ? 0.6f : sameSide == 1 ? 0.85f : 1.0f) * strength(b) * (h.guard ? COVERED : 1.0f), clings = lerpf(DEAR_LIFE, 1, smoothstepf(0, 0.45f, hp[t]));
+  sinceElbow = 0; const float hurt = ELBOW_HURTS * q * clings * style[b]->ground * style[b]->trim / (style[t]->chin * style[t]->trim) * rng.range(0.92f, 1.08f);
   tally[b].landed++; hurtHim(t, hurt); score(b, SCORE_LANDED); freeze = lerpf(FREEZE_ELBOW[0], FREEZE_ELBOW[1], sat(q));
   emit(E_ELBOW, b, sat((h.guard ? 0.1f : 0.4f) + 0.55f * q), f[b].dir, MV_NONE, anchor + yawDir(anchorYaw) * 0.62f + vec3{0, 0.22f, 0});
   if (hp[t] > 0) return;

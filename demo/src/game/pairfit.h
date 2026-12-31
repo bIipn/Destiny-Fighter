@@ -1,6 +1,8 @@
-// Two bodies holding on to each other, whatever their sizes. The paired clips were made for Boone's part on Boone's body and Truck's part on Truck's.
+// Two bodies holding on to each other, whatever their sizes. The paired clips were made for two particular men: Boone plays the _b clips, Truck the _t clips.
 // This works out what two other bodies have to do so that a hand that lay on Truck's back lies on theirs, the man on top sits on the belly that is there, and all feet reach the ground.
+// The work is done once for each clip and pair of bodies (learn); in the fight there is only a small turn to add to every bone.
 #pragma once
+#include <vector>
 #include "asset/formats.h"
 
 namespace game {
@@ -12,7 +14,7 @@ struct Build {
   vec3 at[NUM_BODY_BONES];                                     // each bone in the frame of the one it hangs on, in metres
   float from[PARTS] = {}, to[PARTS] = {};                      // the stretch of its bone that each part covers
   float girth[PARTS][ALONG][AROUND] = {};                      // from the bone to the skin, that far along it and in that direction around it
-  vec3 sole[2][3];                                             // heel, ball and tip of each boot, in the frame of the foot
+  vec3 sole[2][3];                                             // heel, ball and tip of each boot, in the frame of the foot (the tip: of the toes)
   float palm = 0.02f;                                          // how far the palm is from the bones of the hand
   void measure(const Mesh& m, float scale = 1);
   float radius(int part, float share, float y, float z) const;
@@ -20,19 +22,22 @@ struct Build {
 
 class PairFit {
  public:
-  void create(const Actor& top, const Actor& other);           // top: whoever plays the _b clips. Some milliseconds; nothing after this allocates
+  void create(const Actor& top, const Actor& other);           // top: whoever plays the _b clips
   void create(const Mesh& top, float topScale, const Mesh& other, float otherScale);
   bool ready() const { return ready_; }
-  // Both clips at the same moment. The poses have their hips in metres from the anchor, in its frame: what Actor::fitted wants. With the two original bodies they are the clips themselves.
+  // About 10 milliseconds for each clip, once: call it for every paired clip while the fight loads. (pose does it by itself for a clip it does not know yet.) It knows a clip by where it is in memory: clips have to stay where they are.
+  void learn(const Clip& top, const Clip& other);
+  // Both clips at the same moment, in seconds. The poses have their hips in metres from the anchor, in its frame: what Actor::fitted wants. With the two original bodies they are the clips themselves.
   void pose(const Clip& top, const Clip& other, float t, Pose& outTop, Pose& outOther);
 
+  enum { SITES = 34, RESTS = SITES + 4, JOINTS = 5, BONES = B_L_FINGER0 };
+  struct Man;
  private:
-  struct Spot { int n = 0, bone[3] = {0, 0, 0}; vec3 at[3]; float w[3] = {0, 0, 0}, gap = 9; };       // a place on or near a body, told from the nearest of its bones
-  struct Hand { Spot palm, along, across, elbow; float palmK = 0, elbowK = 0; };
-  struct Leg { Spot knee, foot; float kneeK = 0, footK = 0; };
-  struct Man { const Build* ref; Build real; Pose in; xform R[NUM_BODY_BONES], X[NUM_BODY_BONES]; quat q[NUM_BODY_BONES]; float legs = 1, height = 0, lying = 0; Hand hand[2]; Leg leg[2]; } man_[2];
-  bool ready_ = false, same_ = true;
-  void look(Man& m, const Man& o); void trunk(); void legs(Man& m, const Man& o); void arms(Man& m, const Man& o); void clasp(Man& m);
-  void stand(Man& m);
+  struct Trail;                                                // what a clip is about: who touches what, and when
+  static const Trail& trail(const Clip& top, const Clip& other);
+  struct Change { vec3 hip; quat turn[BONES]; };               // what one of the two does differently from the clip, at one moment
+  struct Learnt { const Clip* clip; int n; std::vector<Change> at[2]; };
+  const Learnt& known(const Clip& top, const Clip& other);
+  Build build_[2]; float legs_[2] = {1, 1}; bool same_ = true, ready_ = false; std::vector<Learnt> learnt_;
 };
 }

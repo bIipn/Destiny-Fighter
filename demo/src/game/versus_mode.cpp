@@ -39,14 +39,14 @@ void Game::pose(int i, bool hello) {
 
 void Game::studio(gfx::Frame& f) {                                // two lamps for the two of them, and a coloured one behind each: the lot is still there, only further away
   auto lamp = [&](vec3 from, vec3 at, vec3 color, float level, float width) { if (int(f.lights.size()) >= gfx::MAX_LIGHTS) return; gfx::Light l; l.pos = from; l.dir = normalize(at - from); l.color = color; l.power = level * (dot(from - at, from - at) + 0.4f); l.width = width; l.gap = 0.5f; l.shadow = false; f.lights.push_back(l); };
-  for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok()) continue; const float s = i ? 1.0f : -1.0f; const vec3 h = a.pos + vec3{0, 1.35f, 0}; lamp(h + vec3{-2.3f, 1.05f, -0.75f * s}, h, {1.0f, 0.90f, 0.76f}, 0.80f, 1.6f); lamp(h + vec3{1.5f, 0.95f, 1.25f * s}, h, tint(i), 0.95f, 1.6f); }
+  for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok()) continue; const float s = i ? 1.0f : -1.0f; const vec3 h = a.pos + vec3{0, 1.35f, 0}; lamp(h + vec3{-2.3f, 1.05f, -0.75f * s}, h, {1.0f, 0.90f, 0.76f}, 1.15f, 1.6f); lamp(h + vec3{1.5f, 0.95f, 1.25f * s}, h, tint(i), 1.6f, 1.6f); if (bare) { lamp(h + vec3{1.5f, 0.95f, -1.25f * s}, h, tint(1 - i), 1.6f, 1.6f); break; } }
 }
 
 // ---------------------------------------------------------------- the fighter screen
 void Game::selectScene() {
   stage(); duelOn_ = false; crowd_.reset(); energy_ = 0.34f; mood_ = 0; for (Actor* a : {&cast_.lonnie, &cast_.ofelia, &cast_.wyatt}) a->fade = 0; says_.clear(); startT_ = -1; hud_.clear();
   FighterScreen& s = screen_; s.turn = 0; s.side[0].here = true; s.side[1].here = s.two; for (int i = 0; i < 2; i++) { Picker& p = s.side[i]; p.ready = false; p.shown = 0; p.rest = 9; p.cast = duel_.a[i].ok() ? rosterIndex(duel_.look[i].id.c_str()) : -1; if (!available(p.at)) p.at = rosterIndex(i ? "truck" : "boone"); duel_.a[i].fade = 1; if (p.cast >= 0) pose(i, false); }
-  director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { c.eye = EYE + vec3{0.05f * sinf(t * 0.23f), 0.02f * sinf(t * 0.31f), 0.10f * sinf(t * 0.17f)}; c.at = AT; c.fov = 30 * DEG; c.focus = DEPTH - EYE.x; c.aperture = 0.016f; }, 0.4f).fade(1, 0.5f).wait(1e6f);
+  director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { c.eye = EYE + vec3{0.05f * sinf(t * 0.23f), 0.02f * sinf(t * 0.31f), 0.10f * sinf(t * 0.17f)}; c.at = AT; c.fov = 30 * DEG; c.focus = DEPTH - EYE.x; c.aperture = 0.004f; }, 0.4f).fade(1, 0.5f).wait(1e6f);
 }
 
 void Game::stepSelect(const PadState* pad, const u32* pressed, float dt) {
@@ -83,8 +83,8 @@ void Game::calls() { while (!says_.empty() && !voice_.talking("lonnie")) { const
 void Game::faceOff() {
   stage(); duelOn_ = false; energy_ = 0.75f; for (Actor* a : {&cast_.lonnie, &cast_.ofelia, &cast_.wyatt}) a->fade = 0; says_.clear(); hud_.clear();
   for (int i = 0; i < 2; i++) { Picker& p = screen_.side[i]; if (p.cast != p.at) seat(i, p.at); duel_.a[i].fade = 1; pose(i, false); duel_.a[i].yaw = facing(i) + (i ? -0.42f : 0.42f); duel_.a[i].snap(); duel_.a[i].watching = &duel_.a[1 - i]; duel_.a[i].look = 0.7f; duel_.a[i].face = FACE_ANGRY; hud_.names[i] = nameOf(p.at); }
-  aud::play2d("versus_sting", 1); crowd_.cheer(0, 5); aud::play2d("crowd_roar", 0.6f); say(std::string("vs_name_") + who(0).id); say("vs_versus"); say(std::string("vs_name_") + who(1).id);
-  director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 1.1f); c.eye = lerp(EYE, vec3{-3.55f, 0.62f, 0}, k); c.at = lerp(AT, vec3{DEPTH, 1.06f, 0}, k); c.fov = lerpf(32, 30, k) * DEG; c.focus = DEPTH - c.eye.x; c.aperture = 0.014f; }, 0.7f).fade(1, 0.25f).wait(3.0f).fade(0, 0.30f).act([this] { startMatch(); });
+  duel_.pairUp(0); aud::play2d("versus_sting", 1); crowd_.cheer(0, 5); aud::play2d("crowd_roar", 0.6f); say(std::string("vs_name_") + who(0).id); say("vs_versus"); say(std::string("vs_name_") + who(1).id);
+  director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 1.1f); c.eye = lerp(EYE, vec3{-3.55f, 0.62f, 0}, k); c.at = lerp(AT, vec3{DEPTH, 1.06f, 0}, k); c.fov = lerpf(32, 30, k) * DEG; c.focus = DEPTH - c.eye.x; c.aperture = 0.0045f; }, 0.7f).fade(1, 0.25f).wait(3.0f).fade(0, 0.30f).act([this] { startMatch(); });
 }
 
 // ---------------------------------------------------------------- the fight
@@ -186,7 +186,7 @@ void Game::resultScene() {
     a.pos = first ? vec3{0.15f, 0, 0.62f} : w < 0 ? vec3{0.75f, 0, -0.75f} : lies ? vec3{1.75f, 0, -0.55f} : vec3{1.90f, 0, -0.62f}; a.yaw = first ? -90 * DEG - 0.12f : w < 0 ? -90 * DEG + 0.25f : lies ? 0.55f : -90 * DEG + 0.95f; a.look = first ? 0.3f : 0; a.lookAt = EYE + vec3{0, 0.4f, 0};
     if (first && w >= 0) { a.again(duel_.own(i, "win", "win_1"), 0.1f); a.face = FACE_JOY; } else if (lies && w >= 0) { a.again(duel_.own(i, "lie_back", "ko_back"), 0.1f, 99); a.face = FACE_OUT; } else { a.again(duel_.own(i, w < 0 ? "stance" : "stance_tired", "stance"), 0.1f); a.face = FACE_WORRY; } a.snap();
   }
-  crowd_.cheer(0, 8); director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 0.35f); c.eye = lerp(vec3{-3.55f, 0.72f, 0.50f}, vec3{-3.20f, 0.82f, -0.35f}, k); c.at = {0.15f, 1.02f, 0.02f}; c.fov = 38 * DEG; c.focus = length(vec3{0.15f, 1, 0.62f} - c.eye); c.aperture = 0.012f; }, 0.7f).fade(1, 0.35f).wait(1e6f);
+  crowd_.cheer(0, 8); director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 0.35f); c.eye = lerp(vec3{-3.55f, 0.72f, 0.50f}, vec3{-3.20f, 0.82f, -0.35f}, k); c.at = {0.15f, 1.02f, 0.02f}; c.fov = 38 * DEG; c.focus = length(vec3{0.15f, 1, 0.62f} - c.eye); c.aperture = 0.004f; }, 0.7f).fade(1, 0.35f).wait(1e6f);
 }
 void Game::stepResult(const PadState* pad, const u32* pressed, float dt) {
   if (modeT < 1.2f) return; const bool two = screen_.two && length(vec2{pad[1].lx, pad[1].ly}) > length(vec2{pad[0].lx, pad[0].ly}); const int k = menu_.update(two ? pad[1] : pad[0], pressed[0] | (screen_.two ? pressed[1] : 0), dt); if (k == 0) startMatch(); else if (k == 1) go(Mode::Select); else if (k == 2) go(Mode::Title);
@@ -206,6 +206,11 @@ void Game::versusAir(float dt) {
 }
 
 // ---------------------------------------------------------------- tools
+// The picture on his tile: head and shoulders, hands down, a lamp of each colour behind him.
+void Game::portrait() {
+  bare = true; Actor& a = duel_.a[0]; duel_.a[1].fade = 0; if (!a.ok()) return; const Clip* c = who(0).beast ? duel_.own(0, "stance") : clip("scene/boone_stand", "boone/stance"); if (a.playing() != c) { a.again(c, 0.1f); a.snap(); } a.yaw = -90 * DEG + 0.16f; a.look = 0.8f; a.face = duel_.look[0].temper;
+  if (a.bones.empty()) return; const vec3 h = a.headCenter(); const float w = length(a.bone(B_L_ARM) - a.bone(B_R_ARM)), d = 0.95f + 2.1f * w; gfx::Camera& k = rig.cam; k.eye = h + vec3{-d, 0.02f, 0.10f}; k.at = h + vec3{0, -0.20f * w - 0.02f, 0}; k.fov = 21 * DEG; k.focus = d; k.aperture = 0.010f; a.lookAt = k.eye;
+}
 void Game::pickFighters(const char* one, const char* two) { const char* n[2] = {one, two}; for (int i = 0; i < 2; i++) { const int k = rosterIndex(n[i]); if (k >= 0 && available(k)) screen_.side[i].at = k; else logf("no fighter called %s", n[i]); } }
 void Game::playOut() { startMatch(); for (int n = 0; n < 60 * 60 * 8 && match.phase != PH_OVER; n++) { if (match.phase == PH_BREAK) match.nextRound(); const Keys a = brain_[0].think(match), b = brain_[1].think(match); match.step(a, b); } matchBefore = match; duel_.reset(match); go(Mode::Result); }
 }  // namespace game

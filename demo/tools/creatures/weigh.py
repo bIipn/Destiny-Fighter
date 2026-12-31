@@ -1,8 +1,8 @@
 """Which bones move which skin."""
 import numpy as np
 
-import dfio
 import surface as sf
+from body import dfio
 
 B = dfio.B
 

@@ -1,0 +1,124 @@
+"""Lechuza: upright, folded into her own wings, still as a fence post. Only the head turns, and it turns too far."""
+
+from styles.kit import *
+
+home = Stance(
+    body("lechuza"),
+    hip=(0.0, 0.965, 0.0),
+    pelvis=(-1, -16, 0),
+    feet={
+        "L": Foot(x=0.10, z=0.11, yaw=np.radians(10), knee=(0.15, 0, 1)),
+        "R": Foot(x=-0.12, z=-0.10, yaw=np.radians(-26), knee=(-0.3, 0, 1)),
+    },
+    back=(2, 0, 0),
+    left=((0.215, -0.150, 0.150), (0.65, -0.55, -1), (-0.75, 0.0, -0.65), (-0.45, -0.88, 0.10)),
+    right=((-0.205, -0.170, 0.140), (-0.65, -0.55, -1), (0.75, 0.0, -0.65), (0.45, -0.88, 0.10)),
+    face=(0, 4, 0),
+    hands=("relaxed", "relaxed"),
+)
+SPREAD = lambda x, up: ((0.60 * x, up, -0.06), (0.35 * x, -0.35, -0.8), (0.0, -0.2, 1.0), (1.0 * x, 0.35 * up + 0.05, -0.12))  # a wing held out: wrist, elbow, palm, fingers
+
+
+def wings(m, w, up=0.10):
+    """Both wings out by w (0 folded to 1 wide open), the wrists this high over the base of the neck."""
+    n, c = chest_space(m)
+    up = m.c(up)
+    for s, x in (("L", 1), ("R", -1)):
+        out = np.stack([0.60 * x + 0 * up, up, -0.06 + 0 * up], -1)
+        far = np.sqrt(np.maximum(0.64**2 - up**2, 0.02)) / 0.64
+        out[:, 0] *= far
+        turn = lambda v: np.einsum("ni,nij->nj", np.broadcast_to(np.asarray(v, float), (m.n, 3)), c)
+        m.reach(s, n + np.einsum("ni,nij->nj", home.a * out, c), w=w, elbow=turn((0.35 * x, -0.45, -0.8)))
+        m.reach(s, m.pos(f"{s} Hand"), w=w, fingers=turn(np.stack([0.9 * x * far, 1.3 * up, -0.15 + 0 * up], -1)), palm=turn((0.0, -0.35, 1.0)))
+    return m
+
+
+def stance():
+    m = home(4.2)
+    breath = waves(m, (1, 1, 0.0))
+    look = snaps(m, (0.55, 38.0), (1.45, -74.0), (2.30, -40.0), (2.75, 0.0), quick=0.10)
+    cock = snaps(m, (0.62, -10.0), (1.50, 14.0), (2.34, 30.0), (2.80, 0.0), (3.55, 16.0), (3.95, 0.0), quick=0.09)
+    settle = pulse(m, 3.05, 0.12, 0.05, 0.35)
+    m.move(waves(m, (0.010, 1, 0.2)), 0.004 * breath + 0.008 * settle, 0).torso(nod=-1.2 * breath - 3 * settle, turn=0.10 * look, eyes=0.0)
+    for s, x in (("L", 1), ("R", -1)):
+        m.bend(f"{s} Clavicle", tilt=x * (2.0 * breath + 9 * settle))
+    home.finish(m, np.array([0.05, 0.03, -0.02]) * settle[:, None], np.array([-0.05, 0.03, -0.02]) * settle[:, None], face=(look, 3, cock))
+    return close(home.planted(m))
+
+
+def walk():
+    """Small exact steps. The body glides, the head stays where it was and then catches up."""
+    n = 3
+    m = home(1.5)
+    a = around(m, n)
+    step = 2 * a
+    peck = ((step / (2 * np.pi)) % 1.0)
+    bob = np.where(peck < 0.68, peck / 0.68, 1 - ease((peck - 0.68) / 0.32)) - 0.5  # falls back slowly, jumps forward
+    m.move(0.014 * np.sin(a), -0.012 * np.cos(step) - 0.012, 0.0).bend("Pelvis", turn=7 * np.cos(a)).torso(turn=-7 * np.cos(a), tilt=-2 * np.sin(a), eyes=0.9)
+    m.bend("Neck", nod=-15 * bob).bend("Head", nod=15 * bob)
+    home.finish(m, np.stack([0 * a, 0.010 * np.cos(step), 0.02 * np.cos(a)], -1), np.stack([0 * a, 0.010 * np.cos(step), -0.02 * np.cos(a)], -1), face=(0, 4, 0))
+    f = {s: home.feet[s].copy() for s in "LR"}
+    f["L"].x, f["R"].x, f["R"].yaw, f["L"].z, f["R"].z = f["L"].x * 0.6, f["R"].x * 0.5, f["R"].yaw * 0.5, f["L"].z * 0, f["R"].z * 0
+    return close(gait(m, n, 1.90, {"L": (f["L"], 0.0), "R": (f["R"], 0.5)}, duty=0.56, lift=0.10, heel=34, toe=2))
+
+
+def taunt():
+    """The head goes round, and goes on going round. Then both wings open at once, and she is twice as big as she was."""
+    e = 2.6
+    m = home(e)
+    k = snaps(m, (0.18, -48.0), (0.50, -96.0), (0.98, 0.0), (2.55, 0.0), quick=0.11)
+    k = np.where(m.t < 0.1, 0, k)
+    open_ = m.c([(0, 0), (1.14, 0), (1.32, 1), (1.95, 1), (2.35, 0), (e, 0)])
+    beat = swell(m, (1.32, 0), (1.45, 1), (1.62, 0), (1.78, 1), (1.95, 0))
+    crouch = swell(m, (1.02, 0), (1.15, 1), (1.32, 0))
+    m.move(0, -0.06 * crouch + 0.03 * open_, 0.05 * open_).torso(nod=10 * crouch + 9 * open_, turn=0.14 * k, eyes=0.2)
+    for s, x in (("L", 1), ("R", -1)):
+        m.bend(f"{s} Clavicle", tilt=x * (12 * open_ - 8 * beat))
+    wings(m, open_, 0.30 - 0.16 * beat)
+    m.look(yaw=k, pitch=4 + 10 * open_, tilt=0.18 * k + 0 * open_)
+    home.planted(m, L=dict(pitch=12 * open_), R=dict(pitch=20 * open_))
+    keys = [(0, "relaxed"), (1.15, "relaxed"), (1.35, "splay"), (1.95, "splay"), (e, "relaxed")]
+    return m.hands(keys, keys)
+
+
+def win():
+    """The wings go up, slowly, until the tips meet. She looks at you from under them, and folds herself away."""
+    e = 4.4
+    m = home(e)
+    w = m.c([(0, 0), (0.7, 1), (2.9, 1), (3.7, 0), (e, 0)])
+    high = m.c([(0, -0.10), (0.7, 0.05), (1.7, 0.60), (2.35, 0.61), (3.0, 0.10), (3.7, -0.05), (e, -0.05)])
+    m.move(0, 0.035 * m.c([(0, 0), (1.6, 1), (2.4, 1), (3.3, 0), (e, 0)]), 0).torso(nod=-9 * bump(m, 0.8, 1.6, 2.3, 3.0), eyes=0.3)
+    for s, x in (("L", 1), ("R", -1)):
+        m.bend(f"{s} Clavicle", tilt=x * 22 * m.c([(0, 0), (0.7, 0.3), (1.7, 1), (2.35, 1), (3.0, 0.2), (3.7, 0), (e, 0)]))
+    wings(m, w, high)
+    m.look(yaw=snaps(m, (0.9, 34.0), (1.35, -30.0), (2.05, 0.0), (e - 0.05, 0.0), quick=0.12), pitch=4 + 9 * bump(m, 1.9, 2.1, 4.3, 4.5), tilt=snaps(m, (2.15, 0.0), (3.95, 22.0), (e + 1, 22.0), quick=0.12) * (m.t > 0.5))
+    home.planted(m, L=dict(pitch=22 * bump(m, 1.0, 1.7, 2.3, 2.9)), R=dict(pitch=26 * bump(m, 1.0, 1.7, 2.3, 2.9)))
+    keys = [(0, "relaxed"), (0.6, "splay"), (2.9, "splay"), (3.6, "relaxed"), (e, "relaxed")]
+    return m.hands(keys, keys)
+
+
+def sig():
+    """NO MOON: one beat of the wings, no sound, and both feet arrive, one after the other. She is on the ground again, folded,
+    before he is."""
+    e, off, one, two = 84 / 60, 11 / 60, 34 / 60, 40 / 60
+    m = home(e)
+    low = swell(m, (0.12, 1), (off + 0.04, 0))
+    fly = m.c([(0, 0), (off, 0.02), (0.36, 0.30), (one, 0.44), (two, 0.44), (0.88, 0.16), (1.06, -0.05), (1.18, 0), (e, 0)])
+    lie = m.c([(0, 0), (off, 0), (0.40, 0.55), (one, 1), (two + 0.02, 1), (0.90, 0.25), (1.06, 0), (e, 0)])  # how far she lies back behind her feet
+    fold = swell(m, (0.12, 1), (0.22, 0))
+    m.move(0, -0.18 * low + fly, m.c([(0, 0), (0.12, -0.03), (0.30, 0.06), (one, -0.20), (two, -0.22), (0.90, -0.26), (1.06, -0.05), (e, 0)]))
+    m.bend("Pelvis", nod=10 * low - 44 * lie).torso(nod=22 * low + 20 * lie, eyes=0.6)
+    open_ = m.c([(0, 0), (0.10, 0.85), (0.16, 1), (0.98, 1), (1.24, 0), (e, 0)])
+    up = m.c([(0, 0), (0.12, 0.50), (0.17, 0.55), (0.29, -0.28), (0.44, 0.30), (one, 0.40), (0.66, 0.34), (0.80, -0.10), (0.94, 0.34), (1.08, 0.0), (e, 0)])
+    for s, x in (("L", 1), ("R", -1)):
+        m.bend(f"{s} Clavicle", tilt=x * 24 * up * open_)
+    wings(m, open_, up)
+    m.look(yaw=0, pitch=6 - 6 * low, tilt=0, w=0.9)
+    k = home.k
+    L = dict(x=[(0, 0.10), (off, 0.10), (0.34, 0.08), (one, 0.07), (0.80, 0.11), (e, 0.10)], z=[(0, 0.11), (off, 0.09), (0.32, -0.16), (0.46, 0.36), (one, 0.79), (0.64, 0.66), (0.86, 0.20), (1.04, 0.10), (e, 0.11)],
+             lift=[(0, 0), (off - 0.02, 0), (0.32, 0.30), (0.46, 0.80), (one, 1.08), (0.64, 0.98), (0.86, 0.32), (1.03, 0), (e, 0)], pitch=[(0, 0), (0.12, 4), (off, 46), (0.32, 50), (0.46, -20), (one, -62), (0.66, -40), (0.90, 14), (1.04, 0), (e, 0)], yaw=[(0, 10), (0.4, 2), (e, 10)], knee=[(0, 9), (0.4, 12), (e, 9)])
+    R = dict(x=[(0, -0.12), (off, -0.12), (0.34, -0.09), (two, -0.07), (0.84, -0.13), (e, -0.12)], z=[(0, -0.10), (off, -0.10), (0.34, -0.28), (0.52, 0.24), (two, 0.80), (0.74, 0.62), (0.94, 0.06), (1.10, -0.10), (e, -0.10)],
+             lift=[(0, 0), (off - 0.02, 0), (0.34, 0.26), (0.52, 0.72), (two, 1.18), (0.74, 0.90), (0.94, 0.24), (1.09, 0), (e, 0)], pitch=[(0, 0), (0.12, 10), (off, 52), (0.34, 54), (0.52, -16), (two, -60), (0.76, -34), (0.96, 18), (1.10, 0), (e, 0)], yaw=[(0, -26), (0.4, -4), (0.9, -8), (e, -26)], knee=[(0, -17), (0.4, -12), (e, -17)])
+    m.set_feet({"L": told(m, k, **L), "R": told(m, k, **R)})
+    keys = [(0, "relaxed"), (0.12, "splay"), (1.0, "splay"), (1.25, "relaxed"), (e, "relaxed")]
+    return soften(m, 0.7).event(one, "hit").event(two, "hit2").hands(keys, keys)

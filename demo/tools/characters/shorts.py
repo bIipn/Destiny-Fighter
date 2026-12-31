@@ -46,7 +46,7 @@ def drape(p, cut, crotch=0.800, seed=4):
     k = (down[:4] / down[3])[:, None]; line = R[0] * (1 - k) + R[3] * k; R[:4] = line + np.maximum((R[:4] - line).max(0), 0); R[4:6] = np.maximum(R[4:6], R[3]); air = np.where(down < band, near, near + 0.003 + (wide * 0.5 - near) * pt.smooth(band, band + 0.10, down))[:, None]; U = np.stack([np.sin(th) * (R + air), Y, center[1] + np.cos(th) * (R + air)], -1); U[:, 0, 0] = U[:, -1, 0] = 0
     # The leg: starts with the last row of the hips plus the seam between the legs, and becomes an even ring round the thigh.
     f, b = U[-1, 0], U[-1, -1]; k = np.linspace(0, 1, INNER + 1)[1:-1]; seam = np.stack([0 * k, split - (split - crotch) * np.sin(np.pi * k) ** 0.6, b[2] + (f[2] - b[2]) * k], 1); first = np.concatenate([U[-1], seam]); hip, knee = J[mx.B["L Thigh"]], J[mx.B["L Calf"]]; axis = lambda y: hip + (knee - hip) * ((y - hip[1]) / (knee[1] - hip[1])); left = q[q[:, 0] > 0.004]
-    a0 = axis(crotch); start = np.unwrap(np.arctan2(first[:, 0] - a0[0], first[:, 2] - a0[2])); even = np.concatenate([np.linspace(start[0], start[SIDE], SIDE + 1), np.linspace(start[SIDE], start[0] + 2 * np.pi, INNER + 1)[1:-1]]); steps = np.concatenate([np.linspace(0, 1, 13)[1:-1], [1 - 0.012 / (split - hem), 1 - 0.003 / (split - hem), 1.0]]); L = [first]
+    a0 = axis(crotch); start = np.unwrap(np.arctan2(first[:, 0] - a0[0], first[:, 2] - a0[2])); even = np.concatenate([np.linspace(start[0], start[SIDE], SIDE + 1), np.linspace(start[SIDE], start[0] + 2 * np.pi, INNER + 1)[1:-1]]); tall = split - hem; steps = np.concatenate([np.linspace(0, 1 - 0.013 / tall, 12)[1:], [1 - 0.003 / tall, 1.0]]); L = [first]
     for t in steps:
         y = split + (hem - split) * t; c = axis(y); ang = start + (even - start) * pt.smooth(0, 0.8, t); R = _reach(left, min(y, crotch - 0.012), c[[0, 2]], ang) + wide * (0.55 + 0.45 * t); ring = np.stack([c[0] + np.sin(ang) * R, np.full(ROUND, y), c[2] + np.cos(ang) * R], 1); w = pt.smooth(0, 0.45, t); ring[:, 1] = (first[:, 1] + (hem - first[:, 1]) * t) * (1 - w) + ring[:, 1] * w
         ring[:, [0, 2]] = first[:, [0, 2]] * (1 - w) + ring[:, [0, 2]] * w; ring[:, 0] = np.maximum(ring[:, 0], 0.0035 * pt.smooth(0, 0.2, t)); L.append(ring)
@@ -54,17 +54,18 @@ def drape(p, cut, crotch=0.800, seed=4):
 
 def _settle(U, L, q, qn, cut):
     """Let the cloth come to rest: even it out, push it off the skin, a few times over. The band keeps its place, the hem moves with the cloth above it."""
-    tree = cKDTree(q); nu = len(U) - 1; keep = 4; turn = L[-3:] - L[-4]                   # keep: rows of the band; turn: how the hem hangs on the row above it
+    tree = cKDTree(q); nu = len(U) - 1; keep = 4; turn = L[-2:] - L[-3]                   # keep: rows of the band; turn: how the hem hangs on the row above it
     for _ in range(16):
         P = np.zeros((nu + len(L), ROUND, 3)); P[:nu, :SIDE + 1] = U[:-1]; P[nu:] = L; Q = P.copy(); hips = P[:nu + 1, :SIDE + 1]; s = np.zeros_like(P); n = np.zeros(P.shape[:2]); mirror = np.array([-1, 1, 1])
         s[1:-1] += P[:-2] + P[2:]; n[1:-1] += 2; s[nu, SIDE + 1:] = P[nu, SIDE + 1:] * 2; side = np.concatenate([hips[:, 1:2] * mirror, hips, hips[:, -2:-1] * mirror], 1); s[:nu + 1, :SIDE + 1] += side[:, :-2] + side[:, 2:]; n[:nu + 1, :SIDE + 1] += 2; s[nu + 1:] += np.roll(P[nu + 1:], 1, 1) + np.roll(P[nu + 1:], -1, 1); n[nu + 1:] += 2; s[nu, SIDE + 1:] += np.roll(P[nu], 1, 0)[SIDE + 1:] + np.roll(P[nu], -1, 0)[SIDE + 1:]; n[nu, SIDE + 1:] += 2
-        Q[keep:-3] += (s[keep:-3] / np.maximum(n[keep:-3], 1)[..., None] - P[keep:-3]) * 0.5; d, j = tree.query(Q[keep:].reshape(-1, 3), k=8); w = 1 / np.maximum(d, 2e-3) ** 2; w /= w.sum(1, keepdims=True); c, dirs = np.einsum("nk,nkj->nj", w, q[j]), mx.unit(np.einsum("nk,nkj->nj", w, qn[j])); clear = ((Q[keep:].reshape(-1, 3) - c) * dirs).sum(1); Q[keep:] += (np.maximum(np.minimum(cut["ease"][1] * 0.45, 0.012) - clear, 0)[:, None] * dirs).reshape(Q[keep:].shape)
-        Q[:nu + 1, 0, 0] = Q[:nu + 1, SIDE, 0] = 0; Q[nu, SIDE + 1:, 0] = 0; Q[-3:] = Q[-4] + turn; U[:-1] = Q[:nu, :SIDE + 1]; L[:] = Q[nu:]; U[-1] = L[0, :SIDE + 1]
+        Q[keep:-2] += (s[keep:-2] / np.maximum(n[keep:-2], 1)[..., None] - P[keep:-2]) * 0.5; d, j = tree.query(Q[keep:].reshape(-1, 3), k=8); w = 1 / np.maximum(d, 2e-3) ** 2; w /= w.sum(1, keepdims=True); c, dirs = np.einsum("nk,nkj->nj", w, q[j]), mx.unit(np.einsum("nk,nkj->nj", w, qn[j])); clear = ((Q[keep:].reshape(-1, 3) - c) * dirs).sum(1); Q[keep:] += (np.maximum(np.minimum(cut["ease"][1] * 0.45, 0.012) - clear, 0)[:, None] * dirs).reshape(Q[keep:].shape)
+        Q[:nu + 1, 0, 0] = Q[:nu + 1, SIDE, 0] = 0; Q[nu, SIDE + 1:, 0] = 0; Q[-2:] = Q[-3] + turn; U[:-1] = Q[:nu, :SIDE + 1]; L[:] = Q[nu:]; U[-1] = L[0, :SIDE + 1]
 
 def _fold(U, L, cut, seed):
     """Soft pipes that hang from the hip and open toward the hem, and a side seam that opens a little."""
     t = np.linspace(0, 1, len(L))[:, None]; u = np.arange(ROUND)[None] / ROUND; c = L.mean(1, keepdims=True); out = mx.unit((L - c) * [1, 0, 1]); wave = 0.6 * np.sin(u * 2 * np.pi * 5 + 1.3 + seed + 0.9 * np.sin(t * 3 + 0.7)) + 0.4 * np.sin(u * 2 * np.pi * 8 + 0.4 + seed * 2 + 1.2 * t); L += out * (wave * 0.0052 * cut["folds"] * pt.smooth(0.15, 1.0, t))[..., None]
-    opening = np.exp(-((np.arange(ROUND) - SIDE / 2) / 2.6) ** 2)[None] * pt.smooth(0.70, 1.0, t); L[..., 1] += cut["slit"] * opening; U[-1] = L[0, :SIDE + 1]
+    opening = np.exp(-((np.arange(ROUND) - SIDE / 2) / 2.6) ** 2)[None] * pt.smooth(0.70, 1.0, t); L[..., 1] += cut["slit"] * opening
+    L[1:, :, 0] = np.maximum(L[1:, :, 0], 0.0015 + 0.0065 * t[1:]); U[-1] = L[0, :SIDE + 1]                                       # the two legs part at once and never cross
 
 
 # ---------------------------------------------------------------- making and wearing
@@ -75,8 +76,8 @@ def make(p, style, colour, stripe, band, size=1024, **change):
     for side, half in ((1, 0.0), (-1, 0.5)):
         place = lambda us, ds: np.stack([np.broadcast_to(us[None], (len(ds), len(us))), np.broadcast_to(half + 0.5 * v(ds)[:, None], (len(ds), len(us)))], -1); flip = np.array([side, 1, 1.0]); back = side < 0
         top = np.stack([inward(U[2], 0.0040), inward(U[0], 0.0030) - [0, 0.001, 0], *U]); sheets.append(props.surface(top * flip, place(across(SIDE + 1), np.concatenate([[0.020, 0.001], far[:nu]])), closed=False, flip=back))
-        low = np.stack([*L, inward(L[-1], 0.0026) + [0, 0.0015, 0], inward(L[-4], 0.0036)]); sheets.append(props.surface(low * flip, place(across(ROUND + 1), np.concatenate([far[nu - 1:], [far[-1] + 0.003, far[-1] + 0.024]])), closed=True, flip=back))
-    x = props.solid(m, sheets, name); mid = x.verts["pos"]; mid[np.abs(mid[:, 0]) < 1e-5, 0] = 0; x.verts["normal"] = mx.smooth_normals(x); _weigh(m, x); hide(p, cut["waist"] - 0.045, cut["hem"] + 0.045); p.add(x, "shorts", None, twoside=True); p.t["shorts"] = cloth(p, cut, far, v, size, colour, stripe, band)
+        low = np.stack([*L, inward(L[-1], 0.0026) + [0, 0.0015, 0], inward(L[-3], 0.0036)]); sheets.append(props.surface(low * flip, place(across(ROUND + 1), np.concatenate([far[nu - 1:], [far[-1] + 0.003, far[-1] + 0.024]])), closed=True, flip=back))
+    x = props.solid(m, sheets, name); mid = x.verts["pos"]; mid[np.abs(mid[:, 0]) < 1e-5, 0] = 0; x.verts["normal"] = mx.smooth_normals(x); _weigh(m, x); _part_thighs(p, cut["hem"]); hide(p, cut["waist"] - 0.045, cut["hem"] + 0.045); p.add(x, "shorts", None, twoside=True); p.t["shorts"] = cloth(p, cut, far, v, size, colour, stripe, band)
 
 def _weigh(m, x):
     """Bone weights: those of the skin beneath, evened out along the cloth, so it bends in a softer curve than the hip."""
@@ -85,6 +86,11 @@ def _weigh(m, x):
     S = np.zeros((n, W.shape[1])); np.add.at(S, one, W); S /= np.bincount(one)[:, None]; deg = np.maximum(np.bincount(e.ravel(), minlength=n), 1)[:, None]
     for _ in range(6): s = np.zeros_like(S); np.add.at(s, e[:, 0], S[e[:, 1]]); np.add.at(s, e[:, 1], S[e[:, 0]]); S = S * 0.5 + s / deg * 0.5
     mx.set_weights(x, S[one])
+
+def _part_thighs(p, hem, gap=0.010):
+    """Press the inner thighs in a little round the hem, so there is room for the cloth between them."""
+    m = p.m; ids = np.unique(mx.tris(m, "_body").astype(int)); new = m.verts["pos"].astype(float); x, y = new[ids, 0], new[ids, 1]; w = gap * pt.smooth(hem - 0.13, hem - 0.01, y) * pt.smooth(hem + 0.14, hem + 0.08, y) * (np.abs(x) < 0.09)
+    new[ids, 0] = x + np.where(x < 0, -1, 1) * w * np.exp(-np.abs(x) / gap); mx.move(m, new); p.changed()
 
 def hide(p, top, low):
     """Take away the skin between two heights on hips and legs: it can never be seen, and what is not there cannot poke through."""
@@ -98,7 +104,7 @@ def cloth(p, cut, far, v, s, colour, stripe, band):
     below = step(wide - 0.0006, wide + 0.0006, d); t = np.clip((d - wide) / (hem - wide), 0, 1); around = (n - hip) * long * ROUND / ROUND; weave = np.sin(x * 2.4) * np.sin(y * 2.4) + pt.grain(s, 3, 0.6, 1.4) * 0.6
     # Height of the cloth in millimetres: long falls, gathers under the band, pulls that fan out from between the legs, seams.
     falls = pt.noise3(q * [1, 0.20, 1], 0.050, 2, 11); ripple = pt.noise3(q * [1, 0.35, 1], 0.026, 2, 12); gathers = np.sin(n * 2 * np.pi * 44 + 2.0 * pt.noise3(q, 0.05, 2, 13)) * np.exp(-np.clip(d - wide, 0, 1) / 0.030); du, dv = np.minimum(np.abs(n), np.abs(n - 1)) * long, d - (cut["waist"] - 0.815); r = np.hypot(du, dv); fan = np.sin(np.arctan2(dv, du + 0.004) * 8 + 2.2 * falls) * np.exp(-r / 0.085) * step(0.012, 0.045, r)
-    height = below * (falls * 2.6 * (0.45 + 0.75 * t) * cut["folds"] ** 0.5 + ripple * 0.55 + gathers * 0.55 * cut["gather"] + fan * 1.5); seam_side = np.abs(around); seam_hem = np.abs(d - (hem - 0.020)); seam_band = np.abs(d - wide); line = lambda a, w: np.exp(-(a / w) ** 2)
+    height = below * (falls * 2.6 * (0.45 + 0.75 * t) * cut["folds"] ** 0.5 + ripple * 0.55 + gathers * 0.55 * cut["gather"] + fan * 0.9); seam_side = np.abs(around); seam_hem = np.abs(d - (hem - 0.020)); seam_band = np.abs(d - wide); line = lambda a, w: np.exp(-(a / w) ** 2)
     seams = np.maximum(line(seam_side, 0.0011) * below, line(seam_hem, 0.0012)); height = height - 0.7 * seams - 0.9 * line(seam_band, 0.0016) + 0.06 * weave * below; stitches = np.maximum(line(np.abs(seam_side - 0.0045), 0.0007) * below * (np.sin(d * 2 * np.pi / 0.0036) > -0.3), line(np.abs(seam_hem - 0.0032), 0.0007) * (np.sin(n * long * 2 * np.pi / 0.0036) > -0.3)); ribs = max(int(round(wide / 0.0125)), 2); elastic = np.abs(np.sin(d / wide * np.pi * ribs)) ** 0.5 * (1 - below); height = height + elastic * 1.1 + 0.18 * np.sin(n * 2 * np.pi * 190) * (1 - below) + stitches * 0.18
     # Colour: a stripe that sweeps forward on its way down, with a thin line on each side of it.
     sweep = around + 0.075 * step(0.35, 1.10, t) ** 1.3; half = 0.021 + 0.017 * step(0.2, 1.0, t); main = step(0.0008, -0.0008, np.abs(sweep) - half); thin = step(0.0008, -0.0008, np.abs(np.abs(sweep) - half - 0.0085) - 0.0022); c = pt.mix(col(colour), col(stripe), np.maximum(main, thin) * below); c = pt.mix(c, col(band), 1 - below); deep = np.clip(pt.blur(height, 9) - height, -2, 2)

@@ -1,124 +1,284 @@
 // Versus: the computer. It plays the way a person does: it sees what happened a moment ago, makes up its mind once, walks in, throws what it likes to throw, and gets out.
-// It never looks at the other player's buttons, only at what everybody can see, and that a quarter of a second late.
+// It never looks at the other player's buttons, only at what everybody can see, and that a quarter of a second late. Whatever is quicker than that it has to guess, like anybody;
+// and like anybody it guesses better the longer it knows the other man: who only has one trick doesn't get far with it.
 #include "fight/versus_tuning.h"
 
 namespace fight {
 
-// How each of them goes about it, in the order of kStyles: how often he starts something, how much he hides, how much he ducks, how far out he waits (metres between their feet).
+// How each of them goes about it, in the order of kStyles: how often he starts something, how much he hides, how much he ducks, and how far out he waits (metres between their feet).
 struct Temper { float push, guard, duck, range; };
 static constexpr Temper TEMPER[] = {
-  /* everett  */ {1.00f, 1.00f, 0.60f, 1.70f}, /* nathan  */ {0.95f, 0.80f, 0.80f, 2.05f}, /* jonathan */ {1.25f, 1.00f, 0.90f, 1.50f}, /* billy */ {0.90f, 0.60f, 1.70f, 1.75f},
+  /* everett  */ {1.00f, 1.00f, 0.60f, 1.70f}, /* nathan  */ {0.95f, 0.80f, 0.80f, 2.00f}, /* jonathan */ {1.25f, 1.00f, 0.90f, 1.50f}, /* billy */ {0.95f, 0.60f, 1.80f, 1.70f},
   /* boone    */ {1.00f, 0.95f, 1.00f, 1.80f}, /* truck   */ {0.85f, 1.10f, 0.40f, 1.75f}, /* tizon    */ {0.90f, 1.00f, 0.30f, 1.80f}, /* thicket */ {0.95f, 1.00f, 0.50f, 1.80f},
   /* chupa    */ {1.00f, 0.60f, 1.30f, 2.10f}, /* sabine  */ {0.95f, 1.05f, 0.50f, 1.75f}, /* lechuza  */ {1.00f, 0.70f, 1.30f, 2.10f}, /* jack  */ {1.05f, 0.80f, 1.00f, 1.95f},
   /* pumpjack */ {0.85f, 1.25f, 0.20f, 1.70f}, /* marfa   */ {0.95f, 0.70f, 1.50f, 1.95f},
 };
 
+// What each answer is worth against what is coming. Below 0: exactly the wrong thing to do.
+static constexpr float WORTH[Brain::ANSWERS][Brain::KINDS] = {
+  //                              a straight  a big one  round it   the body   the legs   he shoots  he hugs
+  /* hands up                 */ {  1.00f,      1.00f,     1.00f,     0.75f,    -0.30f,    -0.50f,    -0.10f },
+  /* under it                 */ {  0.90f,      1.50f,    -0.40f,    -0.40f,     0.00f,     0.30f,     0.30f },
+  /* out of there             */ {  0.30f,      0.70f,     0.60f,     0.50f,     0.55f,     0.35f,     0.60f },
+  /* hit him first            */ {  0.05f,      0.50f,     0.40f,     0.60f,     0.90f,    -0.20f,     1.10f },
+  /* hands low, knees bent    */ {  0.00f,      0.00f,     0.00f,     0.05f,     0.15f,     1.20f,     0.05f },
+};
+
+static bool kick(Move m) { return m == MV_LOW_KICK || m == MV_BODY_KICK || m == MV_HIGH_KICK; }
+static bool straight(Move m) { return m == MV_JAB || m == MV_RIGHT || m == MV_OVERHAND || m == MV_HIGH_KICK; }                  // what a slip goes under
+static Brain::Kind kindOf(Move m) {
+  switch (m) {
+    case MV_JAB: case MV_RIGHT: return Brain::STRAIGHT;
+    case MV_OVERHAND: case MV_HIGH_KICK: return Brain::BIG_ONE;
+    case MV_BODY_L: case MV_BODY_R: case MV_BODY_KICK: return Brain::TO_BODY;
+    case MV_LOW_KICK: return Brain::TO_LEGS;
+    case MV_NONE: return Brain::GRABS;
+    case MV_KNEE: return Brain::HUGS;
+    default: return Brain::ROUND;
+  }
+}
+
 void Brain::begin(int side, float s, u32 seed) {
-  *this = Brain(); me = side; skill = sat(s); rng = Rng(seed * 7919u + u32(side) * 104729u + 17u); late = int(lerpf(25, 12, skill) + 0.5f); next = 30 + rng.i(40); circle = rng.i(2) ? 1 : -1;
-}
-
-void Brain::look(const Versus& v) {
-  const Fighter& h = v.f[1 - me]; now = (now + 1) & 63; nowStep++; seen[now] = {h.state, h.move, h.frame, h.hitFrame, h.dir, h.guard};
-  if (nowStep % 23 == 0) slack = rng.i(int(lerpf(9, 4, skill)));      // nobody is equally awake all the time
-  wary = maxf(0, wary - 0.0006f);
-}
-
-void Brain::press(u32 keys, int in, vec3 stick, bool low) { will.press = keys; will.move = stick; will.low = low; willIn = in; }
-
-// The buttons and the stick that make a blow.
-void Brain::throwIt(const Versus& v, Move m, int in) {
-  const vec3 to = normalize(flat(v.f[1 - me].pos - v.f[me].pos)); const bool at = m == MV_HOOK || m == MV_OVERHAND || m == MV_HIGH_KICK, low = m == MV_BODY_L || m == MV_BODY_R || m == MV_BODY_KICK;
-  const u32 key = m == MV_JAB || m == MV_HOOK || m == MV_BODY_L ? KEY_LEFT : m == MV_LOW_KICK || m == MV_BODY_KICK || m == MV_HIGH_KICK || m == MV_KNEE ? KEY_KICK : KEY_RIGHT;
-  press(key, in, at ? to : vec3{}, low);
+  *this = Brain(); me = side; skill = sat(s); rng = Rng(seed * 7919u + u32(side) * 104729u + 17u); late = int(lerpf(25, 12, skill) + 0.5f); next = 20 + rng.i(40); circle = rng.i(2) ? 1 : -1; bold = rng.i(2) ? 60 : -60;
 }
 
 Keys Brain::think(const Versus& v) {
-  Keys k; look(v);
+  Keys k; look(v); learn(v);
   if (v.phase != PH_FIGHT || v.ending != END_NONE) { will.press = 0; return k; }
   const Fighter &x = v.f[me], &h = v.f[1 - me];
   if (together(x.state)) { tied(v, k); return k; }
-  if (x.state == S_DOWN) { if (x.frame > 20) hammer(k, KEY_SHOOT); return k; }
-  grab = 0; lean = 0; if (next > 0) next--; if (hold > 0) hold--; if (retreat > 0) retreat--;
-  if (h.state == S_DOWN || h.state == S_RISE) { will.press = 0; want = MV_NONE; string = -1; next = 20 + rng.i(30); hold = 0; return k; }
-  answer(v); lead(v); walk(v, k);
+  if (x.state == S_DOWN) {                                             // up? The first time always, the second time it depends on how much of him is still there
+    if (x.frame < 3) { nerve = v.downs[me] > 1 ? 8 + rng.i(int(lerpf(18, 13, skill))) : 8 + rng.i(int(lerpf(14, 8, skill))); forget(); }
+    if (x.frame > 24 + late / 2 && --mash <= 0) { k.press = KEY_SHOOT; mash = int(float(nerve) * rng.range(0.8f, 1.2f) + 0.5f); }
+    return k;
+  }
+  if (grab == 1 && x.state == S_IDLE) { forget(); throwIt(v, v.gap() < 1.15f ? MV_HOOK : MV_RIGHT, rng.i(int(lerpf(14, 4, skill)))); }      // out of his arms, and one to remember me by
+  grab = lean = 0;
+  if (h.state == S_DOWN || h.state == S_RISE) {                        // he is down: breathe, and now and then tell the lot about it
+    forget(); next = 25 + rng.i(30); if (h.state == S_DOWN && !h.length && h.frame == 100 && rng.f() < 0.35f) k.press = KEY_LEFT; return k;
+  }
+  if (hold > 0) hold--;
+  if (retreat > 0) retreat--;
+  if (next > 0 && (bold > 0 || steps % 5 == 0)) next--;
+  notice(v); if (string >= 0) follow(v); else { wait(v); lead(v); }
+  walk(v, k);
   k.guard = hold > 0 && !will.press;
   if (will.press && willIn-- <= 0) { k.press = will.press; k.low = will.low; if (length(will.move) > 0.1f) k.move = will.move; else if (will.press & BLOWS) k.move = {}; will.press = 0; }
   return k;
 }
 
-// ---------------------------------------------------------------- something is coming
-void Brain::answer(const Versus& v) {
-  const Glance& g = past(); const int behind = late + slack; if (g.state != S_ATTACK) return;
-  const int began = nowStep - behind - g.frame; if (began == answered) return;                                // he has thought about this one already
-  answered = began;
-  const Style &a = *v.style[me], &b = *v.style[1 - me]; const Temper& t = TEMPER[v.card.style[me]]; const Fighter& x = v.f[me]; const float d = v.gap(), sharp = lerpf(0.30f, 0.92f, skill);
-  const bool busy = x.state == S_ATTACK && x.frame <= x.hitFrame;
-  if (g.move == MV_NONE) {                                                                                     // he is dropping for the legs
-    wary = minf(1, wary + 0.25f); if (busy || rng.f() > sharp + 0.25f * wary) return;
-    const bool under = rng.f() < 0.15f * skill * a.likes[MV_UPPER]; hold = 0; want = MV_NONE; string = -1; if (!under) press(KEY_SHOOT, rng.i(3)); return;
+// ---------------------------------------------------------------- eyes and thumbs
+void Brain::look(const Versus& v) {
+  const Fighter& h = v.f[1 - me]; now = (now + 1) & 63; steps++; seen[now] = {h.state, h.move, h.frame, h.hitFrame, h.guard, dot(h.vel, normalize(flat(v.f[me].pos - h.pos)))};
+  if (steps % 23 == 0) slack = rng.i(int(lerpf(9, 4, skill)));         // nobody is equally awake all the time
+  const Glance& g = past(late + slack); hides += ((g.guard || g.state == S_GUARD_HIT ? 1.0f : 0.0f) - hides) * 0.004f; ducks *= 0.9990f; storm *= 0.97f;
+  if (g.state == S_SLIP && g.frame == 1) ducks += (1 - ducks) * 0.20f;
+  rush = g.state == S_IDLE && g.coming > 0.9f ? rush + 1 : 0;
+}
+
+// Did that work? What got him hit he will do less of, whatever the book says, and what helped he will do again.
+void Brain::learn(const Versus& v) {
+  const float bad = lerpf(0.90f, 0.68f, skill), good = lerpf(0.05f, 0.22f, skill); int worked = -1; bool failed = false;
+  for (float& t : trust) t += (1 - t) * 0.0010f;
+  for (int i = 0; i < v.numEv; i++) {
+    const Event& e = v.ev[i]; const bool mine = e.who == me;
+    switch (e.type) {
+      case E_HIT: if (!mine) failed = true; else if (tried == HIT_HIM) worked = HIT_HIM; break;
+      case E_LAND: case E_CLINCH: failed = failed || !mine == (e.type == E_CLINCH); break;
+      case E_BLOCK: if (!mine) worked = COVER; break;
+      case E_SLIPPED: if (mine) worked = DUCK; break;
+      case E_WHIFF: if (!mine && retreat > 0) worked = BACK_OFF; break;
+      case E_STUFFED: if (mine) worked = WATCH; break;
+      default: break;
+    }
   }
-  const bool own = g.move == MV_SIGNATURE; const int in = (own ? b.sig.hit[0] : g.hitFrame) - g.frame - behind; const float reach = own ? b.sig.reach + b.sig.travel : STRIKE[g.move].reach + b.reach + STRIKE[g.move].step;
-  if (in <= 0 || d > reach + 0.35f || busy || rng.f() > sharp) return;
-  const Move m = g.move; const bool wide = own ? b.sig.wide : m == MV_HOOK || m == MV_UPPER || STRIKE[m].where != AT_HEAD, through = own && b.sig.throughGuard;
-  const float duck = wide ? 0 : t.duck * lerpf(0.4f, 1.1f, skill), guard = through || m == MV_LOW_KICK ? 0 : t.guard, back = in > 9 ? (through ? 3.0f : 0.5f) : 0.05f; float r = rng.f() * (duck + guard + back);
-  want = MV_NONE; string = -1; will.press = 0;
-  if ((r -= duck) < 0) { press(KEY_SLIP, maxf(0, float(in - 9)) > 0 ? in - 9 : 0); return; }
-  if ((r -= guard) < 0) { hold = in + 6 + rng.i(14); return; }
-  retreat = in + 6; hold = 0;
+  if (worked >= 0) trust[worked] = minf(1.9f, trust[worked] + good);
+  if (failed && tried >= 0 && triedFor > 0) { trust[tried] = maxf(0.15f, trust[tried] * bad); tried = -1; }
+  if (triedFor > 0) triedFor--;
+}
+
+void Brain::forget() { source = 0; will.press = 0; want = MV_NONE; plan = string = -1; mind = hold = retreat = 0; riposte = false; }
+void Brain::press(u32 keys, int in, vec3 stick, bool low) { will.press = keys; will.move = stick; will.low = low; willIn = in > 0 ? in : 0; }
+
+// The button and the stick that make a blow.
+void Brain::throwIt(const Versus& v, Move m, int in) {
+  const vec3 to = normalize(flat(v.f[1 - me].pos - v.f[me].pos)); const bool at = m == MV_HOOK || m == MV_OVERHAND || m == MV_HIGH_KICK, low = m == MV_BODY_L || m == MV_BODY_R || m == MV_BODY_KICK;
+  press(m == MV_JAB || m == MV_HOOK || m == MV_BODY_L ? KEY_LEFT : kick(m) || m == MV_KNEE ? KEY_KICK : KEY_RIGHT, in, at ? to : vec3{}, low);
+}
+
+// ---------------------------------------------------------------- what is he going to do, and what do I do about it?
+// What a man like him usually throws (everybody has heard of everybody here), and what he has been throwing tonight. The better the player, the sooner he believes his own eyes.
+void Brain::expected(const Versus& v, float* odds) const {
+  const Style& b = *v.style[1 - me]; const float slow = lerpf(1.1f, 0.28f, skill); float all = 0; for (int i = 0; i < KINDS; i++) odds[i] = habit[i];
+  for (int m = 0; m < MOVE_COUNT; m++) if (m != MV_UPPER && m != MV_SIGNATURE && m != MV_PAW && m != MV_WIDE_RIGHT) odds[kindOf(Move(m))] += slow * lerpf(1, b.likes[m], sat(skill * 1.5f)) * (m == MV_KNEE ? 0.2f : 1);
+  for (int i = 0; i < KINDS; i++) all += odds[i];
+  for (int i = 0; i < KINDS; i++) odds[i] /= all;
+}
+
+int Brain::pick(const Versus& v, const float* odds) {
+  const Temper& t = TEMPER[v.card.style[me]]; const float wind = v.f[me].stamina, like[ANSWERS] = {t.guard, t.duck * (wind < 0.2f ? 0.5f : 1), wind < 0.3f ? 1.2f : 0.7f, 0.6f * t.push, 1}; float w[ANSWERS], all = 0;
+  for (int a = 0; a < ANSWERS; a++) { float worth = 0; for (int i = 0; i < KINDS; i++) worth += odds[i] * WORTH[a][i]; all += w[a] = powf(maxf(0.03f, worth * like[a] * trust[a]), lerpf(1, 2.5f, skill)); }
+  float r = rng.f() * all; for (int a = 0; a < ANSWERS; a++) if ((r -= w[a]) < 0) return a;
+  return COVER;
+}
+
+// `in`: frames until it lands; 0 when it is about whatever comes next.
+void Brain::act(const Versus& v, int answer, int in) {
+  forget(); tried = answer; triedFor = 70;
+  switch (answer) {
+    case COVER: hold = mind = (in > 0 ? in + 12 : 26) + rng.i(24); riposte = rng.f() < lerpf(0.20f, 0.80f, skill); break;
+    case DUCK: press(KEY_SLIP, in > 0 ? in - 9 : rng.i(5)); break;
+    case BACK_OFF: retreat = mind = 12 + in + rng.i(10); break;
+    case HIT_HIM: {
+      source = 1;
+      const float d = v.gap(), r = rng.f(); const Move m = d < 1.25f && r < 0.45f ? MV_HOOK : r < 0.75f ? MV_JAB : MV_RIGHT;
+      if (d < STRIKE[m].reach + STRIKE[m].step + v.style[me]->reach) throwIt(v, m); else want = m;
+      mind = 12; break;
+    }
+    default: mind = 14 + rng.i(14); break;
+  }
+}
+void Brain::guess(const Versus& v) { float odds[KINDS]; expected(v, odds); act(v, pick(v, odds), 0); }
+
+// He notices every attack once, too late for the quick ones: for those he thinks about what comes after. What he is waiting for he sees sooner. And he notices when the other man walks in.
+void Brain::notice(const Versus& v) {
+  const Fighter& x = v.f[me]; const Style& b = *v.style[1 - me]; const float d = v.gap(), sharp = lerpf(0.30f, 0.95f, skill); const bool busy = x.state == S_ATTACK && x.frame <= x.hitFrame;
+  int age = 12; for (; age < late + slack; age++) if (const Glance& g = past(age); g.state == S_ATTACK && g.move != MV_SIGNATURE && float(late + slack - age) <= habit[kindOf(g.move)] * 1.1f) break;
+  const Glance& g = past(age);
+  if (g.state != S_ATTACK) {
+    if (rush != 4 || d > 2.3f || d < 0.9f || busy || rash || x.state == S_HIT || string >= 0 || rng.f() > lerpf(0.25f, 0.85f, skill)) return;
+    if (bold > 0) { if (rng.f() < 0.5f) return; bold = -30 - rng.i(40); }                                                          // go to meet him, or let him come
+    guess(v); return;
+  }
+  const int began = steps - age - g.frame; if (began <= answered) return;
+  answered = began; const int behind = steps - began, in = g.hitFrame - behind, kind = kindOf(g.move);
+  if (g.move == MV_SIGNATURE) { against(v, b.sig, b.sig.hit[0] - behind); return; }
+  for (float& n : habit) n *= 0.90f;
+  habit[kind]++;
+  if (g.move == MV_NONE) {                                             // he is coming for my legs
+    if (rng.f() > lerpf(0.20f, 0.70f, skill) * trust[WATCH] + 0.05f * habit[GRABS]) return;
+    forget(); tried = WATCH; triedFor = 70; if (!busy && rng.f() < 0.12f * skill * v.style[me]->likes[MV_UPPER]) throwIt(v, MV_UPPER); else press(KEY_SHOOT, busy ? x.hitFrame + 3 - x.frame : rng.i(3)); return;
+  }
+  if (d > STRIKE[g.move].reach + b.reach + STRIKE[g.move].step + 0.40f) return;
+  storm = minf(1.2f, storm + 0.55f); if (bold > 0 && !busy && string < 0 && rng.f() < 0.55f * skill) bold = -30 - rng.i(40);      // he goes first this time
+  if (busy || rng.f() > sharp) return;
+  if (in < GUARD_UP) { if (hold > 0 && trust[COVER] > 0.8f) hold = mind = hold > 24 ? hold : 24; else guess(v); return; }         // that one is past. What will the next one be?
+  float odds[KINDS] = {}; odds[kind] = 1; act(v, pick(v, odds), in);
+}
+
+// The big ones everybody sees coming; and everybody knows by now what works against whose.
+void Brain::against(const Versus& v, const Signature& s, int in) {
+  const Fighter& x = v.f[me]; if ((x.state == S_ATTACK && x.frame <= x.hitFrame) || in < 2 || v.gap() > s.reach + s.travel + 0.5f || rng.f() > lerpf(0.25f, 0.90f, skill)) return;
+  const Temper& t = TEMPER[v.card.style[me]];
+  if (s.grabs) { forget(); press(KEY_SHOOT, in > 16 ? rng.i(in - 14) : 0); return; }
+  const float cover = s.throughGuard || s.sting == STING_SHOT ? 0.0f : t.guard, duck = s.wide ? 0.0f : 0.6f * t.duck, back = s.travel > 1.2f ? 0.1f : 0.5f, first = v.gap() < 1.4f && in > 16 ? 0.5f : 0.0f;
+  float r = rng.f() * (cover + duck + back + first);
+  if ((r -= cover) < 0) { act(v, COVER, in); hold = mind = in + 24; } else if ((r -= duck) < 0) act(v, DUCK, in); else if ((r -= back) < 0) act(v, BACK_OFF, in); else { forget(); throwIt(v, MV_HOOK); }
+}
+
+// Between blows: hands up, out of reach, or ready to go. He makes up his mind a couple of times a second, and after every blow that hurts.
+void Brain::wait(const Versus& v) {
+  const Fighter& x = v.f[me]; const Temper& t = TEMPER[v.card.style[me]]; const bool struck = x.state == S_HIT || x.state == S_GUARD_HIT;
+  calm = struck ? 0 : calm + 1; bold += bold > 0 ? -1 : 1;
+  if (bold == 0) bold = rng.f() < 0.40f * t.push + (v.hp[me] < v.hp[1 - me] - 0.25f ? 0.15f : 0) + 0.4f * skill * (1 - smoothstepf(0.05f, 0.35f, v.f[1 - me].stamina)) - 0.45f * (1 - smoothstepf(0.10f, 0.50f, x.stamina)) ? 80 + rng.i(130) : -40 - rng.i(80);
+  if (x.state == S_HIT && x.frame == 1 && ouch <= 0) ouch = late + slack;
+  if (ouch > 0 && --ouch == 0) {                                       // that hurt. Most people hide until it stops
+    if (bold > 0 && rng.f() < 0.65f) bold = -30 - rng.i(50);
+    if (rng.f() < lerpf(0.45f, 0.95f, skill)) { guess(v); if (hold) hold = mind = 34 + rng.i(40); }
+  }
+  if (will.press || want != MV_NONE || x.state == S_ATTACK) return;
+  if (v.gap() > 1.55f + v.style[1 - me]->reach) { mind = 0; return; }
+  if (--mind > 0) return;
+  mind = 14 + rng.i(28); hold = 0;
+  const float danger = sat((bold < 0 ? 0.80f : 0.30f) + 0.5f * storm + 0.15f * (1 - v.hp[me]) + (calm < 45 ? 0.25f : 0)); if (rng.f() < lerpf(0.45f, 0.95f, skill) * danger) guess(v);
 }
 
 // ---------------------------------------------------------------- his own ideas
-void Brain::lead(const Versus& v) {
-  const Fighter& x = v.f[me]; const Style& a = *v.style[me]; const Temper& t = TEMPER[v.card.style[me]]; const Glance& g = past(); const float d = v.gap();
-  for (int i = 0; i < v.numEv; i++) if (v.ev[i].type == E_SLIPPED && v.ev[i].who == me && rng.f() < lerpf(0.35f, 0.95f, skill)) {      // it went over him: now
-    const Move m = rng.f() < 0.5f * a.likes[MV_UPPER] ? MV_UPPER : rng.f() < 0.6f ? MV_RIGHT : MV_HOOK; throwIt(v, m, 4 + rng.i(4)); want = MV_NONE; string = -1; next = 20; return;
-  }
-  // The next blow of a combination goes in as the last one lands.
-  if (string >= 0) {
-    const Combo& c = a.combo[string];
-    if (x.state == S_ATTACK && x.frame >= x.hitFrame - 1 && !will.press) {
-      bool stopped = false; for (int i = 0; i < v.numEv; i++) if (v.ev[i].who == me && (v.ev[i].type == E_BLOCK || v.ev[i].type == E_WHIFF)) stopped = true;
-      if (stopped && rng.f() < 0.5f + 0.3f * skill) string = -1;
-      else if (x.frame == x.hitFrame) { if (stringAt >= c.n) string = -1; else throwIt(v, c.move[stringAt++], rng.i(int(lerpf(8, 3, skill)))); }
+// What he feels like throwing: what he is fond of, and what the other man has been leaving open.
+Move Brain::fancy(const Versus& v, bool open) {
+  const Fighter& x = v.f[me]; const Style& a = *v.style[me]; const float d = v.gap(), s = lerpf(0.20f, 1.0f, skill), fresh = smoothstepf(0.05f, 0.45f, x.stamina), covered = s * maxf(hides, past(late).guard ? 0.8f : 0.0f), ducking = s * ducks;
+  const float shoots = sat(habit[GRABS] * 0.25f), kicks = sat((habit[TO_LEGS] + habit[BIG_ONE] * 0.3f) * 0.25f); float w[MOVE_COUNT] = {}, all = 0;
+  for (int m = 0; m < MOVE_COUNT; m++) {
+    const Strike& k = STRIKE[m]; float f = a.likes[m];
+    if (m == MV_UPPER || m == MV_SIGNATURE || m == MV_PAW || m == MV_WIDE_RIGHT) f = 0;
+    else if (m == MV_NONE) f *= (x.stamina > 0.25f ? 1.0f : 0.1f) * (1 + 1.6f * covered + s * (open ? 0.8f : 0) + 0.5f * s * kicks) * (d < 1.0f ? 0.3f : 1);                             // his legs
+    else if (m == MV_KNEE) f *= d < 1.05f ? 0.9f : 0.12f;                                                                                                                                  // lock up with him
+    else {
+      if (k.heavy) f *= lerpf(0.25f, 1, fresh) * (open ? 1 + s : 1);
+      f *= k.where == AT_HEAD ? 1 - 0.80f * covered : k.where == AT_BODY ? 1 + 0.9f * covered : 1 + 1.1f * covered;
+      f *= straight(Move(m)) ? 1 - 0.6f * ducking : 1 + 0.6f * ducking;
+      if (kick(Move(m))) f *= (1 - 0.5f * s * shoots) * (d < 1.0f ? 0.5f : 1); else if (d < 1.0f && m != MV_JAB) f *= 1.3f;
     }
-    if (x.state == S_HIT || x.state == S_GUARD_HIT || (x.state == S_IDLE && x.frame > 20)) string = -1;
-    return;
+    all += w[m] = f;
   }
+  float r = rng.f() * all; for (int m = 0; m < MOVE_COUNT; m++) if (w[m] > 0 && (r -= w[m]) < 0) return Move(m);
+  return MV_JAB;
+}
+
+void Brain::lead(const Versus& v) {
+  const Fighter& x = v.f[me]; const Style& a = *v.style[me]; const Temper& t = TEMPER[v.card.style[me]]; const Glance& g = past(late + slack); const float d = v.gap();
+  for (int i = 0; i < v.numEv; i++) if (v.ev[i].type == E_SLIPPED && v.ev[i].who == me && rng.f() < lerpf(0.35f, 0.95f, skill)) {      // it went over me: now
+    source = 2; throwIt(v, rng.f() < 0.45f * a.likes[MV_UPPER] ? MV_UPPER : rng.f() < 0.55f ? MV_RIGHT : MV_HOOK, 3 + rng.i(4)); want = MV_NONE; next = 24; hold = 0; return;
+  }
+  if (x.state == S_GUARD_HIT && x.frame == 2) {                        // on my arms: and back
+    if (riposte) { source = 3; const float r = rng.f(); const Move m = r < 0.45f ? MV_JAB : r < 0.8f ? MV_RIGHT : MV_HOOK; throwIt(v, m, 1 + rng.i(int(lerpf(12, 4, skill)))); string = planFor(v, m); stringAt = 1; riposte = false; return; }
+    hold = mind = hold > 26 ? hold : 26; riposte = rng.f() < lerpf(0.20f, 0.80f, skill);
+  }
+  if (x.state == S_ATTACK && x.frame == x.hitFrame + 2 && !will.press) stepOut(v);
   if (will.press || x.state == S_HIT || x.state == S_GUARD_HIT || x.state == S_SLIP || x.state == S_SHOVED || (x.state == S_ATTACK && x.frame < x.hitFrame + 3)) return;
-  const bool helpless = g.state == S_SHOVED || (g.state == S_ATTACK && g.move != MV_NONE && g.move != MV_JAB && g.frame > g.hitFrame + 2) || (g.state == S_HIT && g.frame < 14);
-  if (want != MV_NONE) {                                                                                       // walking in with something
-    const float from = want == MV_SIGNATURE ? a.sig.reach + a.sig.travel * 0.85f : STRIKE[want].at + a.reach + STRIKE[want].step + 0.05f;
-    if (d <= from + 0.02f) {
-      if (want == MV_SIGNATURE) press(KEY_SIGNATURE); else { throwIt(v, want); if (string < 0 && stringAt < 0) { string = -1 - stringAt; string = string > 3 ? -1 : string; stringAt = 1; } }
-      want = MV_NONE; hold = 0;
-    } else if (next <= -90) { want = MV_NONE; next = 20; }
-    else next--;
+  const bool open = g.state == S_SHOVED || (g.state == S_ATTACK && g.move != MV_JAB && g.frame > g.hitFrame + 2) || (g.state == S_HIT && g.frame < 16);      // he has missed, or he is hurt
+  const float blown = 1 - smoothstepf(0.05f, 0.35f, v.f[1 - me].stamina);                                                   // and everybody can see when a man has no breath left
+  if (want != MV_NONE) {                                               // walking in with something
+    if (rush == 5 && !rash && want != MV_SIGNATURE && rng.f() < lerpf(0.15f, 0.75f, skill)) { next = 20 + rng.i(30); guess(v); return; }      // but so is he
+    const bool own = want == MV_SIGNATURE; const float from = own ? a.sig.reach * 0.93f + a.sig.travel * 0.75f : want == MV_KNEE ? v.girth(0) + v.girth(1) + CLINCH_FROM - 0.02f : STRIKE[want].at + a.reach + STRIKE[want].step + 0.06f;
+    if (d <= from) {
+      if (own) press(KEY_SIGNATURE); else if (want == MV_KNEE) press(KEY_SHOOT); else { throwIt(v, want); string = plan; stringAt = 1; }
+      want = MV_NONE; plan = -1; hold = 0;
+    } else if (--next < -80) { want = MV_NONE; plan = -1; next = 15; }
     return;
   }
-  if (next > 0 && !(helpless && d < 1.9f && rng.f() < 0.05f + 0.12f * skill)) return;
-  hold = 0; stringAt = 0; next = int(rng.range(0.6f, 1.5f) * lerpf(62, 34, skill) / t.push * lerpf(1.7f, 1, smoothstepf(0.10f, 0.50f, x.stamina)));
-  if (v.heat[me] >= 1 && rng.f() < (helpless ? 0.8f : 0.25f)) { want = MV_SIGNATURE; return; }
-  // His legs? Not when he is tired, and best when the other one is swinging, hiding or hurt.
-  const float legs = a.likes[MV_NONE] * (x.stamina > 0.3f ? 1.0f : 0.15f) * (g.guard ? 2.0f : 1.0f) * (helpless ? 1.8f : 1.0f), chest = d < 1.05f ? 0.8f * a.likes[MV_KNEE] : 0.08f * a.likes[MV_KNEE];
-  float all = legs + chest; for (int m = MV_JAB; m < MV_KNEE; m++) all += m == MV_UPPER ? 0 : a.likes[m];
-  float r = rng.f() * all;
-  if ((r -= legs) < 0) { press(KEY_SHOOT); if (d < 1.05f) retreat = 14, will.press = 0; return; }
-  if ((r -= chest) < 0) { if (d < 0.95f) press(KEY_SHOOT); else { want = MV_JAB; stringAt = 0; } return; }
-  Move m = MV_JAB; for (int i = MV_JAB; i < MV_KNEE; i++) if (i != MV_UPPER && (r -= a.likes[i]) < 0) { m = Move(i); break; }
-  want = m; stringAt = 0; string = -1;
-  // A combination, if one starts with this.
-  if (rng.f() < lerpf(0.25f, 0.75f, skill)) { const int from = rng.i(4); for (int i = 0; i < 4; i++) { const int c = (from + i) & 3; if (a.combo[c].n && a.combo[c].move[0] == m) { stringAt = -1 - c; break; } } }
+  if (open && d < 1.9f && next > 3 && rng.f() < 0.02f + 0.10f * skill) next = 0;
+  if (next > 0 || ((storm > 0.45f || rush > 3) && !open && !rash && rng.f() > 0.05f * skill * blown)) return;                                                       // not while he is throwing, or on his way
+  next = int(rng.range(0.5f, 1.6f) * lerpf(44, 28, skill) / t.push * lerpf(lerpf(2.2f, 4.5f, skill), 1, smoothstepf(0.10f, 0.65f, x.stamina)) * (v.hp[me] < v.hp[1 - me] - 0.25f ? 0.85f : 1)); plan = -1; rash = rng.f() > lerpf(0.35f, 0.95f, skill);
+  if (v.heat[me] >= 1 && rng.f() < (open ? 0.8f : 0.25f) && (a.sig.throughGuard || a.sig.grabs || !g.guard)) { want = MV_SIGNATURE; return; }
+  const Move m = fancy(v, open);
+  if (m == MV_NONE) { press(KEY_SHOOT); hold = 0; return; }
+  source = 4; want = m; hold = rng.f() < 0.7f * t.guard ? 60 : 0;                 // often behind his hands until he is there
+  plan = planFor(v, m);
+}
+
+// Maybe one of his combinations begins with that.
+int Brain::planFor(const Versus& v, Move m) {
+  const Style& a = *v.style[me]; if (rng.f() > lerpf(0.25f, 0.80f, skill)) return -1;
+  const int from = rng.i(4); for (int i = 0; i < 4; i++) { const int c = (from + i) & 3; if (a.combo[c].n && a.combo[c].move[0] == m) return c; }
+  return -1;
+}
+
+// The next blow of a combination goes in as the last one lands, unless it hit his arms or nothing at all.
+void Brain::follow(const Versus& v) {
+  const Fighter& x = v.f[me]; const Combo& c = v.style[me]->combo[string];
+  if (x.state != S_ATTACK) { if (x.state != S_IDLE || x.frame > 16) string = -1; return; }
+  if (will.press || x.frame < x.hitFrame) return;
+  bool landed = false, stopped = false; for (int i = 0; i < v.numEv; i++) if (v.ev[i].who == me) { landed = landed || v.ev[i].type == E_HIT; stopped = stopped || v.ev[i].type == E_BLOCK || v.ev[i].type == E_WHIFF; }
+  if (x.frame > x.hitFrame) { if (x.frame > x.hitFrame + 12) string = -1; return; }
+  if (stringAt >= c.n || x.stamina < 0.12f || (!landed && stopped && rng.f() < 0.45f + 0.35f * skill)) { stepOut(v); return; }
+  source = 5; throwIt(v, c.move[stringAt++], rng.i(int(lerpf(8, 3, skill))));
+}
+
+// Enough for now: out of there, or hands up and breathe. Unless the other man is hurt.
+void Brain::stepOut(const Versus& v) {
+  const Temper& t = TEMPER[v.card.style[me]]; const Fighter& h = v.f[1 - me]; string = plan = -1; want = MV_NONE;
+  if (h.state == S_HIT && (h.hurt == HURT_HEAVY || h.hurt == HURT_STAGGER || v.hp[1 - me] < 0.2f) && v.f[me].stamina > 0.25f && rng.f() < 0.45f * t.push) { next = 2 + rng.i(8); if (bold < 0) bold = 40; return; }
+  next = next > 30 ? next : 30 + rng.i(40); if (rng.f() < 0.5f) retreat = 14 + rng.i(18); else { hold = mind = 16 + rng.i(26); riposte = rng.f() < 0.6f * skill; }
 }
 
 // ---------------------------------------------------------------- his feet
 void Brain::walk(const Versus& v, Keys& k) {
   const Fighter &x = v.f[me], &h = v.f[1 - me]; const Temper& t = TEMPER[v.card.style[me]]; const vec3 to = normalize(flat(h.pos - x.pos)), side = rightOf(yawOf(to)); const float d = v.gap(), edge = length(x.pos);
-  if (nowStep % 97 == 0 && rng.f() < 0.4f) circle = -circle;
+  if (steps % 97 == 0) { if (rng.f() < 0.45f) circle = -circle; sway = rng.range(-0.20f, 0.20f); }
   if (edge > CIRCLE - 1.1f && dot(x.pos, side) * float(circle) > 0) circle = -circle;                          // never into the crowd
-  const float range = t.range + (x.stamina < 0.3f ? 0.35f : 0); float in = clampf((d - range) * 2.0f, -0.8f, 1); float around = 0.55f;
-  if (want != MV_NONE) { in = 1; around = 0.1f; }
-  if (retreat > 0) { in = -1; around = 0.35f; }
-  if (hold > 0) { in = minf(in, 0.1f); around = 0.3f; }
+  const float off = d - t.range - sway - 0.6f * (1 - smoothstepf(0.10f, lerpf(0.30f, 0.60f, skill), x.stamina)); float in = fabsf(off) < 0.08f ? 0 : clampf(off * 2.2f, -0.8f, 1), around = steps / 53 % 5 == 0 ? 0.15f : 0.5f;
+  if (want != MV_NONE) { in = 1; around = 0.1f; } else if (retreat > 0) { in = -1; around = 0.35f; } else if (hold > 0) { in = clampf(in, -0.6f, 0.1f); around *= 0.6f; }
   vec3 m = to * in + side * (around * float(circle)); if (edge > CIRCLE - 0.9f) m -= x.pos * ((edge - CIRCLE + 0.9f) * 1.5f / edge);
   const float l = length(m); k.move = l > 1 ? m * (1 / l) : m;
 }
@@ -127,34 +287,43 @@ void Brain::walk(const Versus& v, Keys& k) {
 void Brain::hammer(Keys& k, u32 key) { if (--mash > 0) return; k.press |= key; mash = int(lerpf(20, 8, skill) * rng.range(0.75f, 1.3f)); }
 
 void Brain::tied(const Versus& v, Keys& k) {
-  const Fighter& x = v.f[me]; const bool mine = v.top == me; const Style& a = *v.style[me]; const State s = x.state; want = MV_NONE; string = -1; hold = 0; next = 25; const vec3 right = rightOf(v.anchorYaw);
-  switch (s) {
-    case P_SHOT: if (will.press && willIn-- <= 0) { k.press = will.press; will.press = 0; } break;           // the sprawl he had already decided on
+  const Fighter& x = v.f[me]; const bool mine = v.top == me; const vec3 right = rightOf(v.anchorYaw);
+  if (x.state != P_SHOT || mine) forget();
+  next = 20 + rng.i(20); if (x.state != P_MOUNT && x.state != P_REST && x.state != P_BUCK) lean = 0;
+  switch (x.state) {
+    case P_SHOT: if (!mine) notice(v); if (will.press && willIn-- <= 0) { k.press = will.press; will.press = 0; } break;                   // hips back, if he sees it in time
     case P_STUFF: case P_CHOKE: if (mine || rng.f() < 0.6f) hammer(k, KEY_SHOOT); break;
-    case P_CLINCH: {
-      if (--mash > 0) break;
-      mash = int(lerpf(26, 14, skill) * rng.range(0.7f, 1.4f)); const float knee = 1.2f * a.likes[MV_KNEE], lift = x.stamina > 0.35f ? 0.8f * a.likes[MV_NONE] : 0, fists = 1.2f, out = a.likes[MV_KNEE] + a.likes[MV_NONE] > 1.4f ? 0.4f : 1.8f; float r = rng.f() * (knee + lift + fists + out);
-      if ((r -= knee) < 0) k.press = KEY_KICK; else if ((r -= lift) < 0) k.press = KEY_SHOOT; else if ((r -= fists) < 0) k.press = rng.i(2) ? KEY_LEFT : KEY_RIGHT; else { k.press = KEY_SLIP; }
-      break;
-    }
-    case P_SLAM: if (!mine) { if (x.frame == 0) grab = 0; if (!grab && x.frame >= late) { grab = 1; if (rng.f() < lerpf(0.3f, 0.85f, skill)) k.press = KEY_SHOOT; } } break;
-    case P_MOUNT: case P_REST: case P_ELBOW:
-      lean = 0;
-      if (mine) {
-        if (--mash > 0 || s == P_ELBOW) break;
-        if (x.balance < lerpf(0.15f, 0.5f, skill) && s == P_MOUNT && rng.f() < 0.7f) { k.press = KEY_SHOOT; mash = 45 + rng.i(30); break; }                       // lie on him a moment
-        k.press = v.elbowSide < 0 ? KEY_RIGHT : KEY_LEFT; mash = int(lerpf(34, 20, skill) * rng.range(0.7f, 1.6f));
-      } else {
-        k.guard = (nowStep / 40) % 3 != 0 || skill > 0.7f;
-        if (v.prompt[me] == PR_BUCK && v.promptAge[me] > late / 2 && rng.f() < lerpf(0.03f, 0.10f, skill)) { k.press = KEY_SHOOT; k.move = right * (rng.i(2) ? 1.0f : -1.0f); }
-      }
-      break;
+    case P_CLINCH_IN: case P_CLINCH: clinched(v, k); break;
+    case P_KNEE: if (!mine && x.frame > late / 2) hammer(k, KEY_SLIP); break;                                                            // he is on one leg: now
+    case P_SLAM: if (x.frame == 0) grab = 0; if (!mine && !grab && x.frame >= late) { grab = 1; if (rng.f() < lerpf(0.3f, 0.85f, skill)) k.press = KEY_SHOOT; } break;
+    case P_MOUNT: case P_REST: case P_ELBOW: if (mine) onTop(v, k); else underneath(v, k); break;
     case P_BUCK:
-      if (mine) { if (!lean && x.frame >= late + slack / 2) lean = rng.f() < lerpf(0.55f, 0.97f, skill) ? -x.dir : x.dir; k.move = right * float(lean); }
-      else hammer(k, KEY_SHOOT);
+      if (!mine) hammer(k, KEY_SHOOT); else { if (!lean && x.frame >= late + slack / 2) lean = rng.f() < lerpf(0.55f, 0.97f, skill) ? -x.dir : x.dir; k.move = right * float(lean); }
       break;
     default: break;
   }
+}
+
+// Whoever is better in here stays; the other one wants out, and fights the hands until he is.
+void Brain::clinched(const Versus& v, Keys& k) {
+  const Fighter& x = v.f[me]; const Style &a = *v.style[me], &b = *v.style[1 - me]; const float knee = a.likes[MV_KNEE], lift = x.stamina > 0.35f ? a.likes[MV_NONE] : 0;
+  if (x.state == P_CLINCH_IN) { if (x.frame == 0) { grab = 0; mash = v.top == me ? 0 : late + slack; if (v.top != me) habit[HUGS]++; } if (v.top == me) return; if (--mash > 0) return; }
+  if (!grab) { grab = rng.f() < sat(0.55f + 0.35f * (b.likes[MV_KNEE] + b.likes[MV_NONE] - knee - lift) + 0.25f * (1 - x.stamina) + 0.12f * skill * habit[HUGS]) ? 1 : 2; if (v.top == me && rng.f() < 0.7f) grab = 2; }
+  if (grab == 1) { hammer(k, KEY_SLIP); return; }
+  if (--mash > 0) return;
+  mash = int(lerpf(26, 14, skill) * rng.range(0.7f, 1.4f)); float r = rng.f() * (1.2f * knee + 0.8f * lift + 0.7f);
+  k.press = (r -= 1.2f * knee) < 0 ? KEY_KICK : (r -= 0.8f * lift) < 0 ? KEY_SHOOT : rng.i(2) ? KEY_LEFT : KEY_RIGHT;
+}
+
+void Brain::onTop(const Versus& v, Keys& k) {
+  const Fighter& x = v.f[me]; lean = 0; if (--mash > 0 || x.state == P_ELBOW) return;
+  if (x.balance < lerpf(0.15f, 0.5f, skill) && x.state == P_MOUNT && rng.f() < 0.7f) { k.press = KEY_SHOOT; mash = 45 + rng.i(30); return; }                       // lie on him a moment
+  k.press = v.elbowSide < 0 ? KEY_RIGHT : KEY_LEFT; mash = int(lerpf(34, 20, skill) * rng.range(0.7f, 1.6f));
+}
+
+void Brain::underneath(const Versus& v, Keys& k) {
+  k.guard = (steps / 40) % 3 != 0 || skill > 0.7f;
+  if (v.prompt[me] == PR_BUCK && v.promptAge[me] > late / 2 && rng.f() < lerpf(0.03f, 0.10f, skill)) { k.press = KEY_SHOOT; k.move = rightOf(v.anchorYaw) * (rng.i(2) ? 1.0f : -1.0f); }
 }
 
 }  // namespace fight

@@ -36,7 +36,7 @@ void Versus::toTheMarks() {
   for (int i = 0; i < 2; i++) {
     const float leg = man[i].leg, total = man[i].total; const bool ready = man[i].ready;
     man[i] = Man(); man[i].leg = leg; man[i].total = total; man[i].ready = ready;
-    enter(i, S_IDLE); f[i].vel = {}; f[i].balance = 1; f[i].guard = false; f[i].pos = {0, 0, i ? 1.6f : -1.6f}; f[i].yaw = i ? PI : 0;
+    enter(i, S_IDLE); f[i].vel = {}; f[i].balance = 1; f[i].guard = false; freed = -1; f[i].pos = {0, 0, i ? 1.6f : -1.6f}; f[i].yaw = i ? PI : 0;
     prompt[i] = PR_NONE; promptDir[i] = promptAge[i] = 0; combo[i] = -1; comboAt[i] = 0;
   }
 }
@@ -96,7 +96,7 @@ void Versus::runClock() {
   if (round >= card.rounds && together(b)) return;
   emit(E_ROUND_END); prompt[0] = prompt[1] = PR_NONE; timeScale = 1; judgeRound();
   if (round < card.rounds) { phase = PH_BREAK; return; }
-  decide(); if (winner >= 0) enter(winner, S_WIN);
+  decide(); f[0].guard = f[1].guard = false; if (winner >= 0) enter(winner, S_WIN);
   phase = PH_OVER; emit(E_OVER);
 }
 
@@ -125,20 +125,20 @@ float Versus::bearing(int who) const { return -wrapPi(yawOf(f[1 - who].pos - f[w
 float Versus::girth(int who) const { return clampf(BODY + (style[who]->weight / style[who]->height - 45.9f) * 0.0055f, BODY_LEAST, BODY_MOST); }
 
 // A tired man hits softer and moves slower, and a man with a sore leg limps.
-float Versus::strength(int who) const { return lerpf(0.55f, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)); }
+float Versus::strength(int who) const { return lerpf(WEAK, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)); }
 float Versus::legs(int who) const { return style[who]->pace * lerpf(0.76f, 1, smoothstepf(0.02f, 0.35f, f[who].stamina)) * (1 - LIMP * smoothstepf(SORE, 1, man[who].leg)); }
 
 // ---------------------------------------------------------------- buttons
 void Versus::remember(int who, const Keys& k) {
   Man& m = man[who];
   if (k.press) { m.asked = k; m.waited = 0; }
-  else if (m.asked.press && ++m.waited > BUFFER && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
+  else if (m.asked.press && ++m.waited > (f[who].state == S_ATTACK ? BUFFER_BLOW : BUFFER) && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
 }
 bool Versus::pressed(int who, u32 keys) { if (!(man[who].asked.press & keys)) return false; man[who].asked.press = 0; return true; }
 
 bool Versus::diving(int who) const {
   const Fighter& x = f[who]; if (x.state == S_ATTACK && x.move == MV_SIGNATURE) return style[who]->sig.grabs && man[who].blow == 0;
-  return man[who].dive > 0 || (x.state == S_ATTACK && x.move == MV_NONE) || (x.state == P_SHOT && top == who);
+  return man[who].dive > 0 || (x.state == S_ATTACK && x.move == MV_NONE && x.frame <= x.hitFrame) || (x.state == P_SHOT && top == who);
 }
 
 // The frame of whatever he is doing from which this button can cut in.
@@ -172,7 +172,7 @@ void Versus::control(int who, const Keys& k) {
   if ((m.asked.press & KEY_SHOOT) && diving(o) && n >= cutIn(who, KEY_SHOOT) && x.state != S_SLIP) { m.asked.press = 0; m.sprawl = SPRAWL_HOLDS; m.dive = 0; if (x.state != S_IDLE) enter(who, S_IDLE); }
   if ((m.asked.press & SLIPS) && n >= cutIn(who, KEY_SLIP)) { const u32 how = m.asked.press; m.asked.press = 0; slip(who, how); return; }
   if ((m.asked.press & KEY_SHOOT) && n >= cutIn(who, KEY_SHOOT)) { m.asked.press = 0; shoot(who); return; }
-  if ((m.asked.press & BLOWS) && m.sprawl <= 0) {
+  if ((m.asked.press & BLOWS) && m.sprawl > 0) m.waited = 0; else if (m.asked.press & BLOWS) {                                                       // first his hips, then his hands
     const vec3 to = normalize(flat(f[o].pos - x.pos)); const bool at = dot(m.asked.move, to) > 0.55f, low = m.asked.low; const u32 b = m.asked.press & BLOWS;
     const Move mv = b & KEY_RIGHT ? (x.state == S_SLIP || m.sharp > SHARP - 14 ? (low ? MV_BODY_R : MV_UPPER) : low ? MV_BODY_R : at ? MV_OVERHAND : MV_RIGHT)
                   : b & KEY_LEFT ? (low ? MV_BODY_L : at ? MV_HOOK : MV_JAB) : low ? MV_BODY_KICK : at ? MV_HIGH_KICK : MV_LOW_KICK;
@@ -183,16 +183,17 @@ void Versus::control(int who, const Keys& k) {
   }
   const bool can = x.state == S_IDLE || x.state == S_GUARD_HIT || ((x.state == S_ATTACK || x.state == S_HIT || x.state == S_SHOVED || x.state == S_SLIP || x.state == S_TAUNT) && n >= cutIn(who, KEY_SLIP) + 1);
   x.guard = k.guard && can && m.dive == 0 && m.sprawl <= 0;
-  if (x.guard && x.state != S_IDLE && x.state != S_GUARD_HIT) enter(who, S_IDLE);
+  if (x.guard && (m.asked.press & BLOWS) && x.state != S_IDLE) x.guard = x.state == S_GUARD_HIT; else if (x.guard && x.state != S_IDLE && x.state != S_GUARD_HIT) enter(who, S_IDLE);      // a blow he has asked for goes first
 }
 
 void Versus::throwBlow(int who, Move mv) {
   Fighter& x = f[who]; Man& m = man[who]; const Strike& s = STRIKE[mv]; const Style& st = *style[who];
-  const bool flows = x.state == S_ATTACK && m.landed && x.frame <= x.hitFrame + s.next + 6; const float weary = 1 - smoothstepf(0, ARMS_GO, x.stamina), quick = 1 / st.speed;
+  const bool flows = x.state == S_ATTACK && m.landed && x.frame <= x.hitFrame + s.next + 6; const float weary = (1 - smoothstepf(0, ARMS_GO, x.stamina)) * (s.heavy ? LOADED : 1), quick = 1 / st.speed;
   const Move last = x.state == S_ATTACK ? x.move : MV_NONE; const int hit = int(float(s.hit) * quick + 0.5f) + int(float(WEARY[0]) * weary) - (flows ? FLOW : 0);
   enter(who, S_ATTACK, hit + int(float(s.missed) * quick + 0.5f) + int(float(WEARY[1]) * weary)); x.move = mv; x.hitFrame = hit; x.guard = false;
   m.before = last; m.landed = m.blocked = false; m.handsUp = 0; m.ducks = 0; m.stepLeft = s.step + SHORT_ARMS * maxf(0, -st.reach);
-  spend(who, s.cost); tally[who].thrown++; if (s.where == AT_LEG || mv == MV_BODY_KICK || mv == MV_HIGH_KICK) tally[who].kicks++;
+  for (float& n : m.often) n *= SEEN_FADES;
+  m.often[s.where == AT_BODY && !s.heavy ? MV_BODY_L : mv]++; spend(who, s.cost); tally[who].thrown++; if (s.where == AT_LEG || mv == MV_BODY_KICK || mv == MV_HIGH_KICK) tally[who].kicks++;
 }
 
 void Versus::slip(int who, u32 how) {
@@ -224,8 +225,8 @@ void Versus::shoot(int who) {
 // He is under your arms now. In time with your hips, or not?
 void Versus::arrive(int who) {
   Fighter &x = f[who], &h = f[1 - who]; const int o = 1 - who; const vec3 to = normalize(flat(h.pos - x.pos)); const float d = gap();
-  tally[who].shots++; spend(who, SHOT_COST);
-  if (d > SHOT_FROM + 0.12f || h.state == S_SLIP) { man[who].open = OPEN[1]; emit(E_WHIFF, who, 0.5f, 0, MV_NONE, x.pos + vec3{0, 0.8f, 0}); return; }                       // nobody there any more
+  const bool spent = x.stamina < SPENT; tally[who].shots++; spend(who, SHOT_COST);
+  if (d > SHOT_FROM + 0.12f || h.state == S_SLIP || spent) { man[who].open = OPEN[1]; emit(E_WHIFF, who, 0.5f, 0, MV_NONE, x.pos + vec3{0, 0.8f, 0}); return; }              // nobody there any more, or no legs left to drive with
   if (diving(o) && h.state == S_ATTACK && h.frame >= h.hitFrame - 4) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - 0.95f)); emit(E_SHOT, who, 0.5f, 0, MV_NONE, x.pos); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = 0; return; }      // both had the same idea
   const bool ready = man[o].sprawl > 0, stuck = !ready && cutIn(o, KEY_SHOOT) > h.frame + SPRAWL_LATEST - SHOT_ENTRY;
   latest = stuck ? 0 : SPRAWL_LATEST - (h.guard ? GUARD_BLINDS : 0);
@@ -249,7 +250,7 @@ void Versus::onTheFeet(const Keys* k) {
     if (m.open > 0) m.open--;
     if (m.sprawl > 0) m.sprawl--;
     if (m.sinceLanded < NEVER && ++m.sinceLanded > COMBO_GAP) { m.links = 0; combo[i] = -1; comboAt[i] = 0; }
-    if (x.state != S_HIT) m.taken = 0;
+    if (++m.sinceHit > CATCHES_HIS_BREATH) { m.sinceHit = NEVER; m.taken = 0; }
     m.handsUp = x.guard ? m.handsUp + 1 : 0; m.hiding = x.guard ? m.hiding + 1 : m.hiding > 3 ? m.hiding - 3 : 0;
   }
   for (int j = 0; j < 2 && !together(f[0].state); j++) { const int i = first ^ j; if (f[i].state == S_DOWN) lyingThere(i, k[i]); else control(i, k[i]); }

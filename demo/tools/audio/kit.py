@@ -212,11 +212,11 @@ def save(name, x, quality=5, loop=False, rate=None):
 
 
 def build(table, only=(), folder="sfx", quality=5):
-    """Make every variation of every sound in the table: name -> (function, how many, loudness, extra settings). picks = which takes to keep, chosen by listening."""
+    """Make every variation of every sound in the table: name -> (function, how many, loudness, extra settings). picks = which takes to keep, chosen by listening. whole = keep the silence in front, the picture counts on it."""
     for name, (make, count, lufs, *more) in table.items():
         if only and name not in only: continue
         opt = more[0] if more else {}; loop = opt.get("loop", False)
         for i in range(count):
-            x = np.asarray(make(rng([sum(map(ord, name)), opt["picks"][i] if "picks" in opt else i])), float); x = high(x, opt.get("floor", 32), 2) if not loop else x; x = x if loop else tighten(x, 0.002); x = level(x, lufs, opt.get("ceiling", -1.0))
+            x = np.asarray(make(rng([sum(map(ord, name)), opt["picks"][i] if "picks" in opt else i])), float); x = high(x, opt.get("floor", 32), 2) if not loop else x; x = x if loop or opt.get("whole") else tighten(x, 0.002); x = level(x, lufs, opt.get("ceiling", -1.0))
             save(f"{folder}/{name}" + (f"_{i + 1}" if count > 1 else ""), x, opt.get("quality", quality), loop)
         print(f"{name}: {count} x {len(x) / SR:.2f} s", flush=True)

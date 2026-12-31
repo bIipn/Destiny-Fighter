@@ -97,3 +97,42 @@ kick_body        sfx/kick_body_1.ogg sfx/kick_body_2.ogg sfx/kick_body_3.ogg sfx
 kick_head        sfx/kick_head_1.ogg sfx/kick_head_2.ogg sfx/kick_head_3.ogg sfx/kick_head_4.ogg sfx/kick_head_5.ogg  gain=1.25 near=4 far=100 vary=0.05 bus=fight
 knee             sfx/knee_1.ogg sfx/knee_2.ogg sfx/knee_3.ogg sfx/knee_4.ogg sfx/knee_5.ogg  gain=1.20 near=3 far=60 vary=0.06 bus=fight
 slam             sfx/slam_1.ogg sfx/slam_2.ogg sfx/slam_3.ogg sfx/slam_4.ogg  gain=1.10 near=6 far=130 vary=0.04 bus=fight
+
+# ---- Versus: the four men
+grunt_everett    sfx/grunt_everett_1.ogg sfx/grunt_everett_2.ogg sfx/grunt_everett_3.ogg sfx/grunt_everett_4.ogg  gain=0.95 near=2 far=22 vary=0.04 bus=body
+effort_everett   sfx/effort_everett_1.ogg sfx/effort_everett_2.ogg sfx/effort_everett_3.ogg sfx/effort_everett_4.ogg sfx/effort_everett_5.ogg  gain=0.95 near=2 far=20 vary=0.05 bus=body
+hurt_everett     sfx/hurt_everett_1.ogg sfx/hurt_everett_2.ogg sfx/hurt_everett_3.ogg sfx/hurt_everett_4.ogg sfx/hurt_everett_5.ogg  gain=1.00 near=2.5 far=30 vary=0.04 bus=body
+breath_everett   sfx/breath_everett.ogg  gain=0.50 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_everett    sfx/taunt_everett_1.ogg sfx/taunt_everett_2.ogg sfx/taunt_everett_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_everett      sfx/win_everett_1.ogg sfx/win_everett_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_everett      sfx/sig_everett.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+grunt_nathan     sfx/grunt_nathan_1.ogg sfx/grunt_nathan_2.ogg sfx/grunt_nathan_3.ogg sfx/grunt_nathan_4.ogg  gain=0.95 near=2 far=22 vary=0.04 bus=body
+effort_nathan    sfx/effort_nathan_1.ogg sfx/effort_nathan_2.ogg sfx/effort_nathan_3.ogg sfx/effort_nathan_4.ogg sfx/effort_nathan_5.ogg  gain=0.95 near=2 far=20 vary=0.05 bus=body
+hurt_nathan      sfx/hurt_nathan_1.ogg sfx/hurt_nathan_2.ogg sfx/hurt_nathan_3.ogg sfx/hurt_nathan_4.ogg sfx/hurt_nathan_5.ogg  gain=1.00 near=2.5 far=30 vary=0.04 bus=body
+breath_nathan    sfx/breath_nathan.ogg  gain=0.50 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_nathan     sfx/taunt_nathan_1.ogg sfx/taunt_nathan_2.ogg sfx/taunt_nathan_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_nathan       sfx/win_nathan_1.ogg sfx/win_nathan_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_nathan       sfx/sig_nathan.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+grunt_jonathan   sfx/grunt_jonathan_1.ogg sfx/grunt_jonathan_2.ogg sfx/grunt_jonathan_3.ogg sfx/grunt_jonathan_4.ogg  gain=0.95 near=2 far=22 vary=0.04 bus=body
+effort_jonathan  sfx/effort_jonathan_1.ogg sfx/effort_jonathan_2.ogg sfx/effort_jonathan_3.ogg sfx/effort_jonathan_4.ogg sfx/effort_jonathan_5.ogg  gain=0.95 near=2 far=20 vary=0.05 bus=body
+hurt_jonathan    sfx/hurt_jonathan_1.ogg sfx/hurt_jonathan_2.ogg sfx/hurt_jonathan_3.ogg sfx/hurt_jonathan_4.ogg sfx/hurt_jonathan_5.ogg  gain=1.00 near=2.5 far=30 vary=0.04 bus=body
+breath_jonathan  sfx/breath_jonathan.ogg  gain=0.50 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_jonathan   sfx/taunt_jonathan_1.ogg sfx/taunt_jonathan_2.ogg sfx/taunt_jonathan_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_jonathan     sfx/win_jonathan_1.ogg sfx/win_jonathan_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_jonathan     sfx/sig_jonathan.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+grunt_billy      sfx/grunt_billy_1.ogg sfx/grunt_billy_2.ogg sfx/grunt_billy_3.ogg sfx/grunt_billy_4.ogg  gain=0.95 near=2 far=22 vary=0.04 bus=body
+effort_billy     sfx/effort_billy_1.ogg sfx/effort_billy_2.ogg sfx/effort_billy_3.ogg sfx/effort_billy_4.ogg sfx/effort_billy_5.ogg  gain=0.95 near=2 far=20 vary=0.05 bus=body
+hurt_billy       sfx/hurt_billy_1.ogg sfx/hurt_billy_2.ogg sfx/hurt_billy_3.ogg sfx/hurt_billy_4.ogg sfx/hurt_billy_5.ogg  gain=1.00 near=2.5 far=30 vary=0.04 bus=body
+breath_billy     sfx/breath_billy.ogg  gain=0.50 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_billy      sfx/taunt_billy_1.ogg sfx/taunt_billy_2.ogg sfx/taunt_billy_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_billy        sfx/win_billy_1.ogg sfx/win_billy_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_billy        sfx/sig_billy.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+
+# ---- Versus: the story's two
+breath_boone     sfx/breath_hard.ogg  gain=0.48 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_boone      sfx/taunt_boone_1.ogg sfx/taunt_boone_2.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_boone        sfx/win_boone_1.ogg sfx/win_boone_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_boone        sfx/sig_boone.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+taunt_truck      sfx/taunt_truck_1.ogg sfx/taunt_truck_2.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_truck        sfx/win_truck_1.ogg sfx/win_truck_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_truck        sfx/sig_truck.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body

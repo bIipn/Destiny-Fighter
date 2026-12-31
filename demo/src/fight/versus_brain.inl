@@ -1,16 +1,36 @@
 // The computer's own memory: the private half of struct Brain, included by versus.h. Plain data.
 
-struct Glance { State state = S_IDLE; Move move = MV_NONE; int frame = 0, hitFrame = 0, dir = 0; bool guard = false; };      // what he saw of the other man in one step
+// What can be on its way, and what a man can do about it. What each answer is worth against each kind is a table in versus_brain.cpp.
+enum Kind : u8 { STRAIGHT, BIG_ONE, ROUND, TO_BODY, TO_LEGS, GRABS, HUGS, KINDS };
+enum Answer : u8 { COVER, DUCK, BACK_OFF, HIT_HIM, WATCH, ANSWERS };
+
+struct Glance { State state = S_IDLE; Move move = MV_NONE; int frame = 0, hitFrame = 0; bool guard = false; float coming = 0; };      // what he saw of the other man in one step
 Glance seen[64]; int now = 0;              // the last second of it: he lives a little behind the present
 int me = 0; float skill = 0.5f; Rng rng{1};
 int late = 18, slack = 0;                  // frames from something happening to his doing something about it, and how distracted he is just now
-int answered = -1, nowStep = 0;            // the attack (by the step it began in) he has already made up his mind about; steps so far
+int source = 0, steps = 0, answered = -1;              // steps so far; the attack (by the step it began in) he has already made up his mind about
 Keys will; int willIn = 0;                 // what he has decided to press, and in how many frames
-int next = 40, hold = 0, retreat = 0, circle = 1;             // frames until he wants to start something; frames he keeps his hands up; frames he moves off; which way he circles
-int string = -1, stringAt = 0; Move want = MV_NONE;           // the combination he is throwing; the blow he is walking in with
-int mash = 0, lean = 0, grab = 0;          // frames to the next press when he mashes; which way he has decided to lean; what he has in mind in the clinch
-float wary = 0;                            // how much he expects the other man to go for his legs
 
-const Glance& past() const { return seen[(now - late - slack + 128) & 63]; }
-void look(const Versus& v); void press(u32 keys, int in = 0, vec3 stick = {}, bool low = false); void throwIt(const Versus& v, Move m, int in = 0);
-void answer(const Versus& v); void lead(const Versus& v); void walk(const Versus& v, Keys& k); void tied(const Versus& v, Keys& k); void hammer(Keys& k, u32 key);
+// What he is up to
+int bold = 0;                              // above 0: frames in which he presses; below 0: in which he lets the other man come. That is what makes a fight go back and forth
+int next = 40;                             // frames until he wants to start something
+int mind = 0, hold = 0, retreat = 0;       // frames until he changes his mind; frames he keeps his hands up; frames he moves off
+bool riposte = false, rash = false;        // he means to hit back the moment something lands on his arms; he is in the mood to go forward whatever comes
+int ouch = 0, calm = 0;                    // frames until he does something about the blow he has just taken; frames since the last one
+int circle = 1; float sway = 0;            // which way he circles; how he shifts in and out
+Move want = MV_NONE; int plan = -1;        // the blow he is walking in with, and the combination it begins
+int string = -1, stringAt = 0;             // the combination he is throwing, and what comes next
+int mash = 0, lean = 0, grab = 0, nerve = 12;      // in a hold: frames to the next press; which way he has decided to lean; what he means to do about being grabbed (1: get out, 2: stay). And lying on his back: how fast he can still hammer that button
+
+// What he has learned about the other man
+float habit[KINDS] = {};                   // what he throws, lately
+float trust[ANSWERS] = {1, 1, 1, 1, 1};    // which answers have been working against him, and which have got him hit
+int tried = -1, triedFor = 0;              // the answer he gave last, and for how long what happens is still its doing
+float hides = 0, ducks = 0;                // how much he stays behind his hands, how often he slips: 0 to 1
+float storm = 0; int rush = 0;             // how much he has been throwing in the last second; for how long he has been walking in
+
+const Glance& past(int age) const { return seen[(now - age + 128) & 63]; }
+void look(const Versus& v); void learn(const Versus& v); void forget(); void press(u32 keys, int in = 0, vec3 stick = {}, bool low = false); void throwIt(const Versus& v, Move m, int in = 0);
+void expected(const Versus& v, float* odds) const; int pick(const Versus& v, const float* odds); void act(const Versus& v, int answer, int in); void guess(const Versus& v); void notice(const Versus& v); void against(const Versus& v, const Signature& s, int in);
+void wait(const Versus& v); Move fancy(const Versus& v, bool open); int planFor(const Versus& v, Move m); void lead(const Versus& v); void follow(const Versus& v); void stepOut(const Versus& v); void walk(const Versus& v, Keys& k);
+void tied(const Versus& v, Keys& k); void clinched(const Versus& v, Keys& k); void onTop(const Versus& v, Keys& k); void underneath(const Versus& v, Keys& k); void hammer(Keys& k, u32 key);

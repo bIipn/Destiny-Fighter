@@ -2,17 +2,23 @@
 """Builds the clips of Versus: the common set in assets/anim/vs/ and every fighter's own folder.
 
     python3 versus.py                   everything, and clips.txt
-    python3 versus.py vs/hook tizon     only clips whose path contains one of these words
+    python3 versus.py vs/hook tizon     only clips whose folder or name begins like this
 
 The table below is the whole list. The clips of the story (boone, truck, scene, crowd) come from build.py.
 """
 
+import importlib
 import os
 import sys
 import time
 import traceback
+
 from build import OUT
 from styles import common
+
+WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
+FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
+OWN = {"stance": (True, 30), "walk": (True, 30), "taunt": (False, 30), "win": (False, 30), "sig": (False, 60)}
 
 # clip: (is it a loop, pictures a second, how to make it)
 CLIPS = {
@@ -35,6 +41,7 @@ CLIPS = {
     "vs/win_2": (False, 30, common.win_2),
     "vs/win_3": (False, 30, common.win_3),
     "vs/win_4": (False, 30, common.win_4),
+    **{f"{who}/{clip}": (*how, getattr(his, clip)) for who, his in FIGHTERS.items() for clip, how in OWN.items() if hasattr(his, clip)},
 }
 
 
@@ -50,7 +57,7 @@ def listing():
 def build(words):
     failed = []
     for clip, (loops, fps, make) in CLIPS.items():
-        if words and not any(w in clip for w in words):
+        if words and not any("/" + w in "/" + clip for w in words):
             continue
         start = time.time()
         path = os.path.join(OUT, clip + ".dfa")

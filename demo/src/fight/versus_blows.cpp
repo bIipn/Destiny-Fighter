@@ -41,17 +41,21 @@ Versus::Blow Versus::judge(int who) const {
   if (!wide && (ducking || (h.state == S_SLIP && h.frame >= hm.slipFrom && h.frame <= hm.slipTo))) { b.fate = SLIPPED; return b; }
   b.flush = minf(1, 0.35f + (reach - d) / 0.15f * 0.65f); b.fate = LANDS; b.counter = m.sharp > 0; b.under = low && (x.move == MV_UPPER || x.move == MV_BODY_KICK);
   const bool caught = h.state == S_SLIP || hm.open > 0 || h.state == S_WINDED || h.state == S_TAUNT || (h.state == S_ATTACK && h.move != MV_NONE && h.frame <= h.hitFrame);
-  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * a.trim / (v.chin * v.trim) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4];
-  b.wind = s.wind * (withLegs(x.move) ? a.kick : a.power) * lerpf(0.6f, 1, b.flush); b.leg = s.leg * a.kick * lerpf(0.6f, 1, b.flush);
+  const bool digging = caught && h.state == S_ATTACK && h.move != MV_SIGNATURE && STRIKE[h.move].where == AT_BODY && s.where == AT_HEAD;
+  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * a.trim / (v.chin * v.trim) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : digging ? OVER_THE_TOP : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4] * (own ? 1 : stale(who, x.move));
+  b.wind = s.wind * (withLegs(x.move) ? a.kick : a.power) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)); b.leg = s.leg * a.kick * lerpf(0.6f, 1, b.flush);
   if (own && a.sig.throughGuard && a.sig.reach > 2) b.hurt *= lerpf(1, WAVE_FADES, sat((d - 1.2f) / (reach - 1.2f)));      // it comes through the ground: worst where he hits it
   if (own && a.sig.grabs && hm.sprawl > 0) { b.fate = STUFFED; return b; }
-  const bool covered = h.guard && hm.handsUp >= GUARD_UP && s.where != AT_LEG && !(own && (a.sig.throughGuard || a.sig.grabs || a.sig.sting == STING_SHOT)) && h.stamina > 0.03f && fabsf(bearing(1 - who)) < 1.6f;
+  const bool covered = h.guard && hm.handsUp >= GUARD_UP && s.where != AT_LEG && !(own && (a.sig.throughGuard || a.sig.grabs || a.sig.sting == STING_SHOT)) && fabsf(bearing(1 - who)) < 1.6f;
   if (covered) {
     b.fate = BLOCKED; const bool through = s.heavy && hm.hiding > GUARD_HEAVY;
-    b.hurt *= through ? PUSHED_THROUGH : s.where == AT_BODY ? ARMS_BODY : s.heavy ? ARMS_HEAD_HEAVY : ARMS_HEAD; b.wind *= ARMS_BODY; if (through) b.power = minf(1, b.power + 0.2f);
+    b.hurt *= through ? PUSHED_THROUGH : (s.where == AT_BODY ? ARMS_BODY : s.heavy ? ARMS_HEAD_HEAVY : ARMS_HEAD) * lerpf(ARMS_SINK, 1, smoothstepf(0, 0.12f, h.stamina)); b.wind *= ARMS_BODY; if (through) b.power = minf(1, b.power + 0.2f);
   }
   return b;
 }
+
+// The other man has eyes: what he has seen three times in a row does less, and less again.
+float Versus::stale(int who, Move mv) const { return 1 / (1 + SEEN_IT * maxf(0, man[who].often[mv == MV_BODY_R ? MV_BODY_L : mv] - 1 - (mv == MV_JAB ? SEEN_FREE_JAB : SEEN_FREE))); }      // left or right makes no difference to his ribs
 
 void Versus::strike(const Blow& b) {
   Fighter& x = f[b.who]; Man &m = man[b.who], &hm = man[1 - b.who]; const Fighter& h = f[1 - b.who]; const bool own = b.move == MV_SIGNATURE, stopped = x.state != S_ATTACK || x.move != b.move;
@@ -82,7 +86,7 @@ void Versus::block(const Blow& b) {
   const int v = 1 - b.who; Fighter &x = f[b.who], &h = f[v]; Man& hm = man[v]; const bool own = b.move == MV_SIGNATURE; const Strike s = own ? partOf(style[b.who]->sig, man[b.who].blow - 1) : STRIKE[b.move];
   const vec3 away = normalize(flat(h.pos - x.pos)); const float push = clampf(powf(style[b.who]->weight / style[v]->weight, 0.35f), 0.6f, 1.5f);
   man[b.who].links = 0; combo[b.who] = -1; comboAt[b.who] = 0;
-  hurtHim(v, minf(b.hurt, maxf(0, hp[v] - 0.012f))); spend(v, GUARD_HIT_COST[s.heavy] + b.wind); h.balance = maxf(0, h.balance - s.shake * 0.4f); freeze = s.heavy ? FREEZE_BLOCK_BIG : FREEZE_BLOCK;
+  hurtHim(v, minf(b.hurt, maxf(0, hp[v] - 0.012f))); spend(v, GUARD_HIT_COST[s.heavy] * (own ? 1 : strength(b.who)) + b.wind); h.balance = maxf(0, h.balance - s.shake * 0.4f); freeze = s.heavy ? FREEZE_BLOCK_BIG : FREEZE_BLOCK;
   emit(E_BLOCK, b.who, b.power, s.side, b.move, h.pos + vec3{0, tall(*style[v], s.where), 0} - away * (0.20f + thick(v)));
   const bool blown = s.heavy && (h.balance < 0.25f || hm.hiding > GUARD_HEAVY); hm.knock += away * ((blown ? 0.22f : s.heavy ? 0.12f : KNOCK_BLOCK) * push * KNOCK_FADES);
   enter(v, S_GUARD_HIT, blown ? GUARD_BLOWN : GUARD_HIT, s.side); h.guard = !blown; if (blown) hm.hiding = 0;
@@ -129,7 +133,7 @@ void Versus::land(const Blow& b) {
   if (whole) { hurt *= WHOLE_COMBO; tally[b.who].combos++; warm(b.who, HEAT_COMBO); emit(E_COMBO, b.who, 1, combo[b.who], b.move, at); }
   const float before = hp[v]; const bool falling = x.state == S_DOWN || x.state == S_KO; hurtHim(v, falling ? minf(hurt, maxf(0, hp[v] - 0.01f)) : hurt); if (hp[v] <= 0 && b.move == MV_JAB) hp[v] = minf(before, 0.01f);                       // a jab never finished anybody
   spend(v, b.wind); hm.leg = minf(1, hm.leg + b.leg / st.chin); h.balance = maxf(0, h.balance - s.shake * (b.counter ? 1.8f : 1) * push); h.body = minf(1, h.body + (s.where == AT_BODY ? hurt * 2 : 0));
-  hm.taken++; hm.sprawl = 0;
+  hm.taken++; hm.sinceHit = 0; hm.sprawl = 0;
 
   // On his feet, or not?
   const bool big = b.counter || b.under || whole || s.heavy; const float power = minf(1, b.power + (b.counter || whole ? 0.15f : 0) + (hurt > 0.12f ? 0.1f : 0));
@@ -143,7 +147,7 @@ void Versus::land(const Blow& b) {
   const bool staggered = (h.balance <= 0.02f && s.hurt != HURT_LEG && b.move != MV_JAB) || (own && last && a.sig.sting == STING_PUSH); const Hurt how = staggered ? HURT_STAGGER : b.counter && s.hurt == HURT_LIGHT ? HURT_HEAVY : s.hurt;
   const float share = FADES[hm.taken - 1 < 4 ? hm.taken - 1 : 4]; const int side = s.side;
   enter(v, S_HIT, HURT_LENGTH[how], side); h.hurt = how; h.guard = false; h.vel = normalize(away + rightOf(h.yaw) * (-0.4f * float(side))) * (HURT_PUSH[how] * push);
-  hm.stun = staggered ? STAGGER_FREE : int(float(s.stun) * share * (b.counter ? 1.3f : 1) * lerpf(1, push, 0.6f)); if (staggered) h.balance = 0.5f;
+  hm.stun = staggered ? STAGGER_FREE : int(float(s.stun) * share * (own ? 1 : lerpf(0.6f, 1, stale(b.who, b.move)) * lerpf(0.5f, 1, strength(b.who))) * (b.counter ? 1.3f : 1) * lerpf(1, push, 0.6f)); if (staggered) h.balance = 0.5f;
 }
 
 // ---------------------------------------------------------------- going down, and getting up

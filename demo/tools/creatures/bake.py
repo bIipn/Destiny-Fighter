@@ -1,19 +1,9 @@
-"""From sculpture to pictures: lay the skin out flat, and find for every dot of the picture where it is on the finely detailed shape."""
+"""From sculpture to pictures: find for every dot of a picture where it is on the finely detailed shape, how the light gets there, and write the pictures."""
 import cv2
 import numpy as np
 from embreex import rtcore_scene
 from embreex.mesh_construction import TriangleMesh
 from numba import njit
-
-
-def unwrap(groups, margin=6, size=1024, cost=6.0):
-    """Lay out several pieces (points, faces) on one square. Gives for each: which old point every new point is, the new faces, and uv."""
-    import xatlas
-    a = xatlas.Atlas(); c = xatlas.ChartOptions(); c.max_cost = cost; c.normal_deviation_weight = 1.2; c.normal_seam_weight = 1.0; c.max_iterations = 2; k = xatlas.PackOptions(); k.resolution = size; k.padding = margin; k.bilinear = True; k.create_image = False
-    for v, f in groups: a.add_mesh(v.astype(np.float32), f.astype(np.uint32))
-    a.generate(c, k); out = []; most = max(a.width, a.height)
-    for i in range(len(groups)): old, f, uv = a[i]; out.append((old.astype(np.int64), f.astype(np.int64), uv * [a.width / most, a.height / most]))
-    return out, a.chart_count, a.utilization[0] if len(a.utilization) else 0
 
 
 @njit(cache=True)
@@ -35,13 +25,13 @@ class Sheet:
     def __init__(self, uv, f, size):
         self.size, self.f = size, f; tri = np.full((size, size), -1, np.int32); bar = np.zeros((size, size, 3), np.float32); _raster(np.asarray(uv, np.float64), np.asarray(f, np.int64), size, tri, bar); self.on = tri >= 0; self.tri, self.bar = tri[self.on], bar[self.on].astype(np.float64)
         from scipy.ndimage import distance_transform_edt
-        self.fill = distance_transform_edt(~self.on, return_distances=False, return_indices=True).astype(np.int32)
+        self.far, self.fill = distance_transform_edt(~self.on, return_indices=True); self.fill = self.fill.astype(np.int32)
 
     def spread(self, a): c = self.f[self.tri]; return sum(a[c[:, i]] * (self.bar[:, i] if a.ndim == 1 else self.bar[:, i, None]) for i in range(3))
 
     def picture(self, a):
-        """Dots back into a square picture; the empty space around each island takes the colour of its edge."""
-        im = np.zeros((self.size, self.size) + a.shape[1:], np.float32); im[self.on] = a; return im[self.fill[0], self.fill[1]]
+        """Dots back into a square picture. The empty space around each island takes the colour of its edge, and further out something smooth, which keeps the files small."""
+        im = np.zeros((self.size, self.size) + a.shape[1:], np.float32); im[self.on] = a; k = 16; s = self.size // k; low = cv2.resize(im, (s, s), interpolation=cv2.INTER_AREA); w = cv2.resize(self.on.astype(np.float32), (s, s), interpolation=cv2.INTER_AREA); low, w = cv2.GaussianBlur(low, (0, 0), 2.5), cv2.GaussianBlur(w, (0, 0), 2.5); w = np.maximum(w, 1e-4); wide = cv2.resize(low / (w[..., None] if a.ndim > 1 else w), (self.size, self.size), interpolation=cv2.INTER_LINEAR).reshape(im.shape); near = self.far <= max(self.size // 170, 4); out = np.where(near[..., None] if a.ndim > 1 else near, im[self.fill[0], self.fill[1]], wide); return out
 
     def blur(self, a, dots):
         """Blurred within the islands: for soft versions of a mask."""

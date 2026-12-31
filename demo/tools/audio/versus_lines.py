@@ -17,26 +17,27 @@ def cut_short(x, seconds, fade=0.05):
     """No longer than this: what is left of the echo goes, never the word."""
     return x if len(x) <= n_of(seconds) else edges(x[:n_of(seconds)], 0, fade)
 
-def counting(numbers, seed):
+def counting(numbers, after, seed):
     """He counts a few numbers in one go, so that every one leans into the next. Returns the ones the listener heard, {number: sound}."""
-    path = os.path.join(TAKES, f"lonnie_{key('count', numbers, seed)}.wav")
-    if not os.path.exists(path): x = perform("Come on now, everybody count it! " + " ".join(f"{n}!" for n in numbers), voice_of("lonnie", "far"), seed, 0.7); sf.write(path, x / np.abs(x).max() * 0.8, SR)
+    path = os.path.join(TAKES, f"lonnie_{key('count', numbers, seed)}.wav" if not after else f"lonnie_{key('count', numbers, after, seed)}.wav")
+    if not os.path.exists(path): x = perform("Come on now, everybody count it! " + " ".join(f"{n}!" for n in numbers) + after, voice_of("lonnie", "far"), seed, 0.7); sf.write(path, x / np.abs(x).max() * 0.8, SR)
     x = load(path); got = heard(x); text = [" ".join(listen._plain(w)) for w, _ in got]; at = [i for i, w in enumerate(text) if w == "it"][:1]; e = np.sqrt(np.convolve(x ** 2, np.ones(720) / 720, "same")); cuts = []
     if not at: return {}
-    for n in numbers:
-        if at[-1] + 1 >= len(text) or text[at[-1] + 1] != n.lower(): break
+    for w in list(numbers) + after.split():
+        if at[-1] + 1 >= len(text) or text[at[-1] + 1] != w.lower().strip("!"): break
         at.append(at[-1] + 1); a, b = max(0, n_of(got[at[-1]][1] - 0.16)), n_of(got[at[-1]][1] + 0.05); cuts.append(a + int(np.argmin(e[a:b])))
-    return {n: trim(x[a:b], -34, 0.008) for n, a, b in zip(numbers, cuts, cuts[1:] + [len(x)])}
+    return {n: trim(x[a:b], -34, 0.008) for n, a, b in zip(numbers, cuts, cuts[1:] + ([] if after else [len(x)]))}
 
 def count(wanted):
     """Every number, the best of all the times he said it."""
-    said = [counting(part, s) for part in (COUNT[:4], COUNT[3:7], COUNT[6:]) for s in range(1, 9)]
+    said = [counting(part, after, s) for part, after in ((COUNT[:4], ""), (COUNT[3:7], ""), (COUNT[6:], ""), (COUNT[1:4], " And that is that!"), (COUNT[7:], " And that is that!")) for s in range(1, 9)]
     for i, n in enumerate(COUNT):
         if f"vs_count_{i + 1}" not in wanted: continue
         best = None
         for x in (t[n] for t in said if n in t):
             y = cut_short(finish(edges(x, 0.003, 0.03), "far"), EVERY); mid, wide, _ = melody(x); sure = 1 - missed(n, understood(y)); long = len(x) / SR; score = 2 * sure + alive(y) - 3 * max(0, long - 0.46) - 0.8 * abs(np.log2(max(mid, 60) / (225 + 5 * i)))
             if best is None or score > best[0]: best = (score, y, sure, long, mid)
+        if best is None: print(f"   {n}: nobody heard it"); continue
         yield f"vs_count_{i + 1}", best[1]; print(f"   {n}: heard {best[2]:.0f}, {best[3]:.2f} s, {best[4]:.0f} Hz")
 
 def keep(name, x, text, how): save(os.path.join("voice", name), x, 5, rate=32000); mouths.write(name, mouths.shapes(x, text, mouths.width(how))); print(f"{name}: {len(x) / SR:.2f} s", flush=True)

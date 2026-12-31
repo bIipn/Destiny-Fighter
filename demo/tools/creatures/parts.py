@@ -15,8 +15,8 @@ class Piece:
     jaw: float = 0.0                   # 1: goes with the lower jaw
     look: object = None                # look(places, normals, numbers) -> dict(colour=, rough=, height=, bare=, glow=)
     size: float = 1.0                  # how much of the picture it gets, compared with the skin
-    moves: bool = False                # changes with the face shapes even though it is not skin
     tag: str = ""
+    copies: tuple = (1, 1)             # so many equal things one after the other, and how many of them get a place of their own on the picture
 
 
 def tube(p, r, sides=8, cap=True, flat=1.0, side=None, wind=0.0):

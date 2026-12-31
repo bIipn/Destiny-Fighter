@@ -17,8 +17,7 @@ const Blow kBlow[] = {{MV_JAB, "jab", LEFT_HAND, AT_HEAD, false, 0.10f}, {MV_RIG
   {MV_OVERHAND, "overhand", RIGHT_HAND, AT_HEAD, true, 0.12f}, {MV_UPPER, "upper", RIGHT_HAND, AT_HEAD, false, 0.10f}, {MV_BODY_L, "body_l", LEFT_HAND, AT_BODY, true, 0.12f}, {MV_BODY_R, "body_r", RIGHT_HAND, AT_BODY, false, 0.12f}, {MV_LOW_KICK, "low_kick", RIGHT_LEG, AT_LEG, true, 0.12f}, {MV_BODY_KICK, "body_kick", RIGHT_LEG, AT_BODY, true, 0.12f}, {MV_HIGH_KICK, "high_kick", RIGHT_LEG, AT_HEAD, true, 0.12f}, {MV_SIGNATURE, "sig", RIGHT_HAND, AT_HEAD, true, 0.12f}};
 const Blow& blow(Move m) { for (const Blow& b : kBlow) if (b.m == m) return b; return kBlow[0]; }
 
-// The paired clips were made for Boone's part on Boone's legs and Truck's part on Truck's: this high are their hips. Everybody else's own height goes up and down with his legs, but how far apart the two are must not.
-constexpr float PAIR_HIP[2] = {0.9005f, 0.9682f};
+constexpr float PAIR_HIP[2] = {0.9005f, 0.9682f};              // the hips of Boone and Truck, whom the paired clips were made for
 constexpr float ENTRY = 8;                                     // Versus goes into the paired takedown at this frame: what comes before is him dropping his hips, for as long as it takes to get there
 constexpr float SHORT_HIT = 7, SHORT_LAST = 16;                // a short punch from a clinch, in frames
 
@@ -35,10 +34,16 @@ float warp(const Clip* c, const char* mark, float frame, float markFrame, float 
 bool Duel::create(const Look& one, const Look& two) { const bool a = cast(0, one), b = cast(1, two); return a && b; }
 bool Duel::cast(int i, const Look& l) {
   bool ok = true; if (look[i].id != l.id || !a[i].ok()) { a[i] = Actor(); ok = a[i].create(l.id.c_str(), l.scale); if (ok) skin_[i].create(a[i]); }
-  look[i] = l; known_[i].clear(); a[i].wounds = i; a[i].stepTime = l.heavy ? 0.30f : 0.23f; return ok;
+  look[i] = l; known_[i].clear(); paired_ = false; a[i].fitted = nullptr; a[i].wounds = i; a[i].stepTime = l.heavy ? 0.30f : 0.23f; return ok;
+}
+bool Duel::pairUp(int clips) {
+  if (!a[0].ok() || !a[1].ok() || !(look[0].versus || look[1].versus)) return true; if (!paired_) { fit_[0].create(a[0], a[1]); fit_[1].create(a[1], a[0]); paired_ = true; learnt_ = 0; return false; }
+  static std::vector<std::string> all; if (all.empty()) for (auto& pc : kPair) for (const char* side : {"_l", "_r"}) { if (pc.sided) all.push_back(std::string("pair/") + pc.name + side); else if (side[1] == 'l') all.push_back(std::string("pair/") + pc.name); }
+  for (; clips > 0 && learnt_ < all.size() * 2; learnt_++) { const std::string& n = all[learnt_ / 2]; const Clip *b = findClip((n + "_b").c_str()), *t = findClip((n + "_t").c_str()); if (b && t) { fit_[learnt_ % 2].learn(*b, *t); clips--; } }
+  return learnt_ >= all.size() * 2;
 }
 bool Duel::create() { Look b, t; t.id = t.spare = "truck"; t.heavy = true; t.temper = FACE_ANGRY; return create(b, t); }
-void Duel::reset(const Bout& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); } sway_ = Spring3(); haul_ = {}; ride_ = tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }
+void Duel::reset(const Bout& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); a[i].fitted = nullptr; } if (!paired_) pairUp(); sway_ = Spring3(); haul_ = {}; ride_ = tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }
 
 // His own version of a move, else the common one of Versus, else the one of whoever he borrows from.
 const Clip* Duel::own(int w, const char* c, const char* fallback) {
@@ -146,7 +151,7 @@ void Duel::drive(int w, const Bout& was, const Bout& now, float alpha, float dt)
     case S_ATTACK: {
       if (dives) {                                   // going for the legs: his hips drop, and when he gets there the two of them go on together from the same picture
         const float hf = maxf(float(me.hitFrame), 1), u = sat(tf / hf); if (tf > hf + 1) { c = own(w, "shot_miss", "stance_tired"); loops = c->loop(); t = (tf - hf) / HZ; blend = 0.32f; break; }
-        c = clip("pair/shot_b"); t = u * ENTRY / HZ; blend = 0.12f; Pose at; sampleClip(*c, 0, at); const quat face = yawQuat(A.yaw); const vec3 from = rotate(face, vec3{at.hip.x, 0, at.hip.z} * PAIR_HIP[0]), to = flat(him.pos - p) - normalize(flat(him.pos - p)) * SHOT_DIST; A.pos = p + lerp(from * -1.0f, length(to) < 0.6f ? to : from * -1.0f, u * u); break; }
+        c = clip("pair/shot_b"); t = u * ENTRY / HZ; blend = 0.12f; Pose at; sampleClip(*c, 0, at); const quat face = yawQuat(A.yaw); const float legs = A.mesh->bindLocal[0].p.y * A.scale; const vec3 from = rotate(face, vec3{at.hip.x, 0, at.hip.z} * -legs), d = flat(him.pos - p); sampleClip(*c, ENTRY / HZ, at); const vec3 to = d - normalize(d) * SHOT_DIST + rotate(face, vec3{at.hip.x, 0, at.hip.z} * (PAIR_HIP[0] - legs)); A.pos = p + lerp(from, length(to) < 0.6f ? to : from, u * u); break; }
       if (sig) { const std::string n = L.id + "/sig"; if (const Clip* mine = findClip(n.c_str())) { c = mine; t = tf / HZ; blend = 0.12f; } else { c = own(w, "overhand", "right"); t = warp(c, "hit", tf, float(me.hitFrame), float(me.length)); } break; }        // made to land by itself, picture by picture
       const Blow& B = blow(me.move); const bool big = me.move == MV_WIDE_RIGHT; c = big && S.missed ? own(w, "wide_right_miss", "wide_right") : own(w, B.name, B.with == RIGHT_LEG ? "low_kick" : B.with == LEFT_HAND ? "jab" : "right"); blend = B.blend; float hf = float(me.hitFrame);
       if (big && tf <= hf) { float h = c->eventTime("hit", c->duration() * 0.5f), d = c->eventTime("tell", h * 0.25f), k = clampf(S.tell, 0, hf - 2); t = tf <= k && k > 0 ? d * tf / k : d + (h - d) * (tf - k) / maxf(hf - k, 1); } else t = warp(c, "hit", tf, hf, float(me.length));
@@ -168,14 +173,15 @@ void Duel::drive(int w, const Bout& was, const Bout& now, float alpha, float dt)
     case P_SIGNATURE: { const std::string n = look[now.top].id + "/sig" + (shot ? "_b" : "_t"); c = findClip(n.c_str()); if (!c) c = pair(w, "slam", "shot"); blend = 0.15f; break; }
     default: for (auto& pc : kPair) if (pc.s == me.state) { std::string n = pc.name; if (pc.sided) n += me.dir < 0 ? "_l" : "_r"; c = pair(w, n.c_str(), pc.s == P_KNEE ? "clinch_loop" : pc.s == P_SLAM ? "shot" : "mount_loop"); loops = pc.loop; } if (!c) c = pair(w, "mount_loop"); blend = !together(State(S.state < 0 ? 0 : S.state)) ? 0.20f : me.state == P_GETUP && (S.state == P_MOUNT || S.state == P_REST) ? 0.28f : 0.15f;
   }
-  if (tied && (L.versus || look[1 - w].versus)) {    // the same distance between them whatever their legs are like
-    Pose at; sampleClip(*c, loops && S.loop == c ? S.loopT : t, at); A.pos += rotate(yawQuat(A.yaw), vec3{at.hip.x, 0, at.hip.z}) * (PAIR_HIP[shot ? 0 : 1] - A.mesh->bindLocal[0].p.y * A.scale); }
   S.short_ += dt * HZ; if (tied && S.short_ < SHORT_LAST) {      // a short one, from where his hand is: back, into the ribs, back
     const Actor& V = a[1 - w]; const vec3 side = rotate(yawQuat(A.yaw), {S.hand ? -1.0f : 1.0f, 0, 0}), d = normalize(flat(V.bone(B_SPINE1) - A.bone(B_SPINE1))), ribs = V.bone(B_SPINE1) + side * (0.15f * V.scale) - d * 0.05f, back = A.bone(B_SPINE1) + side * 0.34f + d * 0.06f; const float q = S.short_;
     A.fist[S.hand] = lerp(back, ribs, smoothstepf(3, SHORT_HIT, q)); A.fistK[S.hand] = smoothstepf(0, 3, q) * (1 - smoothstepf(SHORT_HIT + 2, SHORT_LAST, q)); }
   if (L.vanish) { const bool gone = sig && tf >= 9 && tf < float(me.hitFrame) - 1; A.fade = gone ? maxf(A.fade - dt * 14, 0) : minf(A.fade + dt * 12, 1); if (A.fade <= 0) A.snap(); }
   if (loops) { if (S.loop != c) { S.loop = c; S.loopT = tied ? t : lying ? 0 : fmodf(S.loopT, maxf(c->duration(), 0.01f)); } else S.loopT += dt * (me.state == S_IDLE ? 1 + 0.35f * me.breath : 1.0f) * (tied ? now.timeScale : 1); t = S.loopT; } else {
     S.loop = nullptr; if (!tied && me.state != S_ATTACK && me.state != S_SLIP && me.state != S_KO && me.state != S_DOWN && me.length > 0) t = tf / HZ * clampf(c->duration() * HZ / float(me.length), 0.6f, me.state == S_HIT ? 1.1f : 1.7f); }
+  A.fitted = nullptr; if (tied && paired_ && him.state == me.state) {      // two bodies the clips were not made for: hands on the skin that is really there, feet on the ground
+    std::string n = c->name; const Clip* his = nullptr; if (n.size() > 2) { n.back() = shot ? 't' : 'b'; his = findClip(n.c_str()); }
+    if (his) { Pose two[2]; fit_[top_].pose(shot ? *c : *his, shot ? *his : *c, t, two[0], two[1]); fitted_[w] = two[shot ? 0 : 1]; A.fitted = &fitted_[w]; } }
   bool restart = !loops && fresh && me.state != S_IDLE; if (restart || A.playing() != c) A.again(c, blend, t);
   // ---- eyes, breath, face
   A.watching = nullptr; A.lookAt = a[1 - w].ok() && !a[1 - w].bones.empty() ? a[1 - w].headCenter() : him.pos + vec3{0, 1.7f, 0}; bool out = me.state == S_KO || (me.state == S_DOWN && me.frame < 110) || (shot && me.state == P_CHOKE_FINISH) || (!shot && me.state == P_KO_GROUND); A.look = out || lying || me.state == S_WINDED || me.state == S_WIN ? 0 : tied ? (me.state == P_MOUNT || me.state == P_ELBOW || me.state == P_REST || me.state == P_RELEASE ? 0.35f : 0.0f) : me.state == S_IDLE || me.state == S_TAUNT ? 0.75f : me.state == S_HIT ? 0.0f : 0.45f; A.lookFade = me.state == S_HIT || lying ? 40.0f : 6.0f;

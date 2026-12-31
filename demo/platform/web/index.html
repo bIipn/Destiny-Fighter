@@ -48,16 +48,16 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 <div id="stage"><canvas id="canvas" tabindex="0"></canvas><div id="thumbs"></div></div>
 <main id="door">
   <h1>Headlights</h1>
-  <p class="lead">Payday Friday behind a West Texas icehouse. Twenty pickups, five hundred dollars, and a 280-pound man named Truck.</p>
+  <p class="lead">Payday Friday behind a West Texas icehouse. Play the story's first fight, or pick anybody and fight anybody in Versus.</p>
   <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">Best with headphones and a controller.</p></div>
   <dl id="keys"></dl>
-  <details id="thanks"><summary>Credits</summary><p>Every person, place and name in this story is invented. People built on Microsoft Rocketbox avatars (MIT). Movement built on data from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217. Stand-in voices made with Kokoro (Apache 2.0). Sounds, cut up and layered, from Freesound: Corsica_S (30039, 30043), klankbeeld (189830) and cmusounddesign (84708) under CC BY 3.0, klankbeeld (181954) under CC BY 4.0, and many CC0 recordings. Lettering: Barlow (SIL Open Font License).</p></details>
+  <details id="thanks"><summary>Credits</summary><p>Every person, place and name in the story is invented. People built on Microsoft Rocketbox avatars (MIT). Movement built on data from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217. Stand-in voices made with Kokoro (Apache 2.0). Sounds, cut up and layered, from Freesound: Corsica_S (30039, 30043), klankbeeld (189830) and cmusounddesign (84708) under CC BY 3.0, klankbeeld (181954) under CC BY 4.0, and many CC0 recordings. Lettering: Barlow (SIL Open Font License).</p></details>
 </main>
 <script src="headlights.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id), B = {x: 1, o: 2, sq: 4, tri: 8, opt: 4096, r2: 65536};
-const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Pause', 'Options or Esc'], ['Full screen', 'F']];
+const $ = id => document.getElementById(id), B = {x: 1, o: 2, sq: 4, tri: 8, l1: 16, r1: 32, opt: 4096, l2: 32768, r2: 65536};
+const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Kick (Versus)', 'R1 or E'], ['Special move (Versus)', 'L1 or Q'], ['Pause', 'Options or Esc'], ['Full screen', 'F']];
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches; document.body.classList.toggle('touch', touch);
 $('keys').innerHTML = keys.filter(k => !touch || k[1] !== 'F').map(([a, b]) => `<div><dt>${a}</dt><dd>${touch ? b.split(' or ')[0].replace('Hold R2', 'Hold Guard').replace('Options', 'Top right corner') : b}</dd></div>`).join('');
 const say = t => $('say').textContent = t, log = window.gameLog = [];
@@ -91,7 +91,7 @@ async function play() {
     if (!document.createElement('canvas').getContext('webgl2')) throw Error('This browser cannot draw the game. Update it, or try Chrome or Safari.');
     mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t), onThumbs: n => thumbs(n)}); await files();
     say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
-    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--lite', '--size', c.width + 'x' + c.height, '--pictures', touch ? '512' : '1024']; if (/^(intro|fight|corner|won|failed)$/.test(from)) args.push('--from', from);
+    const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--lite', '--size', c.width + 'x' + c.height, '--pictures', touch ? '512' : '1024']; if (/^(intro|fight|corner|won|failed|select|match|result)$/.test(from)) args.push('--from', from);
     mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus();
   } catch (e) { log.push(String(e && e.stack || e)); b.disabled = false; b.textContent = 'Try again'; say(e && e.message ? e.message : 'The game did not start.'); }
 }
@@ -104,18 +104,18 @@ document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 
 // ---- thumbs: a stick, and the same buttons the game asks for, each with the name of what it does right now
 let thumbs = () => {};
 if (touch) {
-  const art = {sq: '<rect x="5" y="5" width="20" height="20"/>', tri: '<path d="M15 4 27 25H3Z"/>', o: '<circle cx="15" cy="15" r="11"/>', x: '<path d="M5 5 25 25M25 5 5 25"/>', opt: '<path d="M4 8H26M4 15H26M4 22H26"/>'};
-  const put = [['sq', 'right:178px;bottom:92px'], ['tri', 'right:101px;bottom:168px'], ['o', 'right:24px;bottom:92px'], ['x', 'right:101px;bottom:16px']];
+  const art = {sq: '<rect x="5" y="5" width="20" height="20"/>', tri: '<path d="M15 4 27 25H3Z"/>', o: '<circle cx="15" cy="15" r="11"/>', x: '<path d="M5 5 25 25M25 5 5 25"/>', opt: '<path d="M4 8H26M4 15H26M4 22H26"/>', r1: '<path d="M9 3v12l-3 8h7l11-1c0-4-3-5-8-6V3"/>', l1: '<path d="M15 3l3.6 7.8 8.4 1-6.2 5.8 1.7 8.4L15 21.8 7.5 26l1.700-8.4L3 11.800l8.400-1z"/>'};
+  const put = [['sq', 'right:178px;bottom:92px'], ['tri', 'right:101px;bottom:168px'], ['o', 'right:24px;bottom:92px'], ['x', 'right:101px;bottom:16px'], ['r1', 'right:190px;bottom:12px'], ['l1', 'right:20px;bottom:180px']];
   $('thumbs').innerHTML = `<div id="stick"><i></i></div>` + put.map(([k, at]) => `<div class="k" data-k="${k}" style="${at}"><svg viewBox="0 0 30 30">${art[k]}</svg><b></b></div>`).join('') + `<div class="k w" data-k="r2" style="right:206px;bottom:184px"><b></b></div><div class="k s" data-k="opt" style="right:20px;top:14px"><svg viewBox="0 0 30 30">${art.opt}</svg></div>`;
-  const all = [...document.querySelectorAll('.k')], s = $('stick'), knob = s.firstChild, names = {2: {sq: 'Jab', tri: 'Right hand', o: 'Slip', x: 'Takedown', r2: 'Guard'}, 3: {sq: 'Elbow', tri: 'Elbow', x: 'Rest'}, 4: {x: 'Pull!'}};
+  const all = [...document.querySelectorAll('.k')], s = $('stick'), knob = s.firstChild, names = {2: {sq: 'Jab', tri: 'Right hand', o: 'Slip', x: 'Takedown', r2: 'Guard'}, 3: {sq: 'Elbow', tri: 'Elbow', x: 'Rest'}, 4: {x: 'Pull!'}}; names[5] = {sq: 'Left', tri: 'Right', o: 'Slip', x: 'Takedown', r1: 'Kick', r2: 'Guard'}; names[6] = {...names[5], l1: 'Special'}; names[7] = {sq: 'Elbow', tri: 'Elbow', x: 'Lie on him', o: 'Get off'}; names[8] = {x: 'Pull!', r2: 'Cover up'}; names[9] = {x: 'Get up!'};
   let bits = 0, lx = 0, ly = 0; const send = () => mod && mod._webPad(lx, ly, bits, 1), end = () => { lx = ly = 0; knob.style.transform = ''; send(); };
   for (const k of all) { const bit = B[k.dataset.k], up = () => { bits &= ~bit; k.classList.remove('hit'); send(); }; k.addEventListener('pointerdown', e => { e.preventDefault(); k.setPointerCapture(e.pointerId); bits |= bit; k.classList.add('hit'); send(); }); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up); }
   const move = e => { const r = s.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2 - 1, v = (e.clientY - r.top) / r.height * 2 - 1; let x = side ? v : u, y = side ? u : -v; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } lx = x; ly = y; knob.style.transform = `translate(${x * 42}px,${-y * 42}px)`; send(); };
   s.addEventListener('pointerdown', e => { e.preventDefault(); s.setPointerCapture(e.pointerId); move(e); }); s.addEventListener('pointermove', e => { if (s.hasPointerCapture(e.pointerId)) move(e); }); s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
   // beside the buttons: start, skip, or pick a line of a menu
   $('canvas').addEventListener('pointerdown', e => { if (mod && mod._webTap) side ? mod._webTap(e.clientY / innerHeight, 1 - e.clientX / innerWidth) : mod._webTap(e.clientX / innerWidth, e.clientY / innerHeight); });
-  // the game says what his hands can do: 0 nothing, 1 a film is running, 2 on his feet, 3 on top of Truck, 4 held: pull
-  thumbs = n => { const now = names[n]; s.classList.toggle('off', !now); for (const k of all) { const id = k.dataset.k, b = k.querySelector('b'); if (id === 'opt') { k.classList.toggle('off', !n); continue; } k.classList.toggle('off', !now || !now[id]); k.classList.toggle('now', n === 4 && id === 'x'); if (now && now[id]) b.textContent = now[id]; } if (!now) { bits = 0; for (const k of all) k.classList.remove('hit'); end(); } };
+  // the game says what his hands can do: 0 nothing, 1 a film is running. The story: 2 on his feet, 3 on top of Truck, 4 held: pull. Versus: 5 on his feet, 6 the same with his special move ready, 7 on top, 8 held or underneath, 9 knocked down
+  thumbs = n => { const now = names[n]; s.classList.toggle('off', !now); for (const k of all) { const id = k.dataset.k, b = k.querySelector('b'); if (id === 'opt') { k.classList.toggle('off', !n); continue; } k.classList.toggle('off', !now || !now[id]); k.classList.toggle('now', id === 'x' ? n === 4 || n > 7 : id === 'l1' && n === 6); if (now && now[id]) b.textContent = now[id]; } if (!now) { bits = 0; for (const k of all) k.classList.remove('hit'); end(); } };
 }
 }
 </script>

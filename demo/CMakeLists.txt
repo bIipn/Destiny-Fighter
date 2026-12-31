@@ -83,7 +83,7 @@ if(DF_TOOLS)
     add_executable(${N} ${T})
     target_include_directories(${N} PRIVATE src)
     if(N MATCHES "feel")                          # the real bodies, without a screen
-      target_sources(${N} PRIVATE src/game/actor.cpp src/game/duel.cpp src/game/library.cpp src/game/strands.cpp src/game/touch.cpp)
+      target_sources(${N} PRIVATE src/game/actor.cpp src/game/duel.cpp src/game/library.cpp src/game/pairfit.cpp src/game/strands.cpp src/game/touch.cpp)
       target_link_libraries(${N} PRIVATE df_core df_fight)
     elseif(N MATCHES "fight")
       target_link_libraries(${N} PRIVATE df_fight)

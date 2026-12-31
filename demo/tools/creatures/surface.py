@@ -9,7 +9,7 @@ def weld(v, f, eps=1e-5):
 
 def skin(shape, lo, hi, step, rows=48, block=8, band=1.9):
     """shape(points) says how far points are from the skin. Only blocks that the skin can pass through are looked at closely."""
-    lo, hi = np.asarray(lo, float), np.asarray(hi, float); n = (np.ceil((hi - lo) / step / block).astype(int) + 1) * block; coarse = [np.arange(0, n[a] + 1, block) for a in range(3)]; b = n // block
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float); n = (np.ceil((hi - lo) / step / block).astype(int) + 1) * block; b = n // block; last_mask = None
     c = np.stack(np.meshgrid(*[np.arange(b[a]) for a in range(3)], indexing="ij"), -1).reshape(-1, 3); mid = lo + (c + 0.5) * block * step; d = shape(mid).reshape(b); half = block * step * 0.87 * band; out_v, out_f, count = [], [], 0; r = rows // block
     for y0 in range(0, b[1], r):
         y1 = min(y0 + r, b[1]); vol = np.empty((n[0] + 1, (y1 - y0) * block + 1, n[2] + 1), np.float32); lay = d[:, y0:min(y1 + 1, b[1])]; near = np.abs(lay) < half
@@ -41,7 +41,8 @@ def fewer(v, f, triangles, care=None):
     """Cut down to this many triangles. care: per point, how much it matters (1 is normal, 4 keeps far more)."""
     import pymeshlab as ml
     s = ml.MeshSet(verbose=False); s.add_mesh(ml.Mesh(vertex_matrix=v.astype(np.float64), face_matrix=f.astype(np.int32), v_scalar_array=np.ones(len(v)) if care is None else np.asarray(care, np.float64)))
-    s.meshing_decimation_quadric_edge_collapse(targetfacenum=int(triangles), qualitythr=0.5, preserveboundary=True, preservenormal=True, optimalplacement=True, planarquadric=True, planarweight=0.002, qualityweight=care is not None, autoclean=True); m = s.current_mesh(); return m.vertex_matrix().copy(), m.face_matrix().astype(np.int64).copy()
+    s.meshing_decimation_quadric_edge_collapse(targetfacenum=int(triangles), qualitythr=0.5, preserveboundary=True, preservenormal=True, optimalplacement=True, planarquadric=True, planarweight=0.002, qualityweight=care is not None, autoclean=True); m = s.current_mesh(); v, f = m.vertex_matrix().copy(), m.face_matrix().astype(np.int64)
+    _, back, n = np.unique(np.sort(f, 1), axis=0, return_inverse=True, return_counts=True); f = f[n[back.reshape(-1)] == 1]; used, back = np.unique(f, return_inverse=True); return v[used], back.reshape(-1, 3)      # no flaps: two triangles back to back
 
 
 def normals(v, f):

@@ -24,7 +24,7 @@ def tears(mesh, clip, count=8):
     return worst, low
 
 def main():
-    folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets/characters"); anims = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets/anims"); boone = dfio.Mesh.load(os.path.join(ROOT, "assets/characters/boone.dfm")); good = True
+    folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets/characters"); anims = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets/anim"); boone = dfio.Mesh.load(os.path.join(ROOT, "assets/characters/boone.dfm")); good = True
     for name, height in CAST.items():
         m = dfio.Mesh.load(os.path.join(folder, name + ".dfm")); bad = []
         if len(m.bind_rot) != 81: bad.append(f"{len(m.bind_rot)} bones instead of 81")

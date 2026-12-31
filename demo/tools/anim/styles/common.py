@@ -11,7 +11,7 @@ def fists(m):
 
 
 # ---------------------------------------------------------------- hands
-def strike(m, home, load, go, x=(0, 0), y=(0, 0), z=(0, 0), turn=(0, 0), nod=(0, 0), tilt=(0, 0)):
+def strike(m, load, go, x=(0, 0), y=(0, 0), z=(0, 0), turn=(0, 0), nod=(0, 0), tilt=(0, 0)):
     """The body behind a blow. Every pair is (winding up, landing)."""
     k = lambda v: v[0] * load + v[1] * go
     m.move(k(x), k(y), k(z))
@@ -20,29 +20,31 @@ def strike(m, home, load, go, x=(0, 0), y=(0, 0), z=(0, 0), turn=(0, 0), nod=(0,
 
 
 def hook():
-    """The lead hand comes round the corner, elbow as high as the fist, the front foot grinding out a cigarette."""
+    """The lead hand comes round the corner, elbow as high as the fist, the front foot grinding out a cigarette. The whole back
+    turns with it: that is what you see from across the lot."""
     e, hit = 0.70, 0.25
-    real = piece("cmu/14_01", 13.35, 14.45, [(0, 0.10), (0.10, 0.25), (0.17, 0.40), (hit, 0.53), (0.36, 0.66), (e, 1.0)], face=-20)
-    m = act(home, real, [(0, 0), (0.07, 0.4), (0.38, 0.4), (e - 0.12, 0.05), (e, 0)], hip=0.3, bones=TRUNK)
-    load, go = swell(m, (0.09, 1), (0.15, 0.7), (hit, 0)), swell(m, (0.12, 0), (hit, 1), (0.33, 1), (0.56, 0.1))
-    strike(m, home, load, go, x=(0.05, -0.02), y=(-0.07, -0.05), z=(0.03, 0.17), turn=(16, -30), nod=(4, 2), tilt=(-6, 3))
-    m.bend("L Clavicle", tilt=-16 * go, turn=-8 * go)
+    m = home(e)
+    load, go = swell(m, (0.10, 1), (0.16, 0.7), (hit, 0)), swell(m, (0.12, 0), (hit, 0.9), (0.31, 1), (0.54, 0.1))
+    strike(m, load, go, x=(0.09, -0.05), y=(-0.09, -0.05), z=(0.05, 0.16), turn=(24, -44), nod=(8, 3), tilt=(-11, 6))
+    m.bend("L Clavicle", tilt=-12 * go, turn=-6 * go)
     l, r = held(home, "L", True), held(home, "R", True)
     arm(m, "L", [
         (0, *l),
-        (0.09, (0.30, 1.32, 0.26), (0.9, -0.6, -0.4), (-0.9, -0.2, 0.0)),
-        (0.17, (0.46, 1.48, 0.40), (0.9, 0.1, -0.7), (-0.6, -0.7, -0.1)),
-        (hit, (0.20, 1.59, 0.71), (1.0, 0.45, -0.35), (-0.3, -0.7, -0.6)),
-        (0.30, (-0.02, 1.58, 0.70), (0.95, 0.45, 0.1), (0.1, -0.7, -0.7)),
-        (0.38, (-0.15, 1.50, 0.54), (0.9, 0.1, 0.5), (0.1, -0.5, -0.8)),
-        (0.54, (0.05, 1.41, 0.38), (0.7, -0.9, 0.2), l[2]),
+        (0.09, (0.33, 1.27, 0.24), (0.9, -0.6, -0.5), (-0.9, -0.2, 0.0)),
+        (0.16, (0.50, 1.40, 0.36), (0.8, 0.0, -0.9), (-0.7, -0.6, 0.0)),
+        (0.21, (0.36, 1.54, 0.62), (1.0, 0.5, -0.3), (-0.5, -0.8, -0.2)),
+        (hit, (0.03, 1.57, 0.73), (1.0, 0.6, 0.1), (-0.1, -0.8, -0.6)),
+        (0.29, (-0.20, 1.55, 0.66), (0.9, 0.6, 0.5), (0.2, -0.8, -0.5)),
+        (0.36, (-0.30, 1.46, 0.46), (0.8, 0.2, 0.8), (0.4, -0.6, -0.6)),
+        (0.46, (-0.10, 1.40, 0.42), (0.8, -0.5, 0.5), (0.0, -0.4, -0.9)),
+        (0.58, (0.09, 1.39, 0.35), (0.7, -0.9, 0.3), l[2]),
         (e, *l),
     ], world=True)
     arm(m, "R", [(0, *r), (e, *r)], world=True, carry=head_went(m, home))
-    m.look(yaw=0, pitch=12, tilt=4, w=0.9)
+    m.look(yaw=0, pitch=12, tilt=5, w=0.9)
     steps(m, home(), {
-        "L": {"yaw": -46 * go, "pitch": 28 * go, "z": 0.06 * go, "lift": hop(m, 0.02, 0.15, 0.02)},
-        "R": {"yaw": -8 * go, "pitch": 14 * go},
+        "L": {"yaw": -58 * go, "pitch": 34 * go, "z": 0.06 * bump(m, 0.02, 0.15, 0.44, 0.64), "lift": hop(m, 0.02, 0.15, 0.02) + hop(m, 0.44, 0.64, 0.015)},
+        "R": {"yaw": -10 * go, "pitch": 12 * go - 8 * load},
     })
     return soften(m, 0.9).event(hit, "hit")
 
@@ -52,7 +54,7 @@ def overhand():
     e, hit = 0.92, 0.35
     m = home(e)
     load, go = swell(m, (0.15, 1), (0.23, 0.8), (hit, 0)), swell(m, (0.18, 0), (hit, 0.92), (0.43, 1), (0.74, 0.1))
-    strike(m, home, load, go, x=(-0.05, 0.10), y=(-0.08, -0.11), z=(-0.07, 0.20), turn=(-26, 40), nod=(-4, 22), tilt=(9, -18))
+    strike(m, load, go, x=(-0.05, 0.10), y=(-0.08, -0.11), z=(-0.07, 0.20), turn=(-26, 40), nod=(-4, 22), tilt=(9, -18))
     m.bend("R Clavicle", tilt=14 * go, turn=8 * go)
     l, r = held(home, "L"), held(home, "R", True)
     arm(m, "R", [
@@ -81,7 +83,7 @@ def upper():
     e, hit = 0.70, 0.183
     m = home(e)
     load, go = swell(m, (0.075, 1), (0.11, 0.8), (hit, 0)), swell(m, (0.09, 0), (hit, 0.85), (0.27, 1), (0.52, 0.1))
-    strike(m, home, load, go, x=(-0.04, 0.05), y=(-0.16, 0.03), z=(0.03, 0.17), turn=(-20, 34), nod=(10, -10), tilt=(12, -4))
+    strike(m, load, go, x=(-0.04, 0.05), y=(-0.16, 0.03), z=(0.03, 0.17), turn=(-20, 34), nod=(10, -10), tilt=(12, -4))
     m.bend("R Clavicle", tilt=10 * go, turn=8 * go)
     l, r = held(home, "L", True), held(home, "R", True)
     arm(m, "R", [
@@ -107,7 +109,6 @@ def upper():
 def body_l():
     """The left goes to the liver: a drop, a lean, the elbow riding on the hip."""
     e, hit = 0.62, 0.217
-    real = piece("cmu/14_03", 26.7, 27.7, face=-20)
     m = home(e)
     load, go = swell(m, (0.09, 1), (0.15, 0.6), (hit, 0)), swell(m, (0.10, 0), (hit, 1), (0.28, 1), (0.48, 0.1))
     down = swell(m, (0.10, 0.9), (hit, 1), (0.30, 0.9), (0.52, 0.1))
@@ -125,10 +126,11 @@ def body_l():
     ], through=((0.20, 1.10, 0.72), hit, 0.10, 0.12))
     arm(m, "R", [(0, *r), (e, *r)], world=True, carry=head_went(m, home))
     m.look(yaw=0, pitch=2, tilt=-2, w=0.85)
-    return steps(m, home(), {
+    steps(m, home(), {
         "L": {"yaw": -34 * go, "pitch": 24 * go, "z": 0.05 * down, "lift": hop(m, 0.01, 0.13, 0.02)},
         "R": {"pitch": 10 * down},
-    }).event(hit, "hit")
+    })
+    return soften(m, 0.7).event(hit, "hit")
 
 
 def body_r():
@@ -158,7 +160,7 @@ def body_r():
 
 
 # ---------------------------------------------------------------- legs
-def kick(e, hit, real, point, out, w, retreat, lean=0.0, sink=0.0, hands=1.0):
+def kick(e, hit, real, point, out, w, retreat, lean=0.0, sink=0.0):
     """The front foot steps out and opens, the hip rolls over it, and the shin comes round like a gate on its post.
     out: how far the front foot steps (left, forward); retreat: when the leg is on its way back to the ground."""
     m = act(home, real, w, hip=0.35)
@@ -198,16 +200,20 @@ def high_kick():
 
 # ---------------------------------------------------------------- hurt, down, and up again
 def hit_leg():
-    """The leg goes out from under him for a moment. He catches himself, and stands on it a little less."""
+    """The leg goes out from under him. For a moment he hangs over it, one hand down for balance, and then he catches himself and
+    stands on it a little less."""
     e = 0.60
     m = take("own/vs_hit_leg", "boone").warp([(0, 0), (e, 0.62)])
-    m.mix(home(e), ease((m.t - 0.30) / 0.28))
-    knee = swell(m, (0.06, 0.8), (0.16, 1), (0.30, 0.5), (0.45, 0))
+    m.mix(home(e), ease((m.t - 0.32) / 0.27))
+    knee = swell(m, (0.05, 0.7), (0.13, 1), (0.25, 0.75), (0.44, 0.1))
+    m.move(x=0.06 * knee, y=-0.075 * knee, z=0.03 * knee).bend("Pelvis", tilt=-9 * knee, nod=5 * knee).torso(nod=17 * knee, tilt=-7 * knee, turn=-10 * knee, eyes=0.5)
+    l = held(home, "L")
+    arm(m, "L", [(0, *l), (0.14, (0.42, -0.34, 0.22), (0.8, 0.0, -0.8), (-0.3, -0.9, 0.2)), (0.25, (0.44, -0.36, 0.18), (0.8, 0.0, -0.8), (-0.3, -0.9, 0.2)), (0.46, (0.27, -0.06, 0.16), (0.7, -0.7, 0.0), l[2]), (e, *l)])
     steps(m, home(), {
-        "L": {"x": -0.10 * swell(m, (0.09, 1), (0.30, 1), (0.50, 0)), "yaw": -16 * knee, "pitch": 34 * knee, "lift": hop(m, 0.02, 0.11, 0.02) + hop(m, 0.33, 0.52, 0.04)},
-        "R": {"pitch": 10 * knee},
+        "L": {"x": -0.13 * swell(m, (0.09, 1), (0.30, 1), (0.52, 0)), "z": -0.05 * swell(m, (0.09, 1), (0.30, 1), (0.52, 0)), "yaw": -26 * knee, "pitch": 42 * knee, "lift": hop(m, 0.02, 0.11, 0.02) + hop(m, 0.34, 0.55, 0.045)},
+        "R": {"pitch": 12 * knee},
     })
-    return m.hands("fist", [(0, "fist"), (0.12, "half"), (0.40, "fist")])
+    return soften(m, 0.8).hands([(0, "fist"), (0.12, "splay"), (0.30, "splay"), (0.50, "fist")], [(0, "fist"), (0.12, "half"), (0.40, "fist")])
 
 
 def _down(name, keys, open_by=0.35):
@@ -235,27 +241,39 @@ def _lying(fall, seconds):
 
 
 def lie_back():
-    """On his back, breathing hard. He gets his head up to see what happened, and it falls back again; a hand looks for the ground."""
+    """On his back, breathing hard. A hand finds the ground, he gets his shoulders off it to see what happened, a knee comes up to
+    help, and then all of it falls back again."""
     m = _lying(fall_back, 3.0)
     air = np.sin(around(m, 3)) ** 2
-    up = m.c([(0, 0), (0.55, 0), (1.0, 1), (1.45, 0.9), (1.85, 0), (3, 0)])
-    m.torso(nod=-5 * air + 9 * up, share=(0.1, 0.3, 0.6)).bend("Neck", nod=3 * air + 16 * up).bend("Head", nod=3 * air + 18 * up, turn=10 * up)
+    up = m.c([(0, 0), (0.50, 0), (1.05, 1), (1.50, 0.92), (1.74, 0), (1.84, 0.07), (1.96, 0), (3, 0)])
+    m.bend("Spine1", nod=-6 * air).bend("Spine2", nod=-5 * air).bend("Neck", nod=9 * air)
     for s, x in (("L", 1), ("R", -1)):
-        m.bend(f"{s} Clavicle", tilt=-5 * x * air)
-    grope = m.c([(0, 0), (0.7, 0), (1.05, 1), (1.3, 0.4), (1.6, 1), (2.1, 0), (3, 0)])
-    m.fold("R UpperArm", y=-14 * grope).fold("R Forearm", z=-18 * grope)
-    m.fold("L Thigh", z=5 * m.c([(0, 0), (1.2, 0), (1.7, 1), (2.4, 0), (3, 0)]))
+        m.bend(f"{s} Clavicle", tilt=-7 * x * air)
+    m.torso(nod=42 * up, turn=-8 * up, share=(0.25, 0.40, 0.35)).bend("Neck", nod=10 * up).bend("Head", nod=14 * up, turn=16 * up)
+    prop = bump(m, 0.18, 0.55, 1.50, 1.90)
+    m.reach("R", (-0.52, 0.055, -0.66), w=prop, elbow=(-0.8, 0.5, -0.6), fingers=(-0.6, -0.15, 0.6), palm=(0, -1, 0))
+    m.reach("L", np.stack([0.30 + 0.10 * up, 0.055 + 0.02 * up, -1.02 + 0.05 * up], -1), w=bump(m, 0.35, 0.8, 1.45, 1.80), elbow=(0.8, 0.5, -0.5), fingers=(0.8, -0.2, 0.3), palm=(0, -1, 0))
+    knee = m.c([(0, 0), (0.7, 0), (1.2, 1), (1.55, 0.95), (2.0, 0), (3, 0)])
+    m.fold("L Thigh", z=16 * knee).fold("L Calf", z=-34 * knee)
+    m.hands([(0, "relaxed"), (0.6, "open"), (1.5, "open"), (1.9, "relaxed")], [(0, "relaxed"), (0.4, "open"), (1.5, "open"), (1.9, "relaxed")])
     m.floor(0).touching = True
     return close(m)
 
 
 def lie_front():
-    """On his face. He finds the ground with a hand, gets his chest off it for a moment, and it isn't enough."""
+    """On his face. Both hands find the ground, he presses his chest off it, arms shaking, and it isn't enough."""
     m = _lying(fall_front, 3.0)
     air = np.sin(around(m, 3)) ** 2
-    up = m.c([(0, 0), (0.6, 0), (1.15, 1), (1.6, 0.9), (2.0, 0), (3, 0)])
-    m.torso(nod=-4 * air - 13 * up, share=(0.2, 0.4, 0.4)).bend("Neck", nod=-12 * up).bend("Head", nod=-10 * up, turn=-14 * up)
-    m.fold("L UpperArm", y=10 * m.c([(0, 0), (0.4, 0), (0.8, 1), (2.0, 1), (2.6, 0), (3, 0)]))
+    up = m.c([(0, 0), (0.62, 0), (1.22, 1), (1.62, 0.86), (1.86, 0), (1.95, 0.08), (2.06, 0), (3, 0)])
+    shake = 1.2 * np.sin(2 * np.pi * 9 * m.t) * bump(m, 0.9, 1.15, 1.6, 1.75)
+    m.bend("Spine1", nod=-4 * air).bend("Spine2", nod=-3 * air)
+    m.torso(nod=-34 * up + shake, share=(0.3, 0.4, 0.3)).bend("Neck", nod=-10 * up + 6 * air * (1 - up)).bend("Head", nod=-12 * up, turn=-10 * up)
+    push = bump(m, 0.15, 0.60, 1.62, 1.95)
+    m.reach("L", (-0.02, 0.055, 1.24), w=push, elbow=(0.9, 0.5, -0.4), fingers=(0.1, -0.1, 1), palm=(0, -1, 0))
+    m.reach("R", (-0.90, 0.055, 1.12), w=bump(m, 0.05, 0.62, 1.66, 2.35), elbow=(-0.9, 0.5, -0.4), fingers=(-0.1, -0.1, 1), palm=(0, -1, 0))
+    knee = m.c([(0, 0), (0.8, 0), (1.3, 1), (1.7, 0.9), (2.2, 0), (3, 0)])
+    m.fold("L Thigh", z=20 * knee).fold("L Calf", z=-32 * knee)
+    m.hands([(0, "relaxed"), (0.5, "splay"), (1.7, "splay"), (2.1, "relaxed")], [(0, "relaxed"), (0.5, "splay"), (1.7, "splay"), (2.2, "relaxed")])
     m.floor(0).touching = True
     return close(m)
 
@@ -265,7 +283,6 @@ def _rise(lying, name, a, b, keys, face, arrive):
     stance has them, from this moment to that one."""
     real = piece(name, a, b, keys, face=face, bone="Pelvis", at=9)
     m = lying.still(0, real.seconds)
-    m.t  # same length as the real one
     e = m.seconds
     start, end = m.hip[0], home().hip[0]
     way = ease((m.t - arrive[0]) / (arrive[1] - arrive[0]))[:, None]
@@ -273,10 +290,7 @@ def _rise(lying, name, a, b, keys, face, arrive):
     left = (end - real.hip[real.frame(arrive[1])]) * [1, 0, 1]
     real.hip = real.hip + left * way
     m.mix(real, ease(m.t / 0.24))
-    P, Q = m.world()
-    in_stance = ease((m.t - e + 0.34) / 0.32)
-    m.mix(home(e), in_stance)
-    return m
+    return m.mix(home(e), ease((m.t - e + 0.34) / 0.32))
 
 
 def rise_back():
@@ -307,11 +321,6 @@ def steps_home(m, a, b):
 
 
 # ---------------------------------------------------------------- after it
-def _calm(real, seconds, still=0.6):
-    """Ends held still enough to stand there for as long as the camera likes."""
-    return real.mix(real.still(seconds), ease((real.t - seconds + still) / still))
-
-
 def _from_stance(real, by=0.45):
     """He comes out of his fighting stance into what the recorded man is doing."""
     m = home(real.seconds)
