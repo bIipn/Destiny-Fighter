@@ -30,6 +30,7 @@ way = beast.Way(
     ),
     rise=0.75,
     hand="open",
+    load=0.9,
 )
 
 
@@ -116,6 +117,11 @@ def win():
     m.touching = True
     keys = [(0, "relaxed"), (0.6, "splay"), (2.1, "splay"), (2.8, "relaxed"), (e, "relaxed")]
     return m.hands(keys, keys)
+
+
+def holding(m, t, w):
+    """Behind the wings nothing moves. Over them the face tips slowly from one side to the other."""
+    m.bend("Head", tilt=-34 * w * ease((t - 0.7) / 0.9))
 
 
 def sig():

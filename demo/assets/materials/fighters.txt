@@ -1,7 +1,7 @@
 # The four fighters of Versus mode. Written by tools/characters/fighters.py. ORM: red occlusion, green roughness, blue bare skin.
-everett_beard albedo=characters/everett_beard.png normal=characters/everett_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+everett_beard albedo=characters/everett_beard.png normal=characters/everett_beard_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 everett_body albedo=characters/everett_body.jpg normal=characters/everett_body_n.jpg orm=characters/everett_body_orm.jpg metal=0 flags=char
-everett_hair albedo=characters/everett_hair.png normal=characters/everett_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+everett_hair albedo=characters/everett_hair.png normal=characters/everett_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 everett_head albedo=characters/everett_head.jpg normal=characters/everett_head_n.jpg orm=characters/everett_head_orm.jpg metal=0 flags=char
 everett_shorts albedo=characters/everett_shorts.jpg normal=characters/everett_shorts_n.jpg orm=characters/everett_shorts_orm.jpg metal=0 flags=char,twoside
 nathan_beard albedo=characters/nathan_beard.png normal=characters/nathan_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside

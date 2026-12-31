@@ -34,7 +34,6 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 .k{width:72px;height:72px;border-radius:50%;border:2px solid #ffffff5c;background:#00000047;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .k svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.4}
 .k b{font:600 14px/1 "Barlow Condensed",sans-serif;white-space:nowrap}.k b:empty{display:none}
-.k.w{width:104px;height:58px;border-radius:29px}.k.w b{font-size:19px}
 .k.s{width:46px;height:46px}
 .k.now{border-color:var(--lamp);color:var(--lamp);animation:mash .28s infinite alternate}@keyframes mash{to{transform:scale(1.14);background:#ffc45c3d}}
 .k.hit{background:#ffffff55}
@@ -110,9 +109,9 @@ document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 
 // ---- thumbs: a stick, and the same buttons the game asks for, each with the name of what it does right now
 let thumbs = () => {};
 if (touch) {
-  const art = {sq: '<rect x="5" y="5" width="20" height="20"/>', tri: '<path d="M15 4 27 25H3Z"/>', o: '<circle cx="15" cy="15" r="11"/>', x: '<path d="M5 5 25 25M25 5 5 25"/>', opt: '<path d="M4 8H26M4 15H26M4 22H26"/>', r1: '<path d="M9 3v12l-3 8h7l11-1c0-4-3-5-8-6V3"/>', l1: '<path d="M15 3l3.6 7.8 8.4 1-6.2 5.8 1.7 8.4L15 21.8 7.5 26l1.700-8.4L3 11.800l8.400-1z"/>'};
-  const put = [['sq', 'right:178px;bottom:92px'], ['tri', 'right:101px;bottom:168px'], ['o', 'right:24px;bottom:92px'], ['x', 'right:101px;bottom:16px'], ['r1', 'right:190px;bottom:12px'], ['l1', 'right:20px;bottom:180px']];
-  $('thumbs').innerHTML = `<div id="stick"><i></i></div>` + put.map(([k, at]) => `<div class="k" data-k="${k}" style="${at}"><svg viewBox="0 0 30 30">${art[k]}</svg><b></b></div>`).join('') + `<div class="k w" data-k="r2" style="right:206px;bottom:184px"><b></b></div><div class="k s" data-k="opt" style="right:20px;top:14px"><svg viewBox="0 0 30 30">${art.opt}</svg></div>`;
+  const art = {sq: '<rect x="5" y="5" width="20" height="20"/>', tri: '<path d="M15 4 27 25H3Z"/>', o: '<circle cx="15" cy="15" r="11"/>', x: '<path d="M5 5 25 25M25 5 5 25"/>', opt: '<path d="M4 8H26M4 15H26M4 22H26"/>', r1: '<path d="M9 3v12l-3 8h7l11-1c0-4-3-5-8-6V3"/>', l1: '<path d="M15 3l3.6 7.8 8.4 1-6.2 5.8 1.7 8.4L15 21.8 7.5 26l1.700-8.4L3 11.800l8.400-1z"/>', r2: '<path d="M15 3 26 7v8c0 7-5 10-11 12C9 25 4 22 4 15V7Z"/>'};
+  const put = [['sq', 'right:178px;bottom:92px'], ['tri', 'right:101px;bottom:168px'], ['o', 'right:24px;bottom:92px'], ['x', 'right:101px;bottom:16px'], ['r1', 'right:190px;bottom:12px'], ['r2', 'right:20px;bottom:182px'], ['l1', 'left:59px;bottom:188px']];      // the fight stays free: guard at the edge, the special move over the stick
+  $('thumbs').innerHTML = `<div id="stick"><i></i></div>` + put.map(([k, at]) => `<div class="k" data-k="${k}" style="${at}"><svg viewBox="0 0 30 30">${art[k]}</svg><b></b></div>`).join('') + `<div class="k s" data-k="opt" style="right:20px;top:14px"><svg viewBox="0 0 30 30">${art.opt}</svg></div>`;
   const all = [...document.querySelectorAll('.k')], s = $('stick'), knob = s.firstChild, names = {2: {sq: 'Jab', tri: 'Right hand', o: 'Slip', x: 'Takedown', r2: 'Guard'}, 3: {sq: 'Elbow', tri: 'Elbow', x: 'Rest'}, 4: {x: 'Pull!'}}; names[5] = {sq: 'Left', tri: 'Right', o: 'Slip', x: 'Takedown', r1: 'Kick', r2: 'Guard'}; names[6] = {...names[5], l1: 'Special'}; names[7] = {sq: 'Elbow', tri: 'Elbow', x: 'Lie on him', o: 'Get off'}; names[8] = {x: 'Pull!', r2: 'Cover up'}; names[9] = {x: 'Get up!'};
   let bits = 0, lx = 0, ly = 0; const send = () => mod && mod._webPad(lx, ly, bits, 1), end = () => { lx = ly = 0; knob.style.transform = ''; send(); };
   for (const k of all) { const bit = B[k.dataset.k], up = () => { bits &= ~bit; k.classList.remove('hit'); send(); }; k.addEventListener('pointerdown', e => { e.preventDefault(); k.setPointerCapture(e.pointerId); bits |= bit; k.classList.add('hit'); send(); }); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up); }

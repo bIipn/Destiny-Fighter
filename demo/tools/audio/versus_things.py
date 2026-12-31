@@ -122,6 +122,12 @@ def breath_marfa(r):
     return round_and_round(r, 7.0, .5, (lamps, 1), (lambda s: wire(r, s, "wires5"), .3), (lambda s: far_voice(r, s) * slow(s, r, .7, 0, 1) ** 2, .3), (lambda s: glass(r, s, 1480, ((0, 1), (1, 1))) * slow(s, r, .6, 0, 1) ** 3, .3))
 
 
+PICKS = dict(       # Of many tries each, the ones that sound right and least like each other
+    grunt_tizon=(1, 6, 2, 7), effort_tizon=(4, 6, 3, 1), hurt_tizon=(11, 5, 13, 1, 12), taunt_tizon=(0, 3, 4), win_tizon=(1, 4), sig_tizon=(0,),
+    grunt_pumpjack=(11, 8, 10, 6), effort_pumpjack=(6, 8, 3, 4), hurt_pumpjack=(2, 1, 0, 13, 9), taunt_pumpjack=(8, 1, 3), win_pumpjack=(2, 0), sig_pumpjack=(1,),
+    grunt_marfa=(1, 4, 11, 0), effort_marfa=(1, 11, 2, 6), hurt_marfa=(6, 13, 10, 7, 12), taunt_marfa=(6, 2, 8), win_marfa=(1, 0), sig_marfa=(1,),
+)
+
 TABLE = {**rows(globals(), "tizon", 34, -19, -20, -18, -18, -16.5, -16), **rows(globals(), "pumpjack", 36, -19, -20, -17.5, -18, -16.5, -16), **rows(globals(), "marfa", 45, -20, -21, -18.5, -19, -17.5, -17)}
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])

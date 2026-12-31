@@ -182,6 +182,14 @@ def breath_jack(r):
     return round_and_round(r, 6.4, .3, (lambda s: breathing(r, s, q, (.02, .1), .3)[:n_of(s)], 1), (lambda s: high(slivers([high(load(fetch.path("chest_wind")), 600, 3)], s, r, (np.sin(2 * np.pi * 4.2 * clock(s)) > .2) * slow(s, r, 1.2, 0, 1), 1.6, (.03, .06)), 900, 2), .25))
 
 
+PICKS = dict(       # Of many tries each, the ones that sound right and least like each other
+    grunt_thicket=(6, 11, 7, 3), effort_thicket=(2, 0, 7, 10), hurt_thicket=(2, 1, 12, 10, 8), taunt_thicket=(2, 7, 5), win_thicket=(4, 0), sig_thicket=(3,),
+    grunt_sabine=(1, 5, 0, 10), effort_sabine=(9, 1, 8, 10), hurt_sabine=(7, 10, 5, 11, 2), taunt_sabine=(7, 0, 3), win_sabine=(3, 5), sig_sabine=(4,),
+    grunt_chupa=(1, 3, 11, 10), effort_chupa=(6, 8, 5, 0), hurt_chupa=(2, 11, 13, 12, 8), taunt_chupa=(5, 7, 3), win_chupa=(2, 3), sig_chupa=(2,),
+    grunt_lechuza=(11, 6, 9, 3), effort_lechuza=(4, 6, 3, 2), hurt_lechuza=(13, 0, 8, 12, 10), taunt_lechuza=(0, 2, 3), win_lechuza=(2, 0), sig_lechuza=(4,),
+    grunt_jack=(0, 9, 10, 6), effort_jack=(4, 3, 7, 2), hurt_jack=(6, 1, 9, 5, 13), taunt_jack=(0, 7, 3), win_jack=(3, 5), sig_jack=(4,),
+)
+
 TABLE = {**rows(globals(), "thicket", 38, -19, -20, -18, -18, -16.5, -17), **rows(globals(), "sabine", 28, -19, -20, -18, -17, -16, -17), **rows(globals(), "chupa", 120, -20.5, -21, -19, -19, -17.5, -17.5),
          **rows(globals(), "lechuza", 60, -20.5, -21, -19, -19.5, -17.5, -18), **rows(globals(), "jack", 40, -20, -21, -18.5, -19, -17, -17)}
 

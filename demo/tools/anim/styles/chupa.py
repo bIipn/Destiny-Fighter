@@ -33,6 +33,7 @@ way = beast.Way(
     knock=0.2,
     hand="claw",
     aside=22,
+    load=0.65,
 )
 
 
@@ -103,6 +104,11 @@ def win():
     home.planted(m, L=dict(x=side, lift=0.11 * air, pitch=14 * air), R=dict(x=side, lift=0.11 * air, pitch=10 * air))
     keys = [(0, "splay"), (0.5, "claw"), (1.7, "claw"), (2.2, "splay"), (2.6, "cup"), (3.0, "splay"), (3.4, "cup"), (3.8, "splay"), (e, "splay")]
     return m.hands(keys, keys)
+
+
+def holding(m, t, w):
+    """Nothing but the head: a little to this side, a little to that. It has heard something."""
+    m.bend("Head", tilt=w * snaps(m, (m.seconds - 3.2, 15.0), (m.seconds - 2.2, -14.0), (m.seconds - 1.3, 0.0), quick=0.10))
 
 
 def sig():

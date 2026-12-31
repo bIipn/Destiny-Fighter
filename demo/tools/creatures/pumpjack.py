@@ -137,14 +137,14 @@ def gauge(c):
     v, f, a = pt.sheet([[c + (x * .041, h * .041, 0) for x in np.linspace(-1, 1, 7)] for h in np.linspace(1, -1, 7)]); q = v - c; r = np.maximum(np.abs(q[:, 0]), np.abs(q[:, 1])); d = np.hypot(q[:, 0], q[:, 1]); v = c + q * np.where(d > 0, r / np.maximum(d, 1e-9), 1)[:, None]; v[:, 2] += .003 * (1 - (r / .041) ** 2)
     def look(P, n, a_):
         w = (P - c) / .041; d_ = np.hypot(w[:, 0], w[:, 1]); t = np.degrees(np.arctan2(w[:, 0], w[:, 1])); k = soft(P, 80, 3, seed=2); col = np.array((.46, .43, .35)) * (1 + .2 * k)[:, None]; tick = (np.abs((t + 180) % 15 - 7.5) > 6.6) * (d_ > .68) * (d_ < .88) * (np.abs(t) < 140); col = over(col, (.03, .03, .03), tick); col = over(col, (.42, .05, .03), (d_ > .74) * (d_ < .90) * (t > 80) * (t < 140) * .9); g = np.radians(112); al, ac = w[:, 0] * np.sin(g) + w[:, 1] * np.cos(g), w[:, 0] * np.cos(g) - w[:, 1] * np.sin(g); needle = (np.abs(ac) < .045 * (1 - .7 * al)) * (al > -.18) * (al < .72) + (d_ < .09); col = over(col, (.015, .012, .012), np.clip(needle, 0, 1)); stain = np.clip(step(.55, 1, d_ + .3 * k) * .6 + step(0, -.8, w[:, 1] + .5 * k) * .5, 0, .85); col = over(col, (.10, .06, .035), stain)
-        return {"colour": col, "rough": .14 + .5 * stain, "bare": np.full(len(P), .1), "glow": np.clip(col * .10, 0, 1) * (1 - stain)[:, None]}
+        return {"colour": col, "rough": .14 + .5 * stain, "bare": np.full(len(P), .1), "glow": np.clip(col * .06, 0, 1) * (1 - stain)[:, None]}
     return [pt.Piece("gauge", v, f, a, "head", "Spine2", look=look, size=2.0)]
 
 
 def waist(y, b):
     """An old electric motor lies across his belly, a skid of beams carries his hips."""
     m = np.array([0, 1.128, .040]); w = .165; fins = [(0, 0), (0, .050), (.012, .085), (.030, .100)]; h = .030
-    while h < 2 * w - .045: fins += [(h, .102), (h + .001, .116), (h + .005, .116), (h + .006, .102)]; h += .0250
+    while h < 2 * w - .045: fins += [(h, .102), (h + .001, .116), (h + .005, .116), (h + .006, .102)]; h += .0320
     y.add(ir.lathe(m - (w, 0, 0), m + (w, 0, 0), fins + [(2 * w - .030, .100), (2 * w - .012, .085), (2 * w, .050), (2 * w, 0)], 22), "Spine", "primer", size=1.1); y.add(ir.block(m + (.02, .02, .118), (.110, .075, .042), edge=.006), "Spine", "primer"); y.bolts([m + (.02 + x, .02 + q, .140) for x in (-.043, .043) for q in (-.026, .026)], (0, 0, 1), "Spine", .005); y.add(ir.sweep([m + (.02, -.115, .02), m + (.02, -.1165, -.06)], (1, 0, 0), ir.box(.20, .012)), "Spine", "rust")
     p = b["Pelvis"]; y.add(ir.sweep([p + (-.215, -.005, .075), p + (.215, -.005, .075)], (0, 0, 1), ir.broken(ir.ibeam(.075, .125, .010, .012), .0015)), "Pelvis", "yellow"); y.add(ir.sweep([p + (-.200, -.005, -.105), p + (.200, -.005, -.105)], (0, 0, 1), ir.broken(ir.ibeam(.075, .125, .010, .012), .0015)), "Pelvis", "rust")
     for s in (1, -1): y.add(ir.sweep([p + (s * .110, .064, -.145), p + (s * .110, .064, .125)], (1, 0, 0), ir.broken(ir.box(.060, .014), .002)), "Pelvis", "yellow"); y.bolts([p + (s * .110 + x, .071, z) for x in (-.018, .018) for z in (-.115, .095)], (0, 1, 0), "Pelvis", .008)
@@ -203,10 +203,11 @@ def leg(y, b, side):
 def marks(b):
     F = frame(b); B0, B1 = BITE[:-1], BITE[1:]
     def draw(P, n, k, c, bare):
-        """The county fair was here once: remains of a friendly mouth and an eye with lashes on the side of the horse head, and a number on the weight."""
+        """The county fair was here once: remains of a friendly mouth and an eye with lashes on the side of the horse head, warning stripes down its front, and a number on the weight."""
         q = F.seen(P); on = (np.abs(np.abs(q[:, 0]) - .069) < .004) * (q[:, 2] > .05) * (k == 0); z, h = q[:, 2], q[:, 1]
         if on.any():
             e = B1 - B0; u = np.stack([z, h], 1)[:, None] - B0; t = np.clip((u * e).sum(-1) / (e * e).sum(-1), 0, 1); d = np.linalg.norm(u - e * t[..., None], axis=-1).min(1); chip = step(-.25, .15, soft(P, 40, 3, seed=61) + .1) * (1 - bare); teeth = (d < .026) * on; line = np.abs(((z * 1.0) % .0185) / .0185 - .5) > .42; c = over(c, (.62, .59, .50), teeth * chip * .85); c = over(c, (.045, .035, .03), teeth * line * chip * .8); c = over(c, (.33, .055, .040), (d >= .026) * (d < .034) * on * chip * .85); w, g = (z - .165) / .030, (h - .070) / .018; r = np.hypot(w, g); eye = ((np.abs(r - 1) < .14) * (g > -.2) + (np.abs((np.degrees(np.arctan2(g, w)) % 26) - 13) < 2.6) * (r > 1.1) * (r < 1.55) * (g > .35)); c = over(c, (.045, .035, .03), np.clip(eye, 0, 1) * on * chip * .8)
+        front = (k == 0) * (np.abs(q[:, 0]) < .080) * (q[:, 2] > .09) * step(.30, .55, n @ F.way(0, .25, .97)); bar = ((h + np.abs(q[:, 0]) * .95) % .104) / .104; chip = step(-.30, .10, soft(P, 26, 3, seed=62) + .14) * (1 - bare); c = over(c, np.array((.560, .520, .430)) * (1 + .18 * soft(P, 18, 3, seed=63))[:, None], front * chip * .88); c = over(c, np.array((.360, .062, .042)) * (1 + .25 * soft(P, 18, 3, seed=64))[:, None], front * chip * step(.49, .51, bar) * step(1.0, .98, bar) * .92)          # warning stripes, as on a wide load, once red and white
         s = P - (b["L UpperArm"] + (.030, .055, 0)); u, v = s @ [0, 0, -1.0], s @ [-.34, .94, 0] - .062; seven = ((np.abs(v - .040) < .011) * (np.abs(u) < .034) + (np.abs((u - .024) - (v - .040) * .42) < .0125) * (v > -.052) * (v < .04)) * (s @ [.94, .34, 0] > .036) * (np.hypot(u, v) < .09); return over(c, (.050, .045, .040), np.clip(seven, 0, 1) * (1 - bare) * step(-.4, .1, soft(P, 60, 2, seed=8)) * .85)
     return draw
 
@@ -235,5 +236,5 @@ def care(b, v): return np.ones(len(v))
 def sheets(b, c, bone): return np.full(len(c), "body")
 
 
-MATERIAL = {"body": "metal=0.9 flags=char", "head": "glowk=9 metal=0.9 flags=char,twoside"}; BIND = {"soft": .030, "rounds": 6, "much": .5}; PATCHES = {"body": 60}
+MATERIAL = {"body": "metal=0.9 flags=char", "head": "glowk=26 metal=0.9 flags=char,twoside"}; BIND = {"soft": .030, "rounds": 6, "much": .5}; PATCHES = {"body": 60}
 RIG = "chain rod " + " ".join(map(str, ROD)) + " stiff=0.02 damp=0.16 heavy=1.6 reach=75\n" + "".join(f"chain pitman_{s.strip().lower()} " + " ".join(map(str, x)) + " stiff=0.05 damp=0.18 heavy=1.6 reach=60\n" for s, x in ARMS.items()) + "chain flap " + " ".join(map(str, FLAP)) + " stiff=0.18 damp=0.35 heavy=1.1 reach=50\n"

@@ -18,6 +18,10 @@ struct Lamp { vec3 pos, dir, right, up, color; float power = 0, half = 0, width 
 extern std::vector<Lamp> gLamps;
 float reach(const Lamp& l, vec3 p);                             // light of one lamp at a point, shadows aside
 void begin(Shader& s, const View& v, bool lamps);               // makes it the current shader and, once per picture, tells it about the camera, the air and all lamps
+// Hair, grass, wire, whoever fades: soft edges come from the four samples of each pixel, so the order does not matter. Their alpha says how much of the pixel is covered,
+// so it cannot say how far away they are, as it does for everything else (see develop in lite_surface.glsl). The blending puts that in: howFar before each draw.
+void softEdges(bool on);
+void howFar(const View& v, vec3 middle);
 void rays(Shader& s, const View& v);                            // for passes over the whole screen
 extern bool gSunny;                                             // is the sun up in this picture?
 struct Shaders {                                                // one shader twice: for the night, and with the sun in it. The second one is only made when the sun first comes up

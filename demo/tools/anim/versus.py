@@ -15,8 +15,12 @@ import time
 import traceback
 from functools import partial
 
+import numpy as np
+
 from build import OUT
+from motion import ease
 from styles import beast, common
+from styles.kit import close
 
 WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
@@ -27,6 +31,29 @@ def his_own(who, clip):
     """The function in his module that makes this clip, if he has one."""
     make = getattr(FIGHTERS[who], clip, None)
     return make if getattr(make, "__module__", "") == "styles." + who else None
+
+
+def encore(his):
+    """The winner stands in front on the last screen for as long as somebody reads it. So he does not freeze in his last pose:
+    he holds it, breathing and looking round (holding() in his module, if he has something of his own to do there), goes back
+    to how he began, one foot after the other, and starts again."""
+    m = his.win()
+    end, hold, back = m.seconds, 2.6, 0.9
+    m = m.pick([*range(m.n), *[m.n - 1] * round((hold + back) * m.fps)])
+    begin, t = m.pick([0] * m.n), m.t - end
+    here, there = m.feet(), begin.feet()
+    m.mix(begin, ease((t - hold) / back))
+    w = ease(t / 0.6) * (1 - ease((t - hold + 0.4) / 0.5))
+    a = 2 * np.pi * t / 1.3  # one breath
+    m.move(0.016 * w * np.sin(a / 2), 0.006 * w * np.sin(a)).torso(nod=-2.0 * w * np.sin(a), tilt=1.5 * w * np.sin(a / 2 + 0.5), turn=3 * w * np.sin(a / 2 - 0.4), eyes=0.6)
+    m.bend("Head", turn=9 * w * np.sin(a / 2 - 0.8))
+    if hasattr(his, "holding"):
+        his.holding(m, t, w)
+    for s, late in (("L", 0.0), ("R", 0.45)):
+        step = np.clip((t - hold - late * back) / (0.55 * back), 0, 1)
+        here[s] = here[s].mix(there[s], ease(step))
+        here[s].lift = here[s].lift + 0.05 * his.home.k * np.sin(np.pi * step)
+    return close(m.set_feet(here))
 
 
 # clip: (is it a loop, pictures a second, how to make it)
@@ -51,6 +78,7 @@ CLIPS = {
     "vs/win_3": (False, 30, common.win_3),
     "vs/win_4": (False, 30, common.win_4),
     **{f"{who}/{clip}": (*how, his_own(who, clip)) for who in WHO for clip, how in OWN.items() if his_own(who, clip)},
+    **{f"{who}/win": (True, 30, partial(encore, his)) for who, his in FIGHTERS.items() if who not in ("boone", "truck")},
     # the creatures throw and take the common blows in their own posture, except where they have something better
     **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(beast.make, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.MOVES.items() if clip not in his.way.leave},
 }

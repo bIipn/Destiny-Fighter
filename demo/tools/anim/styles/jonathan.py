@@ -54,12 +54,16 @@ def stance():
 
 
 def walk():
+    """Straight at you and no hurry at all: the shoulders roll with every step and the head never stops going round."""
     m = home(1.6)
     n = 4
-    circling(m, 2, 0.9, 0.02)
-    m.move(0, 0.008 * np.cos(around(m, 2 * n)) - 0.01)
+    circling(m, 2, 1.25, 0.02)
+    b = around(m, n)
+    m.move(0.018 * np.sin(b), 0.010 * np.cos(2 * b) - 0.012).torso(turn=9 * np.sin(b - 0.4), tilt=-4 * np.sin(b), eyes=0.9)
+    for s in "LR":
+        m.bend(f"{s} Clavicle", tilt=-5 * np.sin(b), turn=5 * np.sin(b - 0.4))
     f = {"L": (home.feet["L"], 0.0), "R": (home.feet["R"], 0.44)}
-    return close(gait(m, n, 1.75, f, duty=0.60, lift=0.045, heel=8, toe=5).hands("fist", "fist"))
+    return close(gait(m, n, 1.75, f, duty=0.60, lift=0.055, heel=8, toe=8).hands("fist", "fist"))
 
 
 def twirl(m, slide, w):
@@ -114,6 +118,13 @@ def win():
     arm(m, "L", [(0, *l), (0.5, *hang), (1.62, *hang), (1.90, (0.36, 0.02, 0.24), (0.9, -0.5, -0.1), (-0.6, 0, -0.8)), (2.18, *high), (e, *high)], carry=np.stack([0 * show, 0.015 * show, 0 * show], -1))
     footwork(m, home, 0.0, R=[(0.35, 0.70, -0.14, -0.10, -30, 4, 0.04)], L=[(0.55, 0.90, 0.12, 0.10, 4, 2, 0.04)])
     return m.hands("fist", [(0, "fist"), (0.80, "fist"), (1.02, "point"), (1.62, "point"), (1.95, "fist"), (2.75, "fist"), (2.95, "pinch"), (3.72, "pinch"), (3.92, "open")])
+
+
+def holding(m, t, w):
+    """A slow nod to the left of the circle, a slow nod to the right, and the raised hand gives the beat."""
+    a = 2 * np.pi * t / 1.3
+    m.bend("Neck", nod=5 * w * np.clip(np.sin(a), 0, 1)).bend("Head", nod=8 * w * np.clip(np.sin(a - 0.3), 0, 1))
+    m.reach("L", m.pos("L Hand") + w[:, None] * np.stack([0.02 * np.sin(a), 0.045 * np.sin(2 * a), 0 * a], -1))
 
 
 def sig():

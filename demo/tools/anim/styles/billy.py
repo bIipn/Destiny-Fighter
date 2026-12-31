@@ -1,18 +1,18 @@
-"""Billy, the counter-puncher: up on his toes, hands high, never in the same place twice."""
+"""Billy, the counter-puncher: up on his toes, long left hand out in front like a question, never in the same place twice."""
 
 from styles import beast
 from styles.kit import *
 
 home = Stance(
     body("billy"),
-    hip=(0.0, 0.945, 0.0),
-    pelvis=(4, -36, 0),
+    hip=(0.0, 0.945, -0.02),
+    pelvis=(1, -38, 0),
     feet={
         "L": Foot(x=0.10, z=0.20, yaw=np.radians(-12), pitch=20, knee=(0.1, 0, 1)),
         "R": Foot(x=-0.15, z=-0.20, yaw=np.radians(-46), pitch=30, knee=(-0.5, 0, 0.9)),
     },
-    back=(9, 5, 0),
-    left=((0.265, 0.050, 0.155), (0.62, -0.75, 0.25), (-0.85, -0.45, -0.30)),
+    back=(5, 2, 0),
+    left=((0.235, -0.040, 0.335), (0.55, -0.90, 0.0), (-0.75, -0.60, -0.25)),
     right=((-0.010, 0.030, 0.205), (-0.40, -0.75, 0.55), (0.35, -0.70, -0.62)),
     face=(0, 9, 0),
 )
@@ -60,11 +60,15 @@ def stance():
 
 
 def walk():
+    """He does not walk, he skips: both feet are off the ground between the steps, and the left hand asks at every one of them."""
     m = home(1.6)
     n = 4
-    a, air, down = bouncing(m, n, 0.8)
+    a, air, down = bouncing(m, n, 0.9)
+    m.move(0, 0.022 * air - 0.012 * down)
+    ask = np.clip(np.sin(a + 0.5), 0, 1) ** 2 * m.c([(0, 0.6), (0.4, 1), (0.8, 0.6), (1.2, 1.3), (1.6, 0.6)])
+    home.arm(m, "L", np.stack([-0.03 * ask, 0.05 * ask, 0.11 * ask], -1))
     f = {"L": (home.feet["L"], 0.0), "R": (home.feet["R"], 0.40)}
-    return close(gait(m, n, 1.94, f, duty=0.52, lift=0.06, heel=6, toe=0).hands("fist", "fist"))
+    return close(gait(m, n, 1.94, f, duty=0.44, lift=0.085, heel=12, toe=0).hands("fist", "fist"))
 
 
 def taunt():
@@ -119,6 +123,13 @@ def win():
     wide = np.clip(open_, 0, 1)
     home.planted(m, L=dict(lift=lift, pitch=toes - 16 * np.clip(squat, 0, 1), yaw=6, z=-0.08 * wide), R=dict(lift=lift, pitch=toes - 18 * np.clip(squat, 0, 1), z=0.10 * wide, yaw=20 * wide))
     return m.hands("fist", "fist")
+
+
+def holding(m, t, w):
+    """The fist up there cannot keep still, and neither can his heels."""
+    beat = w * np.clip(np.sin(2 * np.pi * t / 0.44), 0, 1)
+    m.move(0, 0.014 * beat)
+    m.reach("R", m.pos("R Hand") + beat[:, None] * np.array([0.0, 0.085, 0.01]))
 
 
 def sig():

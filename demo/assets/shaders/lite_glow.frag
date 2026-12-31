@@ -15,7 +15,7 @@ float cone(highp vec3 D, float tMax) {
 void main() {
   highp vec2 uv = vUv * uUse; vec4 a = texture(uTex, uv + uPx * vec2(-1.0, -1.0)), b = texture(uTex, uv + uPx * vec2(1.0, -1.0)), c = texture(uTex, uv + uPx * vec2(-1.0, 1.0)), d = texture(uTex, uv + uPx * vec2(1.0, 1.0));
   vec3 m = 0.25 * (a.rgb * a.rgb + b.rgb * b.rgb + c.rgb * c.rgb + d.rgb * d.rgb); vec3 lit = uncurve(min(m, vec3(0.97))) * uBright;
-  float z = 4.0 / max(0.25 * (a.a + b.a + c.a + d.a), 0.08) - 4.0, len = length(vRay), tMax = min(z * len, HAZE_FAR); highp vec3 D = vRay / len; vec3 air;
+  float z = 4.0 / max(0.25 * (a.a + b.a + c.a + d.a), 0.08) - 4.0, len = length(vRay), tMax = min(z * len, HAZE_FAR); highp vec3 D = vRay / len; vec3 air; if (D.y < 0.0) tMax = min(tMax, max(uEye.y, 0.0) / -D.y + 0.1);      // no dust under the ground
   { // what hangs in the beams between here and there: from a small table for four distances (lite_haze.frag)
     float k = 4.0 * sqrt(tMax / HAZE_FAR) - 1.0, i = clamp(floor(k), 0.0, 2.0), w = k - i; highp float x = clamp(vUv.x, 0.008, 0.992); vec3 p = textureLod(uHaze, vec2((i + x) * 0.25, vUv.y), 0.0).rgb, q = textureLod(uHaze, vec2((i + 1.0 + x) * 0.25, vUv.y), 0.0).rgb; p *= p; q *= q; air = w < 0.0 ? p * (1.0 + w) : mix(p, q, w);
   }

@@ -47,6 +47,13 @@ def bunch(seed=3, wide=.128):
     return [(x + r.normal() * .022, y0 + r.normal() * .015, y1 + r.uniform(-.055, .012), wide * r.uniform(.78, 1.16) * (.80 if x < .15 or x > .84 else 1), (x - .5) * .12 + r.normal() * .045) for xs, y0, y1 in rows for x in xs]
 
 
+def fine(seed=3, wide=.074):
+    """The same with many narrow feathers: for a bird that is meant to be looked at from near."""
+    r = np.random.default_rng(seed); out = []
+    for j, top in enumerate(np.linspace(.66, .0, 10)): n = 5 if j else 3; out += [((i + .5 + .5 * (j % 2) * (n > 3)) / n * (.86 if j else .5) + (.05 if j else .25) + r.normal() * .02, top + r.normal() * .012, top + r.uniform(.24, .34), wide * r.uniform(.8, 1.15), r.normal() * .05) for i in range(n)]
+    return [(min(max(x, .08), .92), max(a, 0), min(b_, .985), w * (.8 if x < .15 or x > .85 else 1), l) for x, a, b_, w, l in out]
+
+
 def row(p, way, face, long, wide, bend, cell, grid, turned=False, narrow=.55):
     """Long feathers set one by one: where they grow, which way they point, the side they show, how far their end bends away. Same answer as fur.grow. turned: the picture the other way round, for the other wing."""
     t = np.array([.0, .34, .67, 1.0]); way = bk.unit(way); face = bk.unit(face - way * (way * face).sum(1, keepdims=True)); P = p[:, None] + (way[:, None] * t[:, None] + bend[:, None] * (t * t)[:, None]) * long[:, None, None]; D = bk.unit(np.gradient(P, axis=1)); N = bk.unit(face[:, None] - D * (face[:, None] * D).sum(-1, keepdims=True)); X = np.cross(N, D); w = (wide[:, None] / 2 * np.array([narrow, 1, 1, .92]))[..., None]; v = np.stack([P - X * w, P + X * w], 2)

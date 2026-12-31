@@ -1,4 +1,4 @@
-"""Big Thicket: the wild man of the East Texas woods. Hunched and broad, no neck, a crest on the skull, a flat bare dark face with one milky eye. In his coat grow moss and twigs, and a bird has built on him."""
+"""Big Thicket: the wild man of the East Texas woods. Hunched and broad, no neck, a crest on the skull. He has stood still so long that his face has gone to bark: lichen on the cheeks, a shelf of tree fungus for an eyebrow, a beard of Spanish moss. In his coat grow moss and twigs, and a bird has built on him."""
 import numpy as np
 
 import anatomy as an
@@ -50,10 +50,10 @@ def head(f, b):
         droop = .0 if s > 0 else -.0015; f.egg(e + TILT @ [s * .001, -.0005 + droop, .020], (.0215, .0088 if s > 0 else .0074, .018), k=.0025, turn=T(0, s * 14, s * -7), op=fd.CUT); f.egg(e, EYE + .0006, k=.001, op=fd.CUT)
         f.egg(P(s * .021, .008, .118), (.008, .007, .008), k=.008, op=fd.CUT)
     # a short, broad muzzle with a bear's leather nose
-    f.cone(P(0, -.040, .05), P(0, -.058, .140), .080, .060, k=.035, flat=(1.14, .84), side=(1, 0, 0), **sk); f.cone(P(0, .032, .100), P(0, -.010, .160), .024, .029, k=.03, flat=(1.15, .8), side=(1, 0, 0), **sk)
-    f.egg(P(0, -.024, .182), (.040, .0275, .024), k=.012, turn=T(-14, 0, 0), **sk); f.egg(P(.026, -.028, .176), (.020, .019, .024), k=.010, turn=T(-10, 25, 0), both=True, **sk)
-    f.egg(P(.0185, -.024, .205), (.0105, .0085, .016), k=.005, turn=T(-10, 18, 20), op=fd.CUT, both=True); f.line([P(.024, -.029, .200), P(.034, -.035, .189), P(.041, -.036, .174)], [.0050, .0036, .0020], k=.004, op=fd.CUT, both=True); f.stroke([P(0, -.032, .206), P(0, -.050, .203), P(0, -.086, .196)], .0075, -.0045)
-    f.egg(P(.036, -.068, .150), (.042, .036, .048), k=.024, turn=T(8, 30, -10), both=True, **sk); f.egg(P(.066, -.078, .108), (.034, .036, .046), k=.03, turn=T(8, 35, -18), both=True, **sk)                                                    # hanging lips
+    f.cone(P(0, -.040, .05), P(0, -.060, .128), .074, .050, k=.035, flat=(1.14, .84), side=(1, 0, 0), **sk); f.cone(P(0, .036, .104), P(0, -.014, .164), .021, .021, k=.024, flat=(1.15, .8), side=(1, 0, 0), **sk)
+    f.egg(P(0, -.030, .176), (.024, .029, .024), k=.012, turn=T(-26, 0, 0), **sk); f.egg(P(.019, -.036, .166), (.012, .014, .019), k=.008, turn=T(-10, 25, 0), both=True, **sk)
+    f.egg(P(.0105, -.050, .186), (.0056, .0050, .0110), k=.004, turn=T(-52, 14, 16), op=fd.CUT, both=True); f.stroke([P(0, -.058, .186), P(0, -.074, .184), P(0, -.090, .180)], .0075, -.0030)
+    f.egg(P(.034, -.070, .142), (.038, .031, .042), k=.024, turn=T(8, 30, -10), both=True, **sk); f.egg(P(.066, -.078, .108), (.034, .036, .046), k=.03, turn=T(8, 35, -18), both=True, **sk)                                                    # hanging lips
     f.cone(P(.098, -.055, .0), P(.045, -.140, .085), .048, .040, k=.03, both=True, **jw); f.egg(P(0, -.142, .120), (.062, .034, .048), k=.03, turn=R, **jw); f.line([P(-.080, -.118, .092), P(-.050, -.116, .148), P(0, -.115, .172), P(.050, -.116, .148), P(.080, -.118, .092)], [.011, .0125, .0130, .0125, .011], k=.014, **jw)
     f.line([P(-.086, -.110, .090), P(-.052, -.1050, .160), P(0, -.1015, .190), P(.052, -.1050, .160), P(.086, -.110, .090)], [.0030, .0050, .0058, .0050, .0030], k=.004, op=fd.CUT); f.egg(P(0, -.104, .105), (.062, .028, .068), k=.010, turn=R, op=fd.CUT, part="gum")
     f.line(arc(b, .0525, -.083, .100, .064), .0085, k=.006, bone="Head", part="gum"); f.line(arc(b, .0500, -.123, .096, .062), .0085, k=.006, bone="Head+jaw", part="gum")
@@ -65,7 +65,6 @@ def head(f, b):
         for y in (.080, .094, .107): f.stroke(q((.0, y - .004, .124), (.030, y + .002, .118), (.066, y - .004, .100), (.088, y - .016, .078)), .0075, -.0026)
         for y, z in ((.006, .146), (-.004, .156), (.016, .134)): f.stroke(q((.0, y, z + .012), (.018, y - .002, z + .006), (.034, y - .012, z - .012)), .005, -.0022)           # snarl lines across the bridge
         for x, y in ((.030, -.060), (.044, -.064), (.058, -.070), (.038, -.076), (.052, -.082)): f.egg(P(s * x, y, .197 - x * x * 13), .0030, k=.004, op=fd.PRESS, amount=-.0012, width=.004)      # where whiskers grow
-    f.stroke([P(-.070, .098, .100), P(-.060, .060, .138), P(-.050, .030, .130), P(-.048, -.004, .128), P(-.056, -.050, .150)], .0065, -.0042); f.stroke([P(-.0765, .098, .100), P(-.0665, .060, .138), P(-.066, -.050, .146)], .006, .0014)          # the scar over the blind eye
     f.egg(P(.122, .012, -.028), (.014, .038, .026), k=.012, turn=T(0, -24, -8), both=True, **sk); f.egg(P(.134, .012, -.018), (.010, .024, .016), k=.008, turn=T(0, -24, -8), op=fd.CUT, both=True)                                               # ears
 
 
@@ -92,10 +91,16 @@ def furry(b, p, n, skin):
     chest = np.exp(-(((p - (0, b["L Clavicle"][1] - .165, .21)) / [.17, .10, .10]) ** 2).sum(1) ** 2); return np.clip(np.minimum(out, 1 - .85 * chest), 0, 1)
 
 
+def gone(b, p):
+    """Where his face has gone to bark: all of it, except round the eyes."""
+    q = seen(b, p); return np.exp(-(np.linalg.norm((q - [0, -.02, .075]) / [.150, .165, .130], axis=1)) ** 6) * (1 - .8 * np.clip(sum(np.exp(-((q - [s * .047, .016, .11]) ** 2).sum(1) / .024 ** 2) for s in (1, -1)), 0, 1))
+
+
 def relief(f, p, M, own, fine):
     coat, skin, gum = (M[:, i] for i in range(3)); b = f.body; big = soft(p * [1, .5, 1], 17, 2, seed=3); h = coat * .010 * big; out = {"big": big}
     if fine:
-        d = way(b, f, p, own); s = hide.combed(p, d, .030, .0021, 5); s2 = hide.combed(p, d, .045, .0060, 8); l, net = hide.leather(p, 2, 1.25); q = f.local(p, own); ring = hide.rings(q, 70, 6, .25) * np.isin(own, f.long_ones); h = h + coat * (.0019 * s2 + .0010 * s) + (skin + gum) * (l * 1.15 - .0010 * ring); out.update(hair=s, lock=s2, net=net, ring=ring)
+        d = way(b, f, p, own); s = hide.combed(p, d, .030, .0021, 5); s2 = hide.combed(p, d, .045, .0060, 8); l, net = hide.leather(p, 2, 1.25); q = f.local(p, own); ring = hide.rings(q, 70, 6, .25) * np.isin(own, f.long_ones); h = h + coat * (.0019 * s2 + .0010 * s) + (skin + gum) * (l * 1.15 - .0010 * ring); wood = gone(b, p) * skin; _, gap, plate, _ = noise.cells(noise.warp(p * [1, .40, 1], 26, .010, 4), 74, 6, .95); split = 1 - step(.0, .13, gap); grain = noise.ridged(p * [1, .16, 1], 210, 2, seed=12); f1, _, spot, _ = noise.cells(noise.warp(p, 60, .004, 9), 58, 17, .9); crust = step(.62, .34, f1) * (spot < .16 + .34 * step(.0, .5, soft(p, 10, 2, seed=18))) * np.clip(wood + .5 * skin, 0, 1)
+        h = h + wood * (-.0042 * split + .0011 * grain + .0016 * (plate - .5)) + .0012 * crust * (.7 + .3 * soft(p, 260, 2, seed=19)); out.update(hair=s, lock=s2, net=net, ring=ring, wood=wood, split=split, plate=plate, grain=grain, crust=crust, spot=spot)
     return h, out
 
 
@@ -115,12 +120,12 @@ def paint(k):
     # bare skin: nearly black, warmer where it is thin, paler on the worn places
     q = seen(b, p); lips = np.exp(-(((q[:, 1] + .102) / .020) ** 2 + ((q[:, 0]) / .085) ** 2) ** 2) * step(.05, .10, q[:, 2]); base = np.array([.150, .120, .108]) * (1 + .35 * mid + .25 * fine_)[:, None]; pale = step(.0, .7, soft(p, 9, 3, seed=8) + .3 * up); base = mix(base, np.array([.300, .240, .212]), (pale * .55)[:, None]); base = mix(base, np.array([.235, .150, .138]), (lips * .6)[:, None])
     eye = sum(np.exp(-((q - [s * .047, .014, .11]) ** 2).sum(1) / .030 ** 2) for s in (1, -1)); base = mix(base, np.array([.17, .095, .085]), (np.clip(eye, 0, 1) * .55)[:, None]); base *= (1 - .55 * k.net - .30 * k.ring * (1 - k.net))[:, None]
-    t = np.clip((.098 - q[:, 1]) / .144, 0, 1); line = np.interp(q[:, 1], [-.046, -.004, .030, .060, .098], [-.040, -.044, -.050, -.060, -.070]); scar = np.exp(-((q[:, 0] - line) / .0042) ** 2) * (t > 0) * (t < 1) * step(.05, .09, q[:, 2]); base = mix(base, np.array([.36, .245, .215]), (scar * .8)[:, None])
+    tree = mix(np.array([.150, .122, .098]), np.array([.300, .262, .215]), step(-.1, .9, k.plate + .5 * mid - .3 * k.grain)[:, None]) * (1 + .20 * fine_)[:, None]; tree = mix(tree, np.array([.040, .031, .025]), (k.split * .85)[:, None]); base = mix(base, tree, (k.wood * .92)[:, None]); lichen = mix(np.array([.355, .385, .300]), np.array([.420, .330, .110]), (step(.10, .06, k.spot) * .8)[:, None]) * (1 + .3 * fine_)[:, None]; base = mix(base, lichen, (k.crust * .85)[:, None]); creep = step(.05, .55, soft(p, 13, 3, seed=26) + 5.0 * (q[:, 1] - .055) + 1.8 * q[:, 0]) * k.wood; base = mix(base, MOSS * 1.15 * (1 + .5 * fine_)[:, None], (creep * .85)[:, None])
     palm = sum(np.exp(-(np.linalg.norm((p - b.at(s + "Hand", .11)) / .16, axis=1)) ** 4) * step(-.1, .5, k.n @ b.R[bd.B[s + "Hand"]][:, 1]) for s in ("L ", "R ")); base = mix(base, np.array([.205, .150, .128]) * (1 + .3 * mid)[:, None], (palm * .8)[:, None]); base = mix(base, np.array([.33, .105, .095]) * (1 + .4 * fine_)[:, None], gum[:, None])
     bare = 1 - step(.25, .6, hair + .25 * k.hair); bare = np.maximum(bare, gum); col = mix(col, base, bare[:, None])
     # dried mud on feet, shins and knuckles; dark, wet earth in the folds
     mud = step(.15, .55, .55 - p[:, 1] * 2.1 + .5 * soft(p, 11, 3, seed=9)) + .6 * sum(np.exp(-(np.linalg.norm((p - b.at(s + "Finger1", 0, -.02)) / .07, axis=1)) ** 2) for s in ("L ", "R ")) * step(.0, .4, fine_ + mid); mud = np.clip(mud, 0, 1) * step(-.35, .25, k.lock * coat + fine_); col = mix(col, np.array([.27, .20, .135]) * (1 + .35 * fine_)[:, None], (mud * .75)[:, None]); col *= (.42 + .58 * step(.05, .65, k.ao))[:, None]
-    wet = np.clip(lips * .8 + gum, 0, 1); rough = mix(.88, .52 + .12 * mid - .10 * scar, bare); rough = mix(rough, .22, wet * bare); rough = mix(rough, .93, mud * .8); return {"colour": np.clip(col, .004, 1), "rough": np.clip(rough, .15, 1), "bare": np.where(bare > .5, 1.0, .1)}
+    wet = np.clip(lips * .8 + gum, 0, 1); rough = mix(.88, .52 + .12 * mid + .34 * k.wood, bare); rough = mix(rough, .22, wet * bare); rough = mix(rough, .93, mud * .8); return {"colour": np.clip(col, .004, 1), "rough": np.clip(rough, .15, 1), "bare": np.where(bare > .5, 1.0, .1)}
 
 
 # ---------------------------------------------------------------- eyes, teeth, nails, wood
@@ -148,16 +153,13 @@ def horny(P, n, a): k = soft(P * [1, 1, 1], 240, 3); ridge = np.sin(a[:, 0] * 60
 
 
 def eyes(b):
-    def look(blind):
-        def go(P, n, a):
-            r = a[:, 0] * np.pi; k = soft(P, 700, 3, seed=2); th = np.arctan2(a[:, 2], a[:, 1]); ray = .5 + .5 * np.sin(th * 23 + 5 * soft(P, 300, 2)) * step(.16, .30, r); iris = 1 - step(.50, .545, r); pupil = 1 - step(.17, .20, r); rim = np.exp(-((r - .50) / .055) ** 2)
-            white = mix(np.array([.30, .20, .14]), np.array([.13, .075, .055]), step(.55, 1.1, r)[:, None]) * (1 + .3 * k)[:, None]; vein = noise.ridged(P, 260, 2, seed=6); white = mix(white, np.array([.36, .07, .045]), (step(.80, 1, vein) * .6)[:, None])
-            amber = mix(np.array([.20, .085, .022]), np.array([.62, .30, .065]), (ray * .65 + .35 * step(.45, .25, r))[:, None]); c = mix(white, amber, iris[:, None]); c = mix(c, np.array([.03, .018, .012]), (np.clip(rim * .85, 0, 1) * iris)[:, None]); c = mix(c, np.array([.004, .004, .005]), pupil[:, None])
-            if blind: fog = (1 - step(.40, .60, r + .06 * k)) * .93; c = mix(c, np.array([.60, .655, .68]) * (1 + .16 * k - .10 * step(.22, .10, r))[:, None], fog[:, None])
-            return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .07 if not blind else .13), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r)}
-        return go
+    def look(P, n, a):
+        r = a[:, 0] * np.pi; k = soft(P, 700, 3, seed=2); th = np.arctan2(a[:, 2], a[:, 1]); ray = .5 + .5 * np.sin(th * 23 + 5 * soft(P, 300, 2)) * step(.16, .30, r); iris = 1 - step(.50, .545, r); pupil = 1 - step(.17, .20, r); rim = np.exp(-((r - .50) / .055) ** 2)
+        white = mix(np.array([.30, .20, .14]), np.array([.13, .075, .055]), step(.55, 1.1, r)[:, None]) * (1 + .3 * k)[:, None]; vein = noise.ridged(P, 260, 2, seed=6); white = mix(white, np.array([.36, .07, .045]), (step(.80, 1, vein) * .6)[:, None])
+        amber = mix(np.array([.20, .085, .022]), np.array([.62, .30, .065]), (ray * .65 + .35 * step(.45, .25, r))[:, None]); c = mix(white, amber, iris[:, None]); c = mix(c, np.array([.03, .018, .012]), (np.clip(rim * .85, 0, 1) * iris)[:, None]); c = mix(c, np.array([.004, .004, .005]), pupil[:, None])
+        return {"colour": np.clip(c, 0, 1), "rough": np.full(len(P), .07), "bare": np.full(len(P), .1), "ao": 1 - .45 * step(.7, 1.2, r)}
     out = []
-    for s, n in ((1, "LEye"), (-1, "REye")): front = TILT @ fd.turned(-4, s * 7, 0).T @ np.array([0, 0, 1.0]); v, t, a = pt.ball(b[n], EYE, 12, 18, front=front); out.append(pt.Piece(n, v, t, a, "head", "Head", look=look(s < 0), size=2.6))
+    for s, n in ((1, "LEye"), (-1, "REye")): front = TILT @ fd.turned(-4, s * 7, 0).T @ np.array([0, 0, 1.0]); v, t, a = pt.ball(b[n], EYE, 12, 18, front=front); out.append(pt.Piece(n, v, t, a, "head", "Head", look=look, size=2.6))
     return out
 
 
@@ -194,21 +196,25 @@ def nest(b, f):
     return parts + [pt.Piece("eggs", v, t, a, "head", "Spine2", look=shell, size=.9)]
 
 
+def shelf(at, o, w, tilt):
+    """One bracket of tree fungus that stands out of a trunk at `at` towards o: its upper and its lower side."""
+    g = np.zeros((6, 11, 3)); under = g.copy(); o = np.array(o, float); o /= np.linalg.norm(o); e = np.cross(o, (0, 1.0, 0)); e /= np.linalg.norm(e); u = np.cross(e, o)
+    for i in range(6):
+        for j in range(11): h = np.radians(j * 20 - 10); rad = w * (i / 5) * (1 + .10 * np.sin(h * 7 + tilt)); q = np.asarray(at) - o * .012 + e * np.cos(h) * rad + o * np.sin(h) * rad * .85 + u * (.012 * (i / 5) ** 2 + .004 * np.sin(h * 5 + i)) * w / .06; g[i, j] = q; under[i, j] = q - u * (.022 * (1 - i / 5) + .003) * w / .06
+    v, t, a = pt.sheet(g); v2, _, a2 = pt.sheet(under); a, a2 = a[:, ::-1], a2[:, ::-1] * [.35, 1]; t = t if np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]).sum(0) @ u > 0 else t[:, ::-1]; return (v, t, a), (v2, t[:, ::-1], a2)
+
+
 def twigs(b, f):
-    """Dead twigs caught in his coat, and a shelf of tree fungus on the right side of the hump."""
+    """Dead twigs caught in his coat, and tree fungus on the right side of the hump, over his right eye and on that cheek."""
     r = np.random.default_rng(14); out = []
     for bone, at, d, l in (("Spine2", (-.12, 1.84, -.20), (-.35, .75, -.4), .20), ("Spine2", (.03, 1.88, -.17), (.25, .8, -.35), .16), ("L Clavicle", (.34, 1.72, -.08), (.7, .5, -.4), .17), ("R Clavicle", (-.36, 1.74, .03), (-.6, .7, .2), .13), ("Spine2", (-.24, 1.60, -.27), (-.4, -.1, -.9), .18), ("Spine1", (.16, 1.30, -.25), (.5, -.3, -.8), .14), ("Pelvis", (-.20, .95, -.17), (-.7, -.4, -.5), .15)):
         at, d = np.array(at), np.array(d) / np.linalg.norm(d); p = [at - d * .05, at + d * l * .35 + r.normal(size=3) * .012, at + d * l * .7 + r.normal(size=3) * .02, at + d * l + r.normal(size=3) * .025]; q = fd.curve(p, 7); parts = [pt.tube(q, np.linspace(.0068, .0025, 7), 5)]
         for j in (2, 4): e = d + r.normal(size=3) * .75; e /= np.linalg.norm(e); parts.append(pt.tube([q[j], q[j] + e * l * .16 + (0, .01, 0), q[j] + e * l * .34], [.0040, .0030, .0016], 4))
         v, t, a = pt.join(parts); out.append(pt.Piece(f"twig{len(out)}", v, t, a, "head", bone, look=bark, size=.55))
     def bands(P, n, a): k = soft(P, 80, 2); s = a[:, 0] * 6 + .6 * k; c = mix(np.array([.36, .22, .12]), np.array([.70, .60, .44]), step(-.2, .8, np.sin(s * 5.2))[:, None]); c = mix(c, np.array([.80, .74, .62]), step(.86, 1, a[:, 0])[:, None]); return {"colour": c * (1 + .2 * k)[:, None], "rough": np.full(len(P), .75), "bare": np.full(len(P), .1), "height": .0010 * np.sin(s * 5.2)}  # noqa: E306
-    shelf = []
-    for x, y, z, w, tilt in ((-.235, 1.735, -.225, .060, 10), (-.200, 1.675, -.272, .075, -5), (-.262, 1.655, -.225, .048, 20), (-.225, 1.605, -.265, .056, 0)):
-        g = np.zeros((6, 11, 3)); under = g.copy(); o = np.array([-.62, .10, -.78]); o /= np.linalg.norm(o); e = np.cross(o, (0, 1.0, 0)); e /= np.linalg.norm(e); u = np.cross(e, o)
-        for i in range(6):
-            for j in range(11): h = np.radians(j * 20 - 10); rad = w * (i / 5) * (1 + .10 * np.sin(h * 7 + tilt)); at = np.array([x, y, z]) - o * .012 + e * np.cos(h) * rad + o * np.sin(h) * rad * .85 + u * (.012 * (i / 5) ** 2 + .004 * np.sin(h * 5 + i)); g[i, j] = at; under[i, j] = at - u * (.012 * (1 - i / 5) + .002)
-        v, t, a = pt.sheet(g); v2, t2, a2 = pt.sheet(under); a, a2 = a[:, ::-1], a2[:, ::-1] * [.35, 1]; fl = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]).sum(0) @ u; t = t if fl > 0 else t[:, ::-1]; shelf += [(v, t, a), (v2, t[:, ::-1], a2)]
-    v, t, a = pt.join(shelf); out.append(pt.Piece("fungus", v, t, a, "head", "Spine2", look=bands, size=.7)); return out
+    hump = [shelf((x, y, z), (-.62, .10, -.78), w, tilt) for x, y, z, w, tilt in ((-.235, 1.735, -.225, .060, 10), (-.200, 1.675, -.272, .075, -5), (-.262, 1.655, -.225, .048, 20), (-.225, 1.605, -.265, .056, 0))]; T = lambda *w: TILT @ np.array(w, float)  # noqa: E731
+    face = [shelf(f.meet(on(b, x, y, .02), T(*o), .2, leave=True)[0], T(*o), w, tilt) for x, y, o, w, tilt in ((-.050, .056, (-.10, .10, 1), .040, 10), (-.076, .062, (-.45, .12, 1), .036, 40), (-.058, .078, (-.15, .25, 1), .030, 0), (-.070, .040, (-.70, .05, .8), .026, 25), (-.066, -.034, (-.60, .05, 1), .028, 15))]
+    return out + [pt.Piece("fungus", *pt.join([q for x in hump for q in x]), "head", "Spine2", look=bands, size=.7), pt.Piece("brow", *pt.join([q for x in face for q in x]), "head", "Head", look=bands, size=.9)]
 
 
 # ---------------------------------------------------------------- how he moves
@@ -254,7 +260,15 @@ def coat(b, f, v, t, vn):
         grey, moss = old(b, p), green(b, p); tone = soft(p, 4.5, 2, seed=31) + r.normal(size=m) * .13; x = .5 + .9 * soft(p, 7, 2, seed=32) + r.normal(size=m) * .15; cell = np.where(x < grey * .95, np.where(tone < .12, 3, 4), np.where(tone < -.10, 1, np.where(tone < .16, 0, 2))); cell = np.where(.5 + .8 * soft(p, 9, 2, seed=33) + r.normal(size=m) * .18 < moss * (.52 if over else .38), np.where(tone < .05, 6, 7), cell)
         P, uv, N = fur.grow(f, p, nn, way(b, f, p, own), long, wide, r.uniform(.10, .30, m) * (1.5 if over else 1) * (1 - .8 * fore), r.uniform(.25, .55, m) if over else r.uniform(.12, .34, m), cell, CELLS, seed, twist=.45); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.62, .84, .96, 1.0) if over else (.42, .72, .92, 1.0), soft=(0, .06, .16, .30)))
     arms = sum(np.exp(-(np.linalg.norm((v - b.between(s + a, s + c, x)) / r_, axis=1)) ** 4) for s in ("L ", "R ") for a, c, x, r_ in (("Forearm", "Hand", .40, .20), ("UpperArm", "Forearm", .55, .20))); low = step(.1, -.7, vn[:, 1]); back = np.exp(-(np.linalg.norm((v - b["Spine2"] - (0, .10, -.20)) / [.34, .20, .16], axis=1)) ** 4) * .35
-    i, u, p = fur.scatter(v, t, arms * low + back + 1e-6, 74, 6); nn = np.einsum("nij,ni->nj", vn[t[i]], u); m = len(p); P, uv, N = fur.grow(f, p, nn, np.tile([0, -1.0, -.05], (m, 1)), r.uniform(.16, .36, m), r.uniform(.050, .085, m), np.full(m, .15), np.full(m, .95), np.full(m, 5), CELLS, 7, curl=.05, twist=.6); return out + [dict(p=P, uv=uv, n=N, root=p, shade=(.7, .85, 1, 1), soft=(0, .16, .40, .75))]
+    i, u, p = fur.scatter(v, t, arms * low + back + 1e-6, 74, 6); nn = np.einsum("nij,ni->nj", vn[t[i]], u); m = len(p); P, uv, N = fur.grow(f, p, nn, np.tile([0, -1.0, -.05], (m, 1)), r.uniform(.16, .36, m), r.uniform(.050, .085, m), np.full(m, .15), np.full(m, .95), np.full(m, 5), CELLS, 7, curl=.05, twist=.6); return out + [dict(p=P, uv=uv, n=N, root=p, shade=(.7, .85, 1, 1), soft=(0, .16, .40, .75))] + beard(b, f, v, t, vn)
+
+
+def beard(b, f, v, t, vn):
+    """Spanish moss instead of a beard: it hangs from the jaw and the cheeks, and from above the mouth like a moustache."""
+    q = seen(b, v); x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; r = np.random.default_rng(12); out = []; chin = step(-.095, -.120, y) * step(.0, .05, z) + .8 * step(.052, .075, x) * step(-.015, -.055, y) * step(.015, .05, z) * step(-.13, -.10, y); lip = step(.016, .026, x) * step(.075, .060, x) * step(-.050, -.060, y) * step(-.092, -.082, y) * step(.10, .125, z); brow = step(.030, .050, q[:, 0]) * step(.045, .060, y) * step(.100, .085, y) * step(.03, .07, z)
+    for w, n, long, wide, fall, lift, cells, seed in ((chin, 86, (.10, .25), (.034, .058), .92, .30, (5, 5, 7), 41), (lip, 26, (.055, .105), (.022, .036), .80, .45, (5, 7), 42), (brow, 16, (.045, .085), (.020, .032), .60, .60, (6, 7, 5), 43)):
+        i, u, p = fur.scatter(v, t, w + 1e-9, n, seed); nn = np.einsum("nij,ni->nj", vn[t[i]], u); nn /= np.linalg.norm(nn, axis=1, keepdims=True); m = len(p); side = seen(b, p)[:, :1] * [[3.0, 0, 0]]; flow = np.array([0, -1.0, .10]) + side @ TILT.T; P, uv, N = fur.grow(f, p, nn, flow, r.uniform(*long, m), r.uniform(*wide, m), np.full(m, lift), np.full(m, fall), r.choice(cells, m), CELLS, seed, curl=.08, off=.003, twist=.5); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.62, .84, 1, 1), soft=(0, .06, .16, .30)))
+    return out
 
 
 MATERIAL = {"body": "metal=0 flags=char", "head": "metal=0 flags=char"}; HAIR = "rough=0.82 metal=0 flags=char,alpha,twoside"; SCALE = {}; BIND = {"soft": .030, "rounds": 8, "much": .6}

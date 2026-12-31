@@ -381,3 +381,12 @@ audio/voice/vs_go_thicket_2.ogg
 audio/voice/vs_go_chupa_1.ogg
 audio/voice/vs_go_chupa_2.ogg
 audio/voice/vs_go_sabine_1.ogg
+audio/voice/vs_go_sabine_2.ogg
+audio/voice/vs_go_lechuza_1.ogg
+audio/voice/vs_go_lechuza_2.ogg
+audio/voice/vs_go_jack_1.ogg
+audio/voice/vs_go_jack_2.ogg
+audio/voice/vs_go_pumpjack_1.ogg
+audio/voice/vs_go_pumpjack_2.ogg
+audio/voice/vs_go_marfa_1.ogg
+audio/voice/vs_go_marfa_2.ogg

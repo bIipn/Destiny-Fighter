@@ -33,6 +33,7 @@ way = beast.Way(
     follow=0.5,
     aside=16,
     heavy=True,
+    load=0.8,
 )
 
 
@@ -122,6 +123,12 @@ def win():
     m.bend("Neck", nod=11 * run * np.sin(a + 0.6) + 20 * off_head).bend("Head", nod=15 * run * np.sin(a + 0.6) + 26 * off_head)
     home.planted(m)
     return m.hands([(0, "grip"), (2.95, "grip"), (3.1, "relaxed"), (e, "relaxed")], [(0, "grip"), (3.15, "grip"), (3.3, "relaxed"), (e, "relaxed")])
+
+
+def holding(m, t, w):
+    """There is still pressure in the line: the beam nods once more, slowly, all by itself."""
+    k = w * np.sin(np.pi * np.clip((t - 0.7) / 1.5, 0, 1)) ** 2
+    m.bend("Neck", nod=-9 * k).bend("Head", nod=-12 * k)
 
 
 def sig():

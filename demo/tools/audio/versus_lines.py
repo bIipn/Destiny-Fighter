@@ -32,16 +32,21 @@ def counting(numbers, after, seed):
     return {n: trim(x[a:b], -34, 0.008) for n, a, b in zip(numbers, cuts, cuts[1:] + ([] if after else [len(x)]))}
 
 def count(wanted):
-    """Every number, the best of all the times he said it."""
+    """Every number, the best of all the times he said it. Each one is a little higher and a little louder than the one before, the way people count when he might still get up."""
     said = [counting(part, after, s) for part, after in ((COUNT[:4], ""), (COUNT[3:7], ""), (COUNT[6:], ""), (COUNT[1:4], " And that is that!"), (COUNT[7:], " And that is that!")) for s in range(1, 9)]
     for i, n in enumerate(COUNT):
         if f"vs_count_{i + 1}" not in wanted: continue
-        best = None
+        best = None; goal = 225 * 1.069 ** i; tries = []
         for x in (t[n] for t in said if n in t):
-            y = cut_short(finish(edges(x, 0.003, 0.03), "far"), EVERY); mid, wide, _ = melody(x); sure = 1 - missed(n, understood(y)); long = len(x) / SR; score = 2 * sure + alive(y) - 3 * max(0, long - 0.46) - 0.8 * abs(np.log2(max(mid, 60) / (225 + 5 * i)))
-            if best is None or score > best[0]: best = (score, y, sure, long, mid)
+            mid = max(melody(x)[0], 60)
+            for much in (1, 0.5, 0):                                                           # as far towards the height it should have as still sounds like him, or half of that, or not at all
+                lift = float(np.clip(goal / mid, 0.92, 1.08)) ** much; y = respeed(x, lift); long = len(y) / SR; y = cut_short(finish(edges(y, 0.003, 0.03), "far"), EVERY); tries.append((alive(y) - 3 * max(0, long - 0.5) - 3 * abs(np.log2(mid * lift / goal)), y, long, mid * lift))
+        for score, y, long, mid in sorted(tries, key=lambda t: -t[0]):                         # the listener is slow: only ask him about those that can still win
+            if best and score + 2 <= best[0]: break
+            sure = 1 - missed(n, understood(y))
+            if best is None or score + 2 * sure > best[0]: best = (score + 2 * sure, y, sure, long, mid)
         if best is None: print(f"   {n}: nobody heard it"); continue
-        yield f"vs_count_{i + 1}", best[1]; print(f"   {n}: heard {best[2]:.0f}, {best[3]:.2f} s, {best[4]:.0f} Hz")
+        yield f"vs_count_{i + 1}", level(best[1], -15.2 + 0.27 * i, -1); print(f"   {n}: heard {best[2]:.0f}, {best[3]:.2f} s, {best[4]:.0f} Hz")
 
 QUICK = {"vs_name": 0.72, "vs_round": 0.9}                                                 # called in a row or against the clock: a short take beats a grand one
 

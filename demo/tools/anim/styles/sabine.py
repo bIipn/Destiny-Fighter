@@ -32,6 +32,7 @@ way = beast.Way(
     follow=0.7,
     aside=32,
     heavy=True,
+    load=0.9,
 )
 
 
@@ -96,6 +97,12 @@ def win():
     home.planted(m, L=dict(pitch=12 * np.clip(-slow, 0, 1)), R=dict(pitch=14 * np.clip(slow, 0, 1)))
     m.touching = True  # the hands lie on the hips
     return m.hands([(0, "cup"), (0.5, "half"), (e, "half")], [(0, "cup"), (0.5, "half"), (e, "half")])
+
+
+def holding(m, t, w):
+    """The song is not over yet, says the tail."""
+    a = 2 * np.pi * t / 1.3
+    m.move(0.045 * w * np.sin(a)).bend("Pelvis", tilt=7 * w * np.sin(a), turn=9 * w * np.cos(a - 0.3)).torso(tilt=-8 * w * np.sin(a - 0.35), turn=-8 * w * np.cos(a - 0.7), eyes=0.7)
 
 
 def sig():

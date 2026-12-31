@@ -87,6 +87,7 @@ python versus_things.py                              fire, iron and lights
 python versus_crowd.py                               the lot when somebody goes down
 python versus_music.py                               the fighter screen, the face-off, the winner, two short signals
 python versus_lines.py                               Lonnie calls the fights, the lot hollers names (an hour or two)
+python versus_only.py                                last: writes down which files only Versus needs, and how big they are
 ```
 
 Add names to make only some of them: `python fight.py crunch punch_heavy`, `python voices.py lonnie`, `python voices.py in_16`.
@@ -105,6 +106,7 @@ Add names to make only some of them: `python fight.py crunch punch_heavy`, `pyth
 | `fit_voices.py` | Turns your recordings into finished lines |
 | `versus_clips.py` `versus_voices.py` | For Versus: its recordings with their licences, and the tools that turn an animal or a machine into somebody |
 | `versus_blows.py` `versus_men.py` `versus_beasts.py` `versus_things.py` `versus_crowd.py` `versus_music.py` `versus_lines.py` | The sounds of Versus themselves |
+| `versus_only.py` | Writes `assets/audio/versus_only.txt`, the files a phone can fetch after the first picture |
 | `listen.py` | Two trained listeners that judge the results |
 
 To hear it all mixed the way the game does it, build and run the sound test. It plays a made-up 40 seconds of fight into a file and checks for clicks, clipping and slowness:

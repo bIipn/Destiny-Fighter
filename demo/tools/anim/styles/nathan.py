@@ -125,6 +125,14 @@ def win():
     return m.hands([(0, "loose"), (0.4, "splay"), (e, "splay")], [(0, "loose"), (0.4, "splay"), (e, "splay")])
 
 
+def holding(m, t, w):
+    """The arms stay out there and go up and down like the wings of something that is far too happy to land."""
+    a = 2 * np.pi * t / 1.3
+    m.move(0.030 * w * np.sin(a)).torso(tilt=-7 * w * np.sin(a), eyes=0.6)
+    for s, x in (("L", 1), ("R", -1)):
+        m.reach(s, m.pos(f"{s} Hand") + w[:, None] * np.stack([0 * a, 0.10 * x * np.sin(a + 0.5), 0 * a], -1))
+
+
 def sig():
     """LAST CALL: the right hand goes all the way back behind him, comes over the top like the arm of a mill, and takes him with it."""
     e, hit = 84 / 60, 36 / 60

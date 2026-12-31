@@ -34,6 +34,7 @@ way = beast.Way(
     hand="half",
     aside=12,
     heavy=True,
+    load=0.7,
 )
 
 
@@ -112,6 +113,12 @@ def win():
     m.reach("R", m.on_head(m.c((-0.13, 0.41, -0.02)) + scratch[:, None] * [1, 0, 0.4]), w=m.c([(0, 0), (2.5, 0), (3.2, 1), (e, 1)]), elbow=(-1, 0.15, 0.25), fingers=(0.75, -0.45, -0.1), palm=(-0.45, -0.9, 0.0))
     home.planted(m)
     return m.hands([(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "relaxed"), (e, "relaxed")], [(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "half"), (e, "half")])
+
+
+def holding(m, t, w):
+    """He goes on scratching. It was something about a fight."""
+    a = 2 * np.pi * t / 0.33
+    m.bend("Head", tilt=-6 * w).reach("R", m.pos("R Hand") + w[:, None] * np.stack([0.025 * np.sin(a), 0.020 * np.cos(a), 0 * a], -1))
 
 
 def sig():

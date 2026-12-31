@@ -123,12 +123,12 @@ void drawWorld(const View& v) {
     for (auto& p : f.props) {
       auto it = gThings.find(p.model); if (it == gThings.end() || p.fade < 0.5f) continue; Thing& t = it->second; const Model& m = gModels[size_t(p.model)]; vec3 c = p.pos + rotate(p.rot, m.center * p.scale); float r = m.radius * p.scale; if (!inView(v, c, r)) continue; if (!t.own.vao) own(t);
       bool any = false; for (int g = from; g < to; g++) any |= t.own.part[g].count > 0; if (!any) continue;
-      vec4 row[3]; rows(p.pos, p.rot, p.scale, &row[0].x, &row[1].x, &row[2].x); s.v4a("uRow", row, 3); s.v4("uTint", V4(p.tint, p.glow)); nearLamps(s, c, r * 0.6f); glBindVertexArray(t.own.vao); for (int g = from; g < to; g++) if (t.own.part[g].count) { pictures(s, g); drawBatch(t.own.part[g], true); }
+      vec4 row[3]; rows(p.pos, p.rot, p.scale, &row[0].x, &row[1].x, &row[2].x); s.v4a("uRow", row, 3); s.v4("uTint", V4(p.tint, p.glow)); nearLamps(s, c, r * 0.6f); howFar(v, c); glBindVertexArray(t.own.vao); for (int g = from; g < to; g++) if (t.own.part[g].count) { pictures(s, g); drawBatch(t.own.part[g], true); }
     }
   };
-  auto still = [&](Shader& s, int from, int to) { for (auto& [d, q] : see) { bool any = false; for (int g = from; g < to; g++) any |= q->part[g].count > 0; if (!any) continue; nearLamps(s, *q); glBindVertexArray(gVao); for (int g = from; g < to; g++) if (q->part[g].count) { pictures(s, g); drawBatch(q->part[g], all); } } };
+  auto still = [&](Shader& s, int from, int to) { for (auto& [d, q] : see) { bool any = false; for (int g = from; g < to; g++) any |= q->part[g].count > 0; if (!any) continue; nearLamps(s, *q); howFar(v, v.eye + v.fwd * d); glBindVertexArray(gVao); for (int g = from; g < to; g++) if (q->part[g].count) { pictures(s, g); drawBatch(q->part[g], all); } } };
   glEnable(GL_CULL_FACE); { Shader& s = sWorld.now(); start(s); still(s, G_LARGE, G_CUT); movers(s, G_LARGE, G_CUT); }
-  glDisable(GL_CULL_FACE); glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); { Shader& s = sWorldCut.now(); start(s); still(s, G_CUT, G_KINDS); movers(s, G_CUT, G_KINDS); } glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+  glDisable(GL_CULL_FACE); softEdges(true); { Shader& s = sWorldCut.now(); start(s); still(s, G_CUT, G_KINDS); movers(s, G_CUT, G_KINDS); } softEdges(false);
 }
 
 void drawNeon(const View& v, GLuint scene, int w, int h, vec2 use) {

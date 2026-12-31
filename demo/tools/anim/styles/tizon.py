@@ -35,6 +35,7 @@ way = beast.Way(
     follow=0.7,
     aside=28,
     heavy=True,
+    load=0.9,
 )
 
 
@@ -111,6 +112,12 @@ def win():
     m = shiver(m, 0.7 * roar, 11.0)
     keys = [(0, "half"), (0.7, "splay"), (2.9, "splay"), (3.8, "half"), (e, "half")]
     return dangling(m.hands(keys, keys), 0.10, wrap=False)
+
+
+def holding(m, t, w):
+    """The bellows: he is still burning in there."""
+    a = 2 * np.pi * t / 1.3
+    m.move(0, 0.018 * w * np.sin(a)).torso(nod=-5 * w * np.sin(a - 0.2), eyes=0.4)
 
 
 def sig():

@@ -119,6 +119,14 @@ def win():
     return soften(m, 0.8).hands(fists, fists)
 
 
+def holding(m, t, w):
+    """One shoulder squeezes, then the other, then the first again: everybody gets to see both."""
+    for s, x, p in (("L", 1, 0.0), ("R", -1, np.pi)):
+        k = w * np.clip(np.sin(2 * np.pi * t / 0.86 + p), 0, 1) ** 2
+        m.bend(f"{s} Clavicle", tilt=9 * x * k)
+        m.reach(s, m.pos(f"{s} Hand") + k[:, None] * np.array([-0.035 * x, 0.055, 0.0]))
+
+
 def sig():
     """HAY BALE, the way in: one deep step between the other man's feet, arms wide and low, and then they shut round his waist. If
     nobody is there he hugs the night, and has to find his feet again."""

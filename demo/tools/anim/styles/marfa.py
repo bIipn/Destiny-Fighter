@@ -33,6 +33,7 @@ way = beast.Way(
     lag=0.04,
     slow=5.0,
     hand="open",
+    load=1.0,
 )
 
 
@@ -131,6 +132,14 @@ def win():
     m.turn(yaw)
     m.set_feet(turned(f, yaw))
     return m.hands([(0, "relaxed"), (1.0, "open"), (2.8, "open"), (3.7, "splay"), (e, "splay")], [(0, "relaxed"), (1.2, "open"), (3.0, "open"), (3.9, "splay"), (e, "splay")])
+
+
+def holding(m, t, w):
+    """She hangs there like something in slow water."""
+    a = 2 * np.pi * t / 2.6
+    m.move(0.03 * w * np.sin(a), 0.035 * w * np.sin(a + 1.4)).bend("Pelvis", tilt=4 * w * np.sin(a))
+    for bone, late in (("Spine", 0.5), ("Spine1", 1.0), ("Spine2", 1.5), ("Neck", 2.0)):
+        m.bend(bone, tilt=6 * w * np.sin(a - late))
 
 
 def sig():

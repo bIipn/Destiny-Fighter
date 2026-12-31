@@ -74,6 +74,11 @@ void step(const char* name) { static double t = 0; static int draws = 0, tris = 
 void rays(Shader& s, const View& v) { s.v3("uRayX", v.rayX); s.v3("uRayY", v.rayY); s.v3("uRayZ", v.fwd); }
 void spotlight(Shader& s) { vec4 at, dir{0, 0, 1, 1}; vec3 color; for (auto& l : gLamps) if (l.spot()) { at = V4(l.pos, l.power); dir = V4(l.dir, -l.width); color = l.color; } s.v4("uSpotAt", at); s.v4("uSpotDir", dir); s.v3("uSpotCol", color); }
 void glows(Shader& s, const View& v) { const Frame& f = *v.f; vec4 a[MAX_GLOWS], b[MAX_GLOWS]; int n = 0; for (auto& g : f.glows) { if (n == MAX_GLOWS) break; a[n] = V4(g.pos, g.radius); b[n++] = V4(g.color, 0); } s.i("uNumGlows", n); if (n) { s.v4a("uGlowPos", a, n); s.v4a("uGlowCol", b, n); } }
+void softEdges(bool on) {
+  if (!on) { glDisable(GL_BLEND); glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); return; }
+  glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFuncSeparate(GL_ONE, GL_ZERO, GL_CONSTANT_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+void howFar(const View& v, vec3 middle) { glBlendColor(0, 0, 0, 1 / (1 + 0.25f * maxf(dot(middle - v.eye, v.fwd), 0))); }
 void begin(Shader& s, const View& v, bool lamps) {
   s.use(); int& told = gTold[&s]; if (told == gFrameNo) return; told = gFrameNo; const Frame& f = *v.f; vec3 fd = normalize(flat(f.flareDir));
   s.m4("uVP", v.vp); s.f("uExposure", f.look.exposure); s.v3("uEye", v.eye); s.v3("uSky", {0.0045f, 0.0055f, 0.0090f}); s.v3("uBounce", v.bounce * vec3{1.0f, 0.90f, 0.74f}); s.v3("uFlareDir", normalize(f.flareDir)); s.v3("uFlareCol", f.flareColor); s.v3("uMoon", vec3{0.55f, 0.72f, 1.0f} * (0.024f * f.look.moon)); s.v3("uMoonDir", normalize(vec3{-fd.x, 0.95f, -fd.z})); sunLight(s, f); if (!lamps) return;

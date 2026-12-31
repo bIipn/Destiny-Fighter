@@ -152,7 +152,7 @@ void drawPeople(const View& v) {
   glEnable(GL_CULL_FACE);
   auto person = [&](Shaders& kind, const Someone& o, bool hair) {
     const Body& b = gBodies[o.model]; const Part& p = b.levels[size_t(o.level)]; bool any = false; for (size_t i = 0; i < b.skins.size(); i++) if (b.skins[i].cut == hair && p.subs[i].count) any = true; if (!any) return;
-    Shader& s = kind.now(); begin(s, v, true); s.tex("uPeople", 6, gPeople); s.tex("uWounds", 2, gWounds.color[0]); s.tex("uNoise", 3, gClouds); s.tex("uShadow", 4, gShadow); shape(s, b); s.f("uUvK", b.uvK); s.i("uRow", o.row); s.v3("uFace", b.eye); vec4 pick[CLOSE_LAMPS]; float on[4] = {};
+    howFar(v, o.middle); Shader& s = kind.now(); begin(s, v, true); s.tex("uPeople", 6, gPeople); s.tex("uWounds", 2, gWounds.color[0]); s.tex("uNoise", 3, gClouds); s.tex("uShadow", 4, gShadow); shape(s, b); s.f("uUvK", b.uvK); s.i("uRow", o.row); s.v3("uFace", b.eye); vec4 pick[CLOSE_LAMPS]; float on[4] = {};
     vec3 at[CLOSE_LAMPS], col[CLOSE_LAMPS]; for (int k = 0; k < CLOSE_LAMPS; k++) { const float* q = o.pick[k]; pick[k] = {q[0], q[1], q[2], q[3]}; if (q[0] >= 0) { const Lamp& l = gLamps[size_t(q[0])]; at[k] = l.pos; col[k] = l.color; } if (k < SHADOW_LAMPS && (o.mapped >> k & 1)) on[k] = gMappedK[k]; }
     s.v4a("uPick", pick, CLOSE_LAMPS); glUniform3fv(s.loc("uLampAt"), CLOSE_LAMPS, &at[0].x); glUniform3fv(s.loc("uLampCol"), CLOSE_LAMPS, &col[0].x); s.m4a("uShMat", gSeeUv, SHADOW_LAMPS); s.v3("uShOn", {on[0], on[1], on[2]}); glBindVertexArray(p.vao);
     for (size_t i = 0; i < b.skins.size(); i++) { const Skin& k = b.skins[i]; if (k.cut != hair || !p.subs[i].count) continue; s.tex("uAlb", 0, k.pics.color); s.tex("uNrm", 1, k.pics.relief); s.v3("uTint", k.d.tint); s.v4("uMat", {k.d.bump, k.half, k.tinted ? 1.0f : 0.0f, k.d.metal}); const vec3 g = k.d.glow.x + k.d.glow.y + k.d.glow.z > 0 ? k.d.glow : vec3{1, 1, 1}; if (k.emis) s.tex("uEmis", 5, k.emis); s.v4("uGlow", V4(g, k.emis ? k.d.glowK * v.f->people[size_t(o.who)].glow : 0.0f)); drawRange(p.subs[i], 1); }
@@ -164,6 +164,7 @@ void drawPeople(const View& v) {
       const Someone& a = gCast[i]; size_t e = i + 1; if (!a.visible || a.close) { i++; continue; } while (e < gCast.size() && gCast[e].visible && !gCast[e].close && gCast[e].model == a.model && gCast[e].level == a.level && gCast[e].fading == a.fading) e++; if (!hair && a.fading != (what == FADING)) { i = e; continue; }
       const Body& b = gBodies[a.model]; const Part& p = b.levels[size_t(a.level)]; Shader& s = (hair ? sFarHair : a.fading ? sFarCut : sFar).now(); bool any = hair ? p.group[2].count : p.group[0].count + p.group[1].count;
       if (any) {
+        vec3 mid; for (size_t k = i; k < e; k++) mid += gCast[k].middle * (1.0f / float(e - i)); howFar(v, mid);
         begin(s, v, true); s.tex("uPeople", 6, gPeople); shape(s, b); s.f("uUvK", b.uvK); s.i("uRow", a.row); float layer[12] = {}; for (size_t k = 0; k < b.skins.size() && k < 12; k++) layer[k] = b.skins[k].layer; glUniform1fv(s.loc("uLayer"), 12, layer); glBindVertexArray(p.vao);
         if (hair) { s.tex("uAlb", 0, gSmall.id, GL_TEXTURE_2D_ARRAY); drawRange(p.group[2], int(e - i)); } else for (int g = 0; g < 2; g++) if (p.group[g].count) { s.tex("uAlb", 0, g ? gSmall.id : gLarge.id, GL_TEXTURE_2D_ARRAY); drawRange(p.group[g], int(e - i)); }
       }
@@ -171,8 +172,8 @@ void drawPeople(const View& v) {
     }
   };
   crowd(SOLID);
-  // hair last, and whoever is fading away because the camera is too close: soft edges come from the four samples of each pixel, so the order does not matter; the distance in the fourth channel stays that of what is behind
-  glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); for (auto& s : gCast) if (s.visible && s.close && s.fading) person(sNearCut, s, false); crowd(FADING);
-  glDisable(GL_CULL_FACE); for (auto& s : gCast) if (s.visible && s.close) person(sNearHair, s, true); crowd(HAIR); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+  // hair last, and whoever is fading away because the camera is too close
+  softEdges(true); for (auto& s : gCast) if (s.visible && s.close && s.fading) person(sNearCut, s, false); crowd(FADING);
+  glDisable(GL_CULL_FACE); for (auto& s : gCast) if (s.visible && s.close) person(sNearHair, s, true); crowd(HAIR); softEdges(false);
 }
 }  // namespace gfx::lite

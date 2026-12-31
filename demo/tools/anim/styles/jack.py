@@ -31,6 +31,7 @@ way = beast.Way(
     rise=0.7,
     knock=0.3,
     follow=1.0,
+    load=1.0,
 )
 
 
@@ -46,13 +47,23 @@ def nervous(m, hops, k=1.0):
     return air, down
 
 
+def raking(m, *moments):
+    """The hind foot reaches forward and rakes the gravel out behind him, claws first: how high, how far and how much on its toes."""
+    way = lambda *keys: sum(swell(m, *((t + at, v) for at, v in keys)) for t in moments)
+    lift = way((-0.10, 0), (-0.02, 0.060), (0.05, 0.004), (0.13, 0.030), (0.20, 0.075), (0.34, 0))
+    z = way((-0.10, 0), (0.0, 0.10), (0.05, 0.07), (0.16, -0.20), (0.34, 0))
+    toes = way((-0.10, 0), (0.0, -16), (0.06, 8), (0.16, 40), (0.34, 0))
+    return home.k * lift, home.k * z, toes
+
+
 def stance():
     m = home(3.0)
     air, down = nervous(m, 6)
-    thump = sum(pulse(m, t, 0.10, 0.0, 0.06) for t in (1.50, 1.75, 2.00))  # one foot, three times, hard
-    calm = 1 - bump(m, 1.38, 1.52, 2.05, 2.25)
-    home.planted(m, L=dict(lift=0.020 * air * calm, pitch=8 * air - 14 * down), R=dict(lift=0.020 * air * calm + 0.085 * thump, pitch=8 * air - 14 * down - 40 * thump))
-    m.look(yaw=0, pitch=3 * thump, tilt=0, w=0.4)
+    lift, z, toes = raking(m, 1.55, 2.02)  # twice, and he means it
+    calm = 1 - bump(m, 1.38, 1.50, 2.28, 2.42)
+    m.move(0.030 * (1 - calm)).torso(nod=5 * (1 - calm), eyes=0.8)
+    home.planted(m, L=dict(lift=0.020 * air * calm, pitch=8 * air - 14 * down), R=dict(lift=0.020 * air * calm + lift, z=z, pitch=(8 * air - 14 * down) * calm + toes))
+    m.look(yaw=0, pitch=4 * (1 - calm), tilt=0, w=0.4)
     return close(m)
 
 
@@ -71,20 +82,21 @@ def walk():
 
 
 def taunt():
-    """Both paws go like drumsticks, faster than you can see, and then the big foot: once, twice. Well?"""
+    """Both paws go like drumsticks, faster than you can see, and then he lowers the antlers and rakes the gravel out behind him,
+    twice. Well?"""
     e = 2.4
     m = home(e)
     drum = bump(m, 0.12, 0.25, 1.02, 1.18)
     a = 2 * np.pi * 6.0 * m.t
-    thump = sum(np.clip(np.sin(np.pi * (m.t - t) / 0.18), 0, 1) * (m.t > t) * (m.t < t + 0.18) for t in (1.32, 1.62))
-    lean = bump(m, 1.20, 1.34, 1.95, 2.25)
-    m.move(0.0, 0.05 * drum - 0.04 * lean, 0.03 * drum + 0.05 * lean).torso(nod=-7 * drum + 10 * lean, turn=5 * drum * np.sin(a), eyes=0.8)
+    lift, z, toes = raking(m, 1.38, 1.80)
+    lean = bump(m, 1.16, 1.32, 2.05, 2.30)
+    m.move(0.035 * lean, 0.05 * drum - 0.05 * lean, 0.03 * drum + 0.05 * lean).torso(nod=-7 * drum + 17 * lean, turn=5 * drum * np.sin(a), eyes=0.5)
     one, two = np.clip(np.sin(a), 0, 1) * drum, np.clip(-np.sin(a), 0, 1) * drum
     home.arm(m, "L", np.stack([-0.10 * drum, 0.10 * drum + 0.06 * one, 0.24 * one + 0.02 * drum], -1) + np.array([0.12, -0.12, -0.22]) * lean[:, None])
     home.arm(m, "R", np.stack([0.04 * drum, 0.14 * drum + 0.06 * two, 0.24 * two + 0.02 * drum], -1) + np.array([-0.18, -0.10, -0.22]) * lean[:, None])
     m = shiver(m, 0.5, 12.0, 0.7, 0.7, 0.4)
-    m.look(yaw=0, pitch=5 * lean, tilt=-9 * lean)
-    home.planted(m, L=dict(pitch=6 * drum), R=dict(lift=0.16 * thump, pitch=-44 * thump, z=0.08 * thump))
+    m.look(yaw=0, pitch=17 * lean, tilt=-6 * lean)
+    home.planted(m, L=dict(pitch=6 * drum), R=dict(lift=1.25 * lift, z=1.25 * z, pitch=toes))
     return m.hands([(0, "half"), (0.2, "fist"), (1.05, "fist"), (1.3, "half"), (e, "half")], [(0, "half"), (0.2, "fist"), (1.05, "fist"), (1.3, "half"), (e, "half")])
 
 
@@ -99,7 +111,7 @@ def win():
     kick = sum(np.sin(np.pi * np.clip(v * 1.5 - 0.25, 0, 1)) * d for v, (_, _, d, _) in zip(u, jumps))
     squat = sum(np.exp(-(((m.t - t) / 0.075) ** 2)) for a, b, _, _ in jumps for t in (a - 0.07, b + 0.07))
     proud = m.c([(0, 0), (2.48, 0), (2.82, 1), (e, 1)])
-    thump = sum(pulse(m, t, 0.10, 0.0, 0.06) for t in (3.12, 3.36))
+    lift, z, toes = raking(m, 3.22)
     side = m.c([(0, 0), (0.42, 0), (0.84, 0.12), (1.18, 0.12), (1.62, -0.12), (1.96, -0.12), (2.38, 0.0), (e, 0)])
     m.move(side, air - 0.12 * squat + 0.09 * proud, 0).bend("Pelvis", turn=-44 * twist + 24 * proud, tilt=22 * twist).torso(turn=62 * twist, tilt=-30 * twist, nod=-14 * proud + 8 * squat, eyes=0.5)
     fly = np.abs(twist)
@@ -120,11 +132,17 @@ def win():
         g.x, g.z, g.lift = g.x + side + k * (0.42 * x * out - 0.10 * twist + x * wide), g.z - k * 0.16 * fly, air * 0.95 + k * (0.16 * out + 0.10 * fly)
         g.pitch, g.yaw = g.pitch + 34 * fly - 12 * squat - 4 * proud, g.yaw - 40 * DEG * twist
         if s == "R":
-            g.lift, g.pitch = g.lift + 0.085 * thump, g.pitch - 40 * thump
+            g.lift, g.z, g.pitch = g.lift + lift, g.z + z, g.pitch + toes
         f[s] = g
     m.set_feet(f)
     keys = [(0, "half"), (2.5, "half"), (2.8, "fist"), (e, "fist")]
     return m.hands(keys, keys)
+
+
+def holding(m, t, w):
+    """Chest out, and every hair on it trembling. He is ready for the next one."""
+    a = 2 * np.pi * 11 * t
+    m.torso(nod=0.8 * w * np.sin(a), tilt=0.7 * w * np.sin(1.27 * a), eyes=0.3).bend("Head", turn=w * snaps(m, (m.seconds - 2.9, 20.0), (m.seconds - 2.0, -20.0), (m.seconds - 1.3, 0.0), quick=0.08))
 
 
 def sig():

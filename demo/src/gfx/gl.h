@@ -27,7 +27,7 @@ inline bool loadGL() { return true; }
 // Only the phone renderer uses these: a machine without them still starts.
 #define DF_GL_EXTRAS(X) \
   X(PFNGLGENRENDERBUFFERSPROC, GenRenderbuffers) X(PFNGLDELETERENDERBUFFERSPROC, DeleteRenderbuffers) X(PFNGLRENDERBUFFERSTORAGEPROC, RenderbufferStorage) X(PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC, RenderbufferStorageMultisample) \
-  X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLINVALIDATEFRAMEBUFFERPROC, InvalidateFramebuffer) X(PFNGLBLENDEQUATIONSEPARATEPROC, BlendEquationSeparate)
+  X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLINVALIDATEFRAMEBUFFERPROC, InvalidateFramebuffer) X(PFNGLBLENDEQUATIONSEPARATEPROC, BlendEquationSeparate) X(PFNGLBLENDCOLORPROC, BlendColor)
 #define X(T, N) extern T gl##N;
 DF_GL_FUNCS(X) DF_GL_EXTRAS(X)
 #undef X
