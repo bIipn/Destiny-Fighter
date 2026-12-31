@@ -53,6 +53,9 @@ def one_of(r, *spans, **more):
 
 def shaped(x, *points): return x * np.interp(np.linspace(0, 1, len(x)), [p[0] for p in points], [p[1] for p in points])      # loudness over its length: (where 0..1, level)
 
+def bent(x, *points):
+    """A tape somebody has his thumb on: (where 0..1, speed)."""
+    v = np.interp(np.linspace(0, 1, len(x)), [p[0] for p in points], [p[1] for p in points]); at = np.cumsum(1 / v); return np.interp(np.arange(int(at[-1])), at, x)
 def chest(x, hz, much=8):
     """The same sound inside a hollow that rings at this height: a rib cage, a barrel, a boiler."""
     return bell(bell(bell(x, hz, much, 1.5), 2.35 * hz, .7 * much, 1.6), 4.1 * hz, .45 * much, 1.4)
@@ -94,6 +97,6 @@ def ends(x, into=.004, out=.08): return edges(x, into, out)
 def hiss(r, seconds, points, lo=700, hi=5200): x = band(np.resize(load(fetch.path("torch"))[n_of(.02):n_of(.5)], n_of(seconds)), lo, hi, 1); x = x * slow(seconds, r, 30, .75, 1); return shaped(x / np.std(x), *points)
 
 def rows(module, who, floor, *loud):
-    """The seven rows of one creature: grunt, effort, hurt, taunt, win, sig and breath, with how loud each is."""
-    made = {f"{kind}_{who}": (module[f"{kind}_{who}"], count, lufs, dict(floor=floor, whole=kind == "sig", rate=32000, quality=3)) for (kind, count), lufs in zip((("grunt", 4), ("effort", 4), ("hurt", 5), ("taunt", 3), ("win", 2), ("sig", 1)), loud)}
+    """The seven rows of one creature: grunt, effort, hurt, taunt, win, sig and breath, with how loud each is. PICKS in its file says which takes to keep."""
+    picks = module.get("PICKS", {}); made = {f"{kind}_{who}": (module[f"{kind}_{who}"], count, lufs, dict(floor=floor, whole=kind == "sig", rate=32000, quality=3, **({"picks": picks[f"{kind}_{who}"]} if f"{kind}_{who}" in picks else {}))) for (kind, count), lufs in zip((("grunt", 4), ("effort", 4), ("hurt", 5), ("taunt", 3), ("win", 2), ("sig", 1)), loud)}
     return {**made, f"breath_{who}": (module[f"breath_{who}"], 1, -21, dict(loop=True, quality=2.5))}

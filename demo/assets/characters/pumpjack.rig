@@ -1,0 +1,4 @@
+chain rod 55 57 58 stiff=0.02 damp=0.16 heavy=1.6 reach=75
+chain pitman_l 59 60 stiff=0.05 damp=0.18 heavy=1.6 reach=60
+chain pitman_r 61 62 stiff=0.05 damp=0.18 heavy=1.6 reach=60
+chain flap 63 64 65 stiff=0.18 damp=0.35 heavy=1.1 reach=50

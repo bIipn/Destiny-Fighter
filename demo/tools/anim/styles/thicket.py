@@ -32,6 +32,7 @@ way = beast.Way(
     follow=0.6,
     lag=0.05,
     hand="half",
+    aside=12,
     heavy=True,
 )
 

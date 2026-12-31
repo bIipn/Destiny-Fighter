@@ -1,0 +1,3 @@
+chain ear_l 61 62 63 stiff=0.62 damp=0.30 heavy=0.25 reach=32
+chain ear_r 64 65 66 stiff=0.62 damp=0.30 heavy=0.25 reach=32
+chain scut 55 57 stiff=0.7 damp=0.3 heavy=0.1 reach=30

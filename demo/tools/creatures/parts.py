@@ -12,7 +12,7 @@ class Piece:
     a: np.ndarray                      # numbers for the painter, one row per point
     sheet: str = "head"                # which picture it is painted on
     bone: object = "Head"              # a bone, or weights for all points
-    jaw: float = 0.0                   # 1: goes with the lower jaw
+    jaw: object = 0.0                  # 1: goes with the lower jaw (or one number per point)
     look: object = None                # look(places, normals, numbers) -> dict(colour=, rough=, height=, bare=, glow=)
     size: float = 1.0                  # how much of the picture it gets, compared with the skin
     tag: str = ""

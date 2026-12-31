@@ -32,16 +32,17 @@ STOUT = build(Spine=(1.14, 1.10), Spine1=(1.12, 1.10), Spine2=(1.06, 1.06), Pelv
 
 
 # ---------------------------------------------------------------- hair
-def crop(p, tones, top=0.022, sides=0.010, spacing=0.0044, seed=3, crown=(0.006, 1.800, -0.030), messy=0.35, up=0.6, wavy=0.035, lie=24, wide=1.0, root_tone=0.75, lashes=True):
+def crop(p, tones, top=0.022, sides=0.010, spacing=0.0044, seed=3, crown=(0.006, 1.800, -0.030), messy=0.35, up=0.6, wavy=0.035, lie=24, wide=1.0, root_tone=0.75, lashes=True, strips=True):
     """A man's haircut: longer on top, shorter at the sides, growing out from the crown. up: how much the front is pushed up instead of falling forward.
-    lie: how far hair stands off the head, in degrees; wide: size of the locks; root_tone: how dark hair is at the skin (lower is darker)."""
+    lie: how far hair stands off the head, in degrees; wide: size of the locks; root_tone: how dark hair is at the skin (lower is darker).
+    strips: False for very short hair that is only painted on; the strips' picture is made all the same, for a beard."""
     s = p.size["head"]; h = pt.blur(p.head["hair"], s / 300); ears = np.maximum(*(skin.blob(s, e, 0.050, 0.085, 0.1) for e in skin.EARS)); m = pt.smooth(0.45, 0.95, h) * (1 - skin.beard_zone(s)) * (1 - ears); r = np.random.default_rng(seed)
     root, n, tx = hair.scatter(p, m, spacing, seed, min_y=1.63); N = len(root); k = pt.smooth(1.705, 1.785, root[:, 1]); edge = pt.smooth(0.80, 0.98, pt.blur(h, s / 90)[tuple(np.clip((tx[:, ::-1] * s).astype(int), 0, s - 1).T)]); front = pt.smooth(0.045, 0.095, root[:, 2]) * k
     away = root - np.array(crown); away[:, 2] += 0.02; flow = away + np.array([0, -0.02, 0.055]) * k[:, None] + np.array([0, -0.05, -0.02]) * (1 - k)[:, None] + r.normal(0, 0.03 * messy, away.shape); rise = np.stack([root[:, 0] * 0.6 + r.normal(0, 0.03, N), np.full(N, 0.10), np.full(N, 0.02)], 1); w = (front * up)[:, None]; flow = hair.along(flow * (1 - w) + rise * w, n)
     long = (sides + (top - sides) * k) * (0.55 + 0.45 * edge) * r.uniform(0.75, 1.25, N); lift = lie + 6 * k + 30 * front * up + r.normal(0, 7, N); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0); thin = dict(count=lambda r: int(r.integers(9, 14)), length=(0.5, 1.0), gather=0.2, thick=(3.4, 1.2))
     p.t["hair"] = hair.picture(4, 2, 1024, tones, seed, root=root_tone, count=lambda r: int(r.integers(26, 44)), length=(0.5, 1.0), gather=lambda r: r.uniform(0.10, 0.55), wave=lambda r: r.uniform(0.0, wavy), thick=(4.0, 1.1), cells={4: thin, 5: thin, 6: fringe, 7: fringe})
     cell = np.where(edge > r.random(N), r.integers(4, size=N), 4 + r.integers(2, size=N)); broad = (0.0070 + 0.0045 * k * edge) * wide
-    for f, segments in ((k > 0.3, 3), (k <= 0.3, 1)): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.08, 0), curl=16, segments=segments, twist=0.35 / wide, shade=root_tone * 0.9 if segments > 1 else 0.7, seed=seed, order=cell[f], clear=True)
+    for f, segments in ((k > 0.3, 3), (k <= 0.3, 1)) if strips else (): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.08, 0), curl=16, segments=segments, twist=0.35 / wide, shade=root_tone * 0.9 if segments > 1 else 0.7, seed=seed, order=cell[f], clear=True)
     if lashes: hair.lashes(p, "hair", (4, 2), (6, 7))
 
 def cauliflower(p, side=1, swell=0.0042):
@@ -95,7 +96,7 @@ def lonnie():
     mx.swell(p.m, [((k * 0.052, 1.628, 0.098), (0.024, 0.034, 0.040), -0.0065, (k, 0, 0.8)) for k in (-1, 1)] + [((k * 0.090, 1.692, -0.008), (0.016, 0.042, 0.026), 0.009, (k, 0, 0.2)) for k in (-1, 1)] + [((0, 1.655, 0.166), (0.016, 0.026, 0.026), 0.0045), ((0, 1.562, 0.135), (0.034, 0.020, 0.030), -0.0040, (0, 0, 1))], "_head")
     cap, t = props.ball_cap(p, tilt=16, up=0.012, back=0.012, grow=1.04); p.add(cap, "cap", t); p.add(props.pencil(p), "pencil", props.pencil_pictures()); p.refine(solid_parts); props.press(p, "cap")
     s = 2048; brown = [(40, 28, 20), (72, 50, 34), (106, 78, 54)]; skin.basic(p, (208, 152, 120)); skin.hat_line(p, 0.200, 0.09); skin.pores(p, 0.5, 0.6); skin.freckles(p, 0.18); skin.flush(p, 0.18); skin.brows(p, brown[0], 0.65); skin.eyes(p, ((62, 60, 34), (132, 124, 76)))
-    skin.scalp(p, brown[0]); patchy = skin.moustache_zone(s) * np.clip(0.55 + 1.1 * pt.noise(s, 26, 9, 2), 0, 1); skin.stubble(p, brown[0], 0.7, 11, zone=patchy, per=16); skin.stubble(p, brown[0], 0.30, 5, zone=skin.beard_zone(s) * np.clip(0.2 + 1.2 * pt.noise(s, 70, 4, 2), 0, 1), per=34)
+    skin.scalp(p, brown[0]); patchy = skin.moustache_zone(s) * np.clip(0.55 + 1.1 * pt.noise(s, 26, 9, 2), 0, 1); skin.stubble(p, brown[0], 0.7, 11, zone=patchy, per=16); skin.stubble(p, brown[0], 0.30, 5, zone=skin.beard_zone(s) * np.clip(0.2 + 1.2 * pt.noise(s, 70, 4, 2), 0, 1), per=34); skin.trim(p, brown, amount=0.5)
     crop(p, brown, top=0.034, sides=0.030, spacing=0.0056, messy=0.9, up=0.1, wavy=0.10, lie=15, wide=1.25); hair.moustache(p, "hair", (4, 2), (4, 5), wide=0.050, long=0.007, width=0.0075, patchy=0.55, seed=5); props.tuck_hair(p, "cap", clear=props.PENCIL)
     legs = p.where("legs") * (1 - wear.belt(p)); wear.even(p, ["torso", "sleeves"], 0.4)
     for k in ("torso", "sleeves"): p.dye(k, (142, 168, 168), 0.1, 0.9)
@@ -105,8 +106,8 @@ def strother():
     p = Person("strother", "Wood_Male_01", "Male_Adult_03", faces=True, size=2048, hair=False); p.settle(MouthSmile=0.14, EyeSquint=0.25, BrowInnerUp=0.10)
     mx.swell(p.m, [((k * 0.052, 1.592, 0.075), (0.026, 0.026, 0.045), 0.0035) for k in (-1, 1)], "_head"); p.refine(solid_parts); s = 2048; white = [(136, 130, 121), (190, 184, 174), (232, 228, 220)]
     skin.basic(p, (202, 150, 122), grey=True); skin.hat_line(p, 0.200, 0.11); skin.pores(p, 0.7, 1.0); skin.freckles(p, 0.16, (142, 90, 64)); skin.flush(p, 0.16); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FROWN, skin.FOLDS, skin.NECK], 0.62); skin.eyes(p, ((66, 86, 100), (142, 164, 174)), white=(200, 186, 170), red=0.5)
-    skin.rehair(p, white, skin.brow_area(s, 0.010)); skin.brows(p, white[2], 0.8, length=17); skin.whiten(p, white); crop(p, white, top=0.016, sides=0.012, messy=0.15, up=0.0, lie=18)
-    skin.stubble(p, white[2], 0.55, 12, zone=skin.moustache_zone(s), per=8); hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3625, 0.006, 40), (0.3660, 0.009, 42), (0.3705, 0.012, 40), (0.3755, 0.012, 38), (0.3805, 0.010, 34)), wide=0.056, long=0.008, width=0.0075, shade=0.95); hat = props.cowboy_hat(p); p.add(hat, "hat", props.hat_pictures()); props.tuck_hair(p, "hat")
+    skin.rehair(p, white, skin.brow_area(s, 0.010)); skin.brows(p, white[2], 0.8, length=17); skin.whiten(p, white); crop(p, white, root_tone=1.0, strips=False)
+    skin.stubble(p, white[2], 0.55, 12, zone=skin.moustache_zone(s), per=8); hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3625, 0.006, 40), (0.3660, 0.009, 42), (0.3705, 0.012, 40), (0.3755, 0.012, 38), (0.3805, 0.010, 34)), wide=0.056, long=0.008, width=0.0075, shade=0.95); hat = props.cowboy_hat(p); p.add(hat, "hat", props.hat_pictures())
     legs = p.where("legs") * (1 - wear.belt(p)); wear.even(p, ["torso", "sleeves"], 0.75); wear.even(p, ["legs"], 0.6)
     for k in ("torso", "sleeves"): p.dye(k, (234, 231, 222), 0.05, 0.75)
     p.dye(legs, (50, 58, 74), 0.05, 0.8); wear.belt(p, (60, 36, 22)); wear.western_boots(p, (74, 42, 26)); wear.fabric(p, ["torso", "sleeves"], 0.82, weave=0.12, fade=0.05); wear.fabric(p, ["legs"], weave=0.2, fade=0.04); wear.crease(p); skin.arms(p, white[1], 0.35, 1.2); wear.dust(p, 0.12, knees=0.0, height=0.2, boots=0.1); props.snaps(p, buckle=1.0); return p.finish(None, 1.0, quality=SCENE)

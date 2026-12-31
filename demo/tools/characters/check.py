@@ -41,6 +41,6 @@ if __name__ == "__main__":
         if os.path.exists(f"{root}/characters/{n}.dfm"): person(n, root, mats)
         else: test(False, f"{n}: not there")
     # Fighters and creatures that somebody else makes share the folder; whoever has a line in another materials file is not ours to judge.
-    others = {n.split("_")[0] for f in glob.glob(f"{root}/materials/*.txt") if not os.path.samefile(f, mine) for n in materials(f)}
+    others = {n.split("_")[0] for f in glob.glob(f"{root}/materials/*.txt") if not os.path.samefile(f, mine) for n in materials(f)} - set(CAST)     # the pickup's truck_paint is not Truck
     used = {os.path.basename(f) for m in mats.values() for k, f in m.items() if k in ("albedo", "normal", "orm")} | {n + ".dfm" for n in CAST} | {"LICENSE-rocketbox.md"}; there = {f for f in os.listdir(f"{root}/characters") if re.split("[_.]", f)[0] not in others}; test(there <= used, f"left over files: {sorted(there - used)[:6]}")
     size = sum(os.path.getsize(f"{root}/characters/{f}") for f in there) / 1e6; test(size < 55, f"the cast is {size:.1f} MB, more than 55"); print(f"{size:.1f} MB in all, " + (f"{len(bad)} problems" if bad else "everything fine")); sys.exit(bool(bad))

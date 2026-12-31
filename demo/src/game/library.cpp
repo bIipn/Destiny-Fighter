@@ -16,6 +16,7 @@ const Clip* findClip(const char* p) {
   auto c = std::make_unique<Clip>(); if (!loadClip((root() + "anim/" + p + ".dfa").c_str(), *c) || c->frames.empty()) { gClips[p] = nullptr; return nullptr; }
   c->name = p; return (gClips[p] = std::move(c)).get();
 }
+void forgetMissing() { for (auto it = gClips.begin(); it != gClips.end();) it = it->second ? std::next(it) : gClips.erase(it); }
 const Clip* clip(const char* p) { const bool known = gClips.find(p) != gClips.end(); if (const Clip* c = findClip(p)) return c; if (!known) logf("clip missing: %s", p); return &gStill; }
 const Clip* clip(const char* p, const char* fallback) { const Clip* c = findClip(p); return c ? c : clip(fallback); }
 

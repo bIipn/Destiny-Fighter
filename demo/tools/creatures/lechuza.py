@@ -93,7 +93,7 @@ CREAM, GOLD, ASH, COAL = np.array((.56, .485, .370)), np.array((.300, .215, .120
 
 def kinds(b, p, n):
     """How pale (breast, trousers, chin) and how dark (shoulders, nape, forearms) her feathers are."""
-    wob = .35 * soft(p, 7, 3, seed=21); trunk_ = step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); arm = np.clip((np.abs(p[:, 0]) - .175) / .05, 0, 1); pale = step(-.15, .55, n[:, 2] + wob - .25 * step(.09, .17, np.abs(p[:, 0]))) * trunk_ * (1 - arm); leg = step(b["Pelvis"][1] - .02, b["Pelvis"][1] - .16, p[:, 1]) * (1 - arm); pale = np.maximum(pale, leg * .85); dark = np.clip(step(.05, .85, .5 * soft(p, 4, 2, seed=5) + .40 * arm + .40 * step(.1, -.5, n[:, 2])), 0, 1) * (1 - pale); return pale, dark
+    wob = .35 * soft(p, 7, 3, seed=21); trunk_ = step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); arm = np.clip((np.abs(p[:, 0]) - .175) / .05, 0, 1); pale = step(-.15, .55, n[:, 2] + wob - .25 * step(.09, .17, np.abs(p[:, 0]))) * trunk_ * (1 - arm); leg = step(b["Pelvis"][1] - .02, b["Pelvis"][1] - .16, p[:, 1]) * (1 - arm); out = step(.02, .16, np.abs(p[:, 0]) - .06) + step(.0, -.7, n[:, 2]); pale = np.maximum(pale, leg * (.95 - .80 * step(.10, .75, .55 * out + .9 * soft(p, 6, 3, seed=33) + .15))); dark = np.clip(step(.05, .85, .5 * soft(p, 4, 2, seed=5) + .40 * arm + .40 * step(.1, -.5, n[:, 2])), 0, 1) * (1 - pale); return pale, dark
 
 
 def paint(k):
@@ -168,20 +168,20 @@ def earring(b): F = frame(b); c = F(.092, -.034, .022); t = np.linspace(0, 6.283
 
 # ---------------------------------------------------------------- feathers
 CELLS = (4, 2)
-STYLES = [dict(tones=((.47, .405, .300), (.600, .535, .430)), dark=(.10, .070, .050), spot=.85, feather=fe.bunch(2), down=.55, cuts=3, rim=.35, tip=.36),
-          dict(tones=((.265, .185, .100), (.390, .275, .145)), dark=(.120, .105, .095), bars=4, loose=1, strong=.38, spot=.7, fleck=.17, edge=(.50, .43, .32), rim=.45, feather=fe.bunch(3), cuts=4, tip=.36),
-          dict(tones=((.165, .145, .122), (.265, .235, .200)), dark=(.050, .042, .038), spot=.9, bars=4, loose=1, strong=.35, edge=(.48, .435, .37), rim=.50, fleck=.18, feather=fe.bunch(4), cuts=4, tip=.36),
+STYLES = [dict(tones=((.47, .405, .300), (.600, .535, .430)), dark=(.10, .070, .050), spot=.85, feather=fe.bunch(2), down=.60, cuts=9, rim=.30, tip=.52),
+          dict(tones=((.265, .185, .100), (.390, .275, .145)), dark=(.120, .105, .095), bars=4, loose=1, strong=.38, spot=.7, fleck=.17, edge=(.50, .43, .32), rim=.45, feather=fe.bunch(3), cuts=9, tip=.52),
+          dict(tones=((.165, .145, .122), (.265, .235, .200)), dark=(.050, .042, .038), spot=.9, bars=4, loose=1, strong=.35, edge=(.48, .435, .37), rim=.50, fleck=.18, feather=fe.bunch(4), cuts=9, tip=.52),
           dict(tones=((.345, .265, .170), (.270, .208, .135)), dark=(.075, .060, .050), bars=6, strong=.9, edge=(.48, .43, .34), rim=.35, feather=[(.52, .0, .985, .40, 0)], narrow=.42, tip=.18, rake=.85, cuts=9, thick=1.2, fleck=.08),
           dict(tones=((.300, .235, .155), (.235, .185, .125)), dark=(.070, .058, .050), bars=5, strong=.8, edge=(.52, .47, .39), rim=.55, feather=[(.50, .0, .985, .43, 0)], narrow=.80, tip=.26, cuts=6, thick=1.2, fleck=.10),
           dict(tones=((.42, .38, .32), (.56, .51, .44)), count=150, clumps=7, wave=.05, waves=1.4, fray=.6, thick=1.2, early=.7, long=.6, start=.3),
-          dict(tones=((.25, .155, .080), (.35, .230, .120)), dark=(.06, .045, .035), spot=.9, edge=(.09, .06, .04), rim=.6, feather=[(.50, .28, .985, .26, 0), (.24, .10, .80, .20, -.05), (.77, .12, .76, .20, .05), (.50, .0, .50, .24, 0)], cuts=5, tip=.40),
+          dict(tones=((.25, .155, .080), (.35, .230, .120)), dark=(.06, .045, .035), spot=.9, edge=(.09, .06, .04), rim=.6, feather=fe.bunch(7, .098), cuts=6, tip=.50),
           dict(tones=((.045, .040, .042), (.075, .066, .064)), count=26, clumps=9, wave=.035, waves=2, fray=.35, thick=3.4, long=.6, start=0)]
 
 
 def coat(b, f, v, t, vn):
     F = frame(b); q = F.seen(v); r = np.random.default_rng(2); M = f(v)[1]; face, _ = dish(q); C = b["Neck"] + (0, -.050, .004); d = v - C; el = np.degrees(np.arctan2(d[:, 1], np.hypot(d[:, 0], d[:, 2]))); under = step(-6, 6, el - hem(np.arctan2(d[:, 0], d[:, 2]))) * step(.36, .30, np.linalg.norm(d, axis=1)) * step(30, 22, el); skull = near(q, (0, .02, -.02), (.10, .11, .10))
     w = M[:, 0] * (1 - .985 * np.clip(face, 0, 1)) * (1 - .93 * under) * (.85 + .5 * step(.1, -.5, vn[:, 2]) + 3.2 * skull); i, u, p = fur.scatter(v, t, w, 1420, 3); m = len(p); n = np.einsum("nij,ni->nj", vn[t[i]], u); n /= np.linalg.norm(n, axis=1, keepdims=True); at = lambda a: np.einsum("ni,ni->n", a[t[i]], u); s = at(skull); o = np.maximum(f(p)[2], 0); pale, dark = kinds(b, p, n); x = r.normal(size=m) * .07  # noqa: E731
-    long = (.098 + .050 * step(.0, -.6, n[:, 2]) * step(b["Pelvis"][1], b["Spine2"][1], p[:, 1]) + .020 * step(b["Pelvis"][1], b["L Calf"][1], p[:, 1])) * r.uniform(.88, 1.15, m) * (1 - .52 * s); wide = r.uniform(.058, .074, m) * (1 - .44 * s); cell = np.where(pale + x > .5, 0, np.where(dark + x > .5, 2, 1)); lay = way(b, f, p, o); long = fur.around(p, lay, long, (b["LEye"], b["REye"]), EYE * 1.5); ok = long > .02
+    long = (.098 + .050 * step(.0, -.6, n[:, 2]) * step(b["Pelvis"][1], b["Spine2"][1], p[:, 1]) + .020 * step(b["Pelvis"][1], b["L Calf"][1], p[:, 1])) * r.uniform(.88, 1.15, m) * (1 - .52 * s); wide = r.uniform(.058, .074, m) * (1 - .44 * s); cell = np.where(pale + x > .5, 0, np.where(dark + x > .5, 2, 1)); low = step(.02, .20, p[:, 1] - np.percentile(p[:, 1], .5)); long *= .36 + .64 * low; wide *= .62 + .38 * low; lay = way(b, f, p, o); long = fur.around(p, lay, long, (b["LEye"], b["REye"]), EYE * 1.5); ok = long > .02
     P, uv, N = fur.grow(f, p[ok], n[ok], lay[ok], long[ok], wide[ok], (r.uniform(.05, .14, m) * (1 - .6 * s))[ok], r.uniform(.03, .12, m)[ok], cell[ok], CELLS, 3, curl=.09, off=.005, thick_end=1.0, twist=.14, calm=.72); out = [dict(p=P, uv=uv, n=N, root=p[ok], shade=(.72, .90, .98, 1), soft=(0, .04, .10, .18))]
     return out + ruff(b, f) + wings(b, f) + fringe(f)
 

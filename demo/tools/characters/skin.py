@@ -16,20 +16,20 @@ def blob(size, at, rx, ry=None, soft=0.5):
     x, y = grid(size); r = np.hypot((x - at[0]) / rx, (y - at[1]) / (ry or rx)); return pt.smooth(1.0, 1.0 - soft, r)
 
 def head_parts(p):
-    """Label each triangle of the head: 0 face, scalp and neck, 1 eyeball, 2 inside of the mouth, 3 anything else (caps, ponytails)."""
-    m = p.m; T = mx.tris(m, "_head").astype(int); lab = mx.islands(m, "_head"); w = mx.weights(m); out = np.zeros(len(T), int); pos = m.verts["pos"]
+    """Label each triangle of the head: 0 face, scalp and neck, 1 eyeball, 2 inside of the mouth, 3 caps and the like, 4 ponytails: behind the head or below it."""
+    m = p.m; T = mx.tris(m, "_head").astype(int); lab = mx.islands(m, "_head"); w = mx.weights(m); out = np.zeros(len(T), int); pos = m.verts["pos"]; eye = m.bind_world()[0][0][mx.B["LEye"]][1]
     for i in range(1, lab.max() + 1):
         ids = T[lab == i].ravel(); q = pos[ids]; e = w[ids][:, [mx.B["REye"], mx.B["LEye"]]].sum(1).mean(); uv = m.verts["uv"][ids].mean(0)
-        out[lab == i] = 1 if e > 0.5 else 2 if uv[0] < 0.2 and uv[1] > 0.6 and np.ptp(q[:, 0]) < 0.09 else 3
+        out[lab == i] = 1 if e > 0.5 else 2 if uv[0] < 0.2 and uv[1] > 0.6 and np.ptp(q[:, 0]) < 0.09 else 4 if q[:, 2].mean() < -0.05 or q[:, 1].mean() < eye - 0.05 else 3
     return out
 
 def find(p):
-    """Masks on the head picture: skin, hair, eyes, mouth, other."""
+    """Masks on the head picture: skin, hair, eyes, mouth, other (caps and ponytails), tail (ponytails alone)."""
     s = p.size["head"]; cv = p.canvas("head"); c = p.t["head"]["color"]; lab = head_parts(p); kind = np.where(cv.on, lab[np.maximum(cv.face, 0)], -1); face = kind == 0; x, y = grid(s)
     f = pt.blur(c, s / 700); ref = np.median(f[sum(blob(s, q, 0.035) for q in CHEEKS) > 0.5], axis=0); L, L0 = pt.luma(f), pt.luma(ref); d = np.log(np.maximum(L, 0.01) / L0); ch = f / np.maximum(L, 0.02)[..., None] - ref / L0
     dist = np.sqrt((np.minimum(d, 0) / 1.05) ** 2 + (np.maximum(d, 0) / 0.75) ** 2 + (ch[..., 0] / 0.45) ** 2 + (ch[..., 2] / 0.42) ** 2); like = pt.smooth(0.95, 0.55, dist) * face
     mid = pt.blur(like, s / 400); inner = blob(s, (0.5, 0.33), 0.17, 0.15, 0.25); neck = pt.smooth(0.47, 0.52, y) * face; skin = np.clip(np.maximum(mid, inner * face), 0, 1); skin = np.maximum(skin, neck * pt.smooth(0.2, 0.5, pt.blur(like, s / 60)))
-    p.head = {"skin": skin, "hair": (1 - skin) * face, "eyes": (kind == 1).astype(np.float32), "mouth": (kind == 2).astype(np.float32), "other": (kind == 3).astype(np.float32), "face": face.astype(np.float32), "ref": ref}; return p.head
+    p.head = {"skin": skin, "hair": (1 - skin) * face, "eyes": (kind == 1).astype(np.float32), "mouth": (kind == 2).astype(np.float32), "other": (kind >= 3).astype(np.float32), "tail": (kind == 4).astype(np.float32), "face": face.astype(np.float32), "ref": ref}; return p.head
 
 def silver(p):
     """Grey and white hair is no darker than skin, so find() takes it for skin. What tells it apart is that it has hardly any colour. Corrects the masks: whole hair inside, single hairs along the edge."""
@@ -38,9 +38,9 @@ def silver(p):
     a = np.maximum(pt.smooth(0.92, 0.62, pt.blur(warm, s / 1500)) * np.clip(broad * 2.2, 0, 1) * (1 - off), pt.smooth(0.55, 0.95, broad)) * p.head["face"]; p.head["hair"] = np.maximum(p.head["hair"], a); p.head["skin"] = p.head["skin"] * (1 - a); p.head["silver"] = a
 
 def whiten(p, tones, seed=12):
-    """Give the hair that silver() found its colours, from the shade between the hairs to the lightest hair."""
+    """Give the hair that silver() found its colours, from the shade between the hairs to the lightest hair. White hair lets light through, so it is lit like skin."""
     t = p.t["head"]; s = p.size["head"]; c = t["color"]; L = pt.luma(c); a = p.head["silver"]; broad = pt.blur(L, s / 60); broad = broad / np.median(broad[a > 0.9]) - 1
-    t["color"] = pt.mix(c, np.clip(pt.ramp(tones, 0.42 + 0.95 * (np.clip(L / np.maximum(pt.blur(L, s / 200), 0.01), 0.4, 2.2) - 1) + 0.5 * np.clip(broad, -0.5, 0.5) + 0.14 * pt.noise(s, s / 45, seed, 3)), 0, 1), a)
+    t["color"] = pt.mix(c, np.clip(pt.ramp(tones, 0.42 + 0.95 * (np.clip(L / np.maximum(pt.blur(L, s / 200), 0.01), 0.4, 2.2) - 1) + 0.5 * np.clip(broad, -0.5, 0.5) + 0.14 * pt.noise(s, s / 45, seed, 3)), 0, 1), a); t["skin"] = np.clip(t["skin"] + 0.55 * a, 0, 1)
 
 def delight(p, far=0.6, near=0.3):
     """Even out the broad light and shade that was photographed into the face, so the game's own light can do the work."""
@@ -121,7 +121,7 @@ def thick(colours):
 
 def hair_shade(p, amount=0.42):
     """Hair shades itself: where the head picture shows hair instead of skin, less of the sky gets in. Without this painted hair looks veiled in grey."""
-    t = p.t["head"]; s = p.size["head"]; cover = (1 - t.get("skin", np.ones((s, s), np.float32))) * p.head["face"] * (1 - blob(s, (0.5, 0.404), 0.070, 0.035, 0.3)); cover = pt.smooth(0.35, 0.85, pt.blur_in(cover, p.head["face"], s / 300)); on = cover * p.head["face"] > 0.5
+    t = p.t["head"]; s = p.size["head"]; cover = (1 - t.get("skin", np.ones((s, s), np.float32))) * p.head["face"] * (1 - blob(s, (0.5, 0.404), 0.070, 0.035, 0.3)); cover = np.maximum(pt.smooth(0.35, 0.85, pt.blur_in(cover, p.head["face"], s / 300)) * p.head["face"], p.head["tail"]); on = cover > 0.5
     return 1 - np.maximum(amount * cover, p.head.get("trimmed", 0)) * thick(t["color"][on])
 
 SIDE = [(0.350, 0.225), (0.331, 0.257), (0.317, 0.294), (0.308, 0.317), (0.303, 0.342), (0.297, 0.368), (0.289, 0.388), (0.283, 0.384), (0.283, 0.355), (0.284, 0.335), (0.277, 0.314), (0.262, 0.298), (0.240, 0.286), (0.240, 0.215), (0.300, 0.195)]     # the shaved side of a man's head, from the temple down to the end of the sideburn
@@ -252,9 +252,9 @@ def grey(p, amount=0.6, rgb=(188, 182, 174), seed=19):
     """Grey in dark hair: single strands that run with the photographed ones, thickest at the temples and the hairline."""
     for part in ("head", "hair"):
         if part not in p.t: continue
-        t = p.t[part]; c = t["color"][..., :3]; s = c.shape[0]; z = s / 2048; L = pt.blur(pt.luma(c), 1.5 * z); gy, gx = np.gradient(L); jx, jy, jc = (pt.blur(v.astype(np.float32), 14 * z) for v in (gx * gx, gy * gy, gx * gy)); along = 0.5 * np.arctan2(2 * jc, jx - jy) + np.pi / 2; where = np.full((s, s), 0.75, np.float32)
-        if part == "head": front = np.maximum(blob(s, (0.345, 0.235), 0.10, 0.14, 0.9), blob(s, (0.655, 0.235), 0.10, 0.14, 0.9)); where = np.clip(p.head["hair"] * (0.35 + 0.8 * front) + p.head["other"] * 0.7, 0, 1) * (1 - np.maximum(*(blob(s, e, 0.034, 0.062, 0.3) for e in EARS)))
-        where = where * np.clip(0.5 + 0.9 * pt.noise(s, s / 22, seed, 3), 0.05, 1); cover, tone = pt.strokes(where, along, 110 * z, 0.62 * max(z, 0.7), 26 * z * z, seed, 0.08); t["color"][..., :3] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * (0.55 + 0.5 * tone)[..., None], 0, 1), np.clip(cover * amount, 0, 1))
+        t = p.t[part]; c = t["color"][..., :3]; s = c.shape[0]; z = s / 2048; L = pt.blur(pt.luma(c), 1.5 * z); gy, gx = np.gradient(L); jx, jy, jc = (pt.blur(v.astype(np.float32), 14 * z) for v in (gx * gx, gy * gy, gx * gy)); along = 0.5 * np.arctan2(2 * jc, jx - jy) + np.pi / 2; where = np.full((s, s), 0.45, np.float32); long = 110 * z; patchy = np.clip(0.5 + 0.9 * pt.noise(s, s / 22, seed, 3), 0.05, 1)
+        if part == "head": front = np.maximum(blob(s, (0.345, 0.235), 0.10, 0.14, 0.9), blob(s, (0.655, 0.235), 0.10, 0.14, 0.9)); tail = p.head["tail"]; where = np.clip(p.head["hair"] * (0.35 + 0.8 * front) + tail * 0.12, 0, 1) * (1 - np.maximum(*(blob(s, e, 0.034, 0.062, 0.3) for e in EARS))); long = long * (1 + 2 * tail); patchy = np.maximum(patchy, 0.8 * tail)
+        cover, tone = pt.strokes(where * patchy, along, long, 0.62 * max(z, 0.7), 26 * z * z, seed, 0.08); t["color"][..., :3] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * (0.55 + 0.5 * tone)[..., None], 0, 1), np.clip(cover * amount, 0, 1))
 
 MOUSTACHE = [(0.500, 0.366), (0.468, 0.363), (0.446, 0.372), (0.432, 0.392), (0.438, 0.400), (0.455, 0.389), (0.480, 0.384), (0.500, 0.388)]
 

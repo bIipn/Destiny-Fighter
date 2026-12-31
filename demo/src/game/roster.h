@@ -18,6 +18,8 @@ struct Entry {
 extern const Entry kRoster[]; extern const int kRosterSize;
 int rosterIndex(const char* id);                               // -1 if there is nobody of that name
 bool available(int who);                                       // his model is there. The ones still in the workshop stay off the screen
+void moreFiles(bool all);                                      // the web page fetches most fighters while the game already runs: some have just come in; all: nobody else will
+bool moreComing();
 Look lookOf(int who);
 const std::string& nameOf(int who);                            // as the fighter screen shows it: what assets/private/names.txt says ("id Any Name" a line, never in the public repository), else his first name
 constexpr int STATS = 5; extern const char* const kStatNames[STATS];

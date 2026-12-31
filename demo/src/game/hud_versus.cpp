@@ -29,6 +29,7 @@ void Hud::fighters(const FighterScreen& s, float t, float a) {
     if (!lit) { outline(x, y, w, h, {1, 1, 1, 0.12f * a}, 9); continue; }
     for (int q = 1; q >= 0; q--) if (on[q]) { const float o = on[0] && on[1] && q ? 6.0f : 2.0f; const Picker& P = s.side[q]; const float beat = P.ready ? 1.0f : 0.72f + 0.28f * sinf(t_ * 6); outline(x - o, y - o, w + 2 * o, h + 2 * o, A(mine(q), a * beat), 9 + o); const char* tag = P.here ? (q ? "2" : "1") : "CPU"; const float tw = width(BOLD, 22, tag) + 18, tx = q ? x + w - tw : x; panel(tx, y - 28, tw, 28, A(mine(q), a), 6); text(BOLD, 22, tx + tw * 0.5f, y - 7, tag, {0.05f, 0.05f, 0.06f, a}, CENTER, 0, 0); }
   }
+  if (moreComing()) { const char* dots[4] = {"", ".", "..", "..."}; char m[48]; snprintf(m, sizeof m, "More fighters are on their way%s", dots[int(t_ * 2.5f) & 3]); text(TEXT, 26, cx - width(TEXT, 26, "More fighters are on their way") * 0.5f, H - 14, m, A(DIM, a)); }
   // ---- who they are
   for (int q = 0; q < 2; q++) {
     const Picker& P = s.side[q]; if (P.at < 0) continue; const Entry& e = kRoster[P.at]; const vec4 c = mine(q); const float x = q ? R - 76 : L + 76, sg = q ? -1.0f : 1.0f; const Align al = q ? RIGHT : LEFT; const bool idle = !s.two && s.turn != q && !P.ready; const float k = a * (idle ? 0.72f : 1.0f);

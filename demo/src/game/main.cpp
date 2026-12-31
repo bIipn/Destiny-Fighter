@@ -12,6 +12,7 @@
 #include "audio/audio.h"
 #include "game/bot.h"
 #include "game/game.h"
+#include "game/roster.h"
 #include "game/sharpness.h"
 #include "gfx/gpu.h"
 #include "platform/platform.h"
@@ -20,6 +21,9 @@
 #endif
 
 using namespace game;
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE void webMore(int all) { moreFiles(all != 0); }      // the page fetches the fighters of Versus while the game already runs: more of them are in; all: that was the last lot
+#endif
 namespace {
 struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false, touch = false, alone = false, special = false; std::string one, two, portrait; int quality = 1; std::vector<float> eye, hurt; };
 

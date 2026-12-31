@@ -48,9 +48,9 @@ def hoses(b, side):
 
 
 def relief(f, p, M, own, fine):
-    b = f.body; ru = M[:, 0]; q = f.local(p, own); wave = np.cos(q[:, 0] * 6.2832 / .034); big, mid = soft(p, 12, 3, seed=3), soft(p, 60, 2, seed=4); crack = np.zeros(len(p)); h = ru * (.0075 * wave + .0020 * big) + (1 - ru) * .0006 * np.cos(q[:, 0] * 6.2832 / .009)
+    ru = M[:, 0]; q = f.local(p, own); wave = np.cos(q[:, 0] * 6.2832 / .034); big, mid = soft(p, 12, 3, seed=3), soft(p, 60, 2, seed=4); crack = np.zeros(len(p)); h = ru * (.0075 * wave + .0020 * big) + (1 - ru) * .0006 * np.cos(q[:, 0] * 6.2832 / .009)
     if fine: l, crack = hide.leather(p, 3, .8); h = h - ru * .0012 * crack + ru * .0004 * mid
-    return h, dict(big=big, mid=mid, wave=wave, crack=crack, ru=ru, y=b["Pelvis"][1])
+    return h, dict(big=big, mid=mid, wave=wave, crack=crack, ru=ru)
 
 
 def paint(k):
@@ -110,18 +110,18 @@ def glass(P, n, a):
 # ---------------------------------------------------------------- the rest of him
 def chest(y, b):
     S = "Spine2"; c = np.array([0, 1.402, .012])
-    y.add(ir.plate(ir.broken([(-.215, -.165), (.215, -.165), (.235, .02), (.215, .150), (.150, .190), (-.150, .190), (-.215, .150), (-.235, .02)], .012), c, (1, 0, 0), (0, 1, 0), .290, .016), S, "yellow", size=1.1); y.add(ir.plate(ir.broken(ir.box(.505, .345), .040), c + (0, .030, 0), (1, 0, 0), (0, 0, -1), .030, .003), S, "yellow", size=1.1)
+    y.add(ir.plate(ir.broken([(-.215, -.165), (.215, -.165), (.235, .02), (.215, .150), (.150, .190), (-.150, .190), (-.215, .150), (-.235, .02)], .012), c, (1, 0, 0), (0, 1, 0), .290, .016), S, "sage", size=1.1); y.add(ir.plate(ir.broken(ir.box(.505, .345), .040), c + (0, .030, 0), (1, 0, 0), (0, 0, -1), .030, .003), S, "sage", size=1.1)
     y.bolts([c + (x, .045, z) for x in (-.21, -.13, -.045, .045, .13, .21) for z in (.157, -.157)] + [c + (x, .045, z) for x in (-.236, .236) for z in (-.08, 0, .08)], (0, 1, 0), S, .0095)
-    for x in (-.155, .155): y.add(ir.block(c + (x, -.075, .150), (.014, .150, .030), edge=.003), S, "yellow")
+    for x in (-.155, .155): y.add(ir.block(c + (x, -.075, .150), (.014, .150, .030), edge=.003), S, "sage")
     h = c + (-.075, -.078, .146); y.add(ir.lathe(h, h + (0, 0, .026), ir.rows((0, .014, .074), (.014, .026, .058)), 24), S, "cast"); y.bolts(ir.ring_of(8, h + (0, 0, .014), (0, 0, 1), .066), (0, 0, 1), S, .0062); y.add(ir.sweep([h + (-.030, .030, .034), h + (.030, -.030, .034)], (0, 0, 1), ir.box(.010, .012)), S, "rust")
     y.add(ir.lathe(c + (.110, .098, .140), c + (.110, .098, .176), ir.rows((0, .020, .022), (.020, .036, .047)), 22), S, "cast"); y.add(ir.lathe(c + (.110, -.095, .140), c + (.110, -.095, .195), ir.rows((0, .035, .020), (.035, .055, .028)), 14), S, "cast"); wheel(y, c + (.110, -.095, .212), (0.12, .10, 1), .060, S)
-    y.add(ir.plate(ir.broken([(-.17, -.05), (.17, -.05), (.125, .035), (-.125, .035)], .01), c + (0, .232, -.02), (1, 0, 0), (0, 1, 0), .200, .010), S, "yellow"); y.add(ir.block(c + (-.110, .095, .148), (.13, .080, .010), edge=.002), S, "zinc", size=1.3); y.bolts([c + (-.110 + x, .095 + h_, .154) for x in (-.055, .055) for h_ in (-.030, .030)], (0, 0, 1), S, .005)
+    y.add(ir.plate(ir.broken([(-.17, -.05), (.17, -.05), (.125, .035), (-.125, .035)], .01), c + (0, .232, -.02), (1, 0, 0), (0, 1, 0), .200, .010), S, "sage"); y.add(ir.block(c + (-.110, .095, .148), (.13, .080, .010), edge=.002), S, "zinc", size=1.3); y.bolts([c + (-.110 + x, .095 + h_, .154) for x in (-.055, .055) for h_ in (-.030, .030)], (0, 0, 1), S, .005)
     # behind: the post that carries the beam, with the rungs of its ladder; the belt wheel; the cranks and their weights
     for s in (1, -1):
         y.add(ir.sweep([(s * .165, 1.27, -.175), (s * .060, 1.715, -.055)], (0, 0, 1), ir.broken(ir.corner(.050, .050, .010), .0015)), S, "yellow"); y.add(ir.sweep([(s * .150, 1.33, -.150), (s * .062, 1.68, .03)], (1, 0, 0), ir.broken(ir.box(.034, .012), .002)), S, "rust")
         k = np.array([s * .292, 1.365, -.150]); y.add(ir.lathe((s * .22, 1.365, -.150), (s * .335, 1.365, -.150), ir.rows((0, .055, .034), (.055, .115, .050)), 18), S, "cast"); t = np.radians(np.linspace(-8, 188, 13) + 180); o = np.concatenate([np.stack([np.cos(t) * .150, np.sin(t) * .150], 1), [(-.050, .060), (.050, .060)]]); y.add(ir.plate(o, k + (s * .012, 0, 0), (0, 0, 1), (0, 1, 0), .056, .006), S, "yellow" if s > 0 else "rust", size=1.1); y.add(ir.lathe(k + (s * .02, .042, .0), k + (s * .070, .042, .0), ir.rows((0, .05, .020)), 12), S, "chrome", size=.7)
     for h in (1.40, 1.51, 1.62): w = .165 - (h - 1.27) * .236; y.add(ir.lathe((-w, h, -.172 + (h - 1.27) * .27), (w, h, -.172 + (h - 1.27) * .27), ir.rows((0, 2 * w, .0105), edge=.002), 8), S, "rust", size=.7)
-    y.add(ir.lathe((0, 1.345, -.125), (0, 1.345, -.215), [(0, 0), (0, .035), (.028, .035), (.030, .135), (.036, .140), (.042, .124), (.048, .124), (.052, .140), (.058, .140), (.062, .124), (.068, .124), (.072, .140), (.078, .135), (.080, .112), (.058, .105), (.058, .040), (.088, .036), (.090, 0)], 28), S, "red", size=1.1)
+    y.add(ir.lathe((0, 1.345, -.125), (0, 1.345, -.215), [(0, 0), (0, .035), (.028, .035), (.030, .135), (.036, .140), (.042, .124), (.048, .124), (.052, .140), (.058, .140), (.062, .124), (.068, .124), (.072, .140), (.078, .135), (.080, .112), (.058, .105), (.058, .040), (.088, .036), (.090, 0)], 22), S, "red", size=1.1)
     return gauge(c + (.110, .098, .1765))
 
 
@@ -144,8 +144,8 @@ def gauge(c):
 def waist(y, b):
     """An old electric motor lies across his belly, a skid of beams carries his hips."""
     m = np.array([0, 1.128, .040]); w = .165; fins = [(0, 0), (0, .050), (.012, .085), (.030, .100)]; h = .030
-    while h < 2 * w - .045: fins += [(h, .102), (h + .001, .116), (h + .005, .116), (h + .006, .102)]; h += .0165
-    y.add(ir.lathe(m - (w, 0, 0), m + (w, 0, 0), fins + [(2 * w - .030, .100), (2 * w - .012, .085), (2 * w, .050), (2 * w, 0)], 26), "Spine", "primer", size=1.1); y.add(ir.block(m + (.02, .02, .118), (.110, .075, .042), edge=.006), "Spine", "primer"); y.bolts([m + (.02 + x, .02 + q, .140) for x in (-.043, .043) for q in (-.026, .026)], (0, 0, 1), "Spine", .005); y.add(ir.sweep([m + (.02, -.115, .02), m + (.02, -.1165, -.06)], (1, 0, 0), ir.box(.20, .012)), "Spine", "rust")
+    while h < 2 * w - .045: fins += [(h, .102), (h + .001, .116), (h + .005, .116), (h + .006, .102)]; h += .0250
+    y.add(ir.lathe(m - (w, 0, 0), m + (w, 0, 0), fins + [(2 * w - .030, .100), (2 * w - .012, .085), (2 * w, .050), (2 * w, 0)], 22), "Spine", "primer", size=1.1); y.add(ir.block(m + (.02, .02, .118), (.110, .075, .042), edge=.006), "Spine", "primer"); y.bolts([m + (.02 + x, .02 + q, .140) for x in (-.043, .043) for q in (-.026, .026)], (0, 0, 1), "Spine", .005); y.add(ir.sweep([m + (.02, -.115, .02), m + (.02, -.1165, -.06)], (1, 0, 0), ir.box(.20, .012)), "Spine", "rust")
     p = b["Pelvis"]; y.add(ir.sweep([p + (-.215, -.005, .075), p + (.215, -.005, .075)], (0, 0, 1), ir.broken(ir.ibeam(.075, .125, .010, .012), .0015)), "Pelvis", "yellow"); y.add(ir.sweep([p + (-.200, -.005, -.105), p + (.200, -.005, -.105)], (0, 0, 1), ir.broken(ir.ibeam(.075, .125, .010, .012), .0015)), "Pelvis", "rust")
     for s in (1, -1): y.add(ir.sweep([p + (s * .110, .064, -.145), p + (s * .110, .064, .125)], (1, 0, 0), ir.broken(ir.box(.060, .014), .002)), "Pelvis", "yellow"); y.bolts([p + (s * .110 + x, .071, z) for x in (-.018, .018) for z in (-.115, .095)], (0, 1, 0), "Pelvis", .008)
     # a mud flap hangs in front
@@ -191,9 +191,11 @@ def leg(y, b, side):
     y.add(ir.lathe(kn - h * .112, kn + h * .112, ir.rows((0, .018, .040), (.018, .206, .026), (.206, .224, .040)), 18), T, "cast"); y.add(ir.plate(ir.broken([(.070, -.088), (.150, -.092), (cl - .070, -.056), (cl - .070, .056), (.150, .092), (.070, .088)], .008), kn, X, H, .112, .010), C, "yellow" if s > 0 else "rust", size=1.15)
     for q in (.055, -.055): y.add(ir.plate(ir.broken([(.080, -.012), (.150, -.018), (cl - .080, -.010), (cl - .080, .010), (.150, .016), (.080, .012)], .004), kn + H * q * .8 + Y * front * .062, X, Y, .010, .0015), C, "yellow" if s > 0 else "rust")
     y.bolts([kn + X * u + Y * front * .056 for u in (.11, .17, .23, .29)], Y * front, C, .0075); m = kn - Y * front * .085; y.add(ir.lathe(m + X * .055, m + X * .215, ir.rows((0, .014, .034), (.014, .146, .027), (.146, .160, .034)), 14), C, "cast"); y.add(ir.lathe(m + X * .215, an - Y * front * .070 - (0, .01, 0), ir.rows((0, cl - .235, .0135), edge=.002), 10), C, "chrome", size=.8)
+    # the ankle: a tongue under the shin, and the pin it turns on
+    y.add(ir.sweep([kn + X * (cl - .125), an + X * .020], Y, ir.broken(ir.box(.056, .060), .008)), C, "cast"); y.add(ir.lathe(an - H * .045, an + H * .045, ir.rows((0, .090, .042)), 16), C, "cast"); y.add(ir.lathe(an - H * .092, an + H * .092, ir.rows((0, .020, .027), (.020, .164, .016), (.164, .184, .027)), 12), FO, "zinc")
     # the foot: a skid with a hinged toe
     d = to - an; d[1] = 0; d /= np.linalg.norm(d); w = np.cross((0, 1, 0), d); g = np.array([an[0], 0, an[2]]); y.add(ir.plate(ir.broken([(-.115, -.070), (.150, -.092), (.196, -.092), (.196, .092), (.150, .092), (-.115, .070)], .014), g + (0, .029, 0), d, -w, .058, .008), FO, kind, size=1.1); y.add(ir.plate(ir.broken([(-.012, -.088), (.090, -.080), (.128, -.045), (.128, .045), (.090, .080), (-.012, .088)], .012), g + d * .208 + (0, .027, 0), d, -w, .050, .010), TO, "rust" if s < 0 else "yellow", size=1.1)
-    y.add(ir.lathe(g + d * .200 - w * .098 + (0, .032, 0), g + d * .200 + w * .098 + (0, .032, 0), ir.rows((0, .196, .020)), 12), FO, "cast"); [y.add(ir.plate([(-.075, 0), (.110, 0), (.030, .120), (-.030, .120)], g + w * q + (0, .055, 0), d, (0, 1, 0), .014, .002), FO, "cast") for q in (.062, -.062)]; y.bolts([g + d * u + w * q + (0, .058, 0) for u in (-.085, .145) for q in (.048, -.048)] , (0, 1, 0), FO, .0105)
+    y.add(ir.lathe(g + d * .200 - w * .098 + (0, .032, 0), g + d * .200 + w * .098 + (0, .032, 0), ir.rows((0, .196, .020)), 12), FO, "cast"); up = an[1] - .055 + .034; [y.add(ir.plate([(-.075, 0), (.110, 0), (.034, up), (-.034, up)], g + w * q + (0, .055, 0), d, (0, 1, 0), .014, .002), FO, "cast") for q in (.062, -.062)]; y.bolts([g + d * u + w * q + (0, .058, 0) for u in (-.085, .145) for q in (.048, -.048)] , (0, 1, 0), FO, .0105)
     for q in (-.045, .0, .045): y.add(ir.lathe(g + d * .275 + w * q + (0, .040, 0), g + d * (.345 - abs(q) * .5) + w * q + (0, .018, 0), [(0, 0), (0, .020), (.030, .021), (.052, .013), (.062, 0)], 9), TO, "zinc", size=.9)
 
 

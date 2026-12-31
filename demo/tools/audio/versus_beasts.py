@@ -23,7 +23,9 @@ def roar(r, speed, seconds):
     x = high(load(fetch.path(("scream1", "scream2")[int(r.integers(2))])), 200, 2); a = n_of(r.uniform(.0, .12)); x = respeed(x[a:], speed * r.uniform(.95, 1.05)); return shaped(x[:n_of(seconds)], (0, 0), (.06, 1), (.55, .85), (1, 0))
 def grunt_thicket(r): return join((drive(chest(one_of(r, *HOGS)[:n_of(.5)], 100, 6), 1.6), 0, 1), (big(r, ("uh", "huh"), r.uniform(.34, .44), (76, 94, 84, 62)), .01, .8), (brush(r, .35), .02, .14))
 def effort_thicket(r): return drive(join((roar(r, .47, r.uniform(.42, .55)), .015, 1), (chest(tape(r, "hog_snort", 2.78, 2.96, .62), 110, 5), 0, .5), (big(r, ("hah",), .5, (84, 122, 96)), .01, .6), (brush(r, .5), 0, .2)), 1.3)
-def hurt_thicket(r): return drive(join((roar(r, .4, r.uniform(.6, .8)), .01, 1), (chest(tape(r, "hog_boar", .02, .5, .74), 140, 4), 0, .6), (tape(r, "snap_wood2", 0, .5, .8, 120), 0, .4), (brush(r, .55), .02, .28)), 1.4)
+def hurt_thicket(r):
+    """The air leaves him like a bellows somebody stepped on: high first, then down and down."""
+    k = r.uniform(.9, 1.12); x = bent(roar(r, .46, r.uniform(.42, .56)), (0, 1.2 * k), (.12, 1.15 * k), (.5, .85 * k), (1, .5 * k)); return drive(join((shaped(x, (0, .7), (.04, 1.1), (.35, .8), (1, 0)), .01, 1), (chest(tape(r, "hog_boar", .02, .5, .74 * k), 140, 4), 0, r.uniform(.6, 1)), (tape(r, "snap_wood2", 0, .5, .8, 120), 0, .4), (brush(r, .55), .02, .28)), 1.4)
 def knocks(r, speed, *when):
     """Knuckles on a hollow tree. In the Big Thicket that is how you say: this is mine."""
     x = tape(r, "wood_knocks", .47, .71, speed, 60, .02); return join(*((chest(edges(x, .0005, .08), 170, 7), t, g) for t, g in when))
@@ -60,7 +62,7 @@ def growl(r, seconds, speed, pulse): return drive(under(throb(chest(np.resize(ed
 def grunt_sabine(r): return ends(join((growl(r, r.uniform(.36, .46), .6, (32, 26)), 0, 1), (spit_(r, .3), 0, .3), (gargle(r, .3, 9), .04, .15)), .006, .12)
 def effort_sabine(r): return ends(join((spit_(r, .42), 0, .9), (growl(r, .42, .7, (36, 28)), .015, 1), (hooks(r, .35, 14), .03, .1)), .004, .12)
 def hurt_sabine(r): return ends(join((spit_(r, .8, .55), 0, 1), (growl(r, r.uniform(.55, .75), .75, (42, 24)), .01, 1), (gargle(r, .6, 14), .06, .25), (hooks(r, .5, 18), .0, .12)), .004, .2)
-def taunt_sabine(r): return join((spit_(r, .7, .5), 0, .5), (bellow(r, r.uniform(1.4, 1.7), .4), .35, 1), (gargle(r, 1.6, 7), .4, .16), (hooks(r, 1.2, 4), .3, .07))
+def taunt_sabine(r): t = r.uniform(.15, .5); long = r.uniform(1.2, 1.7); return join((spit_(r, t + .35, r.uniform(.45, .6)), 0, .5), (bellow(r, long, r.uniform(.36, .46)), t, 1), (gargle(r, long, 7), t, .16), (hooks(r, 1.2, 4), .3, .07), *(((jaws(r), t + long + .05, .8),) if r.random() < .4 else ()))
 def win_sabine(r): return join((bellow(r, .95, .44), 0, .85), (bellow(r, 1.6, .38, (17, 24, 18)), 1.0, 1.1), (spit_(r, .9, .5), .85, .35), (gargle(r, 2.4, 6), .1, .16), (hooks(r, 2.4, 3), .2, .06), (jaws(r), 2.5, .9))
 def sig_sabine(r):
     """The tail: it drags, it digs in, and then there is a lot of it in the air."""
@@ -92,8 +94,12 @@ def spit(r, seconds, speed=1.5): return breath(r, speed, seconds, 4200, .3)
 def grunt_chupa(r): return join((ends(snarl(r)[:n_of(.32)], .004, .1), 0, 1), (spit(r, .24), 0, .6), (tick(r), .3, .4))
 def effort_chupa(r): return join((spit(r, .3), 0, 1), (ends(snarl(r, 1.15)[:n_of(.26)], .03, .08), .02, .9), (ends(tape(r, "yowl3", .15, .5, 1.35, 400), .06, .08), .03, .35))
 def hurt_chupa(r): return join((yip(r, r.uniform(1.5, 1.75)), 0, 1), (bay(r, r.uniform(.28, .4), (1350, 1500, 980, 760), .6), .03, .8), (spit(r, .3), .1, .35))
-def taunt_chupa(r): return join((ticks(r, (0, .8), (.062, 1), (.36, .7), (.41, .8), (.7, 1)), 0, .5), (yip(r, 1.7), .86, .8), (yip(r, 1.85), 1.04, .8), (bay(r, .95, (640, 1080, 1120, 1090, 1100, 1560)), 1.24, 1), (bay(r, .8, (700, 1010, 1040, 1020, 930)), 1.36, .45))
-def win_chupa(r): return join((bay(r, 1.1, (560, 940, 990, 970, 1310)), 0, .9), (yip(r, 1.7), .85, .7), (yip(r, 1.9), 1.0, .7), (yip(r, 1.8), 1.13, .7), (bay(r, 1.35, (700, 1240, 1290, 1180, 1260, 1840)), 1.2, 1), (bay(r, 1.1, (520, 900, 880, 850, 640)), 1.45, .6), (ticks(r, (0, 1), (.06, .8), (.4, .6)), 2.7, .4))
+def taunt_chupa(r):
+    k = r.uniform(.85, 1.1); t = r.uniform(.45, .8); n = int(r.integers(1, 4)); return join((ticks(r, *((s, r.uniform(.6, 1)) for s in (0, .062, r.uniform(.25, .4), t))), 0, .5), *((yip(r, r.uniform(1.6, 1.95)), t + .15 + .17 * j, .8) for j in range(n)),
+        (bay(r, r.uniform(.75, 1.05), (640 * k, 1080 * k, 1120 * k, 1090 * k, 1100 * k, 1560 * k)), t + .2 + .18 * n, 1), (bay(r, .8, (700 * k, 1010 * k, 1040 * k, 1020 * k, 930 * k)), t + .32 + .18 * n, .45))
+def win_chupa(r):
+    k = r.uniform(.88, 1.1); a = r.uniform(.8, 1.15); return join((bay(r, a, (560 * k, 940 * k, 990 * k, 970 * k, 1310 * k)), 0, .9), *((yip(r, r.uniform(1.6, 2.0)), a - .25 + .14 * j, .7) for j in range(int(r.integers(2, 5)))),
+        (bay(r, r.uniform(1.1, 1.4), (700, 1240, 1290 * k, 1180 * k, 1260, 1840 * k)), a + .1, 1), (bay(r, 1.05, (520, 900, 880, 850, 640)), a + .35, .6), (ticks(r, (0, 1), (.06, .8), (.4, .6)), a + 1.6, .4))
 def sig_chupa(r):
     """Two ticks, and then he isn't there any more. You hear him again when it is too late."""
     t = 34 / 60; return join((ticks(r, (0, .8), (.06, 1), (.15, .9)), .01, .55), (hiss(r, .3, ((0, 0), (.8, 1), (1, .3)), 500, 5200), t - .27, .3), (tape(r, "dog5", 1.28, 1.85, 1.4, 300), t - .14, 1), (spit(r, .5, 1.1), t - .16, .7), (squeal(r, 1.1)[:n_of(.4)], t - .12, .45), (edges(tape(r, "wood_knocks", .47, .6, 1.5, 300), .0004, .05), t, .9), (slap(r, 1.0), t, .6), (ticks(r, (0, .7), (.055, .8)), t + .55, .35))
@@ -154,8 +160,20 @@ def scream(r, times, every, speed):
 def grunt_jack(r): return join((honk(r, r.uniform(1.0, 1.2)), 0, 1), (chatter(r, .12, 22), .16, .3))
 def effort_jack(r): return join((honk(r, r.uniform(1.15, 1.35)), 0, 1), (ends(squeal(r, 1.25)[:n_of(.22)], .02, .08), .04, .5))
 def hurt_jack(r): return join((scream(r, int(r.integers(1, 3)), r.uniform(.22, .28), r.uniform(1.0, 1.15)), 0, 1), (honk(r, 1.1), 0, .2))
-def taunt_jack(r): return join((feet(r, (0, 1), (.14, .8), (.28, .8), (.56, 1), (.7, .8)), 0, 1), (chatter(r, .5), .92, .5), (honk(r, .9), 1.55, .9), (honk(r, 1.0), 1.76, .9), (breath(r, .8, .5, 2400, .3), 1.98, .5))
-def win_jack(r): return join((high(feet(r, *((k * .125, (1, .55, .6, .85, .55, .95, .55, .6)[k % 8]) for k in range(13))), 60, 2), 0, .8), (scream(r, 3, .28, .95), 1.64, 1.1), (feet(r, (0, 1), (.14, 1)), 2.6, .9), (chatter(r, .4), 2.85, .35))
+def sing(r, line=((494, .16), (587, .3), (659, .26), (587, .1), (494, .42))):
+    """They say he sings the cowboys' songs back at them across the fire. Here it is the top line of versus_music.py, through a nose the size of a thimble."""
+    parts = []; t = 0.0
+    for hz, s in line: parts.append((nose(remake(voice("billy", r, ("uh", "huh"), .3, (1, 1), .2), r, s + .04, (hz * .97, hz, hz, hz * .99), .66, .5, .5, 1, ((0, .2), (.12, 1), (.7, .8), (1, 0)), .01, True), .8), t, .7 + .3 * (s > .2))); t += s
+    return join(*parts)
+def taunt_jack(r):
+    """His foot first, always. Then teeth, or a snort, or the song."""
+    k = int(r.integers(3)); beat = (((0, 1), (.14, .8), (.28, .8), (.56, 1), (.7, .8)), ((0, 1), (.3, .8), (.42, .8), (.54, 1)), ((0, .7), (.1, .7), (.2, .8), (.3, 1), (.62, 1)))[k]; t = beat[-1][0] + .24
+    if k == 0: return join((feet(r, *beat), 0, 1), (chatter(r, .5), t, .5), (honk(r, .9), t + .62, .9), (honk(r, 1.0), t + .83, .9), (breath(r, .8, .5, 2400, .3), t + 1.05, .5))
+    if k == 1: return join((feet(r, *beat), 0, 1), (sing(r), t, .8), (honk(r, 1.1), t + 1.36, .6))
+    return join((feet(r, *beat), 0, 1), (honk(r, 1.05), t, .8), (honk(r, .95), t + .2, .9), (chatter(r, .7, 13), t + .5, .6))
+def win_jack(r):
+    roll = ((1, .55, .6, .85, .55, .95, .55, .6), (1, .5, .5, .9, .5, .5, .95, .5))[int(r.integers(2))]; e = r.uniform(.115, .135); t = 12 * e + .16; n = int(r.integers(2, 4)); u = t + .3 * n + .12
+    return join((high(feet(r, *((k * e * r.uniform(.98, 1.02), roll[k % 8]) for k in range(13))), 60, 2), 0, .8), (scream(r, n, .3, r.uniform(.9, 1.05)), t, 1.1), (feet(r, (0, 1), (.14, 1)), u, .9), (chatter(r, .4), u + .25, .35))
 def sig_jack(r):
     """Thump, thump: he told you. Then both barrels."""
     t = 28 / 60; return join((feet(r, (0, .8), (.13, 1)), .04, .8), (ends(squeal(r, 1.1)[:n_of(.3)], .02, .1), t - .16, .7), (wings(r, .26, ((0, 0), (.8, 1), (1, 0))), t - .24, .5), (feet(r, (0, 1), (.045, 1)), t, 1.3), (gravel(.8, r, np.interp(clock(.8), (0, .05, .8), (420, 200, 3)), 1.2), t + .02, .3))

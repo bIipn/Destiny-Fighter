@@ -8,6 +8,7 @@ const int kParent[B_L_FINGER0] = {-1, 0, 1, 2, 3, 4, 5, 5, 7, 8, 9, 5, 11, 12, 1
 enum { PELVIS, WAIST, RIBS, CHEST, NECK, HEAD, L_UPPER, L_LOWER, R_UPPER, R_LOWER, L_THIGH, L_SHIN, R_THIGH, R_SHIN };
 const int kBone[Build::PARTS] = {B_PELVIS, B_SPINE, B_SPINE1, B_SPINE2, B_NECK, B_HEAD, B_L_ARM, B_L_FORE, B_R_ARM, B_R_FORE, B_L_THIGH, B_L_CALF, B_R_THIGH, B_R_CALF};
 const int kNext[Build::PARTS] = {B_SPINE, B_SPINE1, B_SPINE2, B_NECK, B_HEAD, -1, B_L_FORE, B_L_HAND, B_R_FORE, B_R_HAND, B_L_CALF, B_L_FOOT, B_R_CALF, B_R_FOOT};
+const int kCorner[Build::CORNERS / 14] = {B_PELVIS, B_SPINE, B_SPINE1, B_SPINE2, B_NECK, B_HEAD, B_L_CLAV, B_R_CLAV};
 constexpr u32 TRUNK = 0x3F, THIGHS = 1u << L_THIGH | 1u << R_THIGH, ARMS = 0x3C0, ALL = 0x3FFF;
 
 // Which skin belongs to which part.
@@ -29,6 +30,7 @@ void Build::measure(const Mesh& m, float s) {
   std::vector<u8> use(m.verts.size(), 1);
   for (auto& sub : m.subs) for (const char* w : {"hair", "beard", "eye", "teeth", "lash", "brow", "tongue", "tie"}) if (sub.material.find(w) != std::string::npos) for (u32 i = 0; i < sub.count; i++) use[m.indices[sub.first + i]] = 0;
   auto owner = [](const Vertex& v) { int k = 0; for (int j = 1; j < 4; j++) if (v.weights[j] > v.weights[k]) k = j; return int(v.joints[k]); };
+  for (size_t i = 0; i < m.verts.size(); i++) { int b = owner(m.verts[i]); if (b < B_FACE0) continue; while (b >= B_FACE0) b = m.parent[size_t(b)]; if (b != B_HEAD) use[i] = 0; }      // a tail, a bell, the end of a chain: they hang on spare bones of the face, and swing by themselves
   for (int p = 0; p < PARTS; p++) { to[p] = kNext[p] < 0 ? 0 : at[kNext[p]].x; from[p] = p == PELVIS ? -to[p] : 0; }
   for (size_t i = 0; i < m.verts.size(); i++) if (use[i] && covers(HEAD, owner(m.verts[i]))) to[HEAD] = maxf(to[HEAD], (inverse(rest[B_HEAD]) * vec3{m.verts[i].pos[0], m.verts[i].pos[1], m.verts[i].pos[2]}).x * s);
   for (int p = 0; p < PARTS; p++) {
@@ -41,11 +43,12 @@ void Build::measure(const Mesh& m, float s) {
     for (int again = 0; again < 8; again++) { float was[ALONG][AROUND]; memcpy(was, girth[p], sizeof was); for (int k = 0; k < ALONG; k++) for (int d = 0; d < AROUND; d++) if (was[k][d] <= 0) {      // no skin seen there: like next to it
       float v = 0, c = 0; for (int e : {(d + 1) % AROUND, (d + AROUND - 1) % AROUND}) if (was[k][e] > 0) { v += was[k][e]; c++; } if (c <= 0) for (int e : {k - 1, k + 1}) if (e >= 0 && e < ALONG && was[e][d] > 0) { v += was[e][d]; c++; } if (c > 0) girth[p][k][d] = v / c; } }
   }
-  float most[CORNERS], tread[2][BOOT]; for (float& v : most) v = -1e9f; for (auto& f : tread) for (float& v : f) v = -1e9f; for (int c = 0; c < CORNERS; c++) corner[c] = {B_PELVIS + c / 14, {}};
+  float most[CORNERS], tread[2][BOOT]; for (float& v : most) v = -1e9f; for (auto& f : tread) for (float& v : f) v = -1e9f; for (int c = 0; c < CORNERS; c++) corner[c] = {kCorner[c / 14], {}}; for (int f = 0; f < 10; f++) tip[f / 5][f % 5] = {at[(f < 5 ? B_L_FINGER0 : B_R_FINGER0) + f % 5 * 3 + 2].x * 0.9f, 0, 0};
   static const vec3 round[14] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 1}, {1, 1, -1}, {1, -1, 1}, {1, -1, -1}, {-1, 1, 1}, {-1, 1, -1}, {-1, -1, 1}, {-1, -1, -1}}, step[6] = {{0, -3, -1}, {0, -3, 1}, {1, -3, 0}, {-1, -3, 0}, {0, 1, 0}, {0, 0, 1}};
   for (size_t i = 0; i < m.verts.size(); i++) if (use[i]) {
-    int b = owner(m.verts[i]); if (b >= B_FACE0) b = B_HEAD; if (b == B_L_CLAV || b == B_R_CLAV) b = B_SPINE2; const vec3 p{m.verts[i].pos[0], m.verts[i].pos[1], m.verts[i].pos[2]};
-    if (b >= B_PELVIS && b <= B_HEAD) { const vec3 q = (inverse(rest[b]) * p) * s; for (int d = 0; d < 14; d++) { const int c = (b - B_PELVIS) * 14 + d; const float v = dot(q, round[d]); if (v > most[c]) { most[c] = v; corner[c].at = q; } } }
+    int b = owner(m.verts[i]); if (b >= B_FACE0) b = B_HEAD; const vec3 p{m.verts[i].pos[0], m.verts[i].pos[1], m.verts[i].pos[2]};
+    const vec3 q = (inverse(rest[b]) * p) * s; if (b >= B_L_FINGER0 && b < B_FACE0) { const int f = b - B_L_FINGER0; if (vec3& t = tip[f / 15][f % 15 / 3]; f % 3 == 2 && q.x > t.x) t = q; }
+    for (int k = 0; k < CORNERS / 14; k++) if (kCorner[k] == b) for (int d = 0; d < 14; d++) { const int c = k * 14 + d; const float v = dot(q, round[d]); if (v > most[c]) { most[c] = v; corner[c].at = q; } }
     for (int f = 0; f < 2; f++) { const int toes = b - (f ? B_R_FOOT : B_L_FOOT); if (toes == 0 || toes == 1) for (int d = 0; d < 6; d++) { const float v = dot(p - rest[b].p, step[d]); if (v > tread[f][toes * 6 + d]) { tread[f][toes * 6 + d] = v; boot[f][toes * 6 + d] = (inverse(rest[b]) * p) * s; } } }
   }
   { const xform in = inverse(rest[B_L_HAND]); const float mid = at[B_L_FINGER0 + 6].x; float sum = 0, n = 0; for (size_t i = 0; i < m.verts.size(); i++) if (use[i] && owner(m.verts[i]) == B_L_HAND) { const vec3 q = (in * vec3{m.verts[i].pos[0], m.verts[i].pos[1], m.verts[i].pos[2]}) * s; if (q.x > mid * 0.4f && q.x < mid && fabsf(q.z) < mid * 0.25f && q.y > 0) { sum += q.y; n++; } } if (n > 0) palm = sum / n; }
@@ -98,6 +101,12 @@ vec3 joint(vec3 a, vec3& c, vec3 side, float l1, float l2, float least) {
 vec3 bendSide(vec3 a, vec3 b, vec3 c, vec3 hinge, float bends, vec3 a2, vec3 c2, vec3 habit) {
   const vec3 d = dir(a, c), u = dir(a2, c2), e = dir(a, b), off = e - d * dot(e, d), by = cross(d, hinge) * bends; const float l = length(off), k = smoothstepf(0.05f, 0.25f, l), far = smoothstepf(-0.3f, -0.8f, dot(d, u));
   return normalize(lerp(rotate(fromTo(d, u), normalize(lerp(normalize(by - d * dot(by, d)), l > 1e-4f ? off * (1 / l) : by, k))), habit, far));
+}
+// This long, and (k = 1) ending as much higher or lower as d does, on a level with where it was; k = 0: simply along d. side: the way out for a d that points straight down.
+vec3 level(vec3 d, float l, float k, vec3 side) {
+  const vec3 u = normalize(d) * l; k *= falls(1, 1.25f, fabsf(d.y) / l); if (k < 0.001f) return u; const vec3 h = flat(d); const float drop = clampf(d.y, -l * 0.999f, l * 0.999f), out = length(h), need = sqrtf(l * l - drop * drop);
+  vec3 to = h * (need / maxf(out, 1e-4f)); if (need > out) { const vec3 way = normalize(lerp(normalize(flat(side)), normalize(h), sat(out / 0.12f))); const float q = dot(h, way); to = h + way * (sqrtf(q * q + need * need - out * out) - q); }
+  return lerp(u, to + vec3{0, drop, 0}, k);
 }
 vec3 turnTo(vec3 a, vec3 b, float k) { return k <= 0 ? a : k >= 1 ? b : rotate(fromRotVec(toRotVec(fromTo(a, b)) * k), a); }        // from one direction towards another, this share of the way
 quat frame(vec3 x, vec3 z) { z = normalize(z - x * dot(x, z)); return fromMat3({{x, cross(z, x), z}}); }
@@ -155,13 +164,14 @@ struct PairFit::Man {
   vec3 tip[2][5]; float tipLow[2];                               // where his fingertips are, seen from the hand; and how low the lowest of them is in the clip
   struct Clear { vec3 end; float swing = 0; } clear[4];         // arms, then legs: a free hand or foot goes round a body, elbow and knee swing round it
   void take(const Clip& c, float t, const Build& r, const Build& b) { sampleClip(c, t, in); ref = &r; real = &b; in.hip = in.hip * r.at[0].y; memcpy(q, in.q, sizeof q); chain(r, q, in.hip, R); chain(b, q, in.hip, X);
-    auto tipOf = [&](const Build& w, int f) { return xform{in.q[f], w.at[f]} * xform{in.q[f + 1], w.at[f + 1]} * xform{in.q[f + 2], w.at[f + 2]} * vec3{w.at[f + 2].x * 0.9f, 0, 0}; };
-    for (int s = 0; s < 2; s++) { tipLow[s] = 0.01f; for (int i = 0; i < 5; i++) { const int f = (s ? B_R_FINGER0 : B_L_FINGER0) + i * 3; tip[s][i] = tipOf(b, f); tipLow[s] = minf(tipLow[s], (R[kArm[s] + 2] * tipOf(r, f)).y); } } }
+    auto tipOf = [&](const Build& w, int s, int i, vec3 end) { const int f = (s ? B_R_FINGER0 : B_L_FINGER0) + i * 3; return xform{in.q[f], w.at[f]} * xform{in.q[f + 1], w.at[f + 1]} * xform{in.q[f + 2], w.at[f + 2]} * end; };
+    for (int s = 0; s < 2; s++) { tipLow[s] = 0.01f; for (int i = 0; i < 5; i++) { tip[s][i] = tipOf(b, s, i, b.tip[s][i]); tipLow[s] = minf(tipLow[s], (R[kArm[s] + 2] * tipOf(r, s, i, {r.at[(s ? B_R_FINGER0 : B_L_FINGER0) + i * 3 + 2].x * 0.9f, 0, 0})).y); } } }
   void bend(vec3 hip, const vec3* by) { for (int j = 0; j < JOINTS; j++) q[kHinge[j]] = normalize(fromRotVec(by[j]) * in.q[kHinge[j]]); chain(*real, q, hip, X); }
   vec3 bent(int j) const { return toRotVec(q[kHinge[j]] * conj(in.q[kHinge[j]])); }
   void look(const Man& o); void stand();
   vec3 footTo(int s, vec3& knee) const; void legWish(const Man& o, const float* bends); void legAt(int s, float swing, vec3& knee, vec3& foot) const; void legsGo(const float* bends);
   void armWish(const Man& o, const float* bends); void armAt(int s, float swing, vec3& elbow, vec3& wrist) const; void armsGo(const float* bends);
+  float folds(int s) const; void slide(const Man& o, int s, vec3 steady);
   float blocked(const Man& o, int limb, vec3 a, vec3 b, vec3 c) const; void makeWay(const Man& o);
 };
 
@@ -302,10 +312,9 @@ void PairFit::Man::legWish(const Man& o, const float* bends) {
 
 void PairFit::Man::legAt(int s, float swing, vec3& K3, vec3& F3) const {
   const Build& b = *real; const int T = kThigh[s]; const vec3 H = X[T].p; vec3 K; const vec3 F = footTo(s, K); const float l1 = length(b.at[T + 1]), l2 = length(b.at[T + 2]), knee = k[KNEE_LOW + s], stands = leg[s].planted, floor = -under(b, R[T + 2], R[T + 3].q, s) - 0.004f;
-  // Led by the foot, or by the knee when that is what he kneels on. What is on the ground stays on the ground; how far away it gets depends on the length of his bones.
-  auto level = [](vec3 d, float l, float k) { const vec3 u = normalize(d) * l; k *= falls(1, 1.25f, fabsf(d.y) / l); if (k < 0.001f) return u; const float drop = clampf(d.y, -l * 0.999f, l * 0.999f); return lerp(u, normalize(flat(d)) * sqrtf(maxf(l * l - drop * drop, 0)) + vec3{0, drop, 0}, k); };
-  const float lead = maxf(knee, k[KNEE + s] * (1 - stands) * 0.8f); vec3 Fa = F; const vec3 Ka = joint(H, Fa, rotate(fromRotVec(dir(H, F) * (swing * (1 - lead))), leg[s].side), l1, l2, minf(fold(b, T, kUpperLeg[s]), length(R[T + 2].p - R[T].p) * (l1 + l2) / (length(ref->at[T + 1]) + length(ref->at[T + 2])))), Kb = H + level(K - H, l1, knee);
-  K3 = H + turnTo(dir(H, Ka), dir(H, Kb), lead) * l1; F3 = K3 + normalize(level(lerp(Fa, F, lead) - K3, l2, stands * lead)) * l2; if (F3.y < floor) F3 = K3 + level(vec3{F3.x, floor, F3.z} - K3, l2, 1);        // never through the ground
+  // Led by the foot, or by the knee when that is what he kneels on (it swings to the side along the ground). What is on the ground stays there; how far away it gets depends on the length of his bones.
+  const float lead = maxf(knee, k[KNEE + s] * (1 - stands) * 0.8f); vec3 Fa = F; const vec3 Ka = joint(H, Fa, rotate(fromRotVec(dir(H, F) * (swing * (1 - lead))), leg[s].side), l1, l2, minf(fold(b, T, kUpperLeg[s]), length(R[T + 2].p - R[T].p) * (l1 + l2) / (length(ref->at[T + 1]) + length(ref->at[T + 2])))), Kb = H + level(rotate(fromRotVec({0, swing * lead, 0}), K - H), l1, knee, leg[s].side);
+  K3 = H + turnTo(dir(H, Ka), dir(H, Kb), lead) * l1; F3 = K3 + normalize(level(lerp(Fa, F, lead) - K3, l2, stands * lead, leg[s].side)) * l2; if (F3.y < floor) F3 = K3 + level(vec3{F3.x, floor, F3.z} - K3, l2, 1, leg[s].side);        // never through the ground
 }
 
 void PairFit::Man::legsGo(const float* bends) {
@@ -316,6 +325,9 @@ void PairFit::Man::legsGo(const float* bends) {
 }
 
 // ---------------------------------------------------------------- arms
+// How near to its shoulder this wrist can come.
+float PairFit::Man::folds(int s) const { const int A = kArm[s]; return minf(fold(*real, A, kUpper[s]), length(R[A + 2].p - R[A].p) * (length(real->at[A + 1]) + length(real->at[A + 2])) / (length(ref->at[A + 1]) + length(ref->at[A + 2]))); }
+
 void PairFit::Man::armWish(const Man& o, const float* bends) {
   const Build &a = *ref, &b = *real; const quat chest = X[B_NECK].q * conj(R[B_NECK].q); const float size = b.at[kMiddle[0]].x / a.at[kMiddle[0]].x, both = k[CLASP]; vec3 wrist[2]; quat turn[2]; float most[2];
   for (int s = 0; s < 2; s++) {
@@ -323,7 +335,8 @@ void PairFit::Man::armWish(const Man& o, const float* bends) {
     h.elbow0 = X[A].p + rotate(chest, E - S) * (l1 / length(a.at[A + 1])); h.wrist0 = h.elbow0 + rotate(chest, W - E) * (l2 / length(a.at[A + 2])); h.turn0 = chest * R[A + 2].q; wrist[s] = h.wrist0; turn[s] = h.turn0; vec3 elbow = h.elbow0;
     if (onHim > 0.001f) {                                                                 // the palm lies on the same place of the other man, and turns with that part of him
       const Spot& p = h.palm; quat t{0, 0, 0, 0}, first; for (int i = 0; i < p.n; i++) { quat d = o.X[p.bone[i]].q * conj(o.R[p.bone[i]].q); if (!i) first = d; const float w = dot(first, d) < 0 ? -p.w[i] : p.w[i]; t = {t.x + d.x * w, t.y + d.y * w, t.z + d.z * w, t.w + d.w * w}; }
-      t = normalize(t) * R[A + 2].q; wrist[s] = lerp(wrist[s], where(p, o.X) - rotate(t, {b.at[kMiddle[s]].x * 0.75f, b.palm, 0}), onHim); turn[s] = nlerp(turn[s], t, onHim); }
+      t = normalize(t) * R[A + 2].q; const vec3 to = where(p, o.X) - rotate(t, {b.at[kMiddle[s]].x * 0.75f, b.palm, 0});
+      wrist[s] = lerp(wrist[s], to, onHim); turn[s] = nlerp(turn[s], t, onHim); }
     if (k[ELBOW + s] > 0.001f) elbow = lerp(elbow, where(h.elbow, o.X), k[ELBOW + s]);
     wrist[s].y = lerpf(wrist[s].y, W.y * size, k[PALM_LOW + s]); elbow.y = lerpf(elbow.y, E.y - a.radius(kUpper[s], 1, 1, 0) + b.radius(kUpper[s], 1, 1, 0), k[ELBOW_LOW + s]); h.byElbow = elbow - h.elbow0;
   }
@@ -338,14 +351,28 @@ void PairFit::Man::armWish(const Man& o, const float* bends) {
   }
 }
 
+// A hand whose place is too near to its own shoulder: the arm does not fold that far, so the hand slides away over the other man's skin. steady: where its place has been for a while, so that the hand does not run round the shoulder.
+void PairFit::Man::slide(const Man& o, int s, vec3 steady) {
+  Arm& h = arm[s]; const float least = folds(s); const vec3 W = h.wrist0 + h.byWrist, d = W - X[kArm[s]].p; const float l = length(d), on = k[PALM + s] * (1 - k[CLASP]) * falls(0.8f, 1, l / least); if (on < 0.001f) return;
+  const quat t = normalize(fromRotVec(h.byTurn) * h.turn0); const vec3 palm = rotate(t, {real->at[kMiddle[s]].x * 0.75f, real->palm, 0}), in = rotate(t, {0, 1, 0}), along = steady - in * dot(steady, in), habit = rotate(X[B_NECK].q, {-1, 0, s ? -0.6f : 0.6f});
+  const vec3 way = normalize(along + normalize(habit - in * dot(habit, in)) * maxf(0.08f - length(along), 0)); const float q = dot(d, way); vec3 to = W + way * (sqrtf(q * q + least * least - l * l) - q);
+  to += in * clampf(find(*o.real, *o.real, o.X, to + palm, ALL).gap - minf(h.palm.gap, 0.02f), -0.10f, 0.10f); h.byWrist += (to - W) * on;
+}
+
 void PairFit::Man::armAt(int s, float swing, vec3& E3, vec3& W3) const {
-  const Build& b = *real; const int A = kArm[s]; const Arm& h = arm[s]; const vec3 S = X[A].p, E = h.elbow0 + h.byElbow; vec3 W = h.wrist0 + h.byWrist + clear[s].end; const float l1 = length(b.at[A + 1]), l2 = length(b.at[A + 2]), set = maxf(k[ELBOW + s], k[ELBOW_LOW + s]), lead = set * (1 - maxf(k[PALM + s], k[CLASP]));
-  const float least = minf(fold(b, A, kUpper[s]), length(R[A + 2].p - R[A].p) * (l1 + l2) / (length(ref->at[A + 1]) + length(ref->at[A + 2])));
-  // Neither long arms nor the hands on a thin man go through the ground. A hand that is too near to its shoulder goes out along the ground, not into it.
-  const quat hand = fromRotVec(h.byTurn) * h.turn0; float low = minf(R[A + 2].p.y * b.at[kMiddle[s]].x / ref->at[kMiddle[s]].x, 0.03f); for (const vec3& t : tip[s]) low = maxf(low, tipLow[s] - rotate(hand, t).y); W.y = maxf(W.y, low);
-  if (const vec3 d = W - S; length2(d) < least * least) { W = S + d * (least / maxf(length(d), 1e-4f)); if (const float drop = S.y - low; W.y < low && drop < least) W = vec3{S.x, low, S.z} + normalize(flat(d) + flat(rotate(X[B_NECK].q, {0, 0.05f, s ? -0.1f : 0.1f}))) * sqrtf(least * least - drop * drop); }
+  const Build &a = *ref, &b = *real; const int A = kArm[s], U = kUpper[s]; const Arm& h = arm[s]; const vec3 S = X[A].p, E = h.elbow0 + h.byElbow; vec3 W = h.wrist0 + h.byWrist + clear[s].end; const float l1 = length(b.at[A + 1]), l2 = length(b.at[A + 2]), least = folds(s);
+  const float set = maxf(k[ELBOW + s], k[ELBOW_LOW + s]) * smoothstepf(0.4f, 0.8f, length(E - S) / l1), lead = set * (1 - maxf(k[PALM + s], k[CLASP]));      // (a place much too near to its shoulder is no place for an elbow)
+  // How low wrist and elbow may be: about as low as in the clip, but no finger, no claw and no thick forearm goes into the ground.
+  const quat hand = fromRotVec(h.byTurn) * h.turn0; float low = minf(R[A + 2].p.y * b.at[kMiddle[s]].x / a.at[kMiddle[s]].x, 0.03f); for (const vec3& t : tip[s]) low = maxf(low, tipLow[s] - rotate(hand, t).y); W.y = maxf(W.y, low);
+  const float rest = minf(R[A + 1].p.y - a.radius(U, 1, 1, 0), 0) + maxf(b.radius(U, 1, 1, 0), b.radius(U + 1, 0.3f, 1, 0));
+  if (const vec3 d = W - S; length2(d) < least * least) { W = S + d * (least / maxf(length(d), 1e-4f)); if (const float drop = S.y - low; W.y < low && drop < least) W = vec3{S.x, low, S.z} + normalize(flat(d) + flat(rotate(X[B_NECK].q, {0, 0.05f, s ? -0.1f : 0.1f}))) * sqrtf(least * least - drop * drop); }      // too near to its shoulder: it goes out along the ground, not into it
   const vec3 u = dir(S, W), own = (E - S) - u * dot(E - S, u); vec3 Wa = W;                    // the elbow keeps the swing it has in the clip, unless it has a place of its own
-  const vec3 way = lerp(normalize(h.side - u * dot(h.side, u)), normalize(own), set * smoothstepf(0.02f, 0.10f, length(own))), Ea = joint(S, Wa, rotate(fromRotVec(u * (swing * (1 - lead))), way), l1, l2, least); E3 = S + turnTo(dir(S, Ea), dir(S, E), lead) * l1; W3 = E3 + dir(E3, lerp(Wa, W, lead)) * l2;
+  const vec3 way = lerp(normalize(h.side - u * dot(h.side, u)), normalize(own), set * smoothstepf(0.02f, 0.10f, length(own))); vec3 Ea = joint(S, Wa, rotate(fromRotVec(u * (swing * (1 - lead))), way), l1, l2, least);
+  if (Ea.y < rest) {                                                                      // on its circle it goes up as far as it has to
+    const vec3 ax = dir(S, Wa), C = S + ax * dot(Ea - S, ax), e = Ea - C; const float r = length(e); const vec3 x = normalize(e), y = cross(ax, x); const float most = sqrtf(x.y * x.y + y.y * y.y), top = atan2f(y.y, x.y);
+    if (r > 0.01f && most > 0.01f) { const float by = top - signf(top) * acosf(clampf((rest - C.y) / (r * most), -1, 1)); Ea = C + (x * cosf(by) + y * sinf(by)) * r; } }
+  E3 = S + turnTo(dir(S, Ea), dir(S, E), lead) * l1; if (E3.y < rest) E3 = S + level(vec3{E3.x, rest, E3.z} - S, l1, lead, h.side);
+  W3 = E3 + dir(E3, lerp(Wa, W, lead)) * l2; if (W3.y < low) W3 = E3 + level(vec3{W3.x, low, W3.z} - E3, l2, 1, h.side);
 }
 
 void PairFit::Man::armsGo(const float* bends) {
@@ -427,14 +454,20 @@ const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
     for (int f = 0; f < n; f++) if (free(f)) { const int a = f; while (f < last && free(f + 1)) f++; if (a == 0 || f == last || f - a < 2) continue; const Man &from = m[a - 1], &to = m[f + 1]; const vec3 h0 = from.X[0].p - from.R[0].p, h1 = to.X[0].p - to.R[0].p; vec3 b0[JOINTS], b1[JOINTS], by[JOINTS]; for (int j = 0; j < JOINTS; j++) { b0[j] = from.bent(j); b1[j] = to.bent(j); }
       for (int g = a; g <= f; g++) { const float u = float(g - a + 1) / float(f - a + 2); for (int j = 0; j < JOINTS; j++) by[j] = lerp(b0[j], b1[j], u); m[g].bend(m[g].R[0].p + lerp(h0, h1, u), by); } }
   }
-  for (int i = 0; i < 2; i++) { easy(men[i].get()); for (int s = 0; s < 2; s++) { knees[i][s] = signf(knees[i][s]); elbows[i][s] = signf(elbows[i][s]); } }
+  for (int i = 0; i < 2; i++) {                                                               // a body that falls hits the ground when it gets there, not later: whatever would still be under it lifts him, a little before and after as well
+    Man* m = men[i].get(); easy(m); std::vector<float> under(static_cast<size_t>(n)), wide(static_cast<size_t>(n)); auto wrap = [&](int f) { return size_t(tr.loop ? (f + last) % last : f < 0 ? 0 : f > last ? last : f); };
+    for (int f = 0; f < n; f++) { float low = -0.01f; for (const Build::Corner& c : m[f].real->corner) low = minf(low, (m[f].X[c.bone] * c.at).y); under[size_t(f)] = -0.01f - low; } for (int f = 0; f < n; f++) { float v = 0; for (int e = -2; e <= 2; e++) v = maxf(v, under[wrap(f + e)]); wide[size_t(f)] = v; }
+    for (int f = 0; f < n; f++) { float v = 0; for (int e = -2; e <= 2; e++) v += wide[wrap(f + e)] * (e ? abs(e) == 1 ? 0.25f : 0.0625f : 0.375f); v = lerpf(under[size_t(f)], v, tr.loop ? 1 : smooth01(minf(float(f), float(last - f)) / 5)); if (v < 0.001f) continue; vec3 bent[JOINTS]; for (int j = 0; j < JOINTS; j++) bent[j] = m[f].bent(j); m[f].bend(m[f].X[0].p + vec3{0, v, 0}, bent); }
+  }
+  for (int i = 0; i < 2; i++) { for (int s = 0; s < 2; s++) { knees[i][s] = signf(knees[i][s]); elbows[i][s] = signf(elbows[i][s]); } }
   for (int i = 0; i < 2; i++) {
     Man* m = men[i].get(); std::vector<vec3> hip(static_cast<size_t>(n)); for (int f = 0; f < n; f++) hip[size_t(f)] = m[f].X[0].p - m[f].R[0].p;
     for (int s = 0; s < 2; s++) {                                                          // a foot that stands still in the clip stands still here: moved by as much for as long as it is down, and all of the change happens while it is in the air
       struct Stand { int a, b; vec3 from, to; }; std::vector<Stand> stands; std::vector<vec3> by(static_cast<size_t>(n)); auto at = [&](int f) { return m[f < 0 ? 0 : f > last ? last : f].R[kThigh[s] + 2].p; };
       for (int f = 0; f < n; f++) { const vec3 own = flat(hip[size_t(f)]) + flat(at(f) - m[f].R[0].p) * (legs_[i] - 1); by[size_t(f)] = lerp(own, flat(where(m[f].leg[s].beside, men[1 - i][f].X) - at(f)), m[f].k[BESIDE + s]); m[f].leg[s].planted = m[f].k[FOOT_LOW + s]; }
       auto still = [&](int f) { const xform& F = m[f].R[kThigh[s] + 2]; return F.p.y + under(*m[f].ref, F, m[f].R[kThigh[s] + 3].q, s) < 0.03f && minf(length(flat(at(f + 1) - at(f))), length(flat(at(f) - at(f - 1)))) < 0.15f * tr.step; };
-      for (int f = 0; f < n; f++) if (still(f)) { const int a = f; while (f < last && still(f + 1)) f++; if (f - a < 2) continue; vec3 v; for (int g = a; g <= f; g++) v += by[size_t(g)]; v = v * (1 / float(f - a + 1)); stands.push_back({a, f, a == 0 ? by[0] : v, f == last ? by[size_t(last)] : v}); if (a > 0) stands.back().from = stands.back().to; else if (f < last) stands.back().to = stands.back().from; }
+      for (int f = 0; f < n; f++) if (still(f)) { const int a = f; while (f < last && still(f + 1)) f++; if (!stands.empty() && a - stands.back().b < 5 && length(flat(at(a) - at(stands.back().b))) < 0.03f) stands.back().b = f; else if (f - a > 1) stands.push_back({a, f, {}, {}}); }      // (a foot that only twitches stands on)
+      for (Stand& l : stands) { vec3 v; for (int g = l.a; g <= l.b; g++) v += by[size_t(g)]; v = v * (1 / float(l.b - l.a + 1)); l.from = l.a == 0 ? by[0] : l.b == last ? by[size_t(last)] : v; l.to = l.b == last ? by[size_t(last)] : l.from; }
       for (size_t k = 0; k <= stands.size(); k++) {
         const Stand* l = k > 0 ? &stands[k - 1] : nullptr; const Stand* r = k < stands.size() ? &stands[k] : nullptr; const int a = l ? l->b + 1 : 0, b = r ? r->a - 1 : last; float FAR = 6; if (a <= b && !(l && r)) FAR = clampf(length(l ? by[size_t(minf(float(a + 6), float(b)))] - l->to : by[size_t(maxf(float(b - 6), float(a)))] - (r ? r->from : vec3{})) / 0.05f, 6, 16);
         for (int f = a; f <= b; f++) { vec3& v = by[size_t(f)]; const float u = l ? float(f - l->b) : 99, w = r ? float(r->a - f) : 99; if (l && r) v = lerp(l->to, r->from, smooth01(u / (u + w))); else if (l) v = lerp(l->to, v, smooth01(u / FAR)); else if (r) v = lerp(r->from, v, smooth01(w / FAR)); m[f].leg[s].planted = maxf(m[f].leg[s].planted, 1 - smooth01(minf(u, w) / FAR)); }
@@ -448,11 +481,14 @@ const PairFit::Learnt& PairFit::known(const Clip& top, const Clip& other) {
     calm([&](int f) -> vec3& { return down[size_t(f)]; }); for (int f = 0; f < n; f++) if (down[size_t(f)].y < 0) { vec3 bent[JOINTS]; for (int j = 0; j < JOINTS; j++) bent[j] = m[f].bent(j); m[f].bend(m[f].X[0].p + down[size_t(f)], bent); }
   }
   for (int i = 0; i < 2; i++) { for (int f = 0; f < n; f++) men[i][f].legWish(men[1 - i][f], knees[i]); for (int s = 0; s < 2; s++) { calm([&](int f) -> vec3& { return men[i][f].leg[s].byKnee; }); calm([&](int f) -> vec3& { return men[i][f].leg[s].byFoot; }); for (int again = 0; again < 2; again++) calm([&](int f) -> vec3& { return men[i][f].leg[s].side; }); } }
-  auto go = [&] {
+  std::vector<vec3> steady(static_cast<size_t>(n)); auto go = [&] {
     for (int i = 0; i < 2; i++) for (int f = 0; f < n; f++) men[i][f].legsGo(knees[i]);
     for (int i : {1, 0}) {
       Man* m = men[i].get(); for (int f = 0; f < n; f++) m[f].armWish(men[1 - i][f], elbows[i]);
-      for (int s = 0; s < 2; s++) { calm([&](int f) -> vec3& { return m[f].arm[s].byWrist; }); calm([&](int f) -> vec3& { return m[f].arm[s].byElbow; }); calm([&](int f) -> vec3& { return m[f].arm[s].byTurn; }); for (int again = 0; again < 2; again++) calm([&](int f) -> vec3& { return m[f].arm[s].side; }); }
+      for (int s = 0; s < 2; s++) {
+        bool near = false; for (int f = 0; f < n; f++) { const auto& h = m[f].arm[s]; steady[size_t(f)] = h.wrist0 + h.byWrist - m[f].X[kArm[s]].p; near |= m[f].k[PALM + s] > 0.001f && length(steady[size_t(f)]) < m[f].folds(s); }
+        if (near) { for (int again = 0; again < 40; again++) calm([&](int f) -> vec3& { return steady[size_t(f)]; }); for (int f = 0; f < n; f++) m[f].slide(men[1 - i][f], s, steady[size_t(f)]); }
+        calm([&](int f) -> vec3& { return m[f].arm[s].byWrist; }); calm([&](int f) -> vec3& { return m[f].arm[s].byElbow; }); calm([&](int f) -> vec3& { return m[f].arm[s].byTurn; }); for (int again = 0; again < 2; again++) calm([&](int f) -> vec3& { return m[f].arm[s].side; }); }
       for (int f = 0; f < n; f++) m[f].armsGo(elbows[i]);
     }
   };

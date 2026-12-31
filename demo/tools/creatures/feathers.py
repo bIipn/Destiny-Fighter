@@ -41,9 +41,10 @@ def draw(C, A, Z, st, r, over):
         for a in range(19): p, e = tuple(int(v * 8) for v in q[a]), tuple(int(v * 8) for v in q[a + 1]); th = max(1, int(round(2.6 * over * (1 - t[a] * .75) * min(1, wide * 5)))); cv2.line(C, p, e, (quill * (1.1 - .3 * t[a])).tolist(), th, cv2.LINE_AA, 3); cv2.line(A, p, e, 1.0, th, cv2.LINE_AA, 3); cv2.line(Z, p, e, float(min(base + .26, 1)), th, cv2.LINE_AA, 3)
 
 
-def bunch(seed=3, wide=.185):
-    """A handful of small feathers in one cell, like tiles, each row over the one below it; the lowest ones end at different heights, so that the end of the strip is never straight."""
-    r = np.random.default_rng(seed); rows = (((.50,), .50, .985), ((.25, .76), .36, .86), ((.50, .10, .90), .20, .66), ((.29, .72), .08, .50), ((.50,), .0, .36)); return [(x + r.normal() * .015, y0 + r.normal() * .01, y1 + r.uniform(-.035, .012), wide * r.uniform(.92, 1.08) * (.75 if x < .15 or x > .85 else 1), (x - .5) * .10 + r.normal() * .02) for xs, y0, y1 in rows for x in xs]
+def bunch(seed=3, wide=.128):
+    """A handful of small feathers in one cell, each row over the one below it. They end at different heights and lean a little, so that the end of a strip is neither straight nor scalloped."""
+    r = np.random.default_rng(seed); rows = (((.47,), .52, .985), ((.27, .68), .46, .93), ((.13, .50, .86), .36, .82), ((.31, .72), .26, .70), ((.12, .49, .87), .15, .59), ((.30, .70), .04, .46), ((.14, .50, .85), .0, .33))
+    return [(x + r.normal() * .022, y0 + r.normal() * .015, y1 + r.uniform(-.055, .012), wide * r.uniform(.78, 1.16) * (.80 if x < .15 or x > .84 else 1), (x - .5) * .12 + r.normal() * .045) for xs, y0, y1 in rows for x in xs]
 
 
 def row(p, way, face, long, wide, bend, cell, grid, turned=False, narrow=.55):

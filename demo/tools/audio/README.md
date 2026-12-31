@@ -76,6 +76,19 @@ python voices.py                                     every spoken line and its m
 python crowd.py                                      the lot full of people. Run it after voices.py
 ```
 
+Versus brought its own fighters, so it has its own files. They use the ones above and change nothing the story plays:
+
+```
+python versus_clips.py                               the recordings only Versus needs (60 MB)
+python versus_blows.py                               shins, knees, and somebody put into the gravel
+python versus_men.py                                 the four men, and what Boone and Truck add
+python versus_beasts.py                              the creatures with a throat
+python versus_things.py                              fire, iron and lights
+python versus_crowd.py                               the lot when somebody goes down
+python versus_music.py                               the fighter screen, the face-off, the winner, two short signals
+python versus_lines.py                               Lonnie calls the fights, the lot hollers names (an hour or two)
+```
+
 Add names to make only some of them: `python fight.py crunch punch_heavy`, `python voices.py lonnie`, `python voices.py in_16`.
 
 `python listen.py file.ogg` tells you what a trained listener takes a sound for, which is handy when your own ears are tired.
@@ -90,6 +103,8 @@ Add names to make only some of them: `python fight.py crunch punch_heavy`, `pyth
 | `voices.py` `throat.py` `accent.py` | The stand-in voices and their West Texas |
 | `finish.py` `mouths.py` | The last steps for any voice, made or recorded |
 | `fit_voices.py` | Turns your recordings into finished lines |
+| `versus_clips.py` `versus_voices.py` | For Versus: its recordings with their licences, and the tools that turn an animal or a machine into somebody |
+| `versus_blows.py` `versus_men.py` `versus_beasts.py` `versus_things.py` `versus_crowd.py` `versus_music.py` `versus_lines.py` | The sounds of Versus themselves |
 | `listen.py` | Two trained listeners that judge the results |
 
 To hear it all mixed the way the game does it, build and run the sound test. It plays a made-up 40 seconds of fight into a file and checks for clicks, clipping and slowness:
@@ -102,4 +117,4 @@ DF_ASSETS=assets build/audio_test night.wav
 
 ## Who made what
 
-`python fetch.py credits` prints the full list. Everything outside is free to use in a game you sell. The recordings marked CC BY, and Pocket TTS, also ask to be named in the credits. `demo/THIRD_PARTY.md` does that.
+`python versus_clips.py credits` prints the full list (`python fetch.py credits` only what the story uses). Everything outside is free to use in a game you sell. The recordings marked CC BY, and Pocket TTS, also ask to be named in the credits. `demo/THIRD_PARTY.md` does that.

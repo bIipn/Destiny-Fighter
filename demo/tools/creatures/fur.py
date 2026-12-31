@@ -76,6 +76,7 @@ def locks(size, grid, styles, seed=1, over=2):
     for c, st in enumerate(styles):
         C, A, Z = np.zeros((H, W, 3), np.float32), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32); n, m = st.get("count", 150), st.get("clumps", 4); ends = (np.arange(m) + .5 + r.uniform(-.28, .28, m)) / m * .84 + .08; reach = r.uniform(st.get("long", .72), .99, m); reach[r.integers(m)] = .99; root, tip = (np.array(x, float) for x in st["tones"]); t = np.linspace(0, 1, 26); wv, wk = r.uniform(0, 6.28, m), r.uniform(.8, 1.4, m)
         if "feather" in st: feathers.draw(C, A, Z, st, r, over); n = 0
+        if "draw" in st: st["draw"](C, A, Z, r, over); n = 0          # a creature that has something else hanging from it draws it itself: colour, cover, height
         for i in range(n):
             x0 = r.uniform(.10, .90); g = np.argmin(np.abs(ends - x0) + r.normal(size=m) * .06); e = reach[g] * r.uniform(1 - st.get("fray", .22), 1); x1 = ends[g] + r.normal() * .018; gather = t ** st.get("early", .8); own = st.get("wave", .03); x = x0 * (1 - gather) + x1 * gather + own * np.sin(t * 6.28 * wk[g] * st.get("waves", 1.2) + wv[g]) * t + r.normal() * .02 * np.sin(t * 3.1 + r.uniform(0, 6)) * (1 - .5 * t)
             if st.get("curly"): f = r.uniform(5, 10); x = x + st["curly"] * np.sin(t * 6.28 * f + r.uniform(0, 6.28)) * np.minimum(t * 3, 1)

@@ -31,12 +31,13 @@ def behind(home, left, right, **change):
 class Way:
     """home, guard: how he stands, and how he stands behind his arms. rise: how far he gives up his own posture for a blow (0 to
     1), kick: the same for a kick, knock: when he is hit. follow: how much his loose arms are thrown about, lag: how many seconds
-    they come after him. hand: what his fingers do when he hits. heavy: he is knocked about like Truck, not like Boone. leave:
+    they come after him. hand: what his fingers do when he hits. aside: how many degrees a long face turns away from his own fist,
+    so that it passes beside the other man and not through him. heavy: he is knocked about like Truck, not like Boone. leave:
     moves he does like everybody else."""
 
-    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", heavy=False, leave=()):
+    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, leave=()):
         self.home, self.guard, self.rise, self.kick, self.knock, self.follow, self.lag = home, guard, rise, kick, knock, follow, lag
-        self.hand, self.heavy, self.leave = hand, heavy, leave
+        self.hand, self.aside, self.heavy, self.leave = hand, aside, heavy, leave
 
     def common(self, clip, who=None):
         """The move everybody else makes, on his bones (or on who's), and the moments that matter in it."""
@@ -82,6 +83,8 @@ def blow(way, clip):
     above = path[i, hand, 1] - way.common(clip, "boone")[0].world()[0][i, hand, 1]
     at = m.c([(0, 0), (0.5 * hit, 0.5), (0.95 * hit, 1), (hit + 0.04, 1), (hit + 0.6 * (e - hit), 0.3), (e, 0)])
     m.mix(take, at, ARM[side][1:]).reach(side, path[:, hand] - [0, above, 0], w=at)
+    past = way.aside * at * (1 if side == "R" else -1)
+    m.bend("Neck", turn=0.4 * past).bend("Head", turn=0.6 * past)
     own = home.fingers["LR".index(side)]
     closed = [(0, own), (0.5 * hit, way.hand), (hit + 0.08, way.hand), (e, own)]
     m.hands(closed if side == "L" else home.fingers[0], closed if side == "R" else home.fingers[1])
@@ -153,6 +156,7 @@ def make(way, clip):
         m = knock(way, clip, way.guard, 0.0)
     else:
         m = knock(way, clip, way.home, way.knock if clip in KNOCKS else 0.4)
+        m.touching = clip == "hit_body"  # a hand that goes to the belly may stay there
     if way.lag:
         m.late([ARM[s][k] for s in "LR" if s != BLOWS.get(clip) for k in (2, 3)], way.lag, wrap=False)
     for t, name in way.common(clip)[1]:

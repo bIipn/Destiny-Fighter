@@ -13,6 +13,21 @@ PACK = 22_000_000                      # aim for packs of about this size once s
 KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf", ".rig"}
 
 
+FRIENDS, BEASTS = ("everett", "nathan", "jonathan", "billy"), ("tizon", "thicket", "chupa", "sabine", "lechuza", "jack", "pumpjack", "marfa")
+
+
+def turn(name):
+    """0: needed for the menu and the story. The fighters of Versus come after that, while the game already runs: 1 the people, 2 the creatures."""
+    parts = name.split("/")
+    if parts[0] == "anim" and len(parts) > 2:
+        who = parts[1]
+    elif parts[0] in ("characters", "lite"):
+        who = parts[1].split(".")[0].split("_")[0]
+    else:
+        return 0
+    return 1 if who in FRIENDS or who == "vs" else 2 if who in BEASTS else 0
+
+
 def small(path):
     """The bytes to ship for one file."""
     ext = os.path.splitext(path)[1]
@@ -37,9 +52,10 @@ def main():
     names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP
                    and os.path.relpath(d, root).split(os.sep)[0] != "private"      # names that are nobody else's business stay at home
                    and not (f.endswith(".dfm") and os.path.exists(os.path.join(root, "lite", f[:-1] + "l"))))
+    names.sort(key=lambda n: (turn(n), n))
     with ThreadPoolExecutor(2) as pool:
         data = list(pool.map(lambda n: small(os.path.join(root, n)), names))
-    packs, files, buf, squeezed = [], [], bytearray(), 0
+    packs, files, buf, squeezed, now = [], [], bytearray(), 0, 0
 
     def close():
         nonlocal buf, squeezed
@@ -48,13 +64,14 @@ def main():
         name = f"pack{len(packs)}.bin"
         z = gzip.compress(bytes(buf), 6, mtime=0)
         open(os.path.join(out, name), "wb").write(z)
-        packs.append({"name": name, "bytes": len(z), "full": len(buf)})
+        packs.append({"name": name, "bytes": len(z), "full": len(buf), "turn": now})
         buf, squeezed = bytearray(), 0
 
     for n, d in zip(names, data):
         guess = len(d) if n.endswith((".jpg", ".png", ".ogg")) else int(len(d) * 0.62)
-        if squeezed + guess > PACK:
+        if squeezed + guess > PACK or turn(n) != now:
             close()
+            now = turn(n)
         files.append([n, len(packs), len(buf), len(d)])
         buf += d
         squeezed += guess

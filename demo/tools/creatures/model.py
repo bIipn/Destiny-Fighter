@@ -18,7 +18,7 @@ def assemble(c, b, f, v, t, pieces, sheets, coat):
         for p, old, faces, uv in groups:
             if p is None: x, y, j, g = v[old], w[old], jaw[old], np.full(len(old), "skin", object)
             else:
-                x = p.v[old]; j = np.full(len(x), float(p.jaw)); g = np.full(len(x), p.tag or p.name, object)
+                x = p.v[old]; j = np.broadcast_to(np.asarray(p.jaw, float), (len(p.v),))[old]; g = np.full(len(x), p.tag or p.name, object)
                 if isinstance(p.bone, str): y = np.zeros((len(x), 81)); y[:, dfio.B[p.bone]] = 1
                 else: y = p.bone[old]
             q = dfio.make_verts(x, None, uv); weigh.pack(q, y); base = len(m.verts); m.verts = np.concatenate([m.verts, q]) if base else q; m.indices = np.concatenate([m.indices, (faces.reshape(-1) + base).astype("<u4")]).astype("<u4"); pos.append(x); jaws.append(j); tags.append(g); wts.append(y)
@@ -37,7 +37,7 @@ def assemble(c, b, f, v, t, pieces, sheets, coat):
 
 def _hang(c, b, m, coat, pos, wts, jaws, skin, shapes):
     """Strips take their bones and the movement of the face from the skin they grow on; the further down the strip, the more from the skin they lie on."""
-    ids = np.flatnonzero(skin); tree = cKDTree(pos[ids]); base = len(m.verts); P = np.concatenate([g["p"] for g in coat]); n = len(P); root = np.repeat(np.concatenate([g["root"] for g in coat]), 8, 0); x = P.reshape(-1, 3); t = np.tile(np.repeat([0, .33, .67, 1.0], 2), n)
+    ids = np.flatnonzero(skin); tree = cKDTree(pos[ids]); base = len(m.verts); P = np.concatenate([g["p"] for g in coat]); n = len(P); root = np.repeat(np.concatenate([g["root"] for g in coat]), 8, 0); x = P.reshape(-1, 3); x[:, 1] = np.maximum(x[:, 1], .004); t = np.tile(np.repeat([0, .33, .67, 1.0], 2), n)
 
     def near(p): d, i = tree.query(p, 4); k = 1 / (d + .004); return ids[i], k / k.sum(1, keepdims=True)
     (ri, rk), (ni, nk) = near(root), near(x); take = lambda a: np.einsum("nk,nk...->n...", rk, a[ri]); W = take(wts) * (1 - .6 * t)[:, None] + np.einsum("nk,nkj->nj", nk, wts[ni]) * (.6 * t)[:, None]; J = take(jaws)

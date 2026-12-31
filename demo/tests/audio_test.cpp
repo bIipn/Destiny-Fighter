@@ -109,6 +109,10 @@ int main(int argc, char** argv) {
   aud::stop(hum, 0); heard(0.2f); hum = aud::loop("neon", {}, 0.5f, false); heard(0.5f); double begun = heard(1); aud::gain(hum, 0.5f); heard(0.5f); double same = heard(1); check(fabs(same / begun - 1) < 0.2 && fabs(up / begun - 1) < 0.2, "and gain() means the same however the loop began", same / begun);
   aud::stop(hum, 0); heard(0.5f); int roar = aud::play("crowd_roar", {}); double swell = heard(3); heard(12); double after = heard(1); check(swell > 1e-5 && after < 1e-9 && !aud::playing(roar), "the endless roar, asked for once, dies away by itself", after);
 
+  // People have to see a blow before they can answer it.
+  double soonest = 1e9; for (int i = 0; i < 6; i++) { aud::play("crowd_ooh", {}); double ms = 0; for (float most = 0; most < 1e-3f && ms < 2000; ms++) { aud::mix(buffer, 48, nullptr); most = 0; for (int k = 0; k < 96; k++) most = maxf(most, fabsf(buffer[k])); } soonest = std::min(soonest, ms); heard(4); }
+  check(soonest > 100 && soonest < 400, "the crowd answers a blow no sooner than this many ms", soonest);
+
   // Every line in voice.txt: is the mouth open when the voice is loud?
   std::vector<double> fits; char row[512], id[64]; snprintf(row, sizeof row, "%s/audio/voice.txt", env ? env : "assets");
   if (FILE* f = fopen(row, "r")) { while (fgets(row, sizeof row, f)) if (sscanf(row, "%63[a-z0-9_]", id) == 1) { double fit = mouthFit(id); if (fit > -1) fits.push_back(fit); } fclose(f); }

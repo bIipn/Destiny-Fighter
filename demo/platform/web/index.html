@@ -72,17 +72,23 @@ function size() {
   c.width = Math.max(320, Math.round(w * k)); c.height = Math.max(180, Math.round(h * k)); c.style.width = c.style.height = '';
 }
 
-async function files() {
-  const list = await (await fetch('packs.json')).json(), all = list.packs.reduce((s, p) => s + p.bytes, 0); let got = 0;
-  const packs = await Promise.all(list.packs.map(async p => {
-    const r = await fetch(p.name); if (!r.ok) throw Error('A file did not load. Check the connection and try again.');
-    const count = new TransformStream({transform(c, out) { got += c.length; $('bar').firstChild.style.width = 100 * got / all + '%'; say(`Loading: ${(got / 1e6).toFixed(0)} of ${(all / 1e6).toFixed(0)} MB`); out.enqueue(c); }});
-    const from = r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')).getReader(), full = new Uint8Array(p.full); let at = 0;
-    for (;;) { const {done, value} = await from.read(); if (done) break; full.set(value, at); at += value.length; }
-    if (at !== p.full) throw Error('A file arrived broken. Try again.');
-    return full;
-  }));
-  for (const [name, pack, at, n] of list.files) { const path = '/assets/' + name; mod.FS.mkdirTree(path.slice(0, path.lastIndexOf('/'))); mod.FS.writeFile(path, packs[pack].subarray(at, at + n), {canOwn: true}); }
+let list = null;
+async function pack(i, heard) {
+  const p = list.packs[i], r = await fetch(p.name); if (!r.ok) throw Error('A file did not load. Check the connection and try again.');
+  const count = new TransformStream({transform(c, out) { heard(c.length); out.enqueue(c); }}), from = r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')).getReader(), full = new Uint8Array(p.full); let at = 0;
+  for (;;) { const {done, value} = await from.read(); if (done) break; full.set(value, at); at += value.length; }
+  if (at !== p.full) throw Error('A file arrived broken. Try again.');
+  for (const [name, k, at, n] of list.files) if (k === i) { const path = '/assets/' + name; mod.FS.mkdirTree(path.slice(0, path.lastIndexOf('/'))); mod.FS.writeFile(path, full.subarray(at, at + n), {canOwn: true}); }
+}
+const first = l => l.packs.filter(p => !p.turn).reduce((s, p) => s + p.bytes, 0);
+async function files() {      // what the menu and the story need
+  list = await (await fetch('packs.json')).json(); const all = first(list); let got = 0;
+  await Promise.all(list.packs.map((p, i) => p.turn ? 0 : pack(i, n => { got += n; $('bar').firstChild.style.width = 100 * got / all + '%'; say(`Loading: ${(got / 1e6).toFixed(0)} of ${(all / 1e6).toFixed(0)} MB`); })));
+}
+async function later() {      // the fighters of Versus, one lot after the other, while the game runs
+  const lots = list.packs.map((p, i) => i).filter(i => list.packs[i].turn);
+  for (const i of lots) for (let go = 0; go < 4; go++) { try { await pack(i, () => {}); mod._webMore(0); break; } catch (e) { log.push('later: ' + (e && e.message)); await new Promise(r => setTimeout(r, 3000 * (go + 1))); } }
+  mod._webMore(1);
 }
 
 async function play() {
@@ -92,13 +98,13 @@ async function play() {
     mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t), onThumbs: n => thumbs(n)}); await files();
     say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
     const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--lite', '--size', c.width + 'x' + c.height, '--pictures', touch ? '512' : '1024']; if (/^(intro|fight|corner|won|failed|select|match|result)$/.test(from)) args.push('--from', from);
-    mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus();
+    mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus(); mod._webMore(0); later();
   } catch (e) { log.push(String(e && e.stack || e)); b.disabled = false; b.textContent = 'Try again'; say(e && e.message ? e.message : 'The game did not start.'); }
 }
 const full = () => document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().then(() => touch && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 $('play').addEventListener('click', () => { if (touch) { full(); if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } play(); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) full(); });
-fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(l.packs.reduce((s, p) => s + p.bytes, 0) / 1e6)} MB to load. Best with headphones and a controller.`); }).catch(() => {});
+fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(first(l) / 1e6)} MB to load. Best with headphones and a controller.`); }).catch(() => {});
 document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); if (mod && mod._webPad && document.hidden && touch) mod._webPad(0, 0, 0, 0); });      // away for a moment: the fight waits
 
 // ---- thumbs: a stick, and the same buttons the game asks for, each with the name of what it does right now

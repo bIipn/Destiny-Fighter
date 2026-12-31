@@ -1,3 +1,4 @@
+#include "game/library.h"
 #include "game/roster.h"
 #include <cstdio>
 #include "asset/formats.h"
@@ -26,7 +27,10 @@ const char* const kStatNames[STATS] = {"POWER", "SPEED", "CHIN", "WIND", "WRESTL
 
 int rosterIndex(const char* id) { for (int i = 0; i < kRosterSize; i++) if (!strcmp(kRoster[i].id, id)) return i; return -1; }
 static bool there(const std::string& p) { FILE* f = fopen((plat::assetRoot() + p).c_str(), "rb"); if (f) fclose(f); return f; }
-bool available(int w) { static i8 known[64] = {}; if (w < 0 || w >= kRosterSize) return false; if (!known[w]) known[w] = there(gfx::phone() ? std::string("lite/") + kRoster[w].id + ".dfl" : std::string("characters/") + kRoster[w].id + ".dfm") && fight::styleIndex(kRoster[w].id) >= 0 ? 1 : -1; return known[w] > 0; }
+static i8 known[64] = {}; static bool gComing = false;
+void moreFiles(bool all) { gComing = !all; memset(known, 0, sizeof known); forgetMissing(); }
+bool moreComing() { return gComing; }
+bool available(int w) { if (w < 0 || w >= kRosterSize) return false; if (!known[w]) known[w] = there(gfx::phone() ? std::string("lite/") + kRoster[w].id + ".dfl" : std::string("characters/") + kRoster[w].id + ".dfm") && fight::styleIndex(kRoster[w].id) >= 0 ? 1 : -1; return known[w] > 0; }
 
 Look lookOf(int w) { const Entry& e = kRoster[w]; Look l; l.id = e.id; l.spare = e.big ? "truck" : "boone"; l.heavy = e.big; l.versus = true; const int st = fight::styleIndex(e.id); l.vanish = st >= 0 && fight::kStyles[st].sig.vanish; l.temper = e.big || e.beast ? FACE_ANGRY : FACE_CALM; return l; }
 

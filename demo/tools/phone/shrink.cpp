@@ -11,6 +11,7 @@
 #include <tuple>
 #include <vector>
 #include <dirent.h>
+#include <sys/stat.h>
 #include "gfx/lite_mesh.h"
 #include "meshoptimizer/meshoptimizer.h"
 
@@ -21,10 +22,10 @@ struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = 
 
 Plan planFor(const std::string& n) {
   auto is = [&](const char* s) { return n.find(s) != std::string::npos; };
-  if (is("characters/boone") || is("characters/truck")) return {{16000, 5200}, 900, 0.62f, false, 1.6f};
+  if (is("characters/boone") || is("characters/truck")) return {{16000, 3800}, 900, 0.62f, false, 1.6f};
   if (is("characters/crowd")) return {{2600, 1000}, 150, 0.7f};
   for (const char* c : {"ofelia", "lonnie", "strother", "wyatt"}) if (is(c)) return {{16000, 3400}, 800, 0.62f, false, 2.2f};
-  if (is("characters/")) return {{17000, 5600}, 900, 0.62f, false, 1.6f};                    // the fighters of Versus
+  if (is("characters/")) return {{17000, 4000}, 900, 0.62f, false, 1.6f};                    // the fighters of Versus
   if (is("env/ground")) return {{9000}, 0};
   if (is("env/icehouse")) return {{12000}, 900};
   if (is("env/horizon")) return {{4200}, 0};
@@ -154,19 +155,72 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
   return out;
 }
 
+// The square truck has a white band down its sides. A mesh knows its colours at its corners only, and with as few corners as here the edge of the band becomes a saw. So the paint is cut along that edge: where it runs, the big mesh knows.
+void straightBand(Mesh& m, const Mesh& big) {
+  float lo = 1e9f, hi = -1e9f, side = 1e9f; bool other = false;
+  for (auto& s : big.subs) if (s.material == "truck_paint") for (u32 k = 0; k < s.count; k++) { const Vertex& v = big.verts[big.indices[s.first + k]]; if (v.color[2] > 127) { other = true; continue; } lo = minf(lo, v.pos[1]); hi = maxf(hi, v.pos[1]); side = minf(side, fabsf(v.pos[0])); }
+  if (!other || hi < lo) return; lo -= 0.01f; hi += 0.02f; side -= 0.005f;
+  std::vector<u32> all;
+  for (auto& s : m.subs) {
+    std::vector<u32> in(m.indices.begin() + s.first, m.indices.begin() + s.first + s.count); s.first = u32(all.size());
+    if (s.material == "truck_paint") {
+      std::map<std::pair<u32, u32>, u32> made, twin;
+      auto between = [&](u32 a, u32 b, int axis, float at) {      // the corner where an edge crosses one of the four planes
+        if (a > b) std::swap(a, b); auto [it, fresh] = made.emplace(std::pair{a, b}, u32(m.verts.size())); if (!fresh) return it->second;
+        const Vertex p = m.verts[a], q = m.verts[b]; Vertex v = p; float t = (at - p.pos[axis]) / (q.pos[axis] - p.pos[axis]); auto mix = [&](float x, float y) { return x + (y - x) * t; };
+        for (int k = 0; k < 3; k++) { v.pos[k] = mix(p.pos[k], q.pos[k]); v.normal[k] = mix(p.normal[k], q.normal[k]); v.tangent[k] = mix(p.tangent[k], q.tangent[k]); } for (int k = 0; k < 2; k++) v.uv[k] = mix(p.uv[k], q.uv[k]); for (int k = 0; k < 4; k++) v.color[k] = u8(mix(p.color[k], q.color[k]) + 0.5f);
+        m.verts.push_back(v); return it->second;
+      };
+      for (auto [axis, at] : {std::pair<int, float>{1, hi}, {1, lo}, {0, side}, {0, -side}}) {
+        std::vector<u32> out; made.clear();
+        for (size_t i = 0; i < in.size(); i += 3) {
+          u32 t[3] = {in[i], in[i + 1], in[i + 2]}; auto P = [&](u32 v, int k) { return m.verts[v].pos[k]; }; auto out3 = [&](u32 a, u32 b, u32 c) { out.insert(out.end(), {a, b, c}); };
+          bool outside = axis == 0 && (minf(P(t[0], 1), minf(P(t[1], 1), P(t[2], 1))) > hi - 0.002f || maxf(P(t[0], 1), maxf(P(t[1], 1), P(t[2], 1))) < lo + 0.002f);
+          int up = 0, down = 0, on = -1, above[3]; for (int k = 0; k < 3; k++) { float d = P(t[k], axis) - at; above[k] = d > 0.001f ? 1 : d < -0.001f ? -1 : 0; if (above[k] > 0) up++; else if (above[k] < 0) down++; else on = k; }
+          if (outside || !up || !down) { out3(t[0], t[1], t[2]); continue; }
+          if (on >= 0) { u32 a = t[on], b = t[(on + 1) % 3], c = t[(on + 2) % 3], bc = between(b, c, axis, at); out3(a, b, bc); out3(a, bc, c); continue; }
+          int one = 0; while (above[one] != (up == 1 ? 1 : -1)) one++; u32 a = t[one], b = t[(one + 1) % 3], c = t[(one + 2) % 3], ab = between(a, b, axis, at), ca = between(c, a, axis, at); out3(a, ab, ca); out3(ab, b, c); out3(ab, c, ca);
+        }
+        in = out;
+      }
+      for (size_t i = 0; i < in.size(); i += 3) {
+        float x = 0, y = 0; for (int k = 0; k < 3; k++) { x += m.verts[in[i + size_t(k)]].pos[0] / 3; y += m.verts[in[i + size_t(k)]].pos[1] / 3; } u8 want = fabsf(x) > side && y > lo && y < hi ? 0 : 255;
+        for (int k = 0; k < 3; k++) { u32& v = in[i + size_t(k)]; if (m.verts[v].color[2] == want) continue; auto [it, fresh] = twin.emplace(std::pair{v, u32(want)}, u32(m.verts.size())); if (fresh) { Vertex w = m.verts[v]; w.color[2] = want; m.verts.push_back(w); } v = it->second; }
+      }
+    }
+    s.count = u32(in.size()); all.insert(all.end(), in.begin(), in.end());
+  }
+  m.indices = all;
+}
+
+bool newer(const std::string& a, const std::string& b) { struct stat x, y; return stat(a.c_str(), &x) == 0 && stat(b.c_str(), &y) == 0 && x.st_mtime > y.st_mtime; }
+
+// Is everything still there? A level that has lost an arm or a leg must never get into the game.
+bool whole(const Mesh& m, const SmallMesh& s, const Level& l) {
+  if (!m.skinned()) return true; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}, big = m.bmax - m.bmin;
+  for (u16 i : l.indices) { Vertex v = unpack(s, l, i); vec3 p{v.pos[0], v.pos[1], v.pos[2]}; lo = vmin(lo, p); hi = vmax(hi, p); }
+  for (int k = 0; k < 3; k++) if (lo[k] > m.bmin[k] + 0.08f * big[k] + 0.03f || hi[k] < m.bmax[k] - 0.08f * big[k] - 0.03f) return false; return true;
+}
+
 bool shrink(const std::string& root, const std::string& name, bool force, const char* dfm, int level) {
-  std::string own = root + "../tools/env/light/" + name.substr(name.find('/') + 1) + ".dfm", from = stampOf(own.c_str()) ? own : root + name + ".dfm";  // the trucks have a small version of their own, whole and clean: it is taken as it is
-  std::string to = root + "lite/" + name.substr(name.find('/') + 1) + ".dfl"; u32 stamp = stampOf(from.c_str());
-  if (!stamp) { printf("%s is missing\n", from.c_str()); return false; }
-  { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp) return true; }
+  std::string big = root + name + ".dfm", own = root + "../tools/env/light/" + name.substr(name.find('/') + 1) + ".dfm", from = stampOf(own.c_str()) ? own : big;  // the trucks have a small version of their own, whole and clean: it is taken as it is
+  std::string to = root + "lite/" + name.substr(name.find('/') + 1) + ".dfl"; u32 stamp = stampOf(big.c_str());                                               // the game asks whether this is still the stamp of the big mesh
+  if (!stamp) { printf("%s is missing\n", big.c_str()); return false; }
+  { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp && !(from == own && newer(own, to))) return true; }
   Mesh m; if (!loadMesh(from.c_str(), m)) return false;
-  Plan plan = planFor(name); if (from == own) plan.levels = {100000};
+  Plan plan = planFor(name); if (from == own) { plan.levels = {100000}; Mesh b; if (loadMesh(big.c_str(), b)) straightBand(m, b); }
   SmallMesh s; startSmall(m, s); s.stamp = stamp;
   std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
   Work w{m}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
-  for (int t : plan.levels) { now = reduce(w, now, t, false, false); std::vector<u32> order; s.levels.push_back(makeLevel(m, s, now, &order)); if (first) addMorphs(m, order, s); first = false; }
-  std::vector<std::vector<u32>> sh; if (plan.shadow) { sh = reduce(w, all, plan.shadow, true, plan.loose); } else sh.resize(m.subs.size());
-  s.shadow = makeLevel(m, s, sh);
+  for (int t : plan.levels) {
+    // far away hair may take three tenths of the triangles and no more: the body needs the others
+    size_t hair = 0; if (!first) for (size_t i = 0; i < now.size(); i++) if (isHair(m.subs[i].material)) hair += now[i].size() / 3; float part = 0.3f * float(t);
+    if (float(hair) > part) for (size_t i = 0; i < now.size(); i++) if (isHair(m.subs[i].material)) now[i] = thinHair(m, now[i], part / float(hair));
+    std::vector<std::vector<u32>> next; std::vector<u32> order; Level l; for (float more = 1; more < 3; more *= 1.25f) { next = reduce(w, now, int(float(t) * more), false, false); order.clear(); l = makeLevel(m, s, next, &order); if (whole(m, s, l)) break; }
+    if (!whole(m, s, l)) { printf("%s: something is missing at %d triangles\n", name.c_str(), t); return false; } now = next; s.levels.push_back(l); if (first) addMorphs(m, order, s); first = false;
+  }
+  if (plan.shadow) { for (float more = 1; more < 3; more *= 1.25f) { s.shadow = makeLevel(m, s, reduce(w, all, int(float(plan.shadow) * more), true, plan.loose)); if (whole(m, s, s.shadow)) break; } } else s.shadow = makeLevel(m, s, std::vector<std::vector<u32>>(m.subs.size()));
+  if (plan.shadow && !whole(m, s, s.shadow)) { printf("%s: something is missing in the shadow\n", name.c_str()); return false; }
   std::string tmp = to + ".new"; if (!saveSmall(tmp.c_str(), s)) { printf("could not write %s\n", tmp.c_str()); return false; } rename(tmp.c_str(), to.c_str());
   std::vector<u8> d; readFile(to.c_str(), d); printf("%-28s %6zu ->", name.c_str(), m.indices.size() / 3); for (auto& l : s.levels) printf(" %5zu (%5u corners)", l.indices.size() / 3, l.numVerts); printf(", shadow %4zu, %4zu K\n", s.shadow.indices.size() / 3, d.size() / 1024);
   if (dfm) { const Level& l = level < 0 ? s.shadow : s.levels[size_t(level)]; Mesh o = m; o.verts.clear(); o.indices.clear(); o.subs.clear(); o.morphs.clear(); for (u32 i = 0; i < l.numVerts; i++) o.verts.push_back(unpack(s, l, i)); for (u16 i : l.indices) o.indices.push_back(i); for (size_t i = 0; i < l.subs.size(); i++) o.subs.push_back({s.materials[i], l.subs[i].first, l.subs[i].count}); saveMesh(dfm, o); }

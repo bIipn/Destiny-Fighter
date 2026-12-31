@@ -33,6 +33,7 @@ way = beast.Way(
     kick=0.6,
     knock=0.15,
     follow=0.7,
+    aside=28,
     heavy=True,
 )
 

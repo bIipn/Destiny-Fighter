@@ -16,7 +16,7 @@ def _listener():
     from pocketsphinx import Decoder
     return Decoder(lm=None, loglevel="FATAL", samprate=16000, beam=1e-80, pbeam=1e-80, wbeam=1e-60)
 
-NAMES = {"hardpan": "HH AA R D P AE N", "hardpan's": "HH AA R D P AE N Z", "ofelia's": "OW F IY L IY AH Z"}      # the only words of the script that no dictionary knows
+NAMES = {"hardpan": "HH AA R D P AE N", "hardpan's": "HH AA R D P AE N Z", "ofelia's": "OW F IY L IY AH Z", "tizon": "T IY S OW N", "chupa": "CH UW P AH", "chupacabra": "CH UW P AH K AA B R AH", "lechuza": "L EH CH UW S AH", "sabine": "S AH B IY N", "marfa": "M AA R F AH", "pumpjack": "P AH M P JH AE K", "jackalope": "JH AE K AH L OW P"}      # the only words of the script that no dictionary knows
 
 @functools.lru_cache(None)
 def _speller():
@@ -33,7 +33,7 @@ def _spelled(word):
     return " ".join(out) or "AH"
 
 NUMBERS = dict(zip("0123456789", "zero one two three four five six seven eight nine".split()))
-def plain(text): return re.sub(r"[^a-z' ]", " ", re.sub("[0-9]", lambda m: f" {NUMBERS[m[0]]} ", text.lower().replace("-", " ").replace("’", "'"))).split()
+def plain(text): return re.sub(r"[^a-z' ]", " ", re.sub("[0-9]", lambda m: f" {NUMBERS[m[0]]} ", text.lower().replace("-", " ").replace("’", "'").replace("ó", "o"))).split()
 
 def sounds(x, text):
     """[(start, end, sound)] for the whole recording, or [] when the words cannot be found in it."""
