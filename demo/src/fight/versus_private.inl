@@ -15,10 +15,12 @@ struct Man {                               // what the rules remember about each
   float stepLeft = 0; vec3 leap;           // how far this blow may still carry him forward; and which way, once he has left the ground
   vec3 knock;                              // how the last blow is still moving him, metres per second
   float leg = 0, effort = 0;               // how sore his legs are, 0 to 1; recent hard work, heard in the breathing
+  float owes = 0;                          // wind he has spent and never had: 0 to DEBT. He has to breathe that back before the bar moves
   Move chain[5] = {}; int links = 0, sinceLanded = 9999;      // what he has landed, one after another
   int taken = 0, sinceHit = 9999;          // blows he has taken with hardly a breath in between; frames since the last one
   int shortWait = 0, shortLands = 0, shortSide = 0;           // the short punches in the clinch: until the next, until this one lands, which hand
   float score = 0, total = 0;              // how much of the fight he has made his own: this round, all rounds
+  float rattled = 0;                       // how hard the blow was that put him down, 0 to 1: the harder, the more it takes to get up
   bool ready = false;                      // his signature move is ready, and the lot knows
 };
 Man man[2];
@@ -41,9 +43,11 @@ int latest = 0;                                               // up to this fram
 void toTheMarks(); void close(); void theEnd(); void finish(Ending e, int who); void runClock(); void slowTime(); void breathe(); void prompts();
 void emit(Ev type, int who = 0, float power = 1, int dir = 0, Move move = MV_NONE, vec3 pos = {});
 void enter(int who, State s, int length = 0, int dir = 0);
-void spend(int who, float amount); void warm(int who, float amount); void score(int who, float amount);
+void spend(int who, float amount); void work(int who, float amount); void breatheIn(int who, float amount); void warm(int who, float amount); void score(int who, float amount);
 float gap() const; float bearing(int who) const; float strength(int who) const; float legs(int who) const;
 float girth(int who) const; float thick(int who) const { return girth(who) - 0.28f; }
+float heft(int who) const; float shoves(int who) const;       // his weight, as far as it counts in a fight; and how hard his blows move the other man, 1 between equals
+float hurts(int who) const;                // how much of what he does to the other man arrives in his bar
 void remember(int who, const Keys& k); bool pressed(int who, u32 keys);
 void onTheFeet(const Keys* k); void control(int who, const Keys& k); int cutIn(int who, u32 keys) const;
 void throwBlow(int who, Move m); void slip(int who, u32 how); void shoot(int who); void arrive(int who); void signature(int who);

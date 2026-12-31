@@ -42,10 +42,14 @@ def paint(c, b, f, name, groups, v, vn, shade, size, out, say):
     verts, nrm, uv = np.concatenate(x), np.concatenate(n0), np.concatenate([g[3] for g in groups]); faces = np.concatenate([g[2] + base[i] for i, g in enumerate(groups)]); kind = np.concatenate([np.full(len(g[2]), i) for i, g in enumerate(groups)])
     m = dfio.Mesh(); m.verts = dfio.make_verts(verts, nrm, uv); m.indices = faces.reshape(-1).astype("<u4"); dfio.fix_tangents(m); tan = m.verts["tangent"].astype(float)
     sheet = bk.Sheet(uv, faces, size); who = kind[sheet.tri]; n = len(who); P, nn = sheet.spread(verts), bk.unit(sheet.spread(nrm)); real = np.linalg.norm(np.cross(verts[faces[:, 1]] - verts[faces[:, 0]], verts[faces[:, 2]] - verts[faces[:, 0]]), axis=1); scale = (np.sqrt(real / np.maximum(np.abs(flat.twice(uv, faces)), 1e-12)) / size)[sheet.tri]
-    col, rough, bare, glow, bump = np.zeros((n, 3)), np.ones(n), np.zeros(n), np.zeros((n, 3)), np.tile([0, 0, 1.0], (n, 1)); ao = bk.slow(sheet, lambda i: shade.open(P[i], nn[i], 0.22, 32), 4 if size > 1024 else 2); say(f"{name}: {n} dots, light worked out")
+    col, rough, bare, glow, bump = np.zeros((n, 3)), np.ones(n), np.zeros(n), np.zeros((n, 3)), np.tile([0, 0, 1.0], (n, 1)); stand = P.copy()
     skin = np.flatnonzero(who == 0) if groups[0][0] is None else np.zeros(0, int)
     if len(skin):
-        k = Dots(); k.name, k.sheet, k.body, k.field, k.n, k.ao = name, sheet, b, f, nn[skin], ao[skin]; k.p, k.N, k.M, k.own, info = bk.settle(f, lambda p, M, o: c.relief(f, p, M, o, True), P[skin], nn[skin]); k.__dict__.update(info); say(f"{name}: details in place")
+        k = Dots(); k.name, k.sheet, k.body, k.field, k.n = name, sheet, b, f, nn[skin]; k.p, k.N, k.M, k.own, info = bk.settle(f, lambda p, M, o: c.relief(f, p, M, o, True), P[skin], nn[skin]); k.__dict__.update(info); stand[skin] = k.p; say(f"{name}: {n} dots, details in place")
+    # how open every place is, seen from where the detailed skin really is
+    ao = bk.slow(sheet, lambda i: shade.open(stand[i], nn[i], 0.22, 32, 0.006), 4 if size > 1024 else 2); say(f"{name}: light worked out")
+    if len(skin):
+        k.ao = ao[skin]
         k.part = lambda q: k.M[:, c.PARTS.index(q)]; k.blur = lambda q, dots: sheet.blur(_all(q, skin, n), dots * size / 1024)[skin]; o = c.paint(k); col[skin], rough[skin] = o["colour"], o["rough"]; bare[skin] = o.get("bare", 0); glow[skin] = o.get("glow", 0); ao[skin] = o.get("ao", k.ao)
         N = nn.copy(); N[skin] = k.N; bump[skin] = bk.flat_normals(sheet, N, nrm, tan)[skin]
         if "height" in o: bump[skin] = bk.unit(bump[skin] + slopes(sheet, _all(o["height"], skin, n), scale)[skin] * [1, 1, 0])

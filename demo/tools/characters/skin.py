@@ -104,6 +104,25 @@ def scalp(p, rgb, seed=8):
     t = p.t["head"]; s = p.size["head"]; c = t["color"]; h = p.head["hair"]; L = pt.luma(c); k = p.head["skin"]; light, dark = pt.luma(np.median(c[k > 0.9], axis=0)), np.percentile(L[h > 0.9], 20); near = pt.blur(h, s / 200); w = pt.smooth(0.03, 0.35, near) * p.head["face"] * (1 - np.maximum(*(blob(s, e, 0.050, 0.085, 0.15) for e in EARS))); a = np.clip((light * 0.86 - L) / max(light * 0.86 - dark, 0.05), 0, 1)
     soft = np.median(c[k > 0.9], axis=0) * (0.93 + 0.07 * pt.noise(s, 40, seed, 2))[..., None]; fine = np.clip(L / np.maximum(pt.blur(L, s / 170), 0.02), 0.5, 1.8)[..., None]; new = soft * (1 - a)[..., None] + np.array(rgb, np.float32) / 255 * a[..., None] * fine; t["color"] = pt.mix(c, np.clip(new, 0, 1), w); t["skin"] = np.clip(t["skin"] * (1 - w) + (1 - a) * w, 0, 1)
 
+def thick(light):
+    """How well hair of this brightness (0..1) keeps the sky out: dark hair fully, white hair little."""
+    return 1 - 0.8 * float(pt.smooth(0.30, 0.60, light))
+
+def hair_shade(p, amount=0.42):
+    """Hair shades itself: where the head picture shows hair instead of skin, less of the sky gets in. Without this painted hair looks veiled in grey."""
+    t = p.t["head"]; s = p.size["head"]; cover = (1 - t.get("skin", np.ones((s, s), np.float32))) * p.head["face"] * (1 - blob(s, (0.5, 0.404), 0.070, 0.035, 0.3)); cover = pt.smooth(0.35, 0.85, pt.blur(cover, s / 300)); on = cover > 0.5
+    light = np.median(pt.luma(t["color"][on][:, :3])) if on.any() else 0.0; return 1 - np.maximum(amount * cover, p.head.get("trimmed", 0)) * thick(light)
+
+SIDE = [(0.350, 0.225), (0.331, 0.257), (0.317, 0.294), (0.308, 0.317), (0.303, 0.342), (0.297, 0.368), (0.289, 0.388), (0.283, 0.384), (0.283, 0.355), (0.284, 0.335), (0.277, 0.314), (0.262, 0.298), (0.240, 0.286), (0.240, 0.215), (0.300, 0.195)]     # the shaved side of a man's head, from the temple down to the end of the sideburn
+BURN = [(0.272, 0.325), (0.290, 0.300), (0.312, 0.318), (0.310, 0.350), (0.303, 0.380), (0.292, 0.402), (0.278, 0.402), (0.279, 0.360)]          # the thick patch in front of the ear
+
+def trim(p, tones, even=0.9, amount=0.6, length=12.0, per=5.0, seed=13):
+    """Temple and sideburn as one trimmed area: the dark patch in front of the ear is brought level with the thin hair above it, then fine short hairs run over both. tones: hair from dark to light (0-255)."""
+    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = grid(s); side = np.where(x < 0.5, 1.0, -1.0); a, b = (np.maximum(pt.region(s, o, soft), pt.region(s, [(1 - u, v) for u, v in o], soft)) for o, soft in ((BURN, 0.005), (SIDE, 0.0045)))
+    c = t["color"]; lift = np.clip(pt.luma(p.head["ref"]) * 0.78 / np.maximum(pt.blur(pt.luma(c), s / 130), 0.02), 1, 3) ** even; c = np.clip(c * pt.mix(np.ones_like(lift), lift, a)[..., None], 0, 1)
+    h, tone = pt.strokes(b * (1 - 0.45 * pt.smooth(0.345, 0.388, y)), np.pi / 2 + side * (0.42 - 0.25 * pt.smooth(0.32, 0.38, y)), length * z, 0.46 * max(z, 0.8), per * z * z, seed, 0.16, side * -0.10, 0.5); k = h * amount
+    t["color"] = pt.mix(c, pt.ramp(tones, 0.45 * tone), k); t["normal"] = pt.add_normal(t["normal"], pt.bump(h * 0.7, 1.0), 0.6 * b); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.88, np.float32), 0.7 * b); t["skin"] = np.maximum(t["skin"], a) * (1 - b * (0.45 + 0.30 * h)); p.head["trimmed"] = 0.5 * b
+
 def eyes(p, iris=((74, 44, 22), (128, 80, 38)), pupil=0.40, white=(206, 192, 180), red=0.35, seed=5):
     """A clean eyeball: no photographed windows, a dark ring round the iris, fine veins, and shade from the upper lid."""
     s = p.size["head"]; t = p.t["head"]; n = int(0.124 * s) * 4; cx, cy = 0.26355, 0.9324; r = np.random.default_rng(seed); a = (np.arange(n) + 0.5) / n - 0.5; x, y = np.meshgrid(a * 0.124, a * 0.124); d = np.hypot(x, y) / 0.0172; an = np.arctan2(y, x)

@@ -5,7 +5,7 @@
 //   headlights --stills folder --eye x,y,z,x,y,z[,fov] --at 8 [...]   the same, from a place of your own
 //   headlights --stills folder --portrait everett            the picture for his tile (tools/portraits.sh makes them all)
 //   headlights --stills folder --cuts 1.0 --seconds 90 [...]  one picture this long after every camera cut
-// Versus: --from select|faceoff|match|result [--fighters everett,billy] [--alone]      the computer plays both sides; --alone: only the right one, and the left one stands still
+// Versus: --from select|faceoff|match|result [--fighters everett,billy] [--alone]      the computer plays both sides; --alone: only the right one, and the left one stands still; --special: both start with their special move ready
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,14 +21,14 @@
 
 using namespace game;
 namespace {
-struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false, touch = false, alone = false; std::string one, two, portrait; int quality = 1; std::vector<float> eye, hurt; };
+struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false, touch = false, alone = false, special = false; std::string one, two, portrait; int quality = 1; std::vector<float> eye, hurt; };
 
 bool gLite = false;                                              // --lite: the phone renderer, see gfx/lite.h
 Args parse(int argc, char** argv) {
   Args a; for (int i = 1; i < argc; i++) {
     std::string s = argv[i]; auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
     if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--hour") a.hour = atoi(next()); else if (s == "--eye" || s == "--hurt") { std::vector<float>& to = s == "--eye" ? a.eye : a.hurt; const char* p = next(); while (*p) { char* e; to.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } } else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
-    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--touch") a.touch = true; else if (s == "--alone") a.alone = true; else if (s == "--portrait") { a.portrait = a.one = next(); a.two = "truck"; a.from = "select"; a.w = 1320; a.h = 744; if (a.at.empty()) a.at = {1.5f}; } else if (s == "--fighters") { const std::string f = next(); const size_t c = f.find(','); a.one = f.substr(0, c); a.two = c == std::string::npos ? "" : f.substr(c + 1); } else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--lite") gLite = true; else if (s == "--quality") a.quality = atoi(next()); else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
+    else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--touch") a.touch = true; else if (s == "--alone") a.alone = true; else if (s == "--special") a.special = true; else if (s == "--portrait") { a.portrait = a.one = next(); a.two = "truck"; a.from = "select"; a.w = 1320; a.h = 744; if (a.at.empty()) a.at = {1.5f}; } else if (s == "--fighters") { const std::string f = next(); const size_t c = f.find(','); a.one = f.substr(0, c); a.two = c == std::string::npos ? "" : f.substr(c + 1); } else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--lite") gLite = true; else if (s == "--quality") a.quality = atoi(next()); else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
   } return a;
 }
 gfx::Quality quality(int q) { gfx::Quality x; if (gLite) {} else if (q <= -1) x = {0.66f, 512, 3, 2, 4, false}; else if (q == 0) x = {0.80f, 1024, 4, 3, 5, true}; else if (q == 2) x = {1, 2048, 8, 6, 12, true, 4320}; 
@@ -37,7 +37,7 @@ gfx::Quality quality(int q) { gfx::Quality x; if (gLite) {} else if (q <= -1) x 
 
 bool jump(Game& g, const std::string& to, const Args& a) {
   if (!a.one.empty()) g.pickFighters(a.one.c_str(), a.two.empty() ? "truck" : a.two.c_str()); if (to == "settings") { g.paused = false; PadState p; p.connected = true; for (int i = 0; i < 90; i++) g.frame(p, 1 / 60.0f); for (u32 b : {BTN_DOWN, BTN_DOWN, BTN_CROSS}) { p.buttons = b; g.frame(p, 1 / 60.0f); p.buttons = 0; g.frame(p, 1 / 60.0f); } return true; }
-  g.demo = !a.alone; if (to == "select") { g.go(Mode::Select); return true; } if (to == "faceoff") { g.go(Mode::FaceOff); return true; } if (to == "match") { g.go(Mode::Match); return true; } if (to == "result") { g.playOut(); return true; } g.demo = false;
+  g.demo = !a.alone; g.special = a.special; if (to == "select") { g.go(Mode::Select); return true; } if (to == "faceoff") { g.go(Mode::FaceOff); return true; } if (to == "match") { g.go(Mode::Match); return true; } if (to == "result") { g.playOut(); return true; } g.demo = false;
   if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false); else if (to == "failed2" || to == "failed3") { g.losses = to[6] - '1'; g.forceResult(fight::R_LOSE_KO, false); } else if (to == "paused") { g.go(Mode::Fight); g.paused = true; }
   else if (to == "corner") { g.go(Mode::Fight); g.go(Mode::Corner); } else if (to == "card") { g.forceResult(fight::R_WIN_TAP, false); g.go(Mode::Card); } else { logf("no such place: %s", to.c_str()); return false; } return true;
 }
@@ -78,7 +78,7 @@ struct Live {
     g.canQuit = false;
 #endif
     if (!g.create(a.crowd)) { plat::fatal("Some of the game's files are missing. See headlights.log."); return false; }
-    g.keep = gLite ? 4 : 8; if (!jump(g, a.from, a)) return false;
+    g.keep = 4; if (!jump(g, a.from, a)) return false;
     if (a.from != "match" && a.from != "faceoff") g.demo = false;
     if (sound) plat::startAudio(aud::mix, nullptr);
     last = plat::seconds(); logf("loading finished in %.1f s", last - t0); return true;

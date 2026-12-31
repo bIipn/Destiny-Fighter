@@ -58,6 +58,28 @@ def land(m, side, point, at, before=0.12, after=0.16, elbow=None, fingers=None, 
     return m
 
 
+def grip(m, side, frame=0):
+    """Where this hand is in this picture, as the end of a row for lead(): wrist, elbow, fingers, palm."""
+    P, Q = m.pick([frame]).world()
+    _, u, _, h = ARM[side]
+    return P[0, h], unit(P[0, B[f"{side} Forearm"]] - (P[0, u] + P[0, h]) / 2), qrot(Q[0, h], X), qrot(Q[0, h], Y)
+
+
+def skull(m, x, y, z):
+    """A point carried by the head, for hands at the mouth or in the hair: metres to his left, up and forward of its joint."""
+    P, Q = m.world()
+    k = B["Head"]
+    return P[:, k] + sum(m._face(Q, k, a) * np.reshape(np.asarray(v, float), (-1, 1)) for a, v in zip(np.eye(3), (x, y, z)))
+
+
+def lead(m, side, rows, w=1.0):
+    """Lead a hand through the clip's own space. Rows: second, wrist, where the elbow points, where the fingers point, where the
+    palm faces."""
+    t = [r[0] for r in rows]
+    wrist, elbow, fingers, palm = (m.c(list(zip(t, [tuple(np.asarray(r[k], float)) for r in rows]))) for k in (1, 2, 3, 4))
+    return m.reach(side, wrist, w=w, elbow=elbow, fingers=fingers, palm=palm)
+
+
 def straight_wrists(m, sides="LR", w=1.0):
     """The knuckles stay in line with the forearm: recorded hands flap."""
     for s in sides:

@@ -164,7 +164,7 @@ void Game::ambience(float dt) {
 enum { P_BACK, P_AGAIN, P_CHANGE, P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_TITLE, P_QUIT };
 void Game::openPause() {
   const bool title = mode == Mode::Title; does_ = {P_BACK}; if (!title) does_.push_back(P_AGAIN); if (versusMode()) does_.push_back(P_CHANGE); for (int k : {P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS}) does_.push_back(k); if (!title) { does_.push_back(P_TITLE); if (canQuit) does_.push_back(P_QUIT); }
-  pause_ = Menu(); namePause(); paused = true; latched_ = latched2_ = 0; if (!title) aud::master(0.25f); aud::play2d("ui_back");
+  pause_ = Menu(); namePause(); paused = true; latched_ = latched2_ = 0; if (!title) aud::pause(true); aud::play2d("ui_back");
 }
 void Game::namePause() {
   static const char* const hours[3] = {"Light: night", "Light: sunset", "Light: day"}; pause_.items.clear();
@@ -183,7 +183,7 @@ void Game::pauseMenu(const PadState& pad, float dt) {
     case P_TITLE: go(Mode::Title); break;
     case P_QUIT: quit = true; break;
   }
-  if (!paused) aud::master(1); else namePause();
+  if (!paused) aud::pause(false); else namePause();
 }
 // What the player chose, kept for next time.
 void Game::settings(bool save) {

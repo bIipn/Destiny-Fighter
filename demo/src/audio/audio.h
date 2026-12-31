@@ -21,8 +21,9 @@ bool playing(int h);
 void crowd(float energy, float mood);               // the crowd bed. energy 0 murmur to 1 roar; mood -1 frac hands (Truck) to +1 rig hands (Boone)
 void focus(float amount);                           // the Read. 1: everything falls away except sounds marked "focus" (breath, the crunch, a heartbeat)
 void master(float volume);                          // 0 to 1, for menus and fades
+void pause(bool on);                                // the pause menu: everything but the menu's own sounds stops where it is, and goes on from there. A line that waits is still playing()
 
-// Voices. audio/voice.txt is the one list of lines: id | speaker | group | text
+// Voices. audio/voice.txt is the one list of lines: id | speaker | group | how to say it | text
 struct Line { const char* id; const char* speaker; const char* group; const char* text; float seconds; };
 const Line* line(const char* id);                   // null if unknown. A line with no recording yet still has text and a guessed length
 const Line* pick(const char* group);                // a line from the group, not the one it gave last time

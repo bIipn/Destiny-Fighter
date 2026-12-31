@@ -113,14 +113,18 @@ def line(m):
 
 
 # ---------------------------------------------------------------- joins: (clip, next clip, how far the anchor moves along +Z)
-SHOT_DRIVE = 1.90
+SHOT_DRIVE, SLAM_DRIVE = 1.90, .60
 JOINS = [("shot", "mount_loop", SHOT_DRIVE), ("stuff", "choke_loop", 0), ("choke_loop", "choke_out", 0), ("choke_loop", "choke_finish", 0),
     ("clinch_in", "clinch_loop", 0), ("clinch_loop", "clinch_out", 0),
     *[("mount_loop", n, 0) for n in ("mount_loop", "rest_loop", "elbow_l", "elbow_r", "buck_l", "buck_r", "tap_loop", "ko_ground")],
     *[(n, "mount_loop", 0) for n in ("rest_loop", "elbow_l", "elbow_r", "save_l", "save_r")], ("buck_l", "save_l", 0), ("buck_r", "save_r", 0),
     ("buck_l", "thrown_l", 0), ("buck_r", "thrown_r", 0), ("thrown_l", "getup_l", 0), ("thrown_r", "getup_r", 0), ("tap_loop", "tap_loop", 0),
     ("tap_loop", "release", 0), ("tap_loop", "late", 0), ("release", "help_up", 0), ("release", "help_refused", 0), ("rest_loop", "rest_loop", 0),
-    ("choke_loop", "choke_loop", 0), ("clinch_loop", "clinch_loop", 0)]
+    ("choke_loop", "choke_loop", 0), ("clinch_loop", "clinch_loop", 0),
+    *[j for n in ("knee_l", "knee_r") for j in (("clinch_loop", n, 0), (n, "clinch_loop", 0))], ("clinch_loop", "slam", 0), ("slam", "mount_loop", SLAM_DRIVE),
+    ("../everett/sig", "mount_loop", SLAM_DRIVE)]
+
+
 def joins(folder=FOLDER):
     """For each join: the farthest any bone jumps (m), and the biggest change in hip speed (m/s)."""
     out = []

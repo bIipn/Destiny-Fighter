@@ -3,6 +3,7 @@
 
     python3 versus.py                   everything, and clips.txt
     python3 versus.py vs/hook tizon     only clips whose folder or name begins like this
+    DF_DRAFT=1 python3 versus.py ...    a quick look: arms are not kept out of the body
 
 The table below is the whole list. The clips of the story (boone, truck, scene, crowd) come from build.py.
 """
@@ -68,7 +69,7 @@ def build(words):
             traceback.print_exc()
             failed.append(clip)
             continue  # keep the old file and carry on with the rest
-        if not getattr(m, "touching", False):
+        if not getattr(m, "touching", False) and not os.environ.get("DF_DRAFT"):
             m.off_body(wrap=loops)
         m.save(path, fps, loops)
         kind, events = "loop" if loops else "    ", " ".join(f"{e}@{t:.3f}" for t, e in m.events)

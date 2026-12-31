@@ -1,6 +1,8 @@
 #include "audio/mixer.h"
 
 namespace aud {
+static constexpr float kOver = 12, kMost = 20;                      // dB: how far a spoken line should stand above the crowd where words live, and the most the crowd gives way for it
+
 // ---- The queue between the threads. One writer, one reader, no locks.
 
 bool Mixer::send(const Cmd& c) {
@@ -20,6 +22,7 @@ void Mixer::apply(const Cmd& c) {
     case Cmd::CROWD: energyTo = c.gain; moodTo = c.pitch; return;
     case Cmd::FOCUS: focusTo = c.gain; return;
     case Cmd::MASTER: volumeTo = c.gain; return;
+    case Cmd::PAUSE: holdTo = c.gain; return;
     default: break;
   }
   Voice& v = voices[c.slot];
@@ -30,7 +33,7 @@ void Mixer::apply(const Cmd& c) {
     if (c.clip) v.at = double(minf(c.from * c.clip->rate, float(c.clip->frames) * 0.99f)); if (c.rise > 0) { v.fade = 0; v.fadeStep = 1 / (c.rise * RATE); } v.life = int(c.life * RATE); v.fall = c.fall; return;
   }
   if (!v.on || v.id != c.id) return;
-  if (c.op == Cmd::STOP) v.fadeStep = -1.0f / maxf(c.time * RATE, 240);
+  if (c.op == Cmd::STOP) { v.fadeStep = -1.0f / maxf(c.time * RATE, 240); if (hold >= 1 && !ofTheMenu(v)) { v.on = false; finished[c.slot].store(v.id, std::memory_order_release); } }      // stopped during a pause: it is silent already
   if (c.op == Cmd::GAIN) { v.gainTo = c.gain; v.gainStep = fabsf(c.gain - v.gain) / maxf(c.time * RATE, 240); }
   if (c.op == Cmd::PITCH) v.pitch = c.pitch;
   if (c.op == Cmd::MOVE) v.pos = c.pos;
@@ -40,10 +43,20 @@ void Mixer::reset() {
   for (int i = 0; i < SLOTS; i++) { voices[i] = Voice(); finished[i] = 0; loudness[i] = 0; reached[i] = 0; }
   for (Voice& v : beds) v = Voice();
   head = 0; tail = 0; energy = energyTo = mood = moodTo = wander = 0; focus = focusTo = slam = 0; worldGain = 1; cutoff = 18000; memset(ic, 0, sizeof ic);
-  volume = volumeTo = 1; talk = hit = popL = popR = 0; ears = Ears(); echo.clear(); limiter.clear();
+  volume = volumeTo = 1; hold = holdTo = say = bed = talking = way = hit = popL = popR = 0; for (int c = 0; c < 2; c++) sayBand[c] = softBand[c] = Middle(); ears = Ears(); echo.clear(); limiter.clear();
 }
 
-// ---- One voice
+// ---- One voice. This is where the time goes, so the loops are written to let the processor do four samples at once.
+
+typedef float Four __attribute__((vector_size(16)));
+typedef i16 FourShort __attribute__((vector_size(8)));
+
+// A smooth curve through four neighbours in the recording, read `f` of the way from the second to the third.
+static inline float between(const i16* p, int apart, float f) {
+  const Four a{-0.5f, 1.5f, -1.5f, 0.5f}, b{1, -2.5f, 2, -0.5f}, c{-0.5f, 0, 0.5f, 0}, d{0, 1, 0, 0};
+  FourShort s; if (apart == 1) memcpy(&s, p - 1, sizeof s); else s = FourShort{p[-apart], p[0], p[apart], p[2 * apart]};
+  Four y = __builtin_convertvector(s, Four) * (((a * f + b) * f + c) * f + d); return (y[0] + y[1]) + (y[2] + y[3]);
+}
 
 float Mixer::rateOf(const Voice& v) const {
   float sag = v.focus || v.bus == BUS_UI ? 1 : 1 - 0.14f * focus;        // in the Read the whole lot winds down a little, like a record under a thumb
@@ -61,18 +74,22 @@ bool Mixer::read(Voice& v, float* l, float* r, int n) {
       const i16* p = c.pcm + size_t(at) * size_t(ch);
       if (ch == 1) for (int j = 0; j < run; j++) l[i + j] = p[j] * k;
       else for (int j = 0; j < run; j++) { l[i + j] = p[j * 2] * k; r[i + j] = p[j * 2 + 1] * k; }
-    } else for (int j = 0; j < run; j++) {
-      double x = at + step * j; i64 a = i64(x); float f = float(x - double(a)); if (a >= i64(c.frames)) a = c.frames - 1;
-      for (int s = 0; s < ch; s++) {                                                     // four-point curve through the neighbours
-        const i16* p = c.pcm + a * ch + s; float y0 = p[-ch], y1 = p[0], y2 = p[ch], y3 = p[2 * ch];
-        float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2 * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-        (s ? r : l)[i + j] = (((c3 * f + c2) * f + c1) * f + y1) * k;
-      }
+    } else {
+      u64 x = u64(at * 0x1p32); const u64 dx = u64(step * 0x1p32 + 0.5);                 // where we are in the recording: whole samples above, the fraction below
+      if (ch == 1) for (int j = 0; j < run; j++, x += dx) l[i + j] = between(c.pcm + size_t(x >> 32), 1, float(u32(x)) * 0x1p-32f) * k;
+      else for (int j = 0; j < run; j++, x += dx) { const i16* p = c.pcm + size_t(x >> 32) * 2; float f = float(u32(x)) * 0x1p-32f; l[i + j] = between(p, 2, f) * k; r[i + j] = between(p + 1, 2, f) * k; }
     }
     at += step * run; i += run;
   }
   for (int j = i; j < n; j++) { l[j] = 0; if (ch == 2) r[j] = 0; }
   v.at = at; return more;
+}
+
+// The sound reaches this ear `from` samples late at the start of the block and `to` samples late at the end.
+static void arrive(const float* now, float* out, int n, float from, float to) {
+  const int a = int(from), b = int(to); const float fa = from - float(a), fb = to - float(b), per = 1.0f / float(n); const float* p = now - a; const float* q = now - b;
+  if (from == to) for (int i = 0; i < n; i++) out[i] = p[i] * (1 - fa) + p[i - 1] * fa;
+  else for (int i = 0; i < n; i++) { float t = float(i + 1) * per; out[i] = (p[i] * (1 - fa) + p[i - 1] * fa) * (1 - t) + (q[i] * (1 - fb) + q[i - 1] * fb) * t; }
 }
 
 void Mixer::render(Voice& v, int n) {
@@ -84,7 +101,7 @@ void Mixer::render(Voice& v, int n) {
   float fade = v.fade + v.fadeStep * n; if (fade >= 1) { fade = 1; v.fadeStep = 0; } if (fade <= 0) { fade = 0; more = false; }
   v.gain = gain; v.fade = fade; gain *= fade;
   float inside = v.focus ? focus : 0; if (v.focus) gain *= v.loop ? 1 - 0.25f * focus : 1 + 0.6f * focus;   // in the Read, breath and heart stay hushed so that a boot in the gravel lands huge
-  float* outL = v.focus ? close[0] : bus[v.bus][0]; float* outR = v.focus ? close[1] : bus[v.bus][1];
+  float* outL = v.focus ? close[0] : bus[v.bus][0]; float* outR = v.focus ? close[1] : bus[v.bus][1]; float* toEcho = v.bus <= BUS_BODY || v.bus == BUS_VOICE ? echoIn : softEcho;
   const float per = 1.0f / n; float peak = 0; for (int i = 0; i < n; i++) peak = maxf(peak, fabsf(l[i]));
 
   Heard to;
@@ -98,17 +115,19 @@ void Mixer::render(Voice& v, int n) {
     for (int i = 0; i < n; i++) { h.left += dl; h.right += dr; outL[i] += v.lastL = l[i] * h.left; outR[i] += v.lastR = right[i] * h.right; }
   } else if (maxf(maxf(h.left, h.right), maxf(to.left, to.right)) > 1e-5f || to.echo > 1e-5f) {
     if (v.clip->channels == 2) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
-    const float de = (to.echo - h.echo) * per, dll = (to.lateL - h.lateL) * per, dlr = (to.lateR - h.lateR) * per;
-    float a = v.dullL, b = v.dullR; u32 w = v.ringAt;
-    for (int i = 0; i < n; i++, w++) {
-      h.left += dl; h.right += dr; h.echo += de; h.lateL += dll; h.lateR += dlr;
-      v.ring[w & 63] = l[i]; echoIn[i] += l[i] * h.echo;
-      u32 il = u32(h.lateL), ir = u32(h.lateR); float fl = h.lateL - float(il), fr = h.lateR - float(ir);
-      float xl = v.ring[(w - il) & 63] * (1 - fl) + v.ring[(w - il - 1) & 63] * fl, xr = v.ring[(w - ir) & 63] * (1 - fr) + v.ring[(w - ir - 1) & 63] * fr;
-      a += to.dullL * (xl - a); b += to.dullR * (xr - b);
-      outL[i] += v.lastL = a * h.left; outR[i] += v.lastR = b * h.right;
+    const float de = (to.echo - h.echo) * per; float x[PAST + BLOCK], yl[BLOCK], yr[BLOCK];
+    memcpy(x, v.past, sizeof v.past); memcpy(x + PAST, l, size_t(n) * sizeof(float)); memcpy(v.past, x + n, sizeof v.past);
+    arrive(x + PAST, yl, n, h.lateL, to.lateL); arrive(x + PAST, yr, n, h.lateR, to.lateR);
+    float a = v.dullL, b = v.dullR; const float ka = to.dullL, kb = to.dullR, qa = 1 - ka, qb = 1 - kb, qa2 = qa * qa, qb2 = qb * qb, qka = qa * ka, qkb = qb * kb; int i = 0;      // the far ear hears it duller
+    for (; i + 1 < n; i += 2) {                                                          // two steps at once: the second doesn't have to wait for the first
+      float a1 = qa * a + ka * yl[i], b1 = qb * b + kb * yr[i]; a = qa2 * a + (qka * yl[i] + ka * yl[i + 1]); b = qb2 * b + (qkb * yr[i] + kb * yr[i + 1]);
+      yl[i] = a1; yr[i] = b1; yl[i + 1] = a; yr[i + 1] = b;
     }
-    v.dullL = fabsf(a) < 1e-15f ? 0 : a; v.dullR = fabsf(b) < 1e-15f ? 0 : b; v.ringAt = w;
+    if (i < n) { yl[i] = a = qa * a + ka * yl[i]; yr[i] = b = qb * b + kb * yr[i]; }
+    v.dullL = fabsf(a) < 1e-15f ? 0 : a; v.dullR = fabsf(b) < 1e-15f ? 0 : b; v.lastL = a * to.left; v.lastR = b * to.right;
+    for (int j = 0; j < n; j++) outL[j] += yl[j] * (h.left + dl * float(j + 1));
+    for (int j = 0; j < n; j++) outR[j] += yr[j] * (h.right + dr * float(j + 1));
+    for (int j = 0; j < n; j++) toEcho[j] += l[j] * (h.echo + de * float(j + 1));
   }
   v.ears = to; v.peak = peak * maxf(to.left, to.right);
   if (!more) v.on = false;
@@ -158,38 +177,57 @@ void Mixer::sink(int n) {
   cutoff = hz; worldGain = gainTo;
 }
 
-// ---- Putting it together
+// ---- Putting the lot together. The crowd, the music and the place are soft: they make room for the fight and for words.
 
-void Mixer::block(float* out, int n) {
-  for (auto& b : bus) for (auto& c : b) memset(c, 0, size_t(n) * sizeof(float));
-  for (auto& c : close) memset(c, 0, size_t(n) * sizeof(float));
-  memset(echoIn, 0, size_t(n) * sizeof(float));
-  for (int i = 0; i < SLOTS; i++) {
-    Voice& v = voices[i]; if (!v.on) continue;
-    render(v, n); loudness[i].store(v.peak, std::memory_order_relaxed); reached[i].store(v.clip ? float(v.at / v.clip->rate) : float(v.at / RATE), std::memory_order_relaxed);
-    if (!v.on) finished[i].store(v.id, std::memory_order_release);
-  }
-  crowdBed(n);
+void Mixer::lot(int n) {
+  crowdBed(n); const float dt = float(n) / RATE, per = 1.0f / n;
 
-  // Talking pushes the crowd down a few dB. A big shot does too, for a blink, which makes it land harder.
-  float say = 0, hurt = 0, dt = float(n) / RATE;
-  for (int i = 0; i < n; i++) { say += bus[BUS_VOICE][0][i] * bus[BUS_VOICE][0][i] + bus[BUS_VOICE][1][i] * bus[BUS_VOICE][1][i]; hurt = maxf(hurt, fabsf(bus[BUS_FIGHT][0][i]) + fabsf(bus[BUS_FIGHT][1][i])); }
-  float sayTo = sat((10 * log10f(say / n + 1e-9f) + 38) / 14), hitTo = sat((hurt - 0.45f) / 0.8f);
-  float talk0 = talk, hit0 = hit; talk += (sayTo - talk) * damp(sayTo > talk ? 14.0f : 2.2f, dt); hit += (hitTo - hit) * damp(hitTo > hit ? 90.0f : 5.0f, dt);
-  auto duck = [&](float forTalk, float forHit, float& a, float& d) { a = decibels(-forTalk * talk0 - forHit * hit0); d = (decibels(-forTalk * talk - forHit * hit) - a) / n; };
-  float crowd, crowdD, music, musicD, place, placeD; duck(6, 5, crowd, crowdD); duck(5, 3, music, musicD); duck(3, 3, place, placeD);
-
+  // A big shot pushes them down for a blink, which makes it land harder.
+  float hurt = 0; for (int i = 0; i < n; i++) hurt = maxf(hurt, fabsf(bus[BUS_FIGHT][0][i]) + fabsf(bus[BUS_FIGHT][1][i]));
+  float hitTo = sat((hurt - 0.45f) / 0.8f), hit0 = hit; hit += (hitTo - hit) * damp(hitTo > hit ? 90.0f : 5.0f, dt);
+  float soft[2][BLOCK], middle[2][BLOCK], sayNow = 0, bedNow = 0; const float crowd0 = decibels(-5 * hit0), rest0 = decibels(-3 * hit0), dCrowd = (decibels(-5 * hit) - crowd0) * per, dRest = (decibels(-3 * hit) - rest0) * per;
   for (int c = 0; c < 2; c++) {
-    float a = crowd, m = music, p = place; float* w = world[c];
-    for (int i = 0; i < n; i++) { a += crowdD; m += musicD; p += placeD; w[i] = bus[BUS_FIGHT][c][i] + bus[BUS_BODY][c][i] + bus[BUS_VOICE][c][i] + bus[BUS_CROWD][c][i] * a + bus[BUS_MUSIC][c][i] * m + bus[BUS_WORLD][c][i] * p; }
+    float a = crowd0, b = rest0; const float* people = bus[BUS_CROWD][c]; const float* music = bus[BUS_MUSIC][c]; const float* place = bus[BUS_WORLD][c]; const float* voice = bus[BUS_VOICE][c];
+    for (int i = 0; i < n; i++) {
+      a += dCrowd; b += dRest; float x = soft[c][i] = people[i] * a + (music[i] + place[i]) * b, m = middle[c][i] = softBand[c](x), v = sayBand[c](voice[i]);
+      bedNow += m * m; sayNow += v * v;
+    }
+  }
+
+  // A line is lost once the crowd comes within a few dB of it. So they give way by just what this line needs, half of it everywhere and half where words live, and the speaker raises his voice a little.
+  sayNow *= per; bedNow *= per; bed += (bedNow - bed) * damp(bedNow > bed ? 30.0f : 4.0f, dt);
+  if (sayNow > maxf(1e-5f, say * 0.04f)) { say += (sayNow - say) * damp(sayNow > say ? 10.0f : 4.0f, dt); talking = 0.35f; } else if ((talking -= dt) <= 0) say = talking = 0;      // short gaps between words don't count
+  float need = talking > 0 ? clampf(kOver + 10 * log10f((bed + 1e-9f) / (say + 1e-9f)), 0, kMost) : 0, way0 = way; way += (need - way) * damp(need > way ? 28.0f : 2.4f, dt);
+  struct Room { float voice, body, all, words, echo; };
+  auto room = [](float db) { float louder = minf(0.2f * db, 2.5f), rest = db - louder; return Room{decibels(louder), decibels(-0.3f * rest), decibels(-0.5f * rest), decibels(-0.6f * rest) - 1, decibels(-rest)}; };
+  Room r = room(way0), to = room(way); const Room d{(to.voice - r.voice) * per, (to.body - r.body) * per, (to.all - r.all) * per, (to.words - r.words) * per, (to.echo - r.echo) * per};
+  for (int i = 0; i < n; i++) {
+    r.voice += d.voice; r.body += d.body; r.all += d.all; r.words += d.words; r.echo += d.echo; echoIn[i] += softEcho[i] * r.echo;
+    for (int c = 0; c < 2; c++) world[c][i] = bus[BUS_FIGHT][c][i] + bus[BUS_BODY][c][i] * r.body + bus[BUS_VOICE][c][i] * r.voice + (soft[c][i] + middle[c][i] * r.words) * r.all;
   }
   echo.add(echoIn, world[0], world[1], n);
   sink(n);
+}
 
-  const float dv = (volumeTo - volume) * damp(12, dt) / n, die = 0.985f;
+// ---- Everything
+
+void Mixer::block(float* out, int n) {
+  const float dt = float(n) / RATE, hold0 = hold; hold = holdTo > hold ? minf(holdTo, hold + dt / 0.06f) : maxf(holdTo, hold - dt / 0.06f);
+  const bool still = hold0 >= 1 && hold >= 1;                                            // paused: only the menu moves, all the rest keeps its place
+  for (auto& b : bus) for (auto& c : b) memset(c, 0, size_t(n) * sizeof(float));
+  for (auto& c : close) memset(c, 0, size_t(n) * sizeof(float));
+  memset(echoIn, 0, size_t(n) * sizeof(float)); memset(softEcho, 0, size_t(n) * sizeof(float));
+  for (int i = 0; i < SLOTS; i++) {
+    Voice& v = voices[i]; if (!v.on || (still && !ofTheMenu(v))) continue;
+    render(v, n); loudness[i].store(v.peak, std::memory_order_relaxed); reached[i].store(v.clip ? float(v.at / v.clip->rate) : float(v.at / RATE), std::memory_order_relaxed);
+    if (!v.on) finished[i].store(v.id, std::memory_order_release);
+  }
+  if (still) for (auto& c : world) memset(c, 0, size_t(n) * sizeof(float)); else lot(n);
+
+  float open = 1 - smooth01(hold0); const float dOpen = (1 - smooth01(hold) - open) / n, dv = (volumeTo - volume) * damp(12, dt) / n, die = 0.985f;
   for (int i = 0; i < n; i++) {
-    volume += dv; popL *= die; popR *= die;
-    out[i * 2] = (world[0][i] + close[0][i] + bus[BUS_UI][0][i] + popL) * volume; out[i * 2 + 1] = (world[1][i] + close[1][i] + bus[BUS_UI][1][i] + popR) * volume;
+    open += dOpen; volume += dv; popL *= die; popR *= die;
+    out[i * 2] = ((world[0][i] + close[0][i]) * open + bus[BUS_UI][0][i] + popL) * volume; out[i * 2 + 1] = ((world[1][i] + close[1][i]) * open + bus[BUS_UI][1][i] + popR) * volume;
   }
   if (fabsf(popL) + fabsf(popR) < 1e-7f) popL = popR = 0;
   limiter.run(out, n);
@@ -201,9 +239,9 @@ void Mixer::mix(float* stereo, int frames) {
 }
 
 void Mixer::pass(int frames) {
-  take();
+  take(); hold = holdTo;
   for (int i = 0; i < SLOTS; i++) {
-    Voice& v = voices[i]; if (!v.on) continue;
+    Voice& v = voices[i]; if (!v.on || (hold >= 1 && !ofTheMenu(v))) continue;
     int left = frames; if (v.wait > 0) { int w = v.wait < left ? v.wait : left; v.wait -= w; left -= w; if (!v.clip) v.at += w; }
     if (v.fadeStep < 0 && (v.fade += v.fadeStep * float(left)) <= 0) v.on = false;
     if (v.life > 0 && (v.life -= left) <= 0) v.on = false;

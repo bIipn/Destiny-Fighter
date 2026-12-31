@@ -31,8 +31,8 @@ class Game {
   int seed = 1; void forceResult(fight::Result r, bool late);  // tools: jump to an ending
   int thumbs() const;                                          // which buttons a phone shows on the glass: 0 none (menus take taps), 1 only pause. The story: 2 on his feet, 3 on top of Truck, 4 held: pull. Versus: 5 on his feet, 6 the same with the signature move ready, 7 on top, 8 held or underneath: pull, 9 knocked down
   // Versus
-  fight::Versus match, matchBefore; int level = 1, keep = 8;   // level: how good the computer is, 0 to 2. keep: how many fighters may stay in memory at once
-  bool demo = false; void pickFighters(const char* one, const char* two); void playOut(); void portrait(); bool bare = false;      // bare: one fighter and nothing written over him. tools: the computer plays both; choose the two; jump to the result
+  fight::Versus match, matchBefore; int level = 1, keep = 4;   // level: how good the computer is, 0 to 2. keep: how many fighters may stay in memory at once
+  bool demo = false, special = false; void pickFighters(const char* one, const char* two); void playOut(); void portrait(); bool bare = false;      // bare: one fighter and nothing written over him. tools: special: both start with their special move ready; the computer plays both; choose the two; jump to the result
   bool versusMode() const;
 
  private:

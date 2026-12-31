@@ -169,3 +169,45 @@ vs_wins_1 | lonnie | vs_wins | hype, right after the name | Takes the money!
 vs_wins_2 | lonnie | vs_wins | hype, right after the name | All day long!
 vs_wins_3 | lonnie | vs_wins | hype, then it sinks in | Wins it! And I bet the other way.
 vs_wins_4 | lonnie | vs_wins | hype, then honest | That's your winner! I never doubted it. I doubted it a little.
+
+# ---- Versus: the lot. Nobody out there knows who is fighting tonight, so nothing about rent or rigs. Every few seconds one of these
+vs_lot_1 | frachand | vs_lot | hollering, impatient | Less dancing! More swinging!
+vs_lot_2 | woman1 | vs_lot | hollering | I drove two hours for this!
+vs_lot_3 | righand | vs_lot | hollering | My grandma hits harder than that!
+vs_lot_4 | righand2 | vs_lot | hollering, cash in the air | Double or nothing! Double or nothing!
+vs_lot_5 | frachand2 | vs_lot | hollering | Watch my windshield! Watch my windshield!
+vs_lot_6 | woman1 | vs_lot | thrilled | Somebody hold my drink!
+vs_lot_7 | ofelia | vs_lot | not loud, everybody hears it | Whoever dents it buys it.
+vs_lot_8 | frachand | vs_lot | laughing, hands over his eyes | I can't look! What happened? What happened?
+vs_lot_9 | righand | vs_lot | thrilled | Now that's what I'm talking about!
+vs_lot_10 | righand2 | vs_lot | hollering, over his shoulder | Tell my wife I'm working late!
+
+# ---- Versus: somebody hollers a name
+vs_go_everett_1 | righand | vs_go_everett | hollering | Come on, Everett! Pick him up!
+vs_go_everett_2 | woman1 | vs_go_everett | thrilled | Everett! Take him for a ride!
+vs_go_nathan_1 | righand2 | vs_go_nathan | hollering | Nathan! Send him the long one!
+vs_go_nathan_2 | frachand | vs_go_nathan | hollering, glass in his hand | Last call, Nathan! Last call!
+vs_go_jonathan_1 | frachand2 | vs_go_jonathan | hollering | Go downstairs, Jonathan! Downstairs!
+vs_go_jonathan_2 | righand | vs_go_jonathan | hollering | Jonathan! Send him the bill!
+vs_go_billy_1 | woman1 | vs_go_billy | thrilled | Billy! Make him miss, Billy!
+vs_go_billy_2 | frachand | vs_go_billy | laughing | He can't find you, Billy! Nobody can!
+vs_go_boone_1 | righand | vs_go_boone | hollering | Come on, Boone! Go to work!
+vs_go_boone_2 | righand2 | vs_go_boone | hollering | Get under him, Boone! Get under him!
+vs_go_truck_1 | frachand | vs_go_truck | hollering | Truck! Deliver the mail, Truck!
+vs_go_truck_2 | frachand2 | vs_go_truck | hollering | Come on, Truck! Second gear!
+vs_go_tizon_1 | righand2 | vs_go_tizon | hollering | Tizón! Turn up the heat!
+vs_go_tizon_2 | woman1 | vs_go_tizon | hollering, half scared | Somebody find a hose! Go, Tizón!
+vs_go_thicket_1 | righand | vs_go_thicket | hollering | Timber, Thicket! Timber!
+vs_go_thicket_2 | frachand2 | vs_go_thicket | hollering | Shake the trees, Thicket!
+vs_go_chupa_1 | frachand | vs_go_chupa | hollering | Get his goat, Chupa! Get his goat!
+vs_go_chupa_2 | woman1 | vs_go_chupa | half scared | Good Chupa! Stay over there!
+vs_go_sabine_1 | frachand2 | vs_go_sabine | hollering | Take him swimming, Sabine!
+vs_go_sabine_2 | righand2 | vs_go_sabine | hollering | Supper time, Sabine! Supper time!
+vs_go_lechuza_1 | woman1 | vs_go_lechuza | thrilled | Fly, Lechuza! Fly!
+vs_go_lechuza_2 | righand | vs_go_lechuza | hollering, hat over his eyes | I ain't looking, Lechuza! I ain't looking!
+vs_go_jack_1 | frachand | vs_go_jack | hollering | Both barrels, Jack! Both barrels!
+vs_go_jack_2 | righand2 | vs_go_jack | hollering | Hop to it, Jackalope!
+vs_go_pumpjack_1 | frachand2 | vs_go_pumpjack | hollering | Full stroke, Pumpjack! Full stroke!
+vs_go_pumpjack_2 | righand | vs_go_pumpjack | hollering | Somebody grease that thing! Go, Pumpjack!
+vs_go_marfa_1 | woman1 | vs_go_marfa | amazed | Where'd you go, Marfa? Where'd you go?
+vs_go_marfa_2 | frachand | vs_go_marfa | hollering | Light it up, Marfa! Light it up!

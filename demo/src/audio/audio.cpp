@@ -87,8 +87,9 @@ void pitch(int h, float p) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd:
 void stop(int h, float fade) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::STOP); c.time = fade; send(c); } }
 bool playing(int h) { return slotOf(h) >= 0; }
 
+static vec3 gEar;                                                    // where the camera is
 void listener(vec3 pos, vec3 forward, vec3 up) {
-  if (!gReady) return;
+  gEar = pos; if (!gReady) return;
   Cmd c; c.op = Cmd::LISTENER; c.pos = pos; c.fwd = normalize(forward); c.right = normalize(cross(c.fwd, up));
   if (length2(c.right) < 0.5f) c.right = {-1, 0, 0};
   send(c);
@@ -114,7 +115,7 @@ int say(const char* id, vec3 pos, float g, bool world) {
   int k = bank().findLine(id); if (k < 0) { note("sound: there is no line %s", id ? id : "(null)"); return 0; }
   const Spoken& s = bank().lines[size_t(k)];
   for (int i = 0; i < SLOTS; i++) if (gSlots[i].spoken >= 0 && !slotFree(i) && !strcmp(bank().lines[size_t(gSlots[i].spoken)].line.speaker, s.line.speaker)) stop(handle(i), 0.05f);   // one mouth each
-  Cmd c; c.pos = pos; c.world = world; c.bus = BUS_VOICE; c.gain = g; c.nearD = s.loud ? 6.0f : 3.0f; c.farD = s.loud ? 90.0f : 40.0f; c.wet = s.loud ? 1.0f : 0.45f;
+  Cmd c; c.pos = pos; c.world = world; c.bus = BUS_VOICE; c.gain = g; c.nearD = s.loud ? 7.0f : 4.5f; c.farD = s.loud ? 90.0f : 45.0f; c.wet = s.loud ? 1.0f : 0.45f;
   if (s.clip < 0) c.time = s.line.seconds;                          // not recorded yet: hold the silence so scenes keep their timing
   return start(s.clip >= 0 ? &bank().clips[size_t(s.clip)] : nullptr, c, k);
 }
@@ -129,18 +130,18 @@ void mouth(int h, float* w) {
   float wide = 0.5f + 0.5f * noise1(t * 4, 3); w[10] = open * (1 - 0.6f * wide); w[11] = open * 0.6f * wide; w[0] = 1 - open;
 }
 
-// ---- The crowd, the Read, the master volume
+// ---- The crowd, the Read, the master volume, the pause
 
-static float gEnergy = 0, gMood = 0, gFocus = 0;
+static float gEnergy = 0, gMood = 0, gFocus = 0; static bool gPaused = false;
 void crowd(float energy, float mood) { gEnergy = sat(energy); gMood = clampf(mood, -1, 1); if (gReady) { Cmd c; c.op = Cmd::CROWD; c.gain = gEnergy; c.pitch = gMood; send(c); } }
 void focus(float amount) { amount = sat(amount); if (gReady && amount != gFocus) { Cmd c; c.op = Cmd::FOCUS; c.gain = amount; if (send(c)) gFocus = amount; } }
 void master(float volume) { if (gReady) { Cmd c; c.op = Cmd::MASTER; c.gain = sat(volume); send(c); } }
+void pause(bool on) { if (gReady && on != gPaused) { Cmd c; c.op = Cmd::PAUSE; c.gain = on ? 1.0f : 0.0f; if (send(c)) gPaused = on; } }
 
 // Single people lifting out of the bed: how often each kind is heard per second, for a quiet lot and a wild one.
 struct Lone { const char* name; float quiet, wild, power; int side; float wait; };
 static Lone gLone[] = {{"shout_rig", 0.07f, 1.5f, 1.6f, 1, 1}, {"shout_frac", 0.07f, 1.5f, 1.6f, -1, 2}, {"clap", 0.03f, 1.3f, 1.8f, 0, 3}, {"whistle", 0.0f, 0.22f, 2.2f, 0, 6},
                        {"tailgate", 0.0f, 0.45f, 2.0f, 0, 5}, {"laugh_one", 0.09f, 0.10f, 1.0f, 0, 2}, {"bottle", 0.10f, 0.05f, 1.0f, 0, 4}};
-static vec3 gEar;
 
 static void lonePeople(float dt) {
   if (gEnergy < 0.02f || gFocus > 0.4f) return;
@@ -168,7 +169,7 @@ void shutdown() {
   if (!gReady.exchange(false)) return;
   while (gMixing.load()) {}                                          // let the last buffer finish: at most a few milliseconds
   mixer().reset(); for (Slot& s : gSlots) s = Slot();
-  bank().clear(); gEnergy = gMood = gFocus = 0;
+  bank().clear(); gEnergy = gMood = gFocus = 0; gPaused = false;
 }
 
 void mix(float* stereo, int frames, void*) {
@@ -182,6 +183,6 @@ void update(float dt) {
   static u32 seen = 0; static float idle = 0;                        // with no sound device nobody calls mix(), but lines still have to end
   u32 now = gMixes.load(std::memory_order_relaxed); idle = now == seen ? idle + dt : 0; seen = now;
   if (idle > 0.5f && !gMixing.exchange(true)) { mixer().pass(int(dt * RATE)); gMixing.store(false); }
-  lonePeople(dt);
+  if (!gPaused) lonePeople(dt);
 }
 }

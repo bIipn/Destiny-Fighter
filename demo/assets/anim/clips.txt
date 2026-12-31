@@ -124,6 +124,10 @@ pair/help_refused_b.dfa
 pair/help_refused_t.dfa
 pair/help_up_b.dfa
 pair/help_up_t.dfa
+pair/knee_l_b.dfa
+pair/knee_l_t.dfa
+pair/knee_r_b.dfa
+pair/knee_r_t.dfa
 pair/ko_ground_b.dfa
 pair/ko_ground_t.dfa
 pair/late_b.dfa
@@ -140,6 +144,8 @@ pair/save_r_b.dfa
 pair/save_r_t.dfa
 pair/shot_b.dfa
 pair/shot_t.dfa
+pair/slam_b.dfa
+pair/slam_t.dfa
 pair/stuff_b.dfa
 pair/stuff_t.dfa
 pair/tap_loop_b.dfa
@@ -185,6 +191,8 @@ scene/truck_stand.dfa
 scene/wyatt_nod.dfa
 scene/wyatt_talk.dfa
 thicket/sig.dfa
+thicket/sig_b.dfa
+thicket/sig_t.dfa
 thicket/stance.dfa
 thicket/taunt.dfa
 thicket/walk.dfa

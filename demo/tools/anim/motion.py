@@ -816,6 +816,10 @@ class Motion:
         """How a part of an arm gets out of the body: where it is stuck, which way is out, and how far; smooth over time."""
         spot, way, far = np.zeros((len(look), 3)), np.zeros((len(look), 3)), np.zeros(len(look))
         for k, (v, at, out) in enumerate(zip(self._posed(part, look)[0], *body)):
+            near = np.all((at > v.min(0) - 0.16) & (at < v.max(0) + 0.16), axis=1)  # the rest of him cannot matter
+            if not near.any():
+                continue
+            at, out = at[near], out[near]
             gap = (v**2).sum(1)[:, None] - 2 * np.einsum("vi,bi->vb", v, at) + (at**2).sum(1)
             j = gap.argmin(1)
             deep = np.maximum(np.where(gap.min(1) < 0.16**2, np.sum((at[j] - v) * out[j], -1) - press, 0), 0)

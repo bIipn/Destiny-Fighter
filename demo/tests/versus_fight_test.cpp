@@ -144,14 +144,15 @@ static u32 fingerprint(const Versus& v, u32 h = 1) {
 static bool obeys(Versus v, int who, u32 button, const Keys& how) {
   const State s = v.f[who].state; const bool tied = together(s); Keys k = how; k.press = button; int idle = 0;
   if ((button & KEY_SIGNATURE) && (v.heat[who] < 1 || tied)) return true;                                          // the bar on the screen says why
-  for (int i = 0; i < (tied ? 30 : 12) && v.phase == PH_FIGHT && v.ending == END_NONE; i++) {
+  for (int i = 0; i < (tied ? 40 : 12) && v.phase == PH_FIGHT && v.ending == END_NONE; i++) {
     v.step(who ? Keys{} : k, who ? k : Keys{}); k.press = 0; const Fighter& x = v.f[who];
     for (int e = 0; e < v.numEv; e++) if (v.ev[e].who == who && (v.ev[e].type == E_PEEL || v.ev[e].type == E_SQUEEZE || v.ev[e].type == E_SWING || v.ev[e].type == E_BUCK || v.ev[e].type == E_STUFFED)) return true;
-    if (tied != together(x.state) || (tied && x.state != s)) return true;
+    if (tied != together(x.state) || (tied && x.state != s) || v.man[who].sprawl > 0) return true;                 // he has his hips ready
     if (x.state == S_DOWN || x.state == S_RISE || x.state == S_KO || x.state == S_HIT || x.state == S_GUARD_HIT || x.state == S_SHOVED) return true;
     if (!tied && x.frame <= i && (x.state == S_ATTACK || x.state == S_SLIP || x.state == S_TAUNT)) return true;
     idle += x.state == S_IDLE;
   }
+  if (v.phase != PH_FIGHT || v.ending != END_NONE) return true;                                                    // the bell
   if (tied) return s != P_CHOKE && s != P_CLINCH && s != P_MOUNT && s != P_REST;                                  // in the middle of being thrown about there is nothing to do; everywhere else there is
   return idle < 2 || (button == KEY_SHOOT && dot(v.f[who].vel, v.f[1 - who].pos - v.f[who].pos) > 0) || (button == KEY_SHOOT && how.guard) || v.f[1 - who].state == S_ATTACK;
 }

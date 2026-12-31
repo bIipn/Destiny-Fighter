@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <vector>
 #include "audio/audio.h"
@@ -55,7 +56,7 @@ static int countClicks(const std::vector<float>& s, std::vector<float>& where) {
   return found;
 }
 
-// How well a mouth keeps time with its voice: 1 = open exactly when it is loud, 0 = no connection.
+// How well a mouth keeps time with its voice: 1 = open exactly when it is loud, 0 = no connection, -1 = nothing recorded yet.
 static double mouthFit(const char* id) {
   std::vector<double> open, loud; float buffer[480 * 2], w[15]; int h = aud::say(id, {}, 1, false); double top = 1e-6;
   while (aud::playing(h) && open.size() < 2000) {
@@ -65,8 +66,18 @@ static double mouthFit(const char* id) {
   auto smooth = [](std::vector<double>& v) { std::vector<double> o = v; for (size_t i = 2; i + 2 < v.size(); i++) v[i] = (o[i - 2] + o[i - 1] + o[i] + o[i + 1] + o[i + 2]) / 5; };
   for (double& e : loud) e = 20 * log10(e / top + 1e-3);
   smooth(open); smooth(loud); double n = double(open.size()), a = 0, b = 0, aa = 0, bb = 0, ab = 0; for (size_t i = 0; i < open.size(); i++) { a += open[i]; b += loud[i]; aa += open[i] * open[i]; bb += loud[i] * loud[i]; ab += open[i] * loud[i]; }
-  double spread = sqrt((aa - a * a / n) * (bb - b * b / n)); return n > 9 && spread > 0 ? (ab - a * b / n) / spread : 0;
+  double spread = sqrt((aa - a * a / n) * (bb - b * b / n)); if (top < 1e-4) return -1; return n > 9 && spread > 0 ? (ab - a * b / n) / spread : 0;
 }
+
+// Lets through 300 to 4000 Hz, where words live.
+struct Words {
+  double z[2][2] = {};
+  double pass(double x, double (&m)[2], double hz, bool high) {
+    double w = 2 * 3.14159265 * hz / 48000, c = cos(w), s = sin(w) / 1.4142, d = 1 + s, e = (high ? 1 + c : 1 - c) / 2 / d, y = e * x + m[0];
+    m[0] = (high ? -2 : 2) * e * x + 2 * c / d * y + m[1]; m[1] = e * x - (1 - s) / d * y; return y;
+  }
+  float operator()(float x) { return float(pass(pass(x, z[0], 300, true), z[1], 4000, false)); }
+};
 
 int main(int argc, char** argv) {
   const char* env = getenv("DF_ASSETS");
@@ -100,15 +111,46 @@ int main(int argc, char** argv) {
 
   // Every line in voice.txt: is the mouth open when the voice is loud?
   std::vector<double> fits; char row[512], id[64]; snprintf(row, sizeof row, "%s/audio/voice.txt", env ? env : "assets");
-  if (FILE* f = fopen(row, "r")) { while (fgets(row, sizeof row, f)) if (sscanf(row, "%63[a-z0-9_]", id) == 1) fits.push_back(mouthFit(id)); fclose(f); }
+  if (FILE* f = fopen(row, "r")) { while (fgets(row, sizeof row, f)) if (sscanf(row, "%63[a-z0-9_]", id) == 1) { double fit = mouthFit(id); if (fit > -1) fits.push_back(fit); } fclose(f); }
   std::sort(fits.begin(), fits.end()); fits.resize(std::max(fits.size(), size_t(1))); double usual = fits[fits.size() / 2], poor = fits[fits.size() / 10];
   check(usual > 0.4, "mouths open on the loud moments, usual match", usual); check(poor > 0.3, "and nine lines in ten match better than", poor);
+
+  // Lonnie against the wildest crowd. Each line is played alone and again in the crowd: what the first cannot explain of the second is the crowd.
+  static const char* const kShouts[] = {"co_circle_1", "co_jab_1", "co_guard_1", "co_ate_2", "co_shoot_1", "co_early_1", "co_takedown_1", "co_base_1", "co_elbow_1", "co_letgo_1", "co_gassed_1", "co_ten_1"};
+  constexpr int LINE = 3 * 48000 / 256 * 256; std::vector<float> alone, crowded; double calm = 0, after2 = 0; std::vector<double> over;
+  for (int wild = 0; wild < 2; wild++) {
+    aud::shutdown(); aud::init(env ? env : "assets/"); aud::listener({3.6f, 1.5f, 0}, {-1, 0, 0}, {0, 1, 0}); aud::crowd(float(wild), float(wild)); heard(3); calm = heard(1); Words words[2];
+    for (const char* line : kShouts) { aud::say(line, kLonnie); for (int i = 0; i < LINE; i += 256) { aud::mix(buffer, 256, nullptr); for (int k = 0; k < 512; k++) (wild ? crowded : alone).push_back(words[k & 1](buffer[k])); } }
+    heard(4); after2 = heard(1);
+  }
+  for (size_t at = 0; at < alone.size(); at += LINE * 2) {
+    struct Bit { double one, both, all; }; std::vector<Bit> bits; double most = 0, voice = 0, rest = 1e-12;
+    for (size_t i = at; i + 4800 <= at + LINE * 2; i += 4800) { Bit b{}; for (size_t k = i; k < i + 4800; k++) { b.one += double(alone[k]) * alone[k]; b.both += double(alone[k]) * crowded[k]; b.all += double(crowded[k]) * crowded[k]; } bits.push_back(b); most = std::max(most, b.one); }
+    for (const Bit& b : bits) if (b.one > most * 0.03) { double his = b.both * b.both / b.one; voice += his; rest += b.all - his; }
+    over.push_back(10 * log10(voice / rest));
+  }
+  std::sort(over.begin(), over.end()); check(over[over.size() / 2] > 11, "over the wildest crowd a line usually stands out by this many dB", over[over.size() / 2]); check(over[0] > 9, "and never by less than", over[0]); check(fabs(10 * log10(after2 / calm)) < 2, "and afterwards the crowd is as loud as before, dB", 10 * log10(after2 / calm));
+
+  // The pause: everything but the menu stops where it is and goes on from there.
+  aud::shutdown(); aud::init(env ? env : "assets/"); aud::crowd(0.8f, 0); aud::loop("conjunto_phone", kPhone); int said = aud::say("in_13", kLonnie); const float whole = aud::line("in_13")->seconds; float w0[15], w1[15]; double before = heard(2);
+  auto loudest = [&](float seconds, std::vector<float>* keep = nullptr) { float m = 0; for (int i = 0; i < int(seconds * 48000 / 256); i++) { aud::mix(buffer, 256, nullptr); aud::update(256.0f / 48000); for (int k = 0; k < 512; k++) m = maxf(m, fabsf(buffer[k])); if (keep) keep->insert(keep->end(), buffer, buffer + 512); } return m; };
+  std::vector<float> edges; aud::pause(true); loudest(0.1f, &edges); aud::mouth(said, w0); float quiet = loudest(3, &edges); aud::mouth(said, w1); bool same15 = true; for (int k = 0; k < 15; k++) same15 &= w0[k] == w1[k];
+  check(before > 1e-4 && quiet < 1e-4f, "a pause is silent", quiet); check(aud::playing(said) && same15, "and a line that waits still counts as playing, its mouth held still");
+  aud::play2d("ui_pick"); check(loudest(0.3f) > 0.02f, "the menu can still be heard"); int gone = aud::play("punch_heavy", kTruck); aud::stop(gone, 0.2f); loudest(0.1f); check(!aud::playing(gone), "a sound stopped during a pause is gone at once");
+  aud::pause(false); loudest(0.1f, &edges); check(loudest(0.5f, &edges) > 0.05f, "then the lot comes back"); float t = 2 + 0.06f + 0.6f; while (aud::playing(said) && t < 60) { loudest(0.016f); t += 3 * 256.0f / 48000; } check(fabsf(t - whole) < 0.1f, "and the line ends later by just the pause, seconds off", t - whole);
+  where.clear(); check(countClicks(edges, where) == 0, "with no click at either edge");
+
+  // Blows belong on the fight bus. Anything without a bus counts as part of the place, and the place goes quiet whenever somebody talks.
+  snprintf(row, sizeof row, "%s/audio/sounds.txt", env ? env : "assets"); int astray = 0;
+  if (FILE* f = fopen(row, "r")) { char all[4096]; while (fgets(all, sizeof all, f)) for (const char* blow : {"punch_", "kick_", "elbow", "knee", "slam", "bodyfall", "slap_gravel", "crunch"}) if (!strncmp(all, blow, strlen(blow)) && !strstr(all, "bus=fight")) { astray++; printf("      %.*s has no bus=fight\n", int(strcspn(all, " ")), all); } fclose(f); }
+  check(astray == 0, "every blow is on the fight bus", astray);
 
   // Flood it: far more sounds than there are voices, with nobody listening to the result.
   for (int i = 0; i < 400; i++) aud::play("punch_light", {float(i % 7) - 3, 1, float(i % 5) - 2});
   double worst = 0; for (int i = 0; i < 20; i++) { double t = worked(); aud::mix(buffer, CHUNK, nullptr); worst = std::max(worst, worked() - t); } check(worst < 4, "worst mix with every voice busy, ms", worst);
   // No sound device: time still passes.
   int h = aud::say("in_03", {}, 1, false); check(aud::playing(h), "a line plays"); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); check(!aud::playing(h), "and ends even if nobody ever calls mix()");
+  h = aud::say("in_03", {}, 1, false); aud::pause(true); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); bool waits = aud::playing(h); aud::pause(false); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); check(waits && !aud::playing(h), "though not while it is paused");
   aud::shutdown(); check(!aud::playing(h) && aud::play("step", {}) == 0, "after shutdown everything is quiet"); aud::mix(buffer, CHUNK, nullptr); check(buffer[0] == 0 && buffer[1023] == 0, "and mix() gives silence");
   printf(gFailed ? "%d checks failed\n" : "all good\n", gFailed); return gFailed ? 1 : 0;
 }

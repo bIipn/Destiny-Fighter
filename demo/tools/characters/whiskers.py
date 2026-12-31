@@ -21,11 +21,13 @@ def zone(size, half, soft=0.004):
 SCALP = [(0.500, 0.0), (0.4780, 0.1230), (0.4400, 0.1420), (0.3850, 0.1420), (0.3300, 0.1440), (0.3240, 0.1800), (0.3230, 0.2300), (0.3215, 0.3050), (0.2960, 0.3090), (0.2880, 0.2760), (0.2740, 0.2640), (0.2500, 0.2760), (0.2250, 0.2880), (0.2000, 0.3000), (0.1880, 0.3250), (0.1780, 0.3500), (0.1560, 0.3820), (0.1250, 0.4150), (0.0900, 0.4000), (0.0500, 0.3800), (0.0, 0.3650), (0.0, 0.0)]
 
 def thatch(p, tones, area=None, length=30, seed=19):
-    """Close shaved partings, bald spots and thin places: inside the outline of the scalp, comb painted hair over all bare skin, in the colour of the hair around it. Call after skin.scalp."""
-    s = p.size["head"]; t = p.t["head"]; cv = p.canvas("head"); full = zone(s, SCALP if area is None else area, 0.013); full = np.clip(full + 0.9 * pt.noise(s, s / 200, seed, 2) * full * (1 - full), 0, 1) * (1 - np.maximum(*(skin.blob(s, e, 0.042, 0.050, 0.3) for e in skin.EARS))); dark = pt.luma(t["color"]); own = pt.blur(p.head["hair"], s / 260); mean = np.median(t["color"][(own > 0.95) & cv.on], axis=0); thin = pt.smooth(1.15, 1.75, pt.blur(dark, s / 160) / max(float(pt.luma(mean)), 0.02))
-    bare = np.clip(full * np.maximum(1 - pt.smooth(0.35, 0.90, own), thin), 0, 1).astype(np.float32); old = t["color"].copy(); strands(p, tones, bare, torso.angle_of(cv, cv.pos - np.array([0.006, 1.800, -0.030], np.float32)), length, seed, 0.95); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.80, np.float32), bare)
-    k = bare > 0.6
-    if k.any(): t["color"] = np.clip(pt.mix(t["color"], t["color"] * np.clip(mean / np.maximum(np.median(t["color"][k], axis=0), 0.02), 0.5, 1.5), bare), 0, 1).astype(np.float32)
+    """One head of hair in one colour: the photographed hair takes the colours in `tones`, and shaved partings, bald spots and thin places inside the outline
+    of the scalp are closed with combed, painted hair. Call after skin.scalp."""
+    s = p.size["head"]; t = p.t["head"]; cv = p.canvas("head"); full = zone(s, SCALP if area is None else area, 0.013); full = np.clip(full + 0.9 * pt.noise(s, s / 200, seed, 2) * full * (1 - full), 0, 1)
+    full = full * (1 - np.maximum(*(skin.blob(s, e, 0.042, 0.050, 0.3) for e in skin.EARS))); own = pt.blur(p.head["hair"], s / 260); light = pt.luma(t["color"]); there = (own > 0.95) & cv.on; middle, spread = float(np.median(light[there])), float(light[there].std())
+    thin = pt.smooth(1.15, 1.75, pt.blur(light, s / 160) / max(middle, 0.02)); bare = np.clip(full * np.maximum(1 - pt.smooth(0.35, 0.90, own), thin), 0, 1).astype(np.float32)
+    t["color"] = pt.mix(t["color"], pt.ramp(tones, 0.46 + 0.24 * np.clip((light - middle) / max(spread, 0.02), -2, 2)), full * pt.smooth(0.35, 0.90, own) * 0.9)
+    strands(p, tones, bare, torso.angle_of(cv, cv.pos - np.array([0.006, 1.800, -0.030], np.float32)), length, seed, 0.95); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.80, np.float32), bare)
     p.head["hair"] = np.maximum(p.head["hair"], full).astype(np.float32); p.head["skin"] = np.minimum(p.head["skin"], 1 - full)
 
 def cut(p, tones, low=1.705, **kw):

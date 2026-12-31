@@ -25,7 +25,7 @@ void Versus::nextRound() {
   if (phase != PH_BREAK) return;
   round++;
   for (int i = 0; i < 2; i++) {
-    hp[i] = maxf(hp[i], minf(card.handicap[i], hp[i] + BREAK_HEALTH)); f[i].stamina = minf(1, f[i].stamina + BREAK_WIND); man[i].leg = maxf(0, man[i].leg - BREAK_LEG);
+    hp[i] = maxf(hp[i], minf(card.handicap[i], hp[i] + BREAK_HEALTH * (2 - hp[i]))); f[i].stamina = minf(1, f[i].stamina + BREAK_WIND); man[i].leg = maxf(0, man[i].leg - BREAK_LEG);
   }
   toTheMarks();
 }
@@ -117,6 +117,8 @@ void Versus::enter(int who, State s, int length, int dir) {
 }
 
 void Versus::spend(int who, float amount) { f[who].stamina = maxf(0, f[who].stamina - amount / style[who]->gas); man[who].effort = minf(1, man[who].effort + amount * 2.5f); }
+void Versus::work(int who, float amount) { man[who].owes = minf(DEBT, man[who].owes + maxf(0, amount / style[who]->gas - f[who].stamina)); spend(who, amount); }      // his own blows cost him even when he has nothing left
+void Versus::breatheIn(int who, float amount) { Man& m = man[who]; const float back = minf(m.owes, amount); m.owes -= back; f[who].stamina = minf(1, f[who].stamina + amount - back); }
 void Versus::warm(int who, float amount) { heat[who] = minf(1, heat[who] + amount); if (heat[who] >= 1 && !man[who].ready) { man[who].ready = true; emit(E_HEAT, who); } }
 void Versus::score(int who, float amount) { man[who].score += amount; }
 
@@ -124,8 +126,15 @@ float Versus::gap() const { return length(flat(f[1].pos - f[0].pos)); }
 float Versus::bearing(int who) const { return -wrapPi(yawOf(f[1 - who].pos - f[who].pos) - f[who].yaw); }      // how far to his own right the other man is
 float Versus::girth(int who) const { return clampf(BODY + (style[who]->weight / style[who]->height - 45.9f) * 0.0055f, BODY_LEAST, BODY_MOST); }
 
+// Above 300 kilos more iron doesn't make much of a difference to whoever gets hit with it.
+float Versus::heft(int who) const { const float w = style[who]->weight; return w < 300 ? w : 300 + (w - 300) * 0.1f; }
+float Versus::shoves(int who) const { return clampf(powf(heft(who) / heft(1 - who), 0.28f), 0.70f, 1.40f); }
+
+// How much a blow of his takes out of the other man's bar, compared with two ordinary men who are level.
+float Versus::hurts(int who) const { const Style &a = *style[who], &v = *style[1 - who]; return a.trim / (v.chin * v.trim) * (1 + DESPERATE * maxf(0, hp[1 - who] - hp[who])); }
+
 // A tired man hits softer and moves slower, and a man with a sore leg limps.
-float Versus::strength(int who) const { return lerpf(WEAK, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)); }
+float Versus::strength(int who) const { return lerpf(WEAK, 1, smoothstepf(0.02f, 0.40f, f[who].stamina)) * (1 - DEBT_WEAK / DEBT * man[who].owes); }
 float Versus::legs(int who) const { return style[who]->pace * lerpf(0.76f, 1, smoothstepf(0.02f, 0.35f, f[who].stamina)) * (1 - LIMP * smoothstepf(SORE, 1, man[who].leg)); }
 
 // ---------------------------------------------------------------- buttons
@@ -169,7 +178,7 @@ void Versus::control(int who, const Keys& k) {
   const bool stillUnder = x.state == S_SLIP && incoming(who) && n + incoming(who) <= m.slipTo;
   if (stillUnder) { if (m.asked.press) m.waited = 0; x.guard = false; return; }           // keep the button for when the blow has gone by
   if ((m.asked.press & KEY_SIGNATURE) && heat[who] >= 1 && n >= cutIn(who, KEY_LEFT)) { m.asked.press = 0; signature(who); return; }
-  if ((m.asked.press & KEY_SHOOT) && diving(o) && n >= cutIn(who, KEY_SHOOT) && x.state != S_SLIP) { m.asked.press = 0; m.sprawl = SPRAWL_HOLDS; m.dive = 0; if (x.state != S_IDLE) enter(who, S_IDLE); }
+  if ((m.asked.press & KEY_SHOOT) && diving(o) && n >= cutIn(who, KEY_SHOOT) && x.state != S_SLIP) { m.asked.press = 0; m.sprawl = man[o].dive ? DIVE_MOST + 4 : SPRAWL_HOLDS; m.dive = 0; if (x.state != S_IDLE) enter(who, S_IDLE); }
   if ((m.asked.press & SLIPS) && n >= cutIn(who, KEY_SLIP)) { const u32 how = m.asked.press; m.asked.press = 0; slip(who, how); return; }
   if ((m.asked.press & KEY_SHOOT) && n >= cutIn(who, KEY_SHOOT)) { m.asked.press = 0; shoot(who); return; }
   if ((m.asked.press & BLOWS) && m.sprawl > 0) m.waited = 0; else if (m.asked.press & BLOWS) {                                                       // first his hips, then his hands
@@ -188,12 +197,12 @@ void Versus::control(int who, const Keys& k) {
 
 void Versus::throwBlow(int who, Move mv) {
   Fighter& x = f[who]; Man& m = man[who]; const Strike& s = STRIKE[mv]; const Style& st = *style[who];
-  const bool flows = x.state == S_ATTACK && m.landed && x.frame <= x.hitFrame + s.next + 6; const float weary = (1 - smoothstepf(0, ARMS_GO, x.stamina)) * (s.heavy ? LOADED : 1), quick = 1 / st.speed;
+  const bool flows = x.state == S_ATTACK && m.landed && x.frame <= x.hitFrame + s.next + 6; const float weary = (1 - smoothstepf(0, ARMS_GO, x.stamina) + DEBT_SLOW / DEBT * m.owes) * (s.heavy ? LOADED : 1), quick = 1 / st.speed;
   const Move last = x.state == S_ATTACK ? x.move : MV_NONE; const int hit = int(float(s.hit) * quick + 0.5f) + int(float(WEARY[0]) * weary) - (flows ? FLOW : 0);
   enter(who, S_ATTACK, hit + int(float(s.missed) * quick + 0.5f) + int(float(WEARY[1]) * weary)); x.move = mv; x.hitFrame = hit; x.guard = false;
   m.before = last; m.landed = m.blocked = false; m.handsUp = 0; m.ducks = 0; m.stepLeft = s.step + SHORT_ARMS * maxf(0, -st.reach);
   for (float& n : m.often) n *= SEEN_FADES;
-  m.often[s.where == AT_BODY && !s.heavy ? MV_BODY_L : mv]++; spend(who, s.cost); tally[who].thrown++; if (s.where == AT_LEG || mv == MV_BODY_KICK || mv == MV_HIGH_KICK) tally[who].kicks++;
+  m.often[s.where == AT_BODY && !s.heavy ? MV_BODY_L : mv]++; work(who, s.cost); tally[who].thrown++; if (s.where == AT_LEG || mv == MV_BODY_KICK || mv == MV_HIGH_KICK) tally[who].kicks++;
 }
 
 void Versus::slip(int who, u32 how) {
@@ -208,7 +217,7 @@ void Versus::slip(int who, u32 how) {
   if (coming > m.slipTo && coming <= 22 && m.ducks < 3) m.slipTo = coming + 1;                                 // pressed on time for a slow one, he stays down until it has gone by
   enter(who, S_SLIP, SLIP + m.slipTo - SLIP_TO + (tired ? 8 : 0), dir); x.guard = false; m.handsUp = 0;
   if (!coming) m.ducks++;
-  spend(who, SLIP_COST * (1 + 0.5f * minf(4, float(m.ducks))));
+  work(who, SLIP_COST * (1 + 0.5f * minf(4, float(m.ducks))));
 }
 
 // Cross does whatever the distance asks for: lock up chest to chest, drop for the legs, or run in first.
@@ -225,7 +234,7 @@ void Versus::shoot(int who) {
 // He is under your arms now. In time with your hips, or not?
 void Versus::arrive(int who) {
   Fighter &x = f[who], &h = f[1 - who]; const int o = 1 - who; const vec3 to = normalize(flat(h.pos - x.pos)); const float d = gap();
-  const bool spent = x.stamina < SPENT; tally[who].shots++; spend(who, SHOT_COST);
+  const bool spent = x.stamina < SPENT; tally[who].shots++; work(who, SHOT_COST);
   if (d > SHOT_FROM + 0.12f || h.state == S_SLIP || spent) { man[who].open = OPEN[1]; emit(E_WHIFF, who, 0.5f, 0, MV_NONE, x.pos + vec3{0, 0.8f, 0}); return; }              // nobody there any more, or no legs left to drive with
   if (diving(o) && h.state == S_ATTACK && h.frame >= h.hitFrame - 4) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - 0.95f)); emit(E_SHOT, who, 0.5f, 0, MV_NONE, x.pos); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = 0; return; }      // both had the same idea
   const bool ready = man[o].sprawl > 0, stuck = !ready && cutIn(o, KEY_SHOOT) > h.frame + SPRAWL_LATEST - SHOT_ENTRY;
@@ -248,7 +257,7 @@ void Versus::onTheFeet(const Keys* k) {
     if (x.length && x.frame >= x.length) { if (x.state == S_DOWN) { enter(i, S_RISE, RISE, x.dir); emit(E_RISE, i, 0.3f); } else enter(i, S_IDLE); }
     if (m.sharp > 0) m.sharp--;
     if (m.open > 0) m.open--;
-    if (m.sprawl > 0) m.sprawl--;
+    if (m.sprawl > 0 && !man[1 - i].dive) m.sprawl--;                  // he can see him coming all the way
     if (m.sinceLanded < NEVER && ++m.sinceLanded > COMBO_GAP) { m.links = 0; combo[i] = -1; comboAt[i] = 0; }
     if (++m.sinceHit > CATCHES_HIS_BREATH) { m.sinceHit = NEVER; m.taken = 0; }
     m.handsUp = x.guard ? m.handsUp + 1 : 0; m.hiding = x.guard ? m.hiding + 1 : m.hiding > 3 ? m.hiding - 3 : 0;
@@ -271,7 +280,7 @@ void Versus::onTheFeet(const Keys* k) {
 // ---------------------------------------------------------------- footwork
 void Versus::footwork(const Keys* k) {
   drive(0, k[0]); drive(1, k[1]);
-  const float near = girth(0) + girth(1) + ELBOW_ROOM, d = gap(), share = style[1]->weight / (style[0]->weight + style[1]->weight);
+  const float near = girth(0) + girth(1) + ELBOW_ROOM, d = gap(), share = heft(1) / (heft(0) + heft(1));
   if (d < near && f[0].state != S_DOWN && f[1].state != S_DOWN) {      // hands and forearms keep a man off before the bodies touch; the lighter one gives more of the ground
     const vec3 out = normalize(flat(f[0].pos - f[1].pos)) * ((near - d) * 8 * DT); f[0].pos += out * share; f[1].pos -= out * (1 - share);
   }
@@ -342,7 +351,7 @@ void Versus::turn(int who) {
 void Versus::keepApart() {
   const auto inside = [](vec3& p) { const float r = length(p); if (r > CIRCLE) p *= CIRCLE / r; };
   inside(f[0].pos); inside(f[1].pos);
-  squeezed = maxf(0, squeezed - 0.015f); const float closest = girth(0) + girth(1) - squeezed, share = style[1]->weight / (style[0]->weight + style[1]->weight);
+  squeezed = maxf(0, squeezed - 0.015f); const float closest = girth(0) + girth(1) - squeezed, share = heft(1) / (heft(0) + heft(1));
   float d = gap(); if (d >= closest) return;
   const vec3 out = d > 1e-4f ? flat(f[0].pos - f[1].pos) * (1 / d) : yawDir(f[1].yaw);
   f[0].pos += out * ((closest - d) * share); f[1].pos -= out * ((closest - d) * (1 - share)); inside(f[0].pos); inside(f[1].pos);
@@ -365,7 +374,7 @@ void Versus::breathe() {
   for (int i = 0; i < 2; i++) {
     Fighter& x = f[i]; Man& m = man[i]; const float gas = style[i]->gas;
     if (x.state == S_IDLE && x.frame > 45) m.ducks = 0;
-    if (x.state == S_IDLE || x.state == S_TAUNT) x.stamina = minf(1, x.stamina + DT * gas * (x.guard ? BREATHE_GUARDED : lerpf(BREATHE_STILL, BREATHE_MOVING, sat(length(x.vel) / 1.2f))));
+    if (x.state == S_IDLE || x.state == S_TAUNT) breatheIn(i, DT * gas * (x.guard ? BREATHE_GUARDED : lerpf(BREATHE_STILL, BREATHE_MOVING, sat(length(x.vel) / 1.2f))));
     if (x.guard && m.hiding > GUARD_TIRES) spend(i, GUARD_COST * DT);
     x.balance = minf(1, x.balance + (together(x.state) ? 0 : BALANCE_BACK) * DT); m.leg = maxf(0, m.leg - LEG_BACK * DT); m.effort *= 1 - 0.35f * DT;
     x.head = 1 - hp[i]; x.body = maxf(0, x.body - 0.01f * DT);

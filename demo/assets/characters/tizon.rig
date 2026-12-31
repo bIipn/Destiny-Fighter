@@ -1,0 +1,2 @@
+# the loose end of the chain
+chain end 55 57 58 59 stiff=0.05 damp=0.25 heavy=1.6 reach=70

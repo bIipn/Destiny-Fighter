@@ -18,8 +18,8 @@ static int failed = 0;
 static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }
 
 // ---------------------------------------------------------------- people who only know one trick
-enum Trick { NO_TRICK, MASHES, JABS, OVERHANDS, BODY_SHOTS, LOW_KICKS, HIGH_KICKS, TAKEDOWNS, HIDES, HIDES_AND_HITS, SIGNATURES, SLIPS, CLINCHES, TRICKS };
-static const char* const TRICK[TRICKS] = {"", "mashes every button", "only jabs", "only overhands", "only body shots", "only low kicks", "only high kicks", "only takedowns", "only hides", "hides and hits back", "only the signature move", "slips and counters", "only clinches"};
+enum Trick { NO_TRICK, MASHES, JABS, OVERHANDS, BODY_SHOTS, LOW_KICKS, HIGH_KICKS, TAKEDOWNS, HIDES, HIDES_AND_HITS, SIGNATURES, SLIPS, CLINCHES, TRICKS, CHILD = TRICKS };
+static const char* const TRICK[TRICKS + 1] = {"", "mashes every button", "only jabs", "only overhands", "only body shots", "only low kicks", "only high kicks", "only takedowns", "only hides", "hides and hits back", "only the signature move", "slips and counters", "only clinches", "a child"};
 
 struct Player {                                                                  // one side of a fight: the computer, or somebody with one trick
   Trick trick = NO_TRICK; int me = 0, wait = 0, side = 1; Rng rng{1}; Brain brain;
@@ -29,9 +29,9 @@ struct Player {                                                                 
     if (trick == NO_TRICK) return brain.think(v);
     Keys k; const Fighter &x = v.f[me], &h = v.f[1 - me]; if (v.phase != PH_FIGHT || v.ending != END_NONE) return k;
     const vec3 to = normalize(flat(h.pos - x.pos)); const float d = length(flat(h.pos - x.pos)); const Style& s = *v.style[me]; const bool ready = --wait <= 0;
-    if (trick == MASHES) {
+    if (trick == MASHES || trick == CHILD) {
       static const u32 KEY[] = {KEY_LEFT, KEY_RIGHT, KEY_KICK, KEY_SHOOT, KEY_SLIP, KEY_LEFT, KEY_RIGHT, KEY_KICK, KEY_SIGNATURE};
-      if (ready) { k.press = KEY[rng.i(9)]; k.low = rng.f() < 0.2f; wait = 4 + rng.i(6); }
+      if (ready) { k.press = KEY[rng.i(9)]; k.low = rng.f() < 0.2f; wait = trick == CHILD ? 9 + rng.i(10) : 4 + rng.i(6); }
       k.move = rng.f() < 0.8f || d > 1.4f ? to : yawDir(rng.f() * 6.28f); return k;
     }
     if (x.state == S_DOWN) { if (ready) { k.press = KEY_SHOOT; wait = 8; } return k; }
@@ -141,7 +141,7 @@ static void tricks(int each) {
   double best = 0; for (double a : all) if (a > best) best = a;
   printf("\nThe goals\n"); goal("the best of these tricks", best, 0, 36); char line[96]; snprintf(line, sizeof line, "worst for anybody: %s, %s", styles[who].id, TRICK[what]); goal(line, most, 0, 55);
   Score child, ladder[3]; static const float STEP[3][2] = {{0.5f, 0.0f}, {0.75f, 0.5f}, {1.0f, 0.5f}};
-  for (int i = 0; i < each * 14; i++) { child.add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 5), 0.5f, 0.0f, MASHES), 0); for (int k = 0; k < 3; k++) ladder[k].add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 7), STEP[k][0], STEP[k][1]), 0); }
+  for (int i = 0; i < each * 14; i++) { child.add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 5), 0.5f, 0.0f, CHILD), 0); for (int k = 0; k < 3; k++) ladder[k].add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 7), STEP[k][0], STEP[k][1]), 0); }
   goal("a child who mashes beats skill 0", child.rate(), 55, 95); goal("skill 0.5 beats skill 0", ladder[0].rate(), 75, 100); goal("skill 0.75 beats skill 0.5", ladder[1].rate(), 58, 85); goal("skill 1 beats skill 0.5", ladder[2].rate(), 70, 95);
 }
 

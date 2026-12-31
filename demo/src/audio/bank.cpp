@@ -112,6 +112,9 @@ bool Bank::readSounds(const char* folder) {
   return !sounds.empty();
 }
 
+// Said like this, a line is hollered across the lot. The same list as FAR in tools/audio/finish.py, which makes these recordings louder.
+static const char* const kLoud[] = {"holler", "hype", "scream", "rowdy", "jeer", "arguing", "desperate", "furious", "laughing", "thrilled", "betrayed", "everybody", "joy", "heartbroken", "amazed"};
+
 // id | speaker | group | how to say it | text. The fourth part is for whoever records the line; the game skips it.
 bool Bank::readLines(const char* folder) {
   char path[640]; snprintf(path, sizeof path, "%svoice.txt", folder);
@@ -124,7 +127,7 @@ bool Bank::readLines(const char* folder) {
     if (n < 4) continue;
     for (int i = 0; i < n; i++) part[i] = trim(part[i]);
     Spoken s; s.line = {part[0], part[1], part[2], part[n - 1], 0};
-    if (n == 5) s.loud = strstr(part[3], "holler") || strstr(part[3], "hype") || strstr(part[3], "scream");
+    if (n == 5) for (const char* w : kLoud) s.loud |= strstr(part[3], w) != nullptr;
     Clip c; snprintf(path, sizeof path, "%svoice/%s.ogg", folder, part[0]);
     if (decode(path, false, d, c)) { s.clip = int(clips.size()); clips.push_back(c); s.line.seconds = c.seconds(); }
     else { int letters = int(strlen(s.line.text)); s.line.seconds = 0.5f + 0.062f * float(letters); silent++; }     // about how long it takes to say

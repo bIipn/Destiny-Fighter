@@ -10,7 +10,7 @@ import paint as pt
 import props
 
 ROUND = 20                                                        # points round the upper
-EDGE = 30                                                         # points round the sole
+EDGE = 36                                                         # points round the sole
 BOX = {"L": (0.508, 0.802, 0.758, 0.994), "R": (0.242, 0.802, 0.492, 0.994)}      # free places in the body picture: left, top, right, bottom
 SOLE = 0.042                                                      # width of the strip at the right of each box that holds the sole
 
@@ -37,25 +37,29 @@ def _ring(q, origin, right, up, angles, cloth, thick=0.006):
 
 def _upper(m, q, side, top):
     """Rings of the leather from the tip of the toes to the collar, and the lining just inside it."""
-    ankle, f, across = _frame(m, side); up = np.array([0, 1.0, 0]); th = np.linspace(0, 2 * np.pi, ROUND, endpoint=False)
-    reach = (q - ankle) @ f; tip = reach[q[:, 1] < 0.05].max(); along = np.linspace(0, 1, 9); rows = [_ring(q, ankle + f * (tip - 0.006 - (tip - 0.052) * k), across, up, th, 0.0042) for k in along]
+    ankle, f, across = _frame(m, side); up = np.array([0, 1.0, 0]); th = np.linspace(0, 2 * np.pi, ROUND, endpoint=False); reach, y = (q - ankle) @ f, q[:, 1]
+    foot = q[y < 0.125]; tip = reach[y < 0.05].max(); bend = 0.055; step = foot[np.abs(foot @ f - ankle @ f - bend) < 0.004][:, 1].max()       # where the foot turns into the leg
+    along = np.linspace(0, 1, 9); rows = [_ring(foot, ankle + f * (tip - 0.006 - (tip - 0.006 - bend) * k), across, up, th, 0.0042) for k in along]
     for r, k in zip(rows, along): r[:, 1] *= max(1.0, (0.032 + 0.05 * k) / r[:, 1].max())                                             # a toe box has room above the toes
     c = rows[0].mean(0) * [1, 0, 1] + [0, 0.016, 0]; rows = [c + f * go + (rows[0] - c) * size for go, size in ((0.0125, 0.02), (0.0118, 0.42), (0.0090, 0.74), (0.0046, 0.93))] + rows
-    pivot = ankle + f * 0.052 + up * 0.118
-    for a in np.linspace(0, np.pi / 2, 6)[1:]:                     # round the heel: planes that turn about the front of the ankle
-        tilt = up * np.cos(a) + f * np.sin(a); rows.append(_ring(q[(q - pivot) @ tilt < 0.075], pivot, across, tilt, th, 0.0042))
-    P = m.bind_world()[0][0]; foot, knee = P[mx.B[side + " Foot"]], P[mx.B[side + " Calf"]]
-    for y in np.concatenate([np.linspace(0.118, top, 5)[1:-1], [top - 0.004, top]]): rows.append(_ring(q, foot + (knee - foot) * ((y - foot[1]) / (knee[1] - foot[1])), across, f, th, 0.0045))
+    pivot = ankle + f * bend + up * step
+    crease = pivot + (up + f) * 0.0034                             # leather folds here when he walks: every ring round the heel starts from this line
+    for a in np.linspace(0, np.pi / 2, 6):                         # round the heel: planes that turn about the front of the ankle
+        tilt = up * np.cos(a) + f * np.sin(a); r = _ring(q[((q - pivot) @ tilt < 0.004) & (y < step + 0.010)], pivot, across, tilt, th, 0.0042) if a > 0 else rows.pop(); rows.append(r - np.maximum((r - crease) @ tilt, 0)[:, None] * tilt)
+    P = m.bind_world()[0][0]; low, knee = P[mx.B[side + " Foot"]], P[mx.B[side + " Calf"]]
+    for h in np.concatenate([np.linspace(step, top, 6)[1:-1], [top - 0.004, top]]): rows.append(_ring(q, low + (knee - low) * ((h - low[1]) / (knee[1] - low[1])), across, f, th, 0.0045))
     R = np.stack(rows); R[5:-3] = R[5:-3] * 0.5 + (R[4:-4] + R[6:-2]) * 0.25; R[..., 1] = np.maximum(R[..., 1], 0.001); rim = R[-1]; inner = mx.unit((rim.mean(0) - rim) * [1, 0, 1])
     return np.concatenate([R, [rim + inner * 0.0035 + [0, 0.0008, 0]], [rim + inner * 0.0055 - [0, 0.016, 0]]])
 
 def _sole(m, R, side, thick):
     """A slab of rubber round the foot of the leather R, a little narrower under the arch, the toes lifted by a hair. The leather is let down onto it all round."""
     ankle, f, across = _frame(m, side); up = np.array([0, 1.0, 0]); th = np.linspace(0, 2 * np.pi, EDGE, endpoint=False); low = R[R[..., 1] < 0.036]; mid = ankle + f * 0.06
-    edge = _ring(low, mid, across, f, th, 0.0022, thick=9.0) * [1, 0, 1]; F, X = (edge - ankle) @ f, (edge - ankle) @ across; inside = -np.sign(ankle[0])
-    edge = edge - across * (inside * 0.0050 * np.exp(-((F - 0.045) / 0.035) ** 2) * (np.sign(X) == inside))[:, None]; c = edge.mean(0); n = mx.unit(edge - c)
-    ang = lambda q: np.arctan2((q - c) @ across, (q - c) @ f); a, far = ang(edge), np.linalg.norm(edge - c, axis=1); o = np.argsort(a); flat = (R - c) * [1, 0, 1]; r = np.linalg.norm(flat, axis=-1); wall = np.interp(ang(R), a[o], far[o], period=2 * np.pi) - 0.0030
-    k = pt.smooth(0.034, 0.014, R[..., 1]) * (r > 0.45 * wall); R += flat / np.maximum(r, 1e-6)[..., None] * (np.maximum(wall - r, 0) * k)[..., None]; rise = 0.004 * pt.smooth(0.12, 0.20, F)[:, None] * up
+    edge = _ring(low, mid, across, f, th, 0.0012, thick=9.0) * [1, 0, 1]; F, X = (edge - ankle) @ f, (edge - ankle) @ across; inside = -np.sign(ankle[0])
+    edge = edge - across * (inside * 0.0050 * np.exp(-((F - 0.045) / 0.035) ** 2) * (np.sign(X) == inside))[:, None]; c = edge.mean(0); ang = lambda q: np.arctan2((q - c) @ across, (q - c) @ f)
+    turn = lambda a, b: np.abs((a - b + np.pi) % (2 * np.pi) - np.pi); flat = (low - c) * [1, 0, 1]; far = np.linalg.norm(edge - c, axis=1); toes = (low - ankle) @ f > 0.12
+    need = np.where((turn(ang(edge)[:, None], ang(low)[None]) < 1.2 * np.pi / EDGE) & toes, np.linalg.norm(flat, axis=1) + 0.0010, 0).max(1); edge = c + (edge - c) * (np.maximum(far, need) / far)[:, None]             # no toe may stick out over the rubber
+    n = mx.unit(edge - c); a, far = ang(edge), np.linalg.norm(edge - c, axis=1); o = np.argsort(a); flat = (R - c) * [1, 0, 1]; r = np.linalg.norm(flat, axis=-1); wall = np.interp(ang(R), a[o], far[o], period=2 * np.pi) - 0.0030
+    k = pt.smooth(0.034, 0.014, R[..., 1]) * (r > 0.45 * wall); R += flat / np.maximum(r, 1e-6)[..., None] * (np.maximum(wall - r, 0) * k)[..., None]; rise = 0.004 * pt.smooth(0.12, 0.20, (edge - ankle) @ f)[:, None] * up
     rows = [edge - n * 0.0030 + up * 0.0150, edge - n * 0.0004 + up * 0.0142, edge + up * 0.0125, edge + n * 0.0004 - up * (thick * 0.55), edge - n * 0.0012 - up * (thick - 0.0008), edge - n * 0.0045 - up * thick]; rows = [r + rise for r in rows]
     return np.stack(rows + [c + (rows[-1] - c) * k for k in (0.55, 0.02)])
 

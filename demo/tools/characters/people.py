@@ -41,7 +41,7 @@ def crop(p, tones, top=0.022, sides=0.010, spacing=0.0044, seed=3, crown=(0.006,
     long = (sides + (top - sides) * k) * (0.55 + 0.45 * edge) * r.uniform(0.75, 1.25, N); lift = lie + 6 * k + 30 * front * up + r.normal(0, 7, N); fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0); thin = dict(count=lambda r: int(r.integers(9, 14)), length=(0.5, 1.0), gather=0.2, thick=(3.4, 1.2))
     p.t["hair"] = hair.picture(4, 2, 1024, tones, seed, root=root_tone, count=lambda r: int(r.integers(26, 44)), length=(0.5, 1.0), gather=lambda r: r.uniform(0.10, 0.55), wave=lambda r: r.uniform(0.0, wavy), thick=(4.0, 1.1), cells={4: thin, 5: thin, 6: fringe, 7: fringe})
     cell = np.where(edge > r.random(N), r.integers(4, size=N), 4 + r.integers(2, size=N)); broad = (0.0070 + 0.0045 * k * edge) * wide
-    for f, segments in ((k > 0.3, 3), (k <= 0.3, 1)): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.08, 0), curl=16, segments=segments, twist=0.35 / wide, shade=root_tone * 0.9 if segments > 1 else 0.7, seed=seed, order=cell[f])
+    for f, segments in ((k > 0.3, 3), (k <= 0.3, 1)): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.08, 0), curl=16, segments=segments, twist=0.35 / wide, shade=root_tone * 0.9 if segments > 1 else 0.7, seed=seed, order=cell[f], clear=True)
     if lashes: hair.lashes(p, "hair", (4, 2), (6, 7))
 
 def cauliflower(p, side=1, swell=0.0042):
@@ -68,9 +68,9 @@ def boone():
     p = Person("boone", "Male_Adult_09", "Male_Adult_07", faces=True, size=2048, hair=False); p.wear("Construction_Male_04", ["shoes"]); plain_boots(p); cauliflower(p)
     mx.bulk(p.m, build(Neck=(1.09, 1.12), X_Clavicle=(1.10, 1.06), X_UpperArm=(1.10, 1.10), X_Forearm=(1.07, 1.07), X_Hand=(1.05, 1.03), X_Thigh=(1.05, 1.05), Spine2=(1.05, 1.04)))
     mx.swell(p.m, [((s * 0.075, 1.500, -0.030), (0.05, 0.035, 0.05), 0.010) for s in (-1, 1)] + [((s * 0.205, 1.440, 0.0), 0.055, 0.007) for s in (-1, 1)] + [((s * 0.085, 1.340, 0.11), (0.07, 0.05, 0.05), 0.008) for s in (-1, 1)]); p.refine(solid_parts)
-    skin.basic(p, (186, 131, 95)); dark = (30, 22, 19); cut = [(0.577, 0.230), (0.584, 0.248), (0.589, 0.266)]
-    [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.calm(p, (0.5, 0.345), 0.05, 0.05, 0.5); skin.scalp(p, dark); skin.soften(p, [(0.447, 0.231, 0.045, 0.024), (0.553, 0.231, 0.045, 0.024)]); skin.pores(p, 0.55, 0.6); skin.stubble(p, (54, 40, 34), 0.55); skin.brows(p, dark, 0.85, gap=(cut, 0.0042)); skin.scar(p, cut); skin.eyes(p, ((58, 33, 17), (112, 68, 32)))
-    crop(p, [(26, 19, 17), (44, 32, 27), (62, 45, 36)])
+    skin.basic(p, (186, 131, 95)); dark = (30, 22, 19); black = [(26, 19, 17), (44, 32, 27), (62, 45, 36)]; cut = [(0.577, 0.230), (0.584, 0.248), (0.589, 0.266)]
+    [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.calm(p, (0.5, 0.345), 0.05, 0.05, 0.5); skin.scalp(p, dark); skin.soften(p, [(0.447, 0.231, 0.045, 0.024), (0.553, 0.231, 0.045, 0.024)]); skin.pores(p, 0.55, 0.6); skin.stubble(p, (54, 40, 34), 0.55); skin.trim(p, black); skin.brows(p, dark, 0.85, gap=(cut, 0.0042)); skin.scar(p, cut); skin.eyes(p, ((58, 33, 17), (112, 68, 32)))
+    crop(p, black)
     p.scrub((0.42, 0.50, 0.60, 0.85), threshold=0.05); p.scrub((0.07, 0.72, 0.14, 0.84)); p.scrub((0.048, 0.083, 0.118, 0.131)); p.scrub((0.884, 0.085, 0.956, 0.134)); p.dye("shoes", (74, 52, 38)); p.dye("legs", (60, 73, 90), 0.35, 1.05); p.dye("torso", (44, 45, 50), 0.2); p.dye("sleeves", (44, 45, 50), 0.2)
     wear.fabric(p, ["torso", "sleeves"], weave=0.12); wear.fabric(p, ["legs"]); wear.stitching(p); wear.leather(p); skin.arms(p); wear.dust(p); wear.tape(p)
     return p.finish(SHAPE("boone"), 1.005, FROZEN("boone"))

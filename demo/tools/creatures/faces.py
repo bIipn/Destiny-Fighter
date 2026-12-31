@@ -3,7 +3,7 @@ import numpy as np
 
 from noise import step
 
-NAMES = {"brow": "AK_{:02d}_BrowDown{}", "blink": "AK_{:02d}_EyeBlink{}", "sneer": "AK_{:02d}_NoseSneer{}", "smile": "AK_{:02d}_MouthSmile{}", "jaw": "AK_25_JawOpen"}
+NUMBERS = {"BrowDown": 1, "BrowOuterUp": 4, "CheekSquint": 7, "EyeBlink": 9, "EyeSquint": 19, "EyeWide": 21, "MouthDimple": 28, "MouthFrown": 30, "MouthLowerDown": 34, "MouthPress": 36, "MouthSmile": 44, "MouthStretch": 46, "MouthUpperUp": 48, "NoseSneer": 50}      # the left one; the right one is the next number
 
 
 def swing(v, k, hinge, degrees, axis=(1, 0, 0)):
@@ -30,4 +30,21 @@ def lids(v, eye, r, frame, up, down, meet, reach=(1.0, 0.8), thick=0.0012, side=
     return (move @ np.asarray(frame)) * (near > 0)[:, None]
 
 
-def sided(name, no_left, left, right): return {name.format(no_left, "Left"): left, name.format(no_left + 1, "Right"): right}
+
+class Face:
+    """The movements of one face under the names the game knows. Places and moves are given in the frame of the head (heads.Frame), for the left side; the right side is its mirror."""
+    def __init__(self, frame, v, now, tags): self.F, self.v, self.now, self.skin, self.out = frame, v, now, (tags == "skin").astype(float), {}
+
+    def _put(self, name, right, d): k = f"AK_{NUMBERS[name] + right:02d}_{name}{'Right' if right else 'Left'}"; self.out[k] = self.out.get(k, 0) + d
+
+    def spots(self, given): return [(self.F(*a), np.asarray(r, float) * self.F.size, self.F.way(*m)) for a, r, m in given]
+
+    def jaw(self, k, hinge, degrees): self.out["AK_25_JawOpen"] = swing(self.now, k, hinge, degrees) - self.now
+
+    def pair(self, name, *given): s = self.spots(given); self._put(name, 0, push(self.v, s, self.skin)); self._put(name, 1, push(self.v, mirrored(s), self.skin))
+
+    def one(self, name, *given): self.out[name] = push(self.v, self.spots(given), self.skin)
+
+    def eyes(self, places, r, nod, turn, up, down, meet, side=1.2, squint=.42, wide=.22):
+        """Lids for the left and the right eyeball; nod and turn: which way the left one looks."""
+        for i, (e, s) in enumerate(zip(places, (1, -1))): near = np.linalg.norm(self.v - e, axis=1) < r * 3.4; d = np.zeros_like(self.v); d[near] = lids(self.v[near], e, r, self.F.turn(nod, s * turn), up, down, meet, side=side) * self.skin[near, None]; self._put("EyeBlink", i, d); self._put("EyeSquint", i, d * squint); self._put("EyeWide", i, d * -wide)

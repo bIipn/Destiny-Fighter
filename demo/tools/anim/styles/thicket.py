@@ -53,17 +53,22 @@ def taunt():
     """He shakes himself like a wet dog, from the head down to the hands, and then he tells the whole county about it."""
     e = 2.6
     m = home(e)
-    shake = swell(m, (0.22, 1), (0.85, 1), (1.10, 0))
-    a = 2 * np.pi * 5.2 * m.t
-    call = m.c([(0, 0), (1.10, 0), (1.45, 1), (2.05, 1), (2.45, 0), (e, 0)])
-    m.move(0.02 * shake * np.sin(a), -0.04 * shake + 0.05 * call, 0.02 * call).torso(turn=17 * shake * np.sin(a - 0.6), tilt=5 * shake * np.sin(a), nod=6 * shake - 28 * call, eyes=0.1)
-    m.bend("Neck", turn=10 * shake * np.sin(a - 0.1)).bend("Head", turn=16 * shake * np.sin(a + 0.3), tilt=9 * shake * np.sin(a + 1.0))
-    l, r = home.row("L"), home.row("R")
-    k = home.a
-    arm(m, "L", [(0, *l), (1.05, *l), (1.42, (0.24 * k, -0.02 * k, 0.32 * k), (0.9, -0.6, -0.2), (-0.8, 0, -0.5)), (2.05, (0.26 * k, 0.0, 0.32 * k), (0.9, -0.6, -0.2), (-0.8, 0, -0.5)), (e, *l)], carry=np.stack([0.07 * shake * np.sin(a - 1.5), 0 * a, 0.05 * shake * np.sin(a - 1.0)], -1))
-    arm(m, "R", [(0, *r), (1.05, *r), (1.42, (-0.24 * k, -0.02 * k, 0.32 * k), (-0.9, -0.6, -0.2), (0.8, 0, -0.5)), (2.05, (-0.26 * k, 0.0, 0.32 * k), (-0.9, -0.6, -0.2), (0.8, 0, -0.5)), (e, *r)], carry=np.stack([0.07 * shake * np.sin(a - 1.5), 0 * a, -0.05 * shake * np.sin(a - 1.0)], -1))
-    hoot = call * (0.75 + 0.25 * np.cos(2 * np.pi * (m.t - 1.45) / 0.30))
-    m.look(yaw=0, pitch=12 - 44 * hoot, tilt=0, w=1 - 0.9 * shake)
+    shake = swell(m, (0.20, 1), (0.80, 1), (1.12, 0))
+    a = 2 * np.pi * 4.6 * m.t
+    call = m.c([(0, 0), (1.02, 0), (1.40, 1), (2.08, 1), (2.48, 0), (e, 0)])
+    m.move(0.03 * shake * np.sin(a), -0.07 * shake + 0.05 * call, 0.02 * call).bend("Pelvis", turn=7 * shake * np.sin(a + 0.8), nod=5 * shake)
+    m.torso(turn=21 * shake * np.sin(a - 0.5), tilt=7 * shake * np.sin(a), nod=8 * shake - 27 * call, eyes=0.1)
+    m.bend("Neck", turn=11 * shake * np.sin(a - 0.1)).bend("Head", turn=19 * shake * np.sin(a + 0.3), tilt=11 * shake * np.sin(a + 1.0))
+    for s, x in (("L", 1), ("R", -1)):  # the arms fly out and round, half a beat late
+        own = home.row(s)
+        k = home.a
+        by_mouth = ((0.30 * x * k, -0.08 * k, 0.34 * k), (0.9 * x, -0.5, -0.1), (-0.9 * x, 0, -0.3))
+        arm(m, s, [(0, *own), (1.05, *own), (1.40, *by_mouth), (2.08, *by_mouth), (e, *own)],
+            carry=np.stack([0.13 * x * shake + 0.05 * shake * np.sin(a - 1.6), 0.05 * shake, 0.17 * x * shake * np.sin(a - 1.4)], -1))
+    hoot = call * (0.7 + 0.3 * np.cos(2 * np.pi * (m.t - 1.40) / 0.34))
+    m.look(yaw=14 * np.sin(2 * np.pi * (m.t - 1.4) / 1.36) * call, pitch=12 - 40 * hoot, tilt=0, w=1 - 0.9 * shake)
+    for s, x in (("L", 1), ("R", -1)):  # hands like a funnel round the mouth
+        m.reach(s, skull(m, 0.17 * x, -0.17, 0.20), w=bump(m, 1.06, 1.38, 2.10, 2.46), elbow=(0.9 * x, -0.45, -0.05), fingers=(-0.10 * x, 0.72, 0.62), palm=(-0.95 * x, 0.05, -0.25))
     home.planted(m)
     keys = [(0, "relaxed"), (1.1, "relaxed"), (1.4, "cup"), (2.05, "cup"), (e, "relaxed")]
     return m.hands(keys, keys)
@@ -73,23 +78,25 @@ def win():
     """Arms up, swaying as a tree does. Then he forgets what it was about, and scratches his head."""
     e = 4.6
     m = home(e)
-    up = m.c([(0, 0), (0.8, 1), (2.35, 1), (2.95, 0.3), (e, 0.3)])
+    up = m.c([(0, 0), (0.75, 1), (2.45, 1), (3.05, 0.3), (e, 0.3)])
     a = 2 * np.pi * m.t / 1.15
-    s = np.sin(a) * bump(m, 0.5, 0.9, 2.1, 2.6)
-    think = m.c([(0, 0), (2.7, 0), (3.2, 1), (e, 1)])
-    m.move(0.07 * s, 0.07 * up, 0.02).bend("Pelvis", nod=-6 * up, tilt=4 * s).torso(nod=-34 * up, tilt=-14 * s + 5 * think, eyes=0.4)
+    s = np.sin(a) * bump(m, 0.45, 0.85, 2.15, 2.65)
+    think = m.c([(0, 0), (2.75, 0), (3.3, 1), (e, 1)])
+    m.move(0.10 * s, 0.07 * up - 0.02 * np.abs(s), 0.02).bend("Pelvis", nod=-6 * up, tilt=6 * s).torso(nod=-34 * up, tilt=-19 * s + 6 * think, eyes=0.4)
     k = home.a
-    l, r = home.row("L"), home.row("R")
-    sway = np.stack([-0.16 * s, 0 * s, 0 * s], -1)
-    arm(m, "L", [(0, *l), (0.45, (0.50 * k, -0.02 * k, 0.24 * k), (0.8, -0.5, -0.4), (-0.6, 0, 0.6)), (0.85, (0.28 * k, 0.55 * k, 0.06 * k), (0.9, 0, -0.2), (-0.6, 0, 0.7)), (2.3, (0.28 * k, 0.55 * k, 0.06 * k), (0.9, 0, -0.2), (-0.6, 0, 0.7)), (3.0, (0.26 * k, -0.50 * k, 0.16 * k), (0.8, 0.0, -0.8), (-0.8, 0.0, -0.5)), (e, (0.26 * k, -0.50 * k, 0.16 * k), (0.8, 0.0, -0.8), (-0.8, 0.0, -0.5))], carry=sway)
-    scratch = 0.035 * np.sin(2 * np.pi * m.t * 3.2) * bump(m, 3.15, 3.35, 4.05, 4.25)
-    arm(m, "R", [(0, *r), (0.45, (-0.50 * k, -0.02 * k, 0.24 * k), (-0.8, -0.5, -0.4), (0.6, 0, 0.6)), (0.85, (-0.28 * k, 0.55 * k, 0.06 * k), (-0.9, 0, -0.2), (0.6, 0, 0.7)), (2.3, (-0.28 * k, 0.55 * k, 0.06 * k), (-0.9, 0, -0.2), (0.6, 0, 0.7)),
-                 (3.1, (-0.22 * k, 0.17 * k, 0.05 * k), (-1, 0.3, -0.1), (0.8, -0.5, -0.1), (0.7, 0.45, -0.3)), (e, (-0.22 * k, 0.17 * k, 0.05 * k), (-1, 0.3, -0.1), (0.8, -0.5, -0.1), (0.7, 0.45, -0.3))][:4], carry=sway)
-    head = head_space(m, -0.20, 0.13, 0.0)
-    m.reach("R", head + np.stack([0 * scratch, scratch, 0.5 * scratch], -1), w=m.c([(0, 0), (2.45, 0), (3.1, 1), (e, 1)]), elbow=(-1, 0.25, -0.1), fingers=(0.75, 0.55, -0.1), palm=(0.55, -0.8, 0.0))
-    m.look(yaw=8 * s - 10 * think, pitch=12 - 30 * up * (1 - think) + 4 * think, tilt=8 * s + 14 * think, w=0.85)
+    sway = np.stack([-0.20 * s, -0.04 * np.abs(s), 0 * s], -1)
+    for side, x in (("L", 1), ("R", -1)):
+        own = home.row(side)
+        out = ((0.50 * x * k, -0.02 * k, 0.24 * k), (0.8 * x, -0.5, -0.4), (-0.6 * x, 0, 0.6))
+        high = ((0.28 * x * k, 0.55 * k, 0.06 * k), (0.9 * x, 0, -0.2), (-0.6 * x, 0, 0.7))
+        hang = ((0.26 * x * k, -0.50 * k, 0.16 * k), (0.8 * x, 0.0, -0.8), (-0.8 * x, 0.0, -0.5))
+        rows = [(0, *own), (0.42, *out), (0.80, *high), (2.35, *high)]
+        arm(m, side, rows + ([(3.1, *hang), (e, *hang)] if side == "L" else [(e, *high)]), carry=sway)
+    scratch = 0.045 * np.sin(2 * np.pi * m.t * 3.0) * bump(m, 3.2, 3.4, 4.15, 4.4)
+    m.look(yaw=8 * s - 14 * think, pitch=12 - 30 * up * (1 - think) + 2 * think, tilt=8 * s + 15 * think, w=0.85)
+    m.reach("R", skull(m, -0.13 + scratch, 0.41, -0.02 + 0.4 * scratch), w=m.c([(0, 0), (2.5, 0), (3.2, 1), (e, 1)]), elbow=(-1, 0.15, 0.25), fingers=(0.75, -0.45, -0.1), palm=(-0.45, -0.9, 0.0))
     home.planted(m)
-    return m.hands([(0, "relaxed"), (0.6, "splay"), (2.3, "splay"), (3.0, "relaxed"), (e, "relaxed")], [(0, "relaxed"), (0.6, "splay"), (2.3, "splay"), (3.0, "half"), (e, "half")])
+    return m.hands([(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "relaxed"), (e, "relaxed")], [(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "half"), (e, "half")])
 
 
 def sig():

@@ -202,6 +202,10 @@ class Field:
             lo, hi = np.minimum(lo, a), np.maximum(hi, b)
         return lo - pad, hi + pad
 
+    def meet(self, starts, way, far=0.7, step=0.003):
+        """The first places where rays from outside touch the skin (the far end where they miss)."""
+        p = np.atleast_2d(np.asarray(starts, float)); w = np.broadcast_to(np.asarray(way, float), p.shape); w = w / np.linalg.norm(w, axis=1, keepdims=True); t = np.arange(0, far, step); d = self((p[:, None] + w[:, None] * t[None, :, None]).reshape(-1, 3))[0].reshape(len(p), -1); i = np.where((d < 0).any(1), (d < 0).argmax(1), len(t) - 1); e = np.take_along_axis(d, i[:, None], 1)[:, 0]; return p + w * (t[i] + np.minimum(e, 0))[:, None]
+
     def sampler(self, points, block=0.05, reach=0.03): return Sampler(self, points, block, reach)
 
     def __call__(self, points): return self.sampler(points)(points)

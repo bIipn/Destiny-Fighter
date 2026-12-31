@@ -1,5 +1,5 @@
 """Fists, boots, cloth and dirt.      python fight.py [name ...]"""
-import sys
+import functools, sys
 from pieces import *
 
 
@@ -40,11 +40,15 @@ def punch_light(r):
     x = layers(0.24, (low(hit(r, "punch3 punch4 punch5", 0.78, 0.95), 4600, 1), 0, 1), (high(low(slap(r, r.uniform(0.5, 0.66)), 2900), 200), r.uniform(0.0004, 0.0016), 0.6), (low(hit(r, "smack", 0.8, 1.0), 3500), 0.002, 0.3), (meat(r, 0.16, 330, 170, 0.014, 0.065, 0.15), 0.0004, 0.6), (meat(r, 0.16, 175, 92, 0.014, 0.075), 0.0005, 0.6), (wet(r, 0.045), 0.002, 0.14), (rustle(r, 0.12), 0.012, 0.06))
     return shelf(drive(x, 1.7), 2200, -4)
 
+def brief(x, hold, fade):
+    """Keep a hit whole for this long, then let it die away (fade = seconds to lose 20 dB)."""
+    return x * np.exp(-2.303 * np.maximum(np.arange(len(x)) / SR - hold, 0) / fade)
+
 def punch_heavy(r):
-    t = clock(0.36); shift = high(crushing(0.36, r, np.interp(t, (0, 0.05, 0.16, 0.36), (0, 0.5, 1, 0)) * (0.3 + 0.7 * slow(0.36, r, 14)), 0.85, (0.08, 0.14)), 180, 1); crack = bones(r, ((760, 0.010, 0.8), (1240, 0.008, 1), (2050, 0.005, 0.8), (3300, 0.003, 0.5)), 0.03)
-    x = layers(0.62, (hit(r, "punch2 punch3 punch4", 0.7, 0.86), 0, 1), (hit(r, "punch1", 0.95, 1.1), 0.0008, 0.6), (high(low(slap(r, r.uniform(0.42, 0.58)), 5000), 200), 0.0012, 0.75), (crack, 0.0016, 0.4), (meat(r, 0.4, 142, 62, 0.03, 0.17, 0.45), 0.001, 0.68), (meat(r, 0.25, 360, 190, 0.02, 0.09, 0.1), 0.0006, 0.85),
-               (low(hit(r, "thud", 0.92, 1.1), 420), 0.002, 0.45), (wet(r, 0.08), 0.003, 0.22), (rustle(r, 0.24), 0.012, 0.1), (shift, 0.09, 0.07), (middle(r, 950), 0.0008, 2.2))
-    return drive(x, 2.2)
+    """The big right hand. A real fist and a slap land together and bone cracks under them; the weight behind it is a real thud, slowed until it weighs 280 pounds. Loud for a twentieth of a second, gone in an eighth. What stays is small: sweat, cloth, a boot shifting on the stones."""
+    t = clock(0.36); shift = high(crushing(0.36, r, np.interp(t, (0, 0.05, 0.16, 0.36), (0, 0.5, 1, 0)) * (0.3 + 0.7 * slow(0.36, r, 14)), 0.85, (0.08, 0.14)), 180, 1); crack = bones(r, ((760, 0.012, 0.8), (1240, 0.010, 1), (2050, 0.006, 0.9), (3300, 0.004, 0.6)), 0.03)
+    blow = layers(0.4, (high(hit(r, "punch3 punch4", 0.62, 0.76), 70), 0, 1), (high(low(slap(r, r.uniform(0.4, 0.52)), 7000), 200), 0.0005, 1.0), (crack, 0.001, 0.5), (brief(band(hit(r, "punch2", 0.62, 0.75), 45, 300), 0.03, 0.08), 0, 0.42), (brief(band(hit(r, "thud2", 0.72, 0.85), 48, 420), 0.06, 0.14), 0, 0.52), (brief(low(hit(r, "door", 0.7, 0.85), 900), 0.03, 0.07), 0, 0.42), (brief(middle(r, 1000), 0.02, 0.06), 0.0006, 1.25))
+    return layers(0.6, (brief(drive(blow, 1.7), 0.07, 0.13), 0, 1), (wet(r, 0.08), 0.004, 0.07), (rustle(r, 0.24), 0.02, 0.03), (shift, 0.1, 0.03))
 
 def punch_body(r):
     air = low(puff(r, 0.24, ((520, 90), (1020, 140), (2350, 260))), 3400)
@@ -71,18 +75,18 @@ def swing_heavy(r): return swing(r, r.uniform(0.34, 0.42), 150, r.uniform(430, 5
 # ---- Boots on caliche
 
 def crunch(r):
-    """The tell. Truck's boot heel bites into the caliche and twists: three uneven grinds of real gravel, stones giving way at the end of each, then what he dug up trickles back."""
-    T = r.uniform(0.64, 0.74); t = clock(T); n = len(t); x = np.zeros(n); push = 0.1 * (t < 0.5); real = footsteps(); order = r.permutation(len(real)); at = 0.0; stone = stones(); knocks = []
-    some = lambda dull, sharp, slow, fast: respeed(stone[int(r.integers(dull, sharp))], r.uniform(slow, fast)) * r.choice([-1, 1])
-    for k in range(3):
-        g = respeed(real[order[k]], r.uniform(0.74, 0.86) * (1 - 0.03 * k)); g = g[max(0, int(np.argmax(np.abs(g) > 0.45 * np.abs(g).max())) - 60):] if k == 0 else g
-        place(x, g * r.choice([-1, 1]), at, (1.1 - 0.12 * k) * r.uniform(0.85, 1.1)); long = r.uniform(0.12, 0.17); u = np.clip((t - at) / long, 0, 1); push = np.maximum(push, 1.4 * (1 - 0.12 * k) * u ** 0.6 * (1 - u) ** 0.45)
-        knocks += [(at + long * r.uniform(0.6, 1.02), 3.6 * r.uniform(0.4, 1.3), some(60, 520, 0.45, 0.8)) for _ in range(int(r.integers(1, 4)))]; at += long
-    knocks += [(at + 0.03 + r.exponential(0.07), r.uniform(0.35, 2.1), some(150, len(stone), 0.6, 1.15)) for _ in range(int(r.integers(8, 15)))]
-    push = np.maximum(signal.sosfiltfilt(signal.butter(1, 60, "low", fs=SR, output="sos"), push), 0); grind = high(crushing(T, r, push, np.interp(t, (0, 0.5, T), (0.9, 0.79, 0.86)), (0.11, 0.2)), 180, 1)
-    x = x * np.interp(t, (0, at, at + 0.18, T), (1, 1, 0.35, 0)) + grind / np.std(grind)
-    for when, loud, one in knocks: place(x, one, min(T - 0.02, when), loud)
-    x = x * np.clip((T - t) / 0.05, 0, 1) + 0.7 * drop(T, 84, 48, 0.03, 0.14, 0.006); return drive(x / 14, 1.0)
+    """The tell. Truck's boot heel bites into the caliche, all at once, and then twists in twice: KRR-ch-ch. The bite is what the player reacts to, so it is always the loudest part and starts at full strength; what he dug up trickles back."""
+    T = r.uniform(0.62, 0.72); t = clock(T); x = np.zeros(len(t)); push = np.zeros(len(t)); near = footsteps(True); far = footsteps(); stone = stones(); a, b, c = r.permutation(len(far))[:3]; heel = near[int(r.integers(len(near)))]
+    some = lambda dull, sharp, slowest, fastest: respeed(stone[int(r.integers(int(dull * len(stone)), int(sharp * len(stone))))], r.uniform(slowest, fastest)) * r.choice([-1, 1])
+    sharp_edge = lambda g: g[max(0, int(np.argmax(np.abs(g) > 0.5 * np.abs(g).max())) - 30):]
+    place(x, sharp_edge(respeed(heel, r.uniform(0.74, 0.84))), 0, 1.15); place(x, sharp_edge(respeed(far[a], r.uniform(0.86, 0.96))), 0.002, 1.0)
+    for _ in range(3): place(x, some(0.05, 0.5, 0.4, 0.7), r.uniform(0, 0.012), r.uniform(4, 8))
+    for at, loud, which in ((r.uniform(0.13, 0.16), 0.72, b), (r.uniform(0.29, 0.34), 0.56, c)):
+        g = respeed(far[which], r.uniform(0.84, 0.96)); g = g * np.minimum(np.arange(len(g)) / n_of(0.018), 1); place(x, g, at, loud * r.uniform(0.9, 1.1)); u = np.clip((t - at) / r.uniform(0.12, 0.15), 0, 1); push = np.maximum(push, loud * 2.2 * u ** 0.5 * (1 - u) ** 0.6)
+        for _ in range(int(r.integers(2, 5))): place(x, some(0.05, 0.6, 0.45, 0.85), at + r.uniform(0.02, 0.12), loud * r.uniform(1.5, 5))
+    push = np.maximum(push, 1.1 * np.exp(-t / 0.035)); grind = high(crushing(T, r, push, 0.95, (0.05, 0.12)), 220, 1); x += 0.8 * grind / np.std(grind) * np.sqrt(np.mean(push ** 2))
+    for _ in range(int(r.integers(9, 15))): place(x, some(0.3, 1, 0.7, 1.25), min(T - 0.02, 0.42 + r.exponential(0.08)), r.uniform(0.3, 1.6))
+    x = x * np.interp(t, (0, 0.45, 0.6, T), (1, 1, 0.4, 0)) + 1.6 * drop(T, 92, 52, 0.02, 0.1, 0.003); return shelf(drive(x / 15, 1.0), 3500, 3)
 
 def footstep(r, slowest, fastest, deep, weight, close):
     """One real step, with the man's own weight added under it."""
@@ -95,6 +99,38 @@ def scuff(r):
     """A boot sliding on loose dirt: two real steps run together, evened out so it drags rather than knocks."""
     T = r.uniform(0.24, 0.36); t = clock(T); x = np.zeros(len(t)); real = footsteps(r.random() < 0.5); a, b = r.choice(9, 2, replace=False); place(x, respeed(real[a], r.uniform(0.9, 1.1)), 0, 1); place(x, respeed(real[b], r.uniform(0.9, 1.1)), r.uniform(0.04, 0.09), 0.9)
     drag = band(crushing(T, r, 1.0, 1.0, (0.1, 0.18)), 350, 7000, 1); x = drive((x + 0.8 * drag / np.std(drag)) / 2.6, 1.0) + 0.12 * high(rustle(r, T, 800, 9000), 800) / 0.4; return high(x * np.interp(t, (0, 0.006, 0.4 * T, T), (0.4, 1, 0.8, 0)), 240, 1)
+
+
+# ---- Puddles: it has rained
+
+@functools.lru_cache(None)
+def water():
+    """Water being pushed about: running water for the spray, and four real steps through a puddle for what is under it."""
+    even = lambda x: x / np.std(x); b = high(load(fetch.path("brook")), 350, 2); return [even(b[n_of(k):n_of(k + 1)]) for k in (2, 3, 4, 4.9)] + [even(high(load(fetch.path(f"wade{k}")), 300, 3)) for k in (1, 2, 3, 4)]
+
+def sheet(r, push, speed=1.0): return slivers(water(), len(push) / SR, r, push, speed, (0.05, 0.13))
+
+def meets_water(r, slowest, fastest):
+    """The moment something flat meets a thin layer of water."""
+    return edges(respeed(high(load(fetch.path("puddle")), 500, 2)[n_of(0.004):n_of(0.09)], r.uniform(slowest, fastest)), 0.001, 0.03)
+
+def squelch(r, slowest, fastest): x = high(load(fetch.path(f"mud{int(r.integers(1, 4))}")), 180, 2); e = np.abs(x); return edges(respeed(x[max(0, int(np.argmax(e > 0.3 * e.max())) - 60):n_of(0.6)], r.uniform(slowest, fastest)), 0.001, 0.1)
+
+def plops(r, seconds, first, last, count, size=1.0):
+    """What was thrown up comes down again, each drop with its own small plop: a bubble shuts and its note runs up."""
+    x = np.zeros(n_of(seconds))
+    for _ in range(count): d = r.uniform(0.008, 0.024) * size; t = clock(d * 1.6); f = r.uniform(500, 1900) / size; place(x, np.sin(2 * np.pi * f * t * (1 + 0.3 * t / d)) * np.exp(-6.9 * t / d) * np.minimum(t / 0.001, 1), first + (last - first) * r.random() ** 1.6, r.uniform(0.3, 1))
+    return x
+
+def step_wet(r):
+    """A boot in shallow water, on gravel: the stones are there, but softer and rounder, and the water jumps aside, once for the heel and once for the toe."""
+    T = r.uniform(0.4, 0.5); t = clock(T); toe = r.uniform(0.08, 0.12); after = np.maximum(t - toe, 0); push = np.minimum(t / 0.006, 1) * np.exp(-t / 0.045) + 0.55 * np.minimum(after / 0.015, 1) * np.exp(-after / 0.07)
+    real = footsteps(); under = low(respeed(real[int(r.integers(len(real)))], r.uniform(0.74, 0.88)), 1500, 1); return layers(T, (under, 0, 0.6), (low(meets_water(r, 0.7, 0.95), 7000), 0.001, 0.35), (squelch(r, 0.8, 1.05), 0.002, 0.3), (sheet(r, push, r.uniform(0.9, 1.15)), 0, 1), (plops(r, T, 0.06, T - 0.08, int(r.integers(4, 8))), 0, 0.12), (drop(0.12, 150, 86, 0.014, 0.07, 0.004), 0, 0.3))
+
+def splash(r):
+    """A body lands in a puddle. Only the water: the game plays the thud with it. First it is thrown aside, then it falls back as rain."""
+    T = 1.2; t = clock(T); back = r.uniform(0.24, 0.31); push = np.minimum(t / 0.008, 1) * np.exp(-t / 0.075) + 0.15 * np.exp(-((t - back) / 0.09) ** 2) + 0.04 * np.exp(-t / 0.35)
+    return layers(T, (sheet(r, push, r.uniform(0.62, 0.8)), 0, 1), (sheet(r, push ** 1.5, 1.1), 0, 0.6), (low(meets_water(r, 0.42, 0.55), 5000), 0, 0.5), (squelch(r, 0.5, 0.65), 0.004, 0.4), (plops(r, T, 0.1, 0.9, 30, 1.7), 0, 0.13))
 
 
 # ---- Cloth, hands, bodies
@@ -134,8 +170,9 @@ def hood_dent(r):
 
 
 TABLE = {                                  # picks: the takes that sounded best out of two dozen
-    "punch_light": (punch_light, 7, -16, dict(picks=(9, 10, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -13, dict(picks=(10, 6, 8, 2, 22, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(8, 7, 19, 14, 3, 2))),
-    "swing_light": (swing_light, 5, -24), "swing_heavy": (swing_heavy, 4, -22), "crunch": (crunch, 5, -16, dict(picks=(19, 12, 13, 6, 7), quality=6)), "step": (step, 9, -22, dict(picks=(12, 10, 0, 8, 9, 19, 16, 22, 14))), "step_heavy": (step_heavy, 6, -18, dict(picks=(8, 10, 16, 12, 9, 3))), "scuff": (scuff, 6, -23, dict(picks=(2, 0, 10, 23, 9, 14))),
+    "punch_light": (punch_light, 7, -16, dict(picks=(9, 10, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -15.5, dict(picks=(22, 3, 15, 5, 12, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(8, 7, 19, 14, 3, 2))),
+    "swing_light": (swing_light, 5, -24), "swing_heavy": (swing_heavy, 4, -22), "crunch": (crunch, 5, -20.5, dict(picks=(14, 20, 10, 12, 16), quality=6)), "step": (step, 9, -22, dict(picks=(12, 10, 0, 8, 9, 19, 16, 22, 14))), "step_heavy": (step_heavy, 6, -18, dict(picks=(8, 10, 16, 12, 9, 3))), "scuff": (scuff, 6, -23, dict(picks=(2, 0, 10, 23, 9, 14))),
+    "step_wet": (step_wet, 6, -24, dict(picks=(19, 2, 12, 0, 1, 10))), "splash": (splash, 3, -23, dict(picks=(20, 9, 18), floor=150)),
     "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 12))), "spit": (spit, 3, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
 }
 

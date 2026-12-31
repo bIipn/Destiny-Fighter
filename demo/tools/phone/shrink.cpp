@@ -155,11 +155,13 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
 }
 
 bool shrink(const std::string& root, const std::string& name, bool force, const char* dfm, int level) {
-  std::string from = root + name + ".dfm", to = root + "lite/" + name.substr(name.find('/') + 1) + ".dfl"; u32 stamp = stampOf(from.c_str());
+  std::string own = root + "../tools/env/light/" + name.substr(name.find('/') + 1) + ".dfm", from = stampOf(own.c_str()) ? own : root + name + ".dfm";  // the trucks have a small version of their own, whole and clean: it is taken as it is
+  std::string to = root + "lite/" + name.substr(name.find('/') + 1) + ".dfl"; u32 stamp = stampOf(from.c_str());
   if (!stamp) { printf("%s is missing\n", from.c_str()); return false; }
   { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp) return true; }
   Mesh m; if (!loadMesh(from.c_str(), m)) return false;
-  Plan plan = planFor(name); SmallMesh s; startSmall(m, s); s.stamp = stamp;
+  Plan plan = planFor(name); if (from == own) plan.levels = {100000};
+  SmallMesh s; startSmall(m, s); s.stamp = stamp;
   std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
   Work w{m}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
   for (int t : plan.levels) { now = reduce(w, now, t, false, false); std::vector<u32> order; s.levels.push_back(makeLevel(m, s, now, &order)); if (first) addMorphs(m, order, s); first = false; }

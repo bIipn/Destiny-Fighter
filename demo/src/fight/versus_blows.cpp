@@ -42,8 +42,9 @@ Versus::Blow Versus::judge(int who) const {
   b.flush = minf(1, 0.35f + (reach - d) / 0.15f * 0.65f); b.fate = LANDS; b.counter = m.sharp > 0; b.under = low && (x.move == MV_UPPER || x.move == MV_BODY_KICK);
   const bool caught = h.state == S_SLIP || hm.open > 0 || h.state == S_WINDED || h.state == S_TAUNT || (h.state == S_ATTACK && h.move != MV_NONE && h.frame <= h.hitFrame);
   const bool digging = caught && h.state == S_ATTACK && h.move != MV_SIGNATURE && STRIKE[h.move].where == AT_BODY && s.where == AT_HEAD;
-  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * a.trim / (v.chin * v.trim) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : digging ? OVER_THE_TOP : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4] * (own ? 1 : stale(who, x.move));
-  b.wind = s.wind * (withLegs(x.move) ? a.kick : a.power) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)); b.leg = s.leg * a.kick * lerpf(0.6f, 1, b.flush);
+  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * hurts(who) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : digging ? OVER_THE_TOP : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4] * (own ? 1 : stale(who, x.move));
+  if (caught && h.state == S_ATTACK && h.move != MV_SIGNATURE && h.move != MV_NONE) b.hurt *= 1 + READ * (1 - stale(1 - who, h.move));
+  b.wind = s.wind * (withLegs(x.move) ? a.kick : a.power) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush) * stale(who, x.move)); b.leg = s.leg * a.kick * lerpf(0.6f, 1, b.flush);
   if (own && a.sig.throughGuard && a.sig.reach > 2) b.hurt *= lerpf(1, WAVE_FADES, sat((d - 1.2f) / (reach - 1.2f)));      // it comes through the ground: worst where he hits it
   if (own && a.sig.grabs && hm.sprawl > 0) { b.fate = STUFFED; return b; }
   const bool covered = h.guard && hm.handsUp >= GUARD_UP && s.where != AT_LEG && !(own && (a.sig.throughGuard || a.sig.grabs || a.sig.sting == STING_SHOT)) && fabsf(bearing(1 - who)) < 1.6f;
@@ -84,7 +85,7 @@ void Versus::strike(const Blow& b) {
 // ---------------------------------------------------------------- on the arms
 void Versus::block(const Blow& b) {
   const int v = 1 - b.who; Fighter &x = f[b.who], &h = f[v]; Man& hm = man[v]; const bool own = b.move == MV_SIGNATURE; const Strike s = own ? partOf(style[b.who]->sig, man[b.who].blow - 1) : STRIKE[b.move];
-  const vec3 away = normalize(flat(h.pos - x.pos)); const float push = clampf(powf(style[b.who]->weight / style[v]->weight, 0.35f), 0.6f, 1.5f);
+  const vec3 away = normalize(flat(h.pos - x.pos)); const float push = shoves(b.who);
   man[b.who].links = 0; combo[b.who] = -1; comboAt[b.who] = 0;
   hurtHim(v, minf(b.hurt, maxf(0, hp[v] - 0.012f))); spend(v, GUARD_HIT_COST[s.heavy] * (own ? 1 : strength(b.who)) + b.wind); h.balance = maxf(0, h.balance - s.shake * 0.4f); freeze = s.heavy ? FREEZE_BLOCK_BIG : FREEZE_BLOCK;
   emit(E_BLOCK, b.who, b.power, s.side, b.move, h.pos + vec3{0, tall(*style[v], s.where), 0} - away * (0.20f + thick(v)));
@@ -113,18 +114,17 @@ bool Versus::chained(int who, Move mv) {
   m.links = 0; return true;
 }
 
-// Something light doesn't stop a man who is already letting a big one go, and nothing a small man throws stops a giant in the middle of it.
+// Something light doesn't stop a man who is already letting a big one go; and it doesn't stop a giant in the middle of anything.
 bool Versus::walksThrough(int who, const Blow& b) const {
   const Fighter& x = f[who]; if (x.state != S_ATTACK || x.move == MV_NONE || b.move == MV_SIGNATURE || b.counter || x.frame > x.hitFrame + 2) return false;
-  const bool big = x.move == MV_SIGNATURE || STRIKE[x.move].heavy, light = STRIKE[b.move].hurt == HURT_LIGHT || STRIKE[b.move].where == AT_LEG; const float ratio = style[who]->weight / style[1 - who]->weight;
-  if (light && big && x.frame * 2 >= x.hitFrame) return true;
-  return ratio > 1.7f && x.move != MV_SIGNATURE && !STRIKE[b.move].heavy && x.frame * 3 >= x.hitFrame;
+  const bool big = x.move == MV_SIGNATURE || STRIKE[x.move].heavy, light = STRIKE[b.move].hurt == HURT_LIGHT || STRIKE[b.move].where == AT_LEG; const float ratio = heft(who) / heft(1 - who);
+  return light && (big || ratio > 1.7f) && x.frame * 2 >= x.hitFrame;
 }
 
 void Versus::land(const Blow& b) {
   const int v = 1 - b.who; Fighter &x = f[b.who], &h = f[v]; Man &m = man[b.who], &hm = man[v]; const Style &a = *style[b.who], &st = *style[v];
   const bool own = b.move == MV_SIGNATURE, last = !own || m.blow >= a.sig.hits; const Strike s = own ? partOf(a.sig, m.blow - 1) : STRIKE[b.move];
-  const vec3 away = normalize(flat(h.pos - x.pos)), at = h.pos + vec3{0, tall(st, s.where), 0} - away * (0.12f + thick(v)); const float push = clampf(powf(a.weight / st.weight, 0.35f), 0.6f, 1.5f);
+  const vec3 away = normalize(flat(h.pos - x.pos)), at = h.pos + vec3{0, tall(st, s.where), 0} - away * (0.12f + thick(v)); const float push = shoves(b.who);
   tally[b.who].landed++; if (withLegs(b.move)) tally[b.who].kicksLanded++;
   score(b.who, SCORE_LANDED);
 
@@ -137,7 +137,8 @@ void Versus::land(const Blow& b) {
 
   // On his feet, or not?
   const bool big = b.counter || b.under || whole || s.heavy; const float power = minf(1, b.power + (b.counter || whole ? 0.15f : 0) + (hurt > 0.12f ? 0.1f : 0));
-  const bool flash = s.heavy && before < ON_THE_EDGE && hurt > 0.10f && !falling; const int falls = s.where == AT_BODY ? 1 : s.side && rng.f() < 0.45f ? 1 : -1;
+  const bool flash = s.heavy && !falling && ((before < ON_THE_EDGE && hurt > 0.09f) || (before < IN_TROUBLE && b.counter && h.balance <= 0.25f)); const int falls = s.where == AT_BODY ? 1 : s.side && rng.f() < 0.45f ? 1 : -1;
+  hm.rattled = sat((hurt - RATTLES[0]) / (RATTLES[1] - RATTLES[0]));
   freeze = big ? FREEZE_HEAVY : s.hurt == HURT_LIGHT && b.move != MV_RIGHT ? FREEZE_LIGHT : FREEZE_SOLID; hm.knock += away * (KNOCK[s.hurt] * push * (b.counter ? 1.3f : 1) * KNOCK_FADES);
   emit(E_HIT, b.who, power, s.side, b.move, at);
   if (hp[v] <= 0 || (flash && last)) { h.vel = away * (1.4f * push); knockDown(v, falls, power); return; }
@@ -170,10 +171,10 @@ void Versus::lyingThere(int who, const Keys& k) {
     count++; emit(E_COUNT, who, float(count) * 0.1f, count, MV_NONE, x.pos);
     if (count >= 10) { hp[who] = 0; emit(E_KO, who, 0.6f, x.dir, MV_NONE, x.pos); finish(END_KO, 1 - who); return; }
   }
-  if (n >= MASH_FROM && k.press) up = minf(1, up + UP_PRESS[times] * (k.press & KEY_SHOOT ? 1.0f : 0.5f)); else if (up < 1) up = maxf(0, up - UP_SLIPS[times] * DT);
+  if (n >= MASH_FROM && k.press) up = minf(1, up + UP_PRESS[times] * (1 - RATTLED * man[who].rattled)); else if (up < 1) up = maxf(0, up - UP_SLIPS[times] * DT);
   man[who].asked.press = 0; hp[who] = maxf(0.01f, up * COMES_BACK[times] * minf(1, card.handicap[who] + 0.3f));
   if (up < 1 || n < FALL) return;
-  x.stamina = minf(1, maxf(0.35f, x.stamina + 0.20f)); x.balance = 0.8f; man[who].leg *= 0.6f;
+  x.stamina = minf(1, maxf(0.35f, x.stamina + 0.20f)); x.balance = 0.8f; man[who].leg *= 0.6f; man[who].owes = 0;
   enter(who, S_RISE, RISE, x.dir); emit(E_RISE, who, 1, 0, MV_NONE, x.pos);
 }
 

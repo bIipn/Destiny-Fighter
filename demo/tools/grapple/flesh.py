@@ -3,8 +3,8 @@ bodies still cut into each other or into the ground, and tells the solver to pus
 """
 import numpy as np
 from scipy.spatial import cKDTree
+from people import B, BONES, CORE, J, NJ, man                                        # (people.py also shows Python where dfio is)
 import dfio
-from people import B, BONES, CORE, J, NJ, man
 from solver import DEG, WHO, exp
 
 # How far flesh may give (metres): the two parts' numbers are added to BASE. More than this looks like cutting, not pressing.

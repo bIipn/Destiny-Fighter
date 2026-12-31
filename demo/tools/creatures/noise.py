@@ -61,3 +61,9 @@ def step(a, b, x): t = np.clip((np.asarray(x) - a) / (b - a), 0, 1); return t * 
 
 
 def mix(a, b, t): return a + (b - a) * t
+
+
+def over(c, colour, mask): return c + (np.asarray(colour, float) - c) * np.asarray(mask, float)[:, None]          # one colour (or one per point) laid over another
+
+
+def near(p, c, r): return np.exp(-(((p - np.asarray(c, float)) / np.asarray(r, float)) ** 2).sum(1))          # 1 at a place, fading out over r metres

@@ -103,7 +103,7 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-BARK, SMOKE, EARTH, MOSS = np.array([.215, .140, .088]), np.array([.40, .385, .365]), np.array([.085, .055, .038]), np.array([.145, .165, .075])
+BARK, SMOKE, EARTH, MOSS = np.array([.255, .176, .118]), np.array([.40, .385, .365]), np.array([.115, .078, .054]), np.array([.145, .165, .075])
 
 
 def old(b, p): return step(-.35, .55, soft(p, 4.2, 2, seed=21) + 1.6 * (p[:, 1] - 1.62) / .4 - 1.1 * (p[:, 2] + .02) / .4 - .25)        # where the coat has gone grey: hump, crest, shoulders
@@ -116,8 +116,8 @@ def paint(k):
     p, n, b = k.p, k.N, k.body; coat, skin, gum = k.M[:, 0], k.M[:, 1], k.M[:, 2]; hair = furry(b, p, k.n, skin); mid, fine_ = soft(p, 14, 3, seed=2), soft(p, 70, 2, seed=3); up = n[:, 1]
     a = (.82 + .42 * k.hair + .35 * k.lock + .30 * mid)[:, None]; col = mix(EARTH, BARK, step(-.5, .5, k.lock + .5 * mid)[:, None]) * a; grey = old(b, p); col = mix(col, SMOKE * a, (grey * .75)[:, None]); g = green(b, p) * step(-.3, .4, fine_ + .4 * up); col = mix(col, MOSS * (1 + .5 * fine_ + .3 * k.hair)[:, None], (g * .8)[:, None])
     # bare skin: nearly black, warmer where it is thin, paler on the worn places
-    q = seen(b, p); lips = np.exp(-(((q[:, 1] + .102) / .020) ** 2 + ((q[:, 0]) / .085) ** 2) ** 2) * step(.05, .10, q[:, 2]); base = np.array([.098, .076, .068]) * (1 + .35 * mid + .25 * fine_)[:, None]; pale = step(.0, .7, soft(p, 9, 3, seed=8) + .3 * up); base = mix(base, np.array([.185, .140, .120]), (pale * .45)[:, None]); base = mix(base, np.array([.170, .105, .095]), (lips * .6)[:, None])
-    eye = sum(np.exp(-((q - [s * .047, .014, .11]) ** 2).sum(1) / .030 ** 2) for s in (1, -1)); base = mix(base, np.array([.13, .075, .066]), (np.clip(eye, 0, 1) * .55)[:, None]); base *= (1 - .55 * k.net - .30 * k.ring * (1 - k.net))[:, None]
+    q = seen(b, p); lips = np.exp(-(((q[:, 1] + .102) / .020) ** 2 + ((q[:, 0]) / .085) ** 2) ** 2) * step(.05, .10, q[:, 2]); base = np.array([.150, .120, .108]) * (1 + .35 * mid + .25 * fine_)[:, None]; pale = step(.0, .7, soft(p, 9, 3, seed=8) + .3 * up); base = mix(base, np.array([.300, .240, .212]), (pale * .55)[:, None]); base = mix(base, np.array([.235, .150, .138]), (lips * .6)[:, None])
+    eye = sum(np.exp(-((q - [s * .047, .014, .11]) ** 2).sum(1) / .030 ** 2) for s in (1, -1)); base = mix(base, np.array([.17, .095, .085]), (np.clip(eye, 0, 1) * .55)[:, None]); base *= (1 - .55 * k.net - .30 * k.ring * (1 - k.net))[:, None]
     t = np.clip((.098 - q[:, 1]) / .144, 0, 1); line = np.interp(q[:, 1], [-.046, -.004, .030, .060, .098], [-.040, -.044, -.050, -.060, -.070]); scar = np.exp(-((q[:, 0] - line) / .0042) ** 2) * (t > 0) * (t < 1) * step(.05, .09, q[:, 2]); base = mix(base, np.array([.36, .245, .215]), (scar * .8)[:, None])
     palm = sum(np.exp(-(np.linalg.norm((p - b.at(s + "Hand", .11)) / .16, axis=1)) ** 4) * step(-.1, .5, k.n @ b.R[bd.B[s + "Hand"]][:, 1]) for s in ("L ", "R ")); base = mix(base, np.array([.205, .150, .128]) * (1 + .3 * mid)[:, None], (palm * .8)[:, None]); base = mix(base, np.array([.33, .105, .095]) * (1 + .4 * fine_)[:, None], gum[:, None])
     bare = 1 - step(.25, .6, hair + .25 * k.hair); bare = np.maximum(bare, gum); col = mix(col, base, bare[:, None])
@@ -243,18 +243,18 @@ def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "He
 
 # ---------------------------------------------------------------- the coat
 CELLS = (4, 2)
-STYLES = [dict(tones=((.055, .036, .024), (.270, .178, .110)), count=190, clumps=3, wave=.030), dict(tones=((.050, .032, .022), (.215, .135, .080)), count=170, clumps=5, wave=.045, fray=.35), dict(tones=((.050, .034, .024), (.330, .235, .155)), count=150, clumps=4, wave=.055, fray=.4, long=.6), dict(tones=((.085, .070, .058), (.520, .500, .475)), count=180, clumps=3, wave=.035),
-          dict(tones=((.070, .052, .040), (.400, .355, .310)), count=170, clumps=5, wave=.050, fray=.35), dict(tones=((.190, .205, .140), (.420, .440, .345)), count=85, clumps=6, wave=.09, curly=.020, thick=2.6, fray=.5, long=.55), dict(tones=((.070, .085, .038), (.225, .255, .115)), count=230, clumps=9, wave=.06, curly=.012, thick=2.4, fray=.5, long=.45), dict(tones=((.120, .110, .070), (.330, .330, .210)), count=95, clumps=5, wave=.10, curly=.016, thick=2.8, fray=.55, long=.5)]
+STYLES = [dict(tones=((.190, .132, .090), (.300, .212, .142)), count=170, clumps=5, wave=.035, waves=1.6, fray=.60, thick=1.7, early=.55), dict(tones=((.150, .102, .070), (.235, .160, .106)), count=170, clumps=6, wave=.045, waves=1.4, fray=.60, thick=1.7, early=.55), dict(tones=((.215, .155, .108), (.370, .272, .190)), count=160, clumps=5, wave=.055, waves=1.7, fray=.60, long=.6, thick=1.7, early=.5), dict(tones=((.280, .258, .235), (.500, .480, .450)), count=170, clumps=5, wave=.040, waves=1.5, fray=.55, thick=1.7, early=.55),
+          dict(tones=((.200, .162, .130), (.375, .330, .288)), count=170, clumps=6, wave=.050, waves=1.6, fray=.60, thick=1.7, early=.55), dict(tones=((.190, .205, .140), (.420, .440, .345)), count=95, clumps=6, wave=.09, curly=.020, thick=2.4, fray=.5, long=.55), dict(tones=((.100, .118, .054), (.215, .245, .110)), count=200, clumps=7, wave=.06, curly=.012, thick=2.1, fray=.6, long=.45), dict(tones=((.150, .145, .090), (.315, .315, .200)), count=110, clumps=6, wave=.10, curly=.016, thick=2.3, fray=.6, long=.5)]
 
 
 def coat(b, f, v, t, vn):
     """All the strips: where they grow, how long they are, which way they lie and which picture they carry."""
     k = f(v)[2]; k = np.maximum(k, 0); grow_ = furry(b, v, vn, None); q = seen(b, v); head_ = np.exp(-(np.linalg.norm(q / [.16, .22, .20], axis=1)) ** 6); under = step(-.95, -.55, vn[:, 1]); w = grow_ ** 2 * (.35 + .65 * under) * (1 + 1.3 * head_) * step(.12, .22, v[:, 1]); r = np.random.default_rng(2); out = []
     for n, share, seed in ((1500, "under", 3), (620, "locks", 4)):
-        i, u, p = fur.scatter(v, t, w if share == "under" else w * (.25 + step(1.15, 1.6, v[:, 1]) + .5 * step(-.05, -.2, v[:, 2])), n, seed); nn = np.einsum("nij,ni->nj", vn[t[i]], u); nn /= np.linalg.norm(nn, axis=1, keepdims=True); own = np.maximum(f(p)[2], 0); d = way(b, f, p, own); g = np.einsum("ni,ni->n", grow_[t[i]], u); h = np.einsum("ni,ni->n", head_[t[i]], u); m = len(p); long = (.105 + .055 * step(1.2, 1.7, p[:, 1]) + .03 * step(0, -.2, p[:, 2])) * r.uniform(.75, 1.25, m) * (.45 + .55 * g)
-        if share == "locks": long *= 1.45
-        long = long * (1 - h) + h * (.070 + .05 * step(.05, -.10, seen(b, p)[:, 2])) * r.uniform(.8, 1.2, m); wide = r.uniform(.040, .062, m) * (1 - .35 * h); grey, moss = old(b, p), green(b, p); x = r.random(m); cell = np.where(x < grey * .85, np.where(r.random(m) < .6, 3, 4), r.integers(0, 3, m)); cell = np.where(r.random(m) < moss * (.42 if share == "locks" else .20), np.where(r.random(m) < .5, 6, 7), cell)
-        P, uv, N = fur.grow(f, p, nn, d, long, wide, r.uniform(.16, .34, m) * (1 if share == "under" else 1.35), r.uniform(.10, .30, m) if share == "under" else r.uniform(.25, .5, m), cell, CELLS, seed); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.42, .72, .94, 1.0) if share == "under" else (.55, .82, 1, 1), soft=(0, .06, .16, .30)))
+        i, u, p = fur.scatter(v, t, w if share == "under" else w * (.25 + step(1.15, 1.6, v[:, 1]) + .5 * step(-.05, -.2, v[:, 2])), n, seed); nn = np.einsum("nij,ni->nj", vn[t[i]], u); nn /= np.linalg.norm(nn, axis=1, keepdims=True); own = np.maximum(f(p)[2], 0); d = way(b, f, p, own); g = np.einsum("ni,ni->n", grow_[t[i]], u); h = np.einsum("ni,ni->n", head_[t[i]], u); m = len(p); long = (.150 + .070 * step(1.0, 1.7, p[:, 1]) + .03 * step(0, -.2, p[:, 2])) * r.uniform(.65, 1.35, m) * (.40 + .60 * g)
+        if share == "locks": long *= 1.30
+        long = long * (1 - h) + h * (.070 + .05 * step(.05, -.10, seen(b, p)[:, 2])) * r.uniform(.8, 1.2, m); wide = r.uniform(.034, .056, m) * (1 - .25 * h); grey, moss = old(b, p), green(b, p); tone = soft(p, 4.5, 2, seed=31) + r.normal(size=m) * .10; x = .5 + .9 * soft(p, 7, 2, seed=32) + r.normal(size=m) * .12; cell = np.where(x < grey * .95, np.where(tone < .12, 3, 4), np.where(tone < -.10, 1, np.where(tone < .16, 0, 2))); cell = np.where(.5 + .8 * soft(p, 9, 2, seed=33) + r.normal(size=m) * .15 < moss * (.62 if share == "locks" else .42), np.where(tone < .05, 6, 7), cell)
+        P, uv, N = fur.grow(f, p, nn, d, long, wide, r.uniform(.10, .30, m) * (1 if share == "under" else 1.5), r.uniform(.12, .34, m) if share == "under" else r.uniform(.25, .55, m), cell, CELLS, seed); out.append(dict(p=P, uv=uv, n=N, root=p, shade=(.74, .88, .97, 1.0) if share == "under" else (.80, .92, 1, 1), soft=(0, .06, .16, .30)))
     return out
 
 

@@ -55,7 +55,8 @@ class Fighter(Person):
         for k, v in longer.items():
             for n in ([k.replace("_", " ")] if k[0] != "X" else ["L" + k[1:].replace("_", " "), "R" + k[1:].replace("_", " ")]): S[mx.B[n], 0] *= v
         if any(x[0].endswith("_beard") for x in self.m.subs): lighter(self.m)
-        return self.finish(S, s)
+        if any(x[0].endswith("_shorts") for x in self.m.subs): self.lit.append(shorts.light(self.m))
+        return self.finish(S, s, quality=(87, 89, 84, 2))
 
 
 def shave(p):
@@ -66,20 +67,20 @@ def shave(p):
 # ---------------------------------------------------------------- Everett: a buff wrestler of 5 foot 8, white, brown full beard. Calm, friendly, stubborn.
 def everett_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.10, EyeSquint=0.25, BrowDown=0.12)
-    skin.scalp(p, BROWN[0]); whiskers.thatch(p, BROWN); skin.pores(p, 0.55, 0.6); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((60, 84, 92), (128, 154, 158))); whiskers.beard(p, BROWN); whiskers.cut(p, BROWN, top=0.026, sides=0.012)
+    skin.scalp(p, BROWN[0]); whiskers.thatch(p, BROWN); skin.pores(p, 0.55, 0.6); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((60, 84, 92), (128, 154, 158))); whiskers.beard(p, BROWN); whiskers.cut(p, BROWN, top=0.026, sides=0.012, spacing=0.0046)
 
 def everett_body(p):
     torso.flesh(p); torso.sun(p); torso.arms(p, BROWN[1], 0.3, 1.2); torso.nipples(p); torso.veins(p, torso.UPPER_ARM, 0.6); torso.veins(p, torso.BELLY, 0.2); torso.fuzz(p, BROWN[1]); torso.moles(p, 18, 1)
-    shorts.make(p, "grappler", (188, 86, 28), (238, 224, 198), (38, 32, 30)); boots.make(p, (40, 36, 34), (188, 86, 28), top=0.200); gloves.make(p, (30, 28, 28), (188, 86, 28))
+    shorts.make(p, "grappler", (172, 76, 24), (238, 224, 198), (38, 32, 30)); boots.make(p, (40, 36, 34), (172, 76, 24), top=0.200); gloves.make(p, (30, 28, 28), (172, 76, 24))
 
 # ---------------------------------------------------------------- Nathan: 5 foot 11, long thin limbs, a round belly, goatee and moustache, warm brown skin. Easy-going.
 def nathan_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.24, EyeSquint=0.50, CheekSquint=0.25, BrowOuterUpLeft=0.30)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, BLACK, top=0.040, sides=0.018, messy=0.5, up=0.3, lie=20)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, BLACK, top=0.040, sides=0.018, spacing=0.0052, messy=0.5, up=0.3, lie=20)
 
 def nathan_body(p):
-    torso.slack(p, (0, 1.12, 0.12), (0.15, 0.13, 0.10)); torso.flesh(p); torso.sun(p, 0.5); torso.arms(p, BLACK[1], 0.3, 0.6); torso.nipples(p, 0.0130, (0.70, 0.52, 0.48)); torso.fuzz(p, BLACK[1], chest=0.25, line=0.9, legs=0.5); torso.moles(p, 10, 2)
-    shorts.make(p, "surfer", (28, 82, 54), (222, 200, 132), (22, 44, 34)); boots.make(p, (36, 40, 38), (28, 82, 54), top=0.165, sock=(226, 222, 210)); gloves.make(p, (32, 34, 33), (28, 82, 54)); belly(p, (0, 1.09, 0.22), (0.14, 0.12, 0.13))
+    torso.slack(p, (0, 1.12, 0.12), (0.15, 0.13, 0.10)); torso.flesh(p); torso.sun(p, 0.5); torso.arms(p, BLACK[1], 0.3, 0.6); torso.nipples(p, 0.0130, (0.80, 0.66, 0.62)); torso.fuzz(p, BLACK[1], chest=0.25, line=0.9, legs=0.5); torso.moles(p, 10, 2)
+    shorts.make(p, "surfer", (26, 74, 48), (222, 200, 132), (22, 44, 34)); boots.make(p, (36, 40, 38), (26, 74, 48), top=0.165, sock=(226, 222, 210)); gloves.make(p, (32, 34, 33), (26, 74, 48)); belly(p, (0, 1.09, 0.22), (0.14, 0.12, 0.13))
 
 # ---------------------------------------------------------------- Jonathan: a boxer of 5 foot 8, compact, light brown skin, black hair, a proud moustache. Serious, patient.
 def jonathan_face(p):
@@ -87,17 +88,17 @@ def jonathan_face(p):
     shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.9); skin.eyes(p, ((50, 30, 16), (100, 62, 30))); whiskers.moustache(p, SOOT); whiskers.cut(p, BLACK, top=0.024, sides=0.010)
 
 def jonathan_body(p):
-    torso.flesh(p); torso.sun(p, 0.35); torso.arms(p, BLACK[1], 0.25, 0.9); torso.nipples(p, 0.0125, (0.70, 0.52, 0.48)); torso.veins(p, torso.UPPER_ARM[:1], 0.35); torso.fuzz(p, BLACK[1], chest=0.35, line=0.6, legs=0.5); torso.moles(p, 9, 3)
-    shorts.make(p, "boxer", (122, 26, 30), (236, 222, 192), (236, 222, 192)); boots.make(p, (110, 26, 30), (232, 218, 190), top=0.275); gloves.make(p, (112, 26, 30), (232, 218, 190))
+    torso.flesh(p); torso.sun(p, 0.35); torso.arms(p, BLACK[1], 0.25, 0.9); torso.nipples(p, 0.0125, (0.80, 0.66, 0.62)); torso.veins(p, torso.UPPER_ARM[:1], 0.35); torso.fuzz(p, BLACK[1], chest=0.35, line=0.6, legs=0.5); torso.moles(p, 9, 3)
+    shorts.make(p, "boxer", (106, 21, 25), (236, 222, 192), (236, 222, 192)); boots.make(p, (98, 21, 25), (232, 218, 190), top=0.275); gloves.make(p, (98, 21, 25), (232, 218, 190))
 
 # ---------------------------------------------------------------- Billy: 5 foot 2, small, quick, wiry, brown skin, straight black hair, clean-shaven, the beginning of a grin.
 def billy_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.30, CheekSquint=0.15)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); crop(p, BLACK, top=0.036, sides=0.016, messy=0.4, up=0.35, lie=18)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); crop(p, BLACK, top=0.036, sides=0.016, spacing=0.0050, messy=0.4, up=0.35, lie=18)
 
 def billy_body(p):
-    torso.flesh(p); torso.sun(p, 0.2); torso.arms(p, BLACK[1], 0.10, 0.9); torso.nipples(p, 0.0115, (0.66, 0.50, 0.46)); torso.veins(p, torso.UPPER_ARM[:1], 0.4); torso.moles(p, 8, 4)
-    shorts.make(p, "boxer", (28, 74, 176), (236, 236, 232), (236, 236, 232)); boots.make(p, (236, 234, 228), (28, 74, 176), top=0.255); gloves.make(p, (28, 60, 150), (236, 236, 232))
+    torso.flesh(p); torso.sun(p, 0.2); torso.arms(p, BLACK[1], 0.10, 0.9); torso.nipples(p, 0.0115, (0.78, 0.65, 0.61)); torso.veins(p, torso.UPPER_ARM[:1], 0.4); torso.moles(p, 8, 4)
+    shorts.make(p, "boxer", (22, 64, 162), (236, 236, 232), (236, 236, 232)); boots.make(p, (236, 234, 228), (22, 64, 162), top=0.255); gloves.make(p, (22, 54, 138), (236, 236, 232))
 
 
 ARMS = lambda upper, shoulder, lower: {"arms/x-upperarm-muscle-incr": upper, "arms/x-upperarm-shoulder-muscle-incr": shoulder, "arms/x-lowerarm-muscle-incr": lower}

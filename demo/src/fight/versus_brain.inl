@@ -8,6 +8,7 @@ struct Glance { State state = S_IDLE; Move move = MV_NONE; int frame = 0, hitFra
 Glance seen[64]; int now = 0;              // the last second of it: he lives a little behind the present
 int me = 0; float skill = 0.5f; Rng rng{1};
 int late = 18, slack = 0;                  // frames from something happening to his doing something about it, and how distracted he is just now
+float green = 0, misjudged = 0;            // how much of a beginner he is, 0 to 1; and by how much he gets the distance wrong this time
 int source = 0, steps = 0, answered = -1;              // steps so far; the attack (by the step it began in) he has already made up his mind about
 Keys will; int willIn = 0;                 // what he has decided to press, and in how many frames
 
@@ -25,6 +26,7 @@ int mash = 0, lean = 0, grab = 0, nerve = 12;      // in a hold: frames to the n
 // What he has learned about the other man
 float habit[KINDS] = {};                   // what he throws, lately
 float trust[ANSWERS] = {1, 1, 1, 1, 1};    // which answers have been working against him, and which have got him hit
+float fond[MOVE_COUNT] = {};               // above 0: what has been landing on him lately; below 0: what he gets out of the way of, or stuffs
 int tried = -1, triedFor = 0;              // the answer he gave last, and for how long what happens is still its doing
 float hides = 0, ducks = 0;                // how much he stays behind his hands, how often he slips: 0 to 1
 float storm = 0; int rush = 0;             // how much he has been throwing in the last second; for how long he has been walking in

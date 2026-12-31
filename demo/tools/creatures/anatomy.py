@@ -63,16 +63,34 @@ def foot(f, b, side, wide=.046, high=.040, toes=(1, .92, .84, .74, .62), toe=.01
     f.egg(g(an + d * .055 + inn * wide * .95, -.004), (.055, .016, wide * .5), k=.02, op=fd.CUT); return ends
 
 
-def trunk(f, b, chest=(.20, .145), waist=(.15, .115), hips=(.165, .125), part="skin", dry=0.0, k=.05, neck=.062, hump=0.0, mark=""):
-    """Rib cage, belly and pelvis along the spine; half widths and half depths."""
+def trunk(f, b, chest=(.20, .145), waist=(.15, .115), hips=(.165, .125), part="skin", dry=0.0, k=.05, neck=.062, hump=0.0, mark="", pecs=1.0):
+    """Rib cage, belly and pelvis along the spine; half widths and half depths. pecs: how much breast muscle."""
     pe, s0, s1, s2 = (b[n] for n in ("Pelvis", "Spine", "Spine1", "Spine2")); top = b["L Clavicle"][1]
     f.egg((0, s2[1] * .60 + top * .40 - .01, s2[2] - .010), (chest[0] - .012, (top - s1[1]) * .60, chest[1] - .012), k=k, bone="Spine2" + mark, part=part); f.egg((0, s1[1] * .45 + s2[1] * .55, s1[2] + .002), (chest[0] * .55 + waist[0] * .45 - .012, (s2[1] - s1[1]) * 1.05, chest[1] * .6 + waist[1] * .4 - .012), k=k * 1.8, bone="Spine1" + mark, part=part)
     f.egg((0, (s0[1] + s1[1]) / 2 - .01, s0[2] + .006), (waist[0] - .014, (s1[1] - s0[1]) * 1.15, waist[1] - .014), k=k * 1.8, bone="Spine" + mark, part=part); f.egg((0, pe[1] + .035, -.006), (hips[0] - .012, .115, hips[1] - .012), k=k * 1.8, bone="Pelvis" + mark, part=part)
     f.cone((0, top - .02, s2[2] - .02), b["Neck"] + (0, .01, 0), neck * 1.35, neck, k=k * .8, bone="Neck" + mark, part=part); f.cone(b["Neck"], b["Head"] + (0, .01, 0), neck, neck * .95, k=k * .6, bone="Neck" + mark, part=part)
     for s, side in ((1, "L "), (-1, "R ")):
         sh, cl = b[side + "UpperArm"], b[side + "Clavicle"]; f.cone(cl + (s * -.02, .0, .03), sh + (0, .012, .022), .015, .018, k=.02, bone=side + "Clavicle" + mark, part=part); f.cone(cl + (0, .0, -.04), sh + (0, .0, -.03), .050 * (1 - .4 * dry), .042 * (1 - .3 * dry), k=k, bone=side + "Clavicle" + mark, part=part)                    # collar bone, shoulder blade
-        a = np.array([s * chest[0] * .46, s2[1] * .42 + top * .58, s2[2] + chest[1] * .70]); f.egg(a, (chest[0] * .50, (top - s2[1]) * .50, chest[1] * .20 * (1 - .5 * dry)), k=k * .9, turn=(14, s * 16, s * -16), bone="Spine2" + mark, part=part)                    # breast muscle
+        if pecs: f.egg((s * chest[0] * .46, s2[1] * .42 + top * .58, s2[2] + chest[1] * .70), (chest[0] * .50, (top - s2[1]) * .50, chest[1] * .20 * pecs), k=k * .9, turn=(14, s * 16, s * -16), bone="Spine2" + mark, part=part)
         f.cone((s * chest[0] * .78, s2[1] + .06, -chest[1] * .34), (s * waist[0] * .42, s0[1] + .03, -waist[1] * .52), .055 * (1 - .4 * dry), .030, k=k * 1.4, flat=(1.5, .7), side=(s, 0, -.6), bone="Spine1" + mark, part=part)                                       # the broad muscle of the back
         f.cone(b["Neck"] + (s * .02, .02, -.03), sh * [.72, 1, 1] + (0, .035, -.03), neck * .62, .040, k=k * .8, bone=side + "Clavicle" + mark, part=part)
         f.stroke([(s * .030, t, s1[2] - (chest[1] * .96 if t > s1[1] else waist[1])) for t in np.linspace(s0[1], top - .03, 6)], .03, .006)
     if hump: f.egg((0, top - .01, s2[2] - chest[1] * .62), (chest[0] * .80, hump, hump * .95), k=k * 1.3, bone="Spine2" + mark, part=part)
+
+
+def paw(f, b, side, shank=.030, ball=.036, toes=4, toe=.0135, reach=.070, spread=34, part="skin", mark="", hock=1.0, k=.010):
+    """A foot that walks on its toes: the heel stays up in the air. Gives the ends of the toes for claws."""
+    s = 1 if side == "L " else -1; an, to = b[side + "Foot"], b[side + "Toe0"]; d = to - an; d[1] = 0; d /= np.linalg.norm(d); up = np.array([0, 1.0, 0]); inn = np.cross(up, d) * -s; F = dict(bone=side + "Foot" + mark, part=part); T = dict(bone=side + "Toe0" + mark, part=part); at = lambda p, h: np.array([p[0], h, p[2]]); ends = []; R = np.stack([d, up, np.cross(d, up)])  # noqa: E731
+    f.cone(an, at(to - d * .012, ball * .82), shank, ball * .70, k=.02, flat=(1.12, .92), side=inn, **F); f.egg(an - d * shank * .62 * hock + up * shank * .30, (shank * .82 * hock, shank * .90, shank * .62), k=.018, turn=R, **F); f.egg(at(to, ball * .62), (ball * 1.05, ball * .62, ball * 1.12), k=.016, turn=R, **T)
+    for i in range(3): f.stroke([an + d * .02 + inn * (i - 1) * shank * .5 + up * shank * .2, at((an + to) / 2 + inn * (i - 1) * ball * .55, (an[1] + ball) * .5 + shank * .72), at(to + inn * (i - 1) * ball * .75, ball * 1.12)], .008, .0024)
+    for i in range(toes):
+        t = i / (toes - 1) - .5 if toes > 1 else 0; a = np.radians(t * spread); w = d * np.cos(a) - inn * np.sin(a); base = to - inn * t * ball * 1.75 + d * ball * .35; long = reach * (1.05 - .55 * abs(t)); m, e = base + w * long * .48, base + w * long; r = toe * (1.05 - .20 * abs(t))
+        f.cone(at(base, ball * .62), at(m, r * 1.95), r * 1.12, r * .98, k=k, **T); f.cone(at(m, r * 1.95), at(e, r * 1.02), r * .98, r * .90, k=k * .6, **T); f.egg(at(m, r * 2.15), (r * .95, r * .85, r * 1.02), k=k * .6, turn=R, **T); f.egg(at(e - w * r * .2, r * .62), (r * 1.15, r * .62, r * 1.05), k=k * .5, turn=R, **T); ends.append((at(e, r * 1.05), w, up, r))
+    return ends
+
+
+def ribs(f, b, chest, y0, y1, count=8, much=.0045, width=.013, drop=.075, front=.80, z=0.0):
+    """Ribs that show through the skin, from the spine down and round to the front."""
+    for i in range(count):
+        y = y0 + (y1 - y0) * i / (count - 1); a = np.radians(np.linspace(168, 40 + 5 * i, 14)); t = np.linspace(0, 1, 14); grow = 1 - .16 * abs(i / (count - 1) - .55)
+        f.stroke(np.stack([chest[0] * grow * np.sin(a), y - drop * t ** .8 * 1.25 + .012, z + chest[1] * grow * np.cos(a) * np.where(a < np.pi / 2, front, 1.0)], 1), width, much, both=True, radius=.004)

@@ -91,7 +91,7 @@ void Game::faceOff() {
 void Game::startMatch() {
   mode = Mode::Match; modeT = 0; paused = false; director.stop(); director.setFade(0); stage(); crowd_.reset(); voice_.reset(); fx_.clear(); hud_.clear(); says_.clear(); over_ = 0; pace_.reset(); latched_ = latched2_ = 0; memset(bled_, 0, sizeof bled_); gfx::clearWounds(-1); gfx::clearGround(); for (float* v : {hurtOf_, lowOf_}) v[0] = v[1] = 0;
   fight::Card c; const u32 luck = u32(seed++ * 7919 + 13); for (int i = 0; i < 2; i++) { Picker& p = screen_.side[i]; if (p.cast != p.at) seat(i, p.at); const int st = styleIndex(kRoster[p.at].id); c.style[i] = st < 0 ? i : st; hud_.names[i] = nameOf(p.at); duel_.a[i].fade = 1; duel_.a[i].watching = nullptr; human_[i] = !demo && (i == 0 || screen_.two); }
-  c.seed = luck; match = fight::Versus(); match.begin(c); static const float skill[3] = {0.18f, 0.50f, 0.88f}; for (int i = 0; i < 2; i++) brain_[i].begin(i, demo ? 0.6f : skill[level], luck * 31 + u32(i) * 977 + 5);
+  c.seed = luck; match = fight::Versus(); match.begin(c); if (special) match.heat[0] = match.heat[1] = 1; static const float skill[3] = {0.18f, 0.50f, 0.88f}; for (int i = 0; i < 2; i++) brain_[i].begin(i, demo ? 0.6f : skill[level], luck * 31 + u32(i) * 977 + 5);
   duelOn_ = true; duel_.reset(match); matchBefore = match; rig.startFight(duel_, match, true); roundCall(); breaths(true);
 }
 void Game::roundCall() { char s[24]; snprintf(s, sizeof s, "ROUND %d", match.round); hud_.call(s, "", 1.25f); snprintf(s, sizeof s, "vs_round_%d", match.round); say(s); }

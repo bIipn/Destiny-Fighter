@@ -54,6 +54,11 @@ void Hud::faceOff(const int who[2], float t, float a) {
   const float L = left(), R = right(), cx = mid(); glow(L - 100, 760, R - L + 200, 420, {0, 0, 0, 0.62f * a}, 200);
   for (int q = 0; q < 2; q++) { const float in = ease((t - 0.10f - 0.25f * float(q)) / 0.45f), x = q ? R - 90 + (1 - in) * 260 : L + 90 - (1 - in) * 260, room = (R - L) * 0.5f - 210; const std::string& n = nameOf(who[q]); const Align al = q ? RIGHT : LEFT; const float z = fit(HEAD, 170, n.c_str(), room, 1); text(HEAD, z, x, 930, n.c_str(), A(PAPER, in * a), al, 1, 0.9f); text(BOLD, 40, x, 992, kRoster[who[q]].kind, A(mine(q), in * a), al, 2); }
   const float k = ease((t - 0.45f) / 0.25f), z = 150 + 120 * (1 - k); text(HEAD, z, cx, 940, "VS", A(AMBER, k * a), CENTER, 2, 0.9f);
+  if (touch) return;      // his buttons have their names on them already
+  // the buttons in one row, for whoever has just been handed a controller
+  struct Key { Btn b; const char* word; }; static const Key keys[] = {{BTN_SQUARE, "Left"}, {BTN_TRIANGLE, "Right"}, {BTN_R1, "Kick"}, {BTN_CROSS, "Takedown"}, {BTN_CIRCLE, "Slip"}, {BTN_R2, "Guard"}, {BTN_L1, "Signature"}}; const float show = ease((t - 0.55f) / 0.35f) * a, size = 44, gap = 40; float room = -gap;
+  for (auto& q : keys) room += size + 14 + width(BOLD, 29, q.word, 1) + gap;
+  glow(L - 100, -120, R - L + 200, 330, {0, 0, 0, 0.60f * show}, 200); float x = cx - room * 0.5f; for (auto& q : keys) { button(q.b, pad, x + size * 0.5f, 84, size, show); text(BOLD, 29, x + size + 14, 94, q.word, A(PAPER, show), LEFT, 1); x += size + 14 + width(BOLD, 29, q.word, 1) + gap; }
 }
 
 // ---------------------------------------------------------------- the fight
