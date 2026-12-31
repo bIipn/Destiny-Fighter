@@ -7,6 +7,7 @@ uniform mat4 uVP; uniform vec3 uPosK, uPosB; uniform float uUvK; uniform int uRo
 out vec3 vN; out vec2 vUv; out vec4 vCol; out vec3 vAmb; out vec4 vP; flat out vec4 vTint;
 #ifdef NEAR
 uniform vec4 uPick[6];             // for the lamps that matter most to this person: number, how much gets past the crowd at the feet, the chest and the head
+uniform vec3 uFace;                // half the head's width at the temples, height of the ears
 out vec4 vT; out vec3 vBind; out vec4 vE0; out vec2 vE1; flat out vec4 vFacts;
 #else
 uniform float uLayer[12];         // which picture each material uses
@@ -17,13 +18,14 @@ void main() {
   boneRows(row, aJoints, aWeights, r0, r1, r2); vec3 P = vec3(dot(r0, p), dot(r1, p), dot(r2, p)) + f1.xyz * (1.0 - aCol.a), N = normalize(vec3(dot(r0.xyz, aNrm.xyz), dot(r1.xyz, aNrm.xyz), dot(r2.xyz, aNrm.xyz)));
   gl_Position = uVP * vec4(P, 1.0); vN = N; vUv = aUv * uUvK; vP = vec4(P, gl_Position.w); vTint = f0;
   vAmb = max(vec3(dot(fact(3, row), vec4(1.0, N)), dot(fact(4, row), vec4(1.0, N)), dot(fact(5, row), vec4(1.0, N))), vec3(0.0));
+  float ring = exp(-dot(P.xz, P.xz) * 0.012), up = ring * exp(-max(P.y, 0.0) * 0.35);      // how near to the middle of the ring, and what the pale ground throws up there
 #ifdef NEAR
-  vT = vec4(dot(r0.xyz, aTan.xyz), dot(r1.xyz, aTan.xyz), dot(r2.xyz, aTan.xyz), sign(aTan.w)); vBind = p.xyz; vCol = aCol; vFacts = vec4(f1.w, f2.xyz);
+  vT = vec4(dot(r0.xyz, aTan.xyz), dot(r1.xyz, aTan.xyz), dot(r2.xyz, aTan.xyz), sign(aTan.w)); vBind = p.xyz; float ear = smoothstep(uFace.x + 0.030, uFace.x + 0.044, abs(p.x)) * (1.0 - smoothstep(0.045, 0.075, abs(p.y - uFace.y + 0.015))); vCol = vec4(aCol.r, up, aCol.b * (0.04 + 0.70 * ear), ring); vFacts = vec4(f1.w, f2.xyz);
   float E[6]; vec3 L; float h = P.y - f2.z, low = sat(h / 0.9), high = sat((h - 0.9) / 0.75);
   for (int i = 0; i < 6; i++) E[i] = uPick[i].x < 0.0 ? 0.0 : reach(int(uPick[i].x), P, L) * mix(mix(uPick[i].y, uPick[i].z, low), uPick[i].w, high);
   vE0 = vec4(E[0], E[1], E[2], E[3]); vE1 = vec2(E[4], E[5]);
 #else
-  int part = int(aPart + 0.5); vLayer = uLayer[part]; float low = sat(1.0 - p.y / 1.1); vCol = vec4(aCol.r, f2.x * sat(low * 0.8 + 0.35), f0.w, f2.y);
+  int part = int(aPart + 0.5); vLayer = uLayer[part]; float low = sat(1.0 - p.y / 1.1); vCol = vec4(aCol.r, f2.x * sat(low * 0.8 + 0.35), up, f2.y);
   vec3 sum = vec3(0.0); float rim = 0.0;
   float h = P.y - f2.z, foot = sat(h / 0.9), head = sat((h - 0.9) / 0.75);
   for (int k = 0; k < 6; k++) { vec4 f = fact(6 + k, row); if (f.x < 0.0) break; int i = int(f.x); vec3 L = normalize(uL0[i].xyz - P); float E = mix(mix(f.y, f.z, foot), f.w, head), nl = dot(N, L); sum += uL3[i].rgb * (E * sat((nl + 0.18) / 1.39)); rim += E * sat(nl + 0.45); }

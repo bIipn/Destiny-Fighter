@@ -339,6 +339,13 @@ hands.POSES["claw"] = ((10, -20, -14), (18, 34), (-12, 58, 44, 10), (-12, 60, 46
 ARMS = {s: [B[f"{s} {b}"] for b in ("UpperArm", "Forearm", "Hand")] for s in "LR"}
 
 
+def knee_ahead(m, f, side, w):
+    """The knee of a leg that is swung high stays a quarter turn ahead of the leg, wherever that points, so it never flips over."""
+    d = np.stack([f.x, f.lift, f.z], -1) - m.pos(f"{side} Thigh")
+    f.knee = f.knee + w[:, None] * (unit(np.stack([0 * d[:, 0], d[:, 2], -d[:, 1]], -1)) - f.knee)
+    return f
+
+
 def dangling(m, seconds=0.12, wrap=True):
     """Long arms that hang: what the shoulders do reaches the elbows later, and the hands later still."""
     for s in "LR":

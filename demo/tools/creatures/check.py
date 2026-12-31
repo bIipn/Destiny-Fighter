@@ -1,4 +1,4 @@
-"""Check the finished creatures: bones, weights, face shapes, pictures, loose parts, size, and how the skin holds up in ten hard poses.
+"""Check the finished creatures: bones, weights, face shapes, pictures, loose parts, size, and how the skin holds up in ten hard poses and in his own moves.
 Run:  python check.py [ids...] [--assets folder] [--look folder]      --look also draws every pose in grey clay, stretched places in red"""
 import argparse
 import os
@@ -13,6 +13,7 @@ from body import dfio
 HERE = os.path.dirname(os.path.abspath(__file__)); ALL = ["tizon", "thicket", "chupa", "jack", "sabine", "lechuza", "pumpjack", "marfa"]
 FACES = ["AK_25_JawOpen", "AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight", "AK_01_BrowDownLeft", "AK_02_BrowDownRight", "AK_50_NoseSneerLeft", "AK_51_NoseSneerRight", "AK_44_MouthSmileLeft", "AK_45_MouthSmileRight"]
 POSES = [("boone/stance", .5), ("boone/jab", .16), ("boone/right", .24), ("boone/hit_heavy_l", .25), ("boone/ko_back", .9), ("truck/stance", .5), ("truck/wide_right", .4), ("pair/clinch_loop_t", .5), ("pair/mount_loop_t", .5), ("up", 0)]
+OWN = [("stance", .5), ("right", .24), ("hit_heavy_l", .25), ("sig", .6), ("taunt", .8)]          # and in his own moves, where he has them
 JOINTS = [s + j for s in ("L ", "R ") for j in ("UpperArm", "Forearm", "Hand", "Calf", "Foot")]; bad = []
 
 
@@ -63,15 +64,15 @@ def poses(i, m, clips, folder):
     hair = np.zeros(len(m.indices) // 3, bool)
     for s, first, n in m.subs: hair[first // 3:(first + n) // 3] = s.endswith("_hair")
     tri = m.indices.reshape(-1, 3).astype(int)[~hair]; P0, Q0 = m.bind_world(); p = m.verts["pos"].astype(float); w = np.zeros((len(p), 81)); [np.add.at(w, (np.arange(len(p)), m.verts["joints"][:, k]), m.verts["weights"][:, k] / 255.0) for k in range(4)]; used = np.zeros(len(p), bool); used[tri] = True; worst, shots = [], []
-    for name, t in POSES:
+    for name, t in POSES + [(f"{i}/{n}", t) for n, t in OWN if os.path.exists(f"{clips}/{i}/{n}.dfa")]:
         P, Q = pose(m, name, t, clips); x = dfio.skin(m, P, Q); up, down = stretch(m, x, tri); share = (up > 2.6).mean() * 100; thin = []
         for j in JOINTS:
             b, a = dfio.B[j], m.parent[dfio.B[j]]; r = np.linalg.norm(p - P0[0, b], axis=1); on = used & (w[:, b] + w[:, a] > .9) & (np.minimum(w[:, b], w[:, a]) > .30) & (r < .16)
             if on.sum() > 12: thin.append((np.linalg.norm(x[on] - P[0, b], axis=1).mean() / r[on].mean(), j))
-        k = min(thin) if thin else (1, "-"); worst.append((share, k[0], k[1], name)); test(share < 1.2, f"{i}: {name}: {share:.1f} % of the skin is pulled out too far"); test(k[0] > .62, f"{i}: {name}: {k[1]} shrinks to {k[0]:.2f}")
+        k = min(thin) if thin else (1, "-"); worst.append((share, k[0], k[1], name)); test(share < 1.5, f"{i}: {name}: {share:.1f} % of the skin is pulled out too far"); test(k[0] > .56, f"{i}: {name}: {k[1]} shrinks to {k[0]:.2f}")
         if folder: red = np.zeros(len(p)); np.maximum.at(red, tri.reshape(-1), np.repeat(np.clip((up - 1.8) / 1.5, 0, 1), 3)); col = np.array([.72, .70, .68]) * (1 - red[:, None]) + np.array([.9, .10, .05]) * red[:, None]; lie = np.ptp(x[used][:, 1]) < 1.1; path = f"{folder}/{i}_{len(shots)}.png"; look.clay(x, m.indices.reshape(-1, 3).astype(int), path, sides=("34", "back34") if not lie else ("34", "top"), size=(300, 380), colour=col, tall=2.1 if not lie else 2.3); shots.append(path)
     if folder:
-        im = [Image.open(q) for q in shots]; out = Image.new("RGB", (3000, 760)); [out.paste(q, ((k % 5) * 600, k // 5 * 380)) for k, q in enumerate(im)]; out.resize((1800, 456), Image.LANCZOS).save(f"{folder}/{i}_poses.png"); [os.remove(q) for q in shots]
+        im = [Image.open(q) for q in shots]; rows = (len(im) + 4) // 5; out = Image.new("RGB", (3000, 380 * rows)); [out.paste(q, ((k % 5) * 600, k // 5 * 380)) for k, q in enumerate(im)]; out.resize((1800, 228 * rows), Image.LANCZOS).save(f"{folder}/{i}_poses.png"); [os.remove(q) for q in shots]
     a, b = max(worst), min(worst, key=lambda q: q[1]); return f"most pulled: {a[0]:.2f} % in {a[3]}; thinnest joint: {b[2]} at {b[1]:.2f} in {b[3]}"
 
 

@@ -7,15 +7,15 @@ namespace gfx::lite {
 namespace {
 // How much of every lamp reaches every spot of the lot, seen from above: one lamp per channel, four to a layer. gStill: past the trucks and everything else that never moves. gNow: past the crowd as well, two lamps worked out again each picture.
 constexpr float FULL = 1.3f;                                    // the brightest the middle of a beam gets
-Shader sStill, sCrowd, sClose, sDown, sPutStill, sPutNow; GLuint gStill = 0, gNow = 0, gMapFbo = 0, gThrough = 0, gThroughFbo = 0, gThroughDepth = 0, gLoss = 0, gLossFbo = 0, gLossDepth = 0, gWhoBuf = 0;
+Shader sStill, sCrowd, sClose, sDown, sPutStill, sPutNow, sLot; Target gLot; GLuint gStill = 0, gNow = 0, gMapFbo = 0, gThrough = 0, gThroughFbo = 0, gThroughDepth = 0, gLoss = 0, gLossFbo = 0, gLossDepth = 0, gWhoBuf = 0;
 std::vector<int> gSlots; u64 gBaked[MAX_LAYERS] = {}; int gTurn = 0; bool gFresh[MAX_LAYERS * 2] = {};
 struct CloseVertex { float pos[3]; u8 joints[4], weights[4], who[4]; }; struct CloseMesh { GLuint vao = 0; int count = 0; }; std::unordered_map<std::string, CloseMesh> gCloseMeshes;
-vec4 gLossAt, gFeet[2]; bool gLossOn = false;
-Shader sDots, sRun; Target gMirror[2]; GLuint gMirrorDepth = 0, gNoCorners = 0; int gMirrorW = 0, gMirrorH = 0; vec2 gMirrorUse{1, 1}; bool gMirrorOn = false;      // what the puddles mirror
+vec4 gLossAt; bool gLossOn = false;
+Shader sDots; Shaders sWater; Target gDots, gWaterPic; GLuint gDotsDepth = 0, gNoCorners = 0; vec2 gWaterUse{1, 1};      // gDots: the last picture turned upside down, gWaterPic: what the puddles make of it
 
 GLuint renderbuffer(int w, int h, GLenum format) { GLuint r; glGenRenderbuffers(1, &r); glBindRenderbuffer(GL_RENDERBUFFER, r); glRenderbufferStorage(GL_RENDERBUFFER, format, w, h); return r; }
 GLuint layers() { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D_ARRAY, t); glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, MASK, MASK, MAX_LAYERS, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr); for (GLenum p : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) glTexParameteri(GL_TEXTURE_2D_ARRAY, p, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D_ARRAY, p, GL_CLAMP_TO_EDGE); return t; }
-GLuint flatPicture(int n, bool mips) { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr); if (mips) glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mips ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE); return t; }
+GLuint flatPicture(int n, int smaller) { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, smaller); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr); if (smaller) glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smaller ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); for (GLenum p : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE); return t; }
 GLuint framebuffer(GLuint t, GLuint depth, bool& ok) { GLuint f; glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); if (t) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0); if (depth) glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth); if (t && glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { logf("a lamp map is not usable"); ok = false; } return f; }
 
 const Lamp& lampAt(int slot) { static const Lamp none; return slot >= 0 && size_t(slot) < gSlots.size() ? gLamps[size_t(gSlots[size_t(slot)])] : none; }
@@ -48,8 +48,8 @@ const CloseMesh& closeMesh(const std::vector<const Someone*>& who) {      // the
 }  // namespace
 
 bool groundInit() {
-  bool ok = sStill.load("lite_shadow", "#define STILL") && sCrowd.load("lite_shadow", "#define CROWD") && sClose.load("lite_shadow", "#define CLOSE") && sDown.load("lite_shadow", "#define DOWN") && sPutStill.load("lite_mask", "#define STILL", "screen") && sPutNow.load("lite_mask", "", "screen") && sDots.load("lite_mirror", "", "lite_mirror") && sRun.load("lite_mirror", "#define BLUR", "screen"); if (!ok) return false;
-  gStill = layers(); gNow = layers(); gThrough = flatPicture(MASK, false); gThroughDepth = renderbuffer(MASK, MASK, GL_DEPTH_COMPONENT16); gThroughFbo = framebuffer(gThrough, gThroughDepth, ok); gLoss = flatPicture(LOSS, true); gLossDepth = renderbuffer(LOSS, LOSS, GL_DEPTH_COMPONENT16); gLossFbo = framebuffer(gLoss, gLossDepth, ok); gMapFbo = framebuffer(0, 0, ok); glGenBuffers(1, &gWhoBuf); glGenVertexArrays(1, &gNoCorners); return ok;
+  bool ok = sStill.load("lite_shadow", "#define STILL") && sCrowd.load("lite_shadow", "#define CROWD") && sClose.load("lite_shadow", "#define CLOSE") && sDown.load("lite_shadow", "#define DOWN") && sPutStill.load("lite_mask", "#define STILL", "screen") && sPutNow.load("lite_mask", "", "screen") && sLot.load("lite_lot") && sDots.load("lite_mirror", "", "lite_mirror") && sWater.load("lite_mirror", "#define WATER", "screen"); if (!ok) return false;
+  gStill = layers(); gNow = layers(); ok = gLot.create(LIGHT, LIGHT, {GL_RGB10_A2, GL_RGBA8, GL_RGBA8}); gThrough = flatPicture(MASK, 0); gThroughDepth = renderbuffer(MASK, MASK, GL_DEPTH_COMPONENT16); gThroughFbo = framebuffer(gThrough, gThroughDepth, ok); gLoss = flatPicture(LOSS, 4); gLossDepth = renderbuffer(LOSS, LOSS, GL_DEPTH_COMPONENT16); gLossFbo = framebuffer(gLoss, gLossDepth, ok); gMapFbo = framebuffer(0, 0, ok); glGenBuffers(1, &gWhoBuf); glGenVertexArrays(1, &gNoCorners); return ok;
 }
 
 void lampMaps() {
@@ -63,52 +63,60 @@ void lampMaps() {
   if (!done && nl) { int lit[MAX_LAYERS * 2], n = 0; for (int h = 0; h < nl * 2; h++) if (lampAt(h * 2).power + lampAt(h * 2 + 1).power > 0) lit[n++] = h; if (n) crowd(lit[gTurn % n]); }
 }
 
+void lotLight(const View& v) {
+  vec4 x[MAX_LAYERS], y[MAX_LAYERS], z[MAX_LAYERS], p[MAX_LAYERS], r[MAX_LAYERS], g[MAX_LAYERS], b[MAX_LAYERS], m[MAX_LAYERS]; float at[MAX_LAYERS]; int n = 0; vec3 ahead = normalize(flat(v.fwd));
+  for (int k = 0; k * 4 < int(gSlots.size()); k++) { float any = 0; for (int i = 0; i < 4; i++) { const Lamp& l = lampAt(k * 4 + i); x[n][i] = l.pos.x; y[n][i] = l.pos.y; z[n][i] = l.pos.z; p[n][i] = l.power * FULL; r[n][i] = l.color.x; g[n][i] = l.color.y; b[n][i] = l.color.z; m[n][i] = l.power > 0 ? smoothstepf(0.30f, 0.60f, dot(normalize(flat(l.pos - v.eye)), ahead)) : 0; any += l.power; } if (any <= 0) continue; at[n++] = float(k); }
+  // seen from above the view is a wedge; it starts a little behind the camera, so that its sides are a good metre further out than they have to be. A camera that looks steeply down gets the whole lot
+  float wide = 0; for (float x : {-1.0f, 1.0f}) for (float y : {-1.0f, 1.0f}) { vec3 d = flat(v.fwd + v.rayX * x + v.rayY * y); wide = maxf(wide, length(d) < 0.2f ? PI : acosf(clampf(dot(normalize(d), ahead), -1, 1))); }
+  vec2 wedge[3] = {{-LOT, -LOT}, {3 * LOT, -LOT}, {-LOT, 3 * LOT}}; if (wide < 1.3f && length(flat(v.fwd)) > 0.5f) { vec3 from = flat(v.eye) - ahead * (1.2f / sinf(wide)), across = cross(ahead, {0, 1, 0}) * tanf(wide); const float far = 60; wedge[0] = {from.x, from.z}; vec3 a = from + (ahead - across) * far, b = from + (ahead + across) * far; wedge[1] = {a.x, a.z}; wedge[2] = {b.x, b.z}; }
+  gLot.bind(); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); Shader& s = sLot; begin(s, v, false); s.i("uLayers", n); if (n) { s.v4a("uLx", x, n); s.v4a("uLy", y, n); s.v4a("uLz", z, n); s.v4a("uLp", p, n); s.v4a("uLr", r, n); s.v4a("uLg", g, n); s.v4a("uLb", b, n); s.v4a("uLs", m, n); glUniform1fv(s.loc("uLayerAt"), n, at); }
+  s.tex("uMask", 1, gNow, GL_TEXTURE_2D_ARRAY); s.tex("uPuddles", 0, gPuddles); spotlight(s); glUniform2fv(s.loc("uWedge"), 3, &wedge[0].x); glBindVertexArray(gNoCorners); glDrawArrays(GL_TRIANGLES, 0, 3); drawn(1);
+}
+
 void closeShadows() {
   std::vector<const Someone*> who; for (auto& s : gCast) if (s.close && who.size() < 4 && (gBodies[s.model].fighter || (s.visible && s.dist < 8))) who.push_back(&s); gLossOn = !who.empty(); if (!gLossOn) return;
   std::sort(who.begin(), who.end(), [](auto* a, auto* b) { return a->model < b->model; }); vec3 mid; int n = 0; bool fight = false; for (auto* s : who) fight |= gBodies[s->model].fighter; for (auto* s : who) if (!fight || gBodies[s->model].fighter) { mid += s->middle; n++; } mid = mid * (1.0f / float(n)); float cell = LOSS_SIZE / LOSS * 8; mid = {roundf(mid.x / cell) * cell, 0, roundf(mid.z / cell) * cell};
-  int f = 0; for (auto& c : gFeet) c = {999, 999, 999, 999}; for (auto* s : who) if (f < 2 && (!fight || gBodies[s->model].fighter)) { const xform* b = s->bones; gFeet[f++] = {b[B_L_FOOT].p.x, b[B_L_FOOT].p.z, b[B_R_FOOT].p.x, b[B_R_FOOT].p.z}; }
-  struct Pick { float e; const Lamp* l; int slot; }; std::vector<Pick> best; float all = 0; auto look = [&](const Lamp& l, int slot) { vec3 d = l.pos - mid; float e = reach(l, mid) * l.pos.y / maxf(length(d), 0.3f); if (e > 0) best.push_back({e, &l, slot}); all += e; };
+  struct Pick { float e; const Lamp* l; int slot; }; std::vector<Pick> best; auto look = [&](const Lamp& l, int slot) { vec3 d = l.pos - mid; float e = reach(l, mid) * l.pos.y / maxf(length(d), 0.3f); if (e > 0) best.push_back({e, &l, slot}); };
   for (size_t i = 0; i < gSlots.size(); i++) look(lampAt(int(i)), int(i)); for (auto& l : gLamps) if (l.spot() && l.shadow) look(l, -1); std::sort(best.begin(), best.end(), [](const Pick& a, const Pick& b) { return a.e > b.e; });
-  int nl = minf(8, float(best.size())); static const Lamp none; while (best.size() < 8) best.push_back({0, &none, 0}); float most = maxf(all * 1.5f, 1e-3f); gLossAt = {mid.x, mid.z, LOSS_SIZE, most}; const CloseMesh& m = closeMesh(who); int row[4] = {}; for (size_t i = 0; i < who.size(); i++) row[i] = who[i]->row;
+  float all = 0; for (auto& b : best) all += b.e; int nl = 0; while (nl < 8 && nl < int(best.size()) && best[size_t(nl)].e > 0.02f * all) nl++; static const Lamp none; while (best.size() < 8) best.push_back({0, &none, 0}); gLossAt = {mid.x, mid.z, LOSS_SIZE, 0}; const CloseMesh& m = closeMesh(who); int row[4] = {}; for (size_t i = 0; i < who.size(); i++) row[i] = who[i]->row;
   glBindFramebuffer(GL_FRAMEBUFFER, gLossFbo); glViewport(0, 0, LOSS, LOSS); glClearColor(0, 0, 0, 0); glDepthMask(GL_TRUE); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBindVertexArray(m.vao);
   if (nl) {
-    vec4 pw[8]; for (int i = 0; i < nl; i++) { const Pick& b = best[size_t(i)]; pw[i] = b.slot < 0 ? vec4{0, -1, 0, 1 / most} : vec4{b.l->power * FULL, float(b.slot / 4), float(b.slot % 4), 1 / most}; }
-    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); sClose.use(); bulbs(sClose, {best[0].l, best[1].l, best[2].l, best[3].l, best[4].l, best[5].l, best[6].l, best[7].l}); spotlight(sClose); sClose.v4a("uLampPw", pw, nl); sClose.tex("uPeople", 0, gPeople); sClose.tex("uMask", 1, gNow, GL_TEXTURE_2D_ARRAY); sClose.v4("uArea", {mid.x, mid.z, 2 / LOSS_SIZE, 1500 * STEP16}); sClose.f("uPixel", 1.0f / LOSS); glUniform1iv(sClose.loc("uRows"), 4, row);
-    glDrawArraysInstanced(GL_TRIANGLES, 0, m.count, nl * 2); drawn(m.count / 3 * nl * 2);
+    vec4 pw[8]; vec3 col[8], which[16]; int shadows = 0; for (int i = 0; i < nl; i++) { if (best[size_t(i)].e > 0.1f * all && best[size_t(i)].l->half > 0) { which[shadows++] = {float(i), -1, 0.5f}; which[shadows++] = {float(i), 1, 0.5f}; } else which[shadows++] = {float(i), 0, 1};      // two bulbs, two shadows; one is enough for the weaker lamps
+      const Pick& b = best[size_t(i)]; pw[i] = b.slot < 0 ? vec4{0, -1, 0, 0} : vec4{b.l->power * FULL, float(b.slot / 4), float(b.slot % 4), 0}; col[i] = b.l->color; }
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); sClose.use(); bulbs(sClose, {best[0].l, best[1].l, best[2].l, best[3].l, best[4].l, best[5].l, best[6].l, best[7].l}); spotlight(sClose); sClose.v4a("uLampPw", pw, nl); glUniform3fv(sClose.loc("uLampCol"), nl, &col[0].x); glUniform3fv(sClose.loc("uWhich"), shadows, &which[0].x); sClose.tex("uLot", 2, gLot.color[0]); sClose.tex("uPeople", 0, gPeople); sClose.tex("uMask", 1, gNow, GL_TEXTURE_2D_ARRAY); sClose.v4("uArea", {mid.x, mid.z, 2 / LOSS_SIZE, 1500 * STEP16}); sClose.f("uPixel", 1.0f / LOSS); glUniform1iv(sClose.loc("uRows"), 4, row);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, m.count, shadows); drawn(m.count / 3 * shadows);
   }
   glDisable(GL_DEPTH_TEST); glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE); glBlendEquation(GL_MAX); glBlendFunc(GL_ONE, GL_ONE); sDown.use(); sDown.tex("uPeople", 0, gPeople); sDown.v4("uArea", {mid.x, mid.z, 2 / LOSS_SIZE, 0}); glUniform1iv(sDown.loc("uRows"), 4, row); glDrawArrays(GL_TRIANGLES, 0, m.count); drawn(m.count / 3);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glBlendEquation(GL_FUNC_ADD); glDisable(GL_BLEND); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, gLoss); glGenerateMipmap(GL_TEXTURE_2D);
 }
-// What the water mirrors: a small picture made of the last one, turned upside down where the water is (see lite_mirror.vert)
+// What the water shows the camera, in a small picture of its own: the last picture turned upside down, dot by dot (see lite_mirror.vert), the sky, and the lamps as long streaks.
 void puddleMirror(const View& v, int w, int h) {
-  gMirrorOn = false; if (!gPuddles || v.f->look.wet <= 0 || !gQ.extras || !gLast.ok) return;
-  if (gMirrorW != w || gMirrorH != h) { gMirrorW = w; gMirrorH = h; for (auto& t : gMirror) t.create(w, h, {GL_RGBA8}); if (gMirrorDepth) glDeleteRenderbuffers(1, &gMirrorDepth); gMirrorDepth = renderbuffer(w, h, GL_DEPTH_COMPONENT16); glBindFramebuffer(GL_FRAMEBUFFER, gMirror[0].fbo); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, gMirrorDepth); }
-  int a = maxf(float(int(float(w) * v.use.x + 0.999f)), 1), b = maxf(float(int(float(h) * v.use.y + 0.999f)), 1); gMirrorUse = {float(a) / float(w), float(b) / float(h)}; gMirrorOn = true;
-  glBindFramebuffer(GL_FRAMEBUFFER, gMirror[0].fbo); glViewport(0, 0, a, b); glClearColor(0, 0, 0, 0); glDepthMask(GL_TRUE); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+  const Frame& f = *v.f; const float wet = f.look.wet; if (!gPuddles || wet <= 0) return;
+  const int dw = (w + 1) / 2, dh = (h + 1) / 2; if (gWaterPic.w != w || gWaterPic.h != h) { gWaterPic.create(w, h, {GL_RGBA8}); gDots.create(dw, dh, {GL_RGBA8}); if (gDotsDepth) glDeleteRenderbuffers(1, &gDotsDepth); gDotsDepth = renderbuffer(dw, dh, GL_DEPTH_COMPONENT16); glBindFramebuffer(GL_FRAMEBUFFER, gDots.fbo); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, gDotsDepth); }
+  auto part = [](int full, float use) { return int(maxf(float(int(float(full) * use + 0.999f)), 1)); }; const int a = part(dw, v.use.x), b = part(dh, v.use.y), aw = part(w, v.use.x), bh = part(h, v.use.y); const vec2 use{float(a) / float(dw), float(b) / float(dh)}; gWaterUse = {float(aw) / float(w), float(bh) / float(h)}; const bool dots = gQ.extras && gLast.ok;
+  glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+  if (dots) {
+    glBindFramebuffer(GL_FRAMEBUFFER, gDots.fbo); glViewport(0, 0, a, b); glClearColor(0, 0, 0, 0); glDepthMask(GL_TRUE); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS);
 #ifndef __EMSCRIPTEN__
-  glEnable(0x8642);                                             // the shader says how big a dot is (always so in a browser)
+    glEnable(0x8642);                                           // the shader says how big a dot is (always so in a browser)
 #endif
-  Shader& s = sDots; s.use(); s.m4("uVP", v.vp); s.tex("uOld", 0, gLast.tex); s.v3("uOldEye", gLast.eye); s.v3("uOldX", gLast.x); s.v3("uOldY", gLast.y); s.v3("uOldZ", gLast.z); s.v2("uOldUse", gLast.use); s.v2("uOldPx", gLast.px); s.v2("uGrid", {float(a), float(b)}); s.f("uExposure", v.f->look.exposure); s.f("uDot", 2.0f); s.f("uDay", v.f->sky.sunPower > 0 ? 1.0f : 0.0f);
-  glBindVertexArray(gNoCorners); glDrawArrays(GL_POINTS, 0, a * b); drawn(a * b / 2);
-  glDisable(GL_DEPTH_TEST); glBindFramebuffer(GL_FRAMEBUFFER, gMirror[1].fbo); glViewport(0, 0, a, b); sRun.use(); sRun.tex("uTex", 0, gMirror[0].color[0]); sRun.v2("uPx", {1.0f / float(w), 1.0f / float(h)}); sRun.v2("uUse", gMirrorUse); drawFullscreen(); drawn(1);
-}
-void water(Shader& s, const View& v) {
-  const Frame& f = *v.f; float wet = gPuddles ? f.look.wet : 0; s.f("uWet", wet); s.f("uTime", f.time); s.tex("uPuddles", 6, gPuddles); s.tex("uMirror", 7, gMirrorOn ? gMirror[1].color[0] : gWhite); s.f("uMirrorOn", gMirrorOn ? 1.0f : 0.0f); s.v4("uMirrorUv", {gMirrorUse.x / float(v.columns), gMirrorUse.y / float(v.lines), gMirrorUse.x, gMirrorUse.y});
-  vec3 r = normalize(flat(v.right)), a = normalize(flat(v.fwd)); s.v2("uAcross", {r.x, r.z}); s.v2("uAhead", {a.x, a.z});
+    Shader& s = sDots; s.use(); s.m4("uVP", v.vp); s.tex("uOld", 0, gLast.tex); s.v3("uOldEye", gLast.eye); s.v3("uOldX", gLast.x); s.v3("uOldY", gLast.y); s.v3("uOldZ", gLast.z); s.v2("uOldUse", gLast.use); s.v2("uOldPx", gLast.px); s.v2("uGrid", {float(a), float(b)}); s.f("uExposure", f.look.exposure); s.f("uDot", 2.0f); s.f("uDay", gSunny ? 1.0f : 0.0f);
+    glBindVertexArray(gNoCorners); glDrawArrays(GL_POINTS, 0, a * b); drawn(a * b / 2);
+  }
   // the bulbs whose light the water throws at the camera: strongest first, at the spot where the camera would see them mirrored, if there is water near it
   struct Shine { float e; vec4 at, of; vec3 color; }; std::vector<Shine> best;
-  if (wet > 0) for (size_t i = 0; i < gLamps.size(); i++) if (const Lamp& l = gLamps[i]; l.power > 0 && !l.spot()) for (float side : {-1.0f, 1.0f}) {
+  for (size_t i = 0; i < gLamps.size(); i++) if (const Lamp& l = gLamps[i]; l.power > 0 && !l.spot()) for (float side : {-1.0f, 1.0f}) {
     if (l.half == 0 && side > 0) break; vec3 p = l.pos + l.right * (l.half * side), q = lerp(v.eye, p, v.eye.y / maxf(v.eye.y + p.y, 0.1f)); q.y = 0; if (!inView(v, q, 1.0f)) continue;
-    float e = reach(l, q); if (e < 0.004f) continue; bool pool = false; for (float k : {0.55f, 0.7f, 0.85f, 1.0f, 1.2f, 1.45f}) { vec3 w = lerp(vec3{v.eye.x, 0, v.eye.z}, q, k); pool |= puddle(w.x, w.z, wet) > 0; } if (!pool) continue;
+    float e = reach(l, q); if (e < 0.004f) continue; bool pool = false; for (float k : {0.55f, 0.7f, 0.85f, 1.0f, 1.2f, 1.45f}) { vec3 at = lerp(vec3{v.eye.x, 0, v.eye.z}, q, k); pool |= puddle(at.x, at.z, wet) > 0; } if (!pool) continue;
     float share = l.half > 0 ? 0.5f : 1.0f; auto it = std::find(gSlots.begin(), gSlots.end(), int(i)); int slot = it == gSlots.end() ? -1 : int(it - gSlots.begin()); vec4 of{0, 0, 0, 0}; if (slot >= 0) of[slot % 4] = 1;
     best.push_back({e, V4(p, slot >= 0 ? float(slot / 4) : -1.0f), of, l.color * (share * (slot >= 0 ? l.power * FULL : e))});
   }
-  std::sort(best.begin(), best.end(), [](const Shine& a, const Shine& b) { return a.e > b.e; }); constexpr int MOST = 12; vec4 at[MOST], of[MOST]; vec3 col[MOST]; int n = 0; for (auto& b : best) { if (n == MOST) break; at[n] = b.at; of[n] = b.of; col[n++] = b.color; } s.i("uShines", n); if (n) { s.v4a("uShineAt", at, n); s.v4a("uShineOf", of, n); glUniform3fv(s.loc("uShineCol"), n, &col[0].x); }
+  std::sort(best.begin(), best.end(), [](const Shine& x, const Shine& y) { return x.e > y.e; }); constexpr int MOST = 12; vec4 at[MOST], of[MOST]; vec3 col[MOST]; int n = 0; for (auto& q : best) { if (n == MOST) break; at[n] = q.at; of[n] = q.of; col[n++] = q.color; }
+  glDisable(GL_DEPTH_TEST); glBindFramebuffer(GL_FRAMEBUFFER, gWaterPic.fbo); glViewport(0, 0, aw, bh); Shader& s = sWater.now(); begin(s, v, false); rays(s, v); s.tex("uTex", 0, dots ? gDots.color[0] : gWhite); s.v2("uPx", {1.0f / float(dw), 1.0f / float(dh)}); s.v2("uUse", use); s.f("uDots", dots ? 1.0f : 0.0f); s.f("uWet", wet); s.tex("uPuddles", 1, gPuddles); s.tex("uMask", 2, gNow, GL_TEXTURE_2D_ARRAY);
+  s.i("uShines", n); if (n) { s.v4a("uShineAt", at, n); s.v4a("uShineOf", of, n); glUniform3fv(s.loc("uShineCol"), n, &col[0].x); } drawFullscreen(); drawn(1);
 }
 void groundLight(Shader& s, const View& v) {
-  vec4 x[MAX_LAYERS], y[MAX_LAYERS], z[MAX_LAYERS], p[MAX_LAYERS], r[MAX_LAYERS], g[MAX_LAYERS], b[MAX_LAYERS], m[MAX_LAYERS]; float at[MAX_LAYERS]; int n = 0; vec3 ahead = normalize(flat(v.fwd));
-  for (int k = 0; k * 4 < int(gSlots.size()); k++) { float any = 0; for (int i = 0; i < 4; i++) { const Lamp& l = lampAt(k * 4 + i); x[n][i] = l.pos.x; y[n][i] = l.pos.y; z[n][i] = l.pos.z; p[n][i] = l.power * FULL; r[n][i] = l.color.x; g[n][i] = l.color.y; b[n][i] = l.color.z; m[n][i] = l.power > 0 ? smoothstepf(0.30f, 0.60f, dot(normalize(flat(l.pos - v.eye)), ahead)) : 0; any += l.power; } if (any <= 0) continue; at[n++] = float(k); }
-  s.i("uLayers", n); if (n) { s.v4a("uLx", x, n); s.v4a("uLy", y, n); s.v4a("uLz", z, n); s.v4a("uLp", p, n); s.v4a("uLr", r, n); s.v4a("uLg", g, n); s.v4a("uLb", b, n); s.v4a("uLs", m, n); glUniform1fv(s.loc("uLayerAt"), n, at); }
-  s.tex("uMask", 5, gNow, GL_TEXTURE_2D_ARRAY); s.tex("uLoss", 4, gLoss); s.v4("uLossAt", gLossOn ? gLossAt : vec4{9999, 9999, 1, 0}); s.v4a("uFeet", gFeet, 2); spotlight(s); water(s, v);
+  s.tex("uLot", 4, gLot.color[0]); s.tex("uWays", 5, gLot.color[1]); s.tex("uRest", 6, gLot.color[2]); s.tex("uLoss", 7, gLoss); s.v4("uLossAt", gLossOn ? gLossAt : vec4{9999, 9999, 1, 0}); s.f("uWet", gPuddles ? v.f->look.wet : 0.0f); s.f("uTime", v.f->time);
+  s.tex("uMirror", 9, gWaterPic.color[0] ? gWaterPic.color[0] : gWhite); s.v4("uMirrorUv", {gWaterUse.x / float(v.columns), gWaterUse.y / float(v.lines), gWaterUse.x, gWaterUse.y}); vec3 r = normalize(flat(v.right)), a = normalize(flat(v.fwd)); s.v2("uAcross", {r.x, r.z}); s.v2("uAhead", {a.x, a.z});
 }
 }  // namespace gfx::lite

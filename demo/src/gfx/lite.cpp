@@ -4,9 +4,9 @@
 #include "platform/platform.h"
 
 namespace gfx::lite {
-std::vector<Lamp> gLamps; GLuint gClouds = 0; LastPicture gLast;
+std::vector<Lamp> gLamps; GLuint gClouds = 0; LastPicture gLast; bool gSunny = false;
 namespace {
-Shader sSky, sSprite, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0, gBlack = 0; Target gScene, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
+Shaders sSky; Shader sSprite, sHaze, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0, gBlack = 0; Target gScene, gHaze, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
 std::unordered_map<const Shader*, int> gTold;
 
 void ensureSize(int w, int h) {
@@ -31,7 +31,7 @@ void takeLamps(const Frame& f) {
   }
 }
 
-void sky(const View& v) { begin(sSky, v, false); rays(sSky, v); sSky.f("uStars", v.f->look.stars); sSky.f("uTime", v.f->time); sSky.tex("uNoise", 3, gClouds); glDepthMask(GL_FALSE); drawFullscreen(); drawn(1); glDepthMask(GL_TRUE); }
+void sky(const View& v) { Shader& s = sSky.now(); begin(s, v, false); rays(s, v); s.f("uStars", v.f->look.stars); s.f("uTime", v.f->time); s.tex("uNoise", 3, gClouds); glDepthMask(GL_FALSE); drawFullscreen(); drawn(1); glDepthMask(GL_TRUE); }
 void sprites(const View& v) {
   const Frame& f = *v.f; if (f.sprites.empty()) return;
   std::vector<Sprite> sp; for (auto& s : f.sprites) if (dot(s.pos - v.eye, v.fwd) > 0.1f) sp.push_back(s); if (sp.empty()) return; std::sort(sp.begin(), sp.end(), [&](const Sprite& a, const Sprite& b) { return dot(a.pos - v.eye, v.fwd) > dot(b.pos - v.eye, v.fwd); });
@@ -44,10 +44,13 @@ void sprites(const View& v) {
 void glow(const View& v, vec2 use) {
   const Frame& f = *v.f; int w = int(use.x * gW + 0.5f), h = int(use.y * gH + 0.5f); vec2 at[4]; int a = (w + 3) / 4, b = (h + 3) / 4, sw[4], sh[4]; for (int i = 0; i < 4; i++) { sw[i] = a; sh[i] = b; at[i] = {float(a) / gSmall[i].w, float(b) / gSmall[i].h}; a = (a + 1) / 2; b = (b + 1) / 2; }
   auto to = [&](const Target& t, int i) { glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); GLenum c = GL_COLOR_ATTACHMENT0; if (glInvalidateFramebuffer) glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &c); glViewport(0, 0, sw[i], sh[i]); };
-  to(gSmall[0], 0); begin(sGlow, v, false); rays(sGlow, v); sGlow.tex("uTex", 0, gScene.color[0]); sGlow.tex("uNoise", 3, gClouds); sGlow.v2("uPx", {1.0f / gW, 1.0f / gH}); sGlow.v2("uUse", use); sGlow.f("uTime", f.time); sGlow.f("uDust", f.look.dust * 0.0105f); sGlow.f("uBright", f.look.bloom * 1.85f); spotlight(sGlow);
+  const float dust = f.look.dust * 0.0105f * f.look.exposure;
   { // the beams that count: strong, and passing through what the camera sees
     std::vector<std::pair<float, const Lamp*>> best; for (auto& l : gLamps) if (l.power > 0.5f && l.shadow && !l.spot()) { vec3 d = l.pos - v.eye; float along = dot(d, v.fwd), k = l.power * (0.6f + 0.4f * dot(l.dir, v.fwd) * -1.0f) / (4 + length(d)); if (along < -6) k *= 0.3f; best.push_back({k, &l}); } std::sort(best.begin(), best.end(), [](auto& x, auto& y) { return x.first > y.first; });
-    vec4 q[4][10]; int n = 0; for (auto& [k, l] : best) { if (n == 10) break; q[0][n] = V4(l->pos, l->power); q[1][n] = V4(l->dir, l->half); q[2][n] = V4(l->right, l->width); q[3][n] = V4(l->color, 0); n++; } sGlow.i("uNumBeams", n); if (n) { sGlow.v4a("uB0", q[0], n); sGlow.v4a("uB1", q[1], n); sGlow.v4a("uB2", q[2], n); sGlow.v4a("uB3", q[3], n); } }
+    vec4 q[4][10]; int n = 0; for (auto& [k, l] : best) { if (n == 10) break; q[0][n] = V4(l->pos, l->power); q[1][n] = V4(l->dir, l->half); q[2][n] = V4(l->right, l->width); q[3][n] = V4(l->color, 0); n++; }
+    gHaze.bind(); Shader& s = sHaze; begin(s, v, false); rays(s, v); s.f("uDust", dust); s.i("uNumBeams", n); if (n) { s.v4a("uB0", q[0], n); s.v4a("uB1", q[1], n); s.v4a("uB2", q[2], n); s.v4a("uB3", q[3], n); } drawFullscreen(); drawn(1);
+  }
+  to(gSmall[0], 0); begin(sGlow, v, false); rays(sGlow, v); sGlow.tex("uTex", 0, gScene.color[0]); sGlow.tex("uNoise", 3, gClouds); sGlow.tex("uHaze", 1, gHaze.color[0]); sGlow.v2("uPx", {1.0f / gW, 1.0f / gH}); sGlow.v2("uUse", use); sGlow.f("uTime", f.time); sGlow.f("uDust", dust); sGlow.f("uBright", f.look.bloom * 1.85f); spotlight(sGlow);
   drawFullscreen(); drawn(1); drawNeon(v, gScene.color[0], sw[0], sh[0], use);
   std::vector<float> d; for (auto& l : gLamps) if (l.power > 0 && l.shadow) for (float side : {-1.0f, 1.0f}) { if (l.half == 0 && side > 0) break; vec3 p = l.pos + l.right * (l.half * side), e = v.eye - p; float dist = length(e), c = dot(e, l.dir) / maxf(dist, 0.1f); if (c <= 0.05f) continue; float s = powf(c, 5.0f) * minf(l.power / 26.0f, l.spot() ? 1.2f : 2.0f) / (1 + dist * 0.045f); for (float x : {p.x, p.y, p.z, 0.09f + 0.30f * s, l.color.x * s * 3.0f, l.color.y * s * 3.0f, l.color.z * s * 3.0f, 0.0f}) d.push_back(x); }
   if (!d.empty()) { glEnable(GL_BLEND); glBlendEquation(GL_MAX); glBlendFunc(GL_ONE, GL_ONE); begin(sStar, v, false); sStar.tex("uTex", 0, gScene.color[0]); sStar.v2("uUse", use); sStar.f("uAspect", v.asp); glBindVertexArray(gStars); glBindBuffer(GL_ARRAY_BUFFER, gStarBuf); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(d.size() * 4), d.data(), GL_STREAM_DRAW); glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(d.size() / 8)); drawn(int(d.size() / 4)); glBlendEquation(GL_FUNC_ADD); glDisable(GL_BLEND); }
@@ -79,7 +82,7 @@ void begin(Shader& s, const View& v, bool lamps) {
 
 bool init() {
   double t0 = plat::seconds(); if (!glRenderbufferStorageMultisample || !glFramebufferRenderbuffer || !glGenRenderbuffers || !glRenderbufferStorage) { logf("no pictures with several samples per pixel here"); return false; }
-  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; if (!ok) return false;
+  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
   gClouds = noisePicture(); gBlack = solidTexture(0, 0, 0, 255); GLuint* vao[2] = {&gDots, &gStars}; GLuint* buf[2] = {&gDotBuf, &gStarBuf};
   for (int i = 0; i < 2; i++) { glGenVertexArrays(1, vao[i]); glGenBuffers(1, buf[i]); glBindVertexArray(*vao[i]); glBindBuffer(GL_ARRAY_BUFFER, gQuad); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glBindBuffer(GL_ARRAY_BUFFER, *buf[i]); glBufferData(GL_ARRAY_BUFFER, 64, nullptr, GL_STREAM_DRAW); instanceAttribs(*buf[i], i ? 2 : 3, i ? 32 : 48); }
   glBindVertexArray(0); logf("phone renderer ready in %.2f s", plat::seconds() - t0); return glCheck("phone renderer start");
@@ -107,9 +110,9 @@ int addModel(const char* path, const Defs& defs) {
 void dropModel(int id) { dropPerson(id); }                      // what render.cpp knows of it, it gives back itself
 
 void draw(const Frame& f, int w, int h, GLuint target) {
-  double t0 = plat::seconds(); gTime = Timing(); gFrameNo++; float full = minf(1, float(gQ.mostLines) / float(h)), k = minf(gQ.scale, 1) * full; int FW = int(w * full + 0.5f), FH = int(h * full + 0.5f), W = maxf(float(int(w * k + 0.5f)), 64), H = maxf(float(int(h * k + 0.5f)), 64); if (FW < W) FW = W; if (FH < H) FH = H;
-  ensureSize(FW, FH); takeLamps(f); View v = look(f, float(w) / float(h), W, H); v.use = {float(W) / FW, float(H) / FH}; glDisable(GL_SCISSOR_TEST); glDisable(GL_POLYGON_OFFSET_FILL); glDisable(GL_BLEND);
-  step(nullptr); prepareWorld(); step("world put together"); preparePeople(v); step("bones, picking lamps"); peopleShadows(); step("shadows on people"); lampMaps(); step("lamp maps"); closeShadows(); step("fighters' shadows"); puddleMirror(v, (FW + 5) / 6, (FH + 5) / 6); step("mirror"); sunShadows(f); step("sun's shadows");
+  double t0 = plat::seconds(); gTime = Timing(); gFrameNo++; gSunny = f.sky.sunPower > 0; float full = minf(1, float(gQ.mostLines) / float(h)), k = minf(gQ.scale, 1) * full; int FW = int(w * full + 0.5f), FH = int(h * full + 0.5f), W = maxf(float(int(w * k + 0.5f)), 64), H = maxf(float(int(h * k + 0.5f)), 64); if (FW < W) FW = W; if (FH < H) FH = H;
+  gTime.w = W; gTime.h = H; ensureSize(FW, FH); takeLamps(f); View v = look(f, float(w) / float(h), W, H); v.use = {float(W) / FW, float(H) / FH}; glDisable(GL_SCISSOR_TEST); glDisable(GL_POLYGON_OFFSET_FILL); glDisable(GL_BLEND);
+  step(nullptr); prepareWorld(); step("world put together"); preparePeople(v); step("bones, picking lamps"); peopleShadows(); step("shadows on people"); lampMaps(); step("lamp maps"); lotLight(v); step("light on the lot"); closeShadows(); step("fighters' shadows"); puddleMirror(v, (FW + 2) / 3, (FH + 2) / 3); step("mirror"); sunShadows(f); step("sun's shadows");
   // ---- the picture itself, in one go
   glBindFramebuffer(GL_FRAMEBUFFER, gPaint); glViewport(0, 0, W, H); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
   drawPeople(v); step("people"); drawWorld(v); step("world"); drawGround(v); step("ground"); sky(v); step("sky"); sprites(v); step("sprites");

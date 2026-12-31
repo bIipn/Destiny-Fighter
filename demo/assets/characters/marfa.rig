@@ -1,0 +1,7 @@
+# the five lights float: hardly any weight, slow to follow; the end of the skin hangs from the head
+chain eye_l 62 63 stiff=0.12 damp=0.10 heavy=-0.05 reach=24
+chain eye_r 64 65 stiff=0.12 damp=0.10 heavy=-0.05 reach=24
+chain throat 60 61 stiff=0.12 damp=0.10 heavy=0.05 reach=45
+chain chest 55 57 stiff=0.12 damp=0.10 heavy=0.05 reach=45
+chain belly 58 59 stiff=0.12 damp=0.10 heavy=0.05 reach=45
+chain knot 66 67 68 69 stiff=0.10 damp=0.35 heavy=0.7 reach=55

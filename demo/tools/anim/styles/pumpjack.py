@@ -31,6 +31,7 @@ way = beast.Way(
     rise=0.65,
     knock=0.15,
     follow=0.5,
+    aside=16,
     heavy=True,
 )
 
@@ -76,27 +77,29 @@ def walk():
 
 
 def taunt():
-    """One foot down like a pile driver, both arms up and together at the top: a derrick. Then he lets the pressure out."""
+    """One foot down like a pile driver. The arms go out, one, two, and come together in front of him, iron on iron, twice. Then he
+    lets the pressure out."""
     e = 2.6
     m = home(e)
-    lift = m.c([(0, 0), (0.10, 0), (0.30, 1), (0.40, 1), (0.48, 0), (e, 0)])
-    up_l, up_r = m.c([(0, 0), (0.62, 0), (0.78, 1), (1.72, 1), (1.90, 0), (e, 0)]), m.c([(0, 0), (0.86, 0), (1.02, 1), (1.86, 1), (2.04, 0), (e, 0)])
-    vent = bump(m, 1.20, 1.26, 1.62, 1.72)
-    hit_ = [(0.48, 1.0), (0.78, 0.6), (1.02, 0.6), (1.90, 0.6), (2.04, 0.6)]
-    ring = sum(k * np.exp(-np.maximum(m.t - t, 0) / 0.08) * (m.t >= t) for t, k in hit_)
-    m.move(0.06 * lift, 0.03 * lift - 0.05 * np.exp(-np.abs(m.t - 0.50) / 0.07) + 0.04 * up_l, 0).torso(nod=-10 * up_l, tilt=-6 * lift, eyes=0.5)
+    lift = m.c([(0, 0), (0.08, 0), (0.27, 1), (0.36, 1), (0.44, 0), (e, 0)])
+    arms = {"L": m.c([(0, 0), (0.56, 0), (0.70, 1), (2.10, 1), (2.24, 0), (e, 0)]), "R": m.c([(0, 0), (0.76, 0), (0.90, 1), (2.28, 1), (2.42, 0), (e, 0)])}
+    shut = m.c([(0, 0), (1.06, 0), (1.17, 1), (1.30, 1), (1.44, 0.30), (1.50, 0.30), (1.58, 1), (e, 1)])
+    vent = bump(m, 1.60, 1.66, 1.92, 2.05)
+    ring = sum(k * np.exp(-np.maximum(m.t - t, 0) / 0.08) * (m.t >= t) for t, k in ((0.44, 1.0), (0.70, 0.5), (0.90, 0.5), (1.17, 1.0), (1.58, 1.0), (2.24, 0.5), (2.42, 0.5)))
+    wide = 0.5 * (arms["L"] + arms["R"])
+    m.move(0.06 * lift, 0.03 * lift - 0.05 * np.exp(-np.abs(m.t - 0.46) / 0.07) - 0.03 * shut * wide, 0.03 * shut * wide)
+    m.torso(nod=(-9 + 20 * shut) * wide, turn=7 * (arms["L"] - arms["R"]), tilt=-6 * lift, eyes=0.6)
     clank(m, np.clip(ring, 0, 1), 2.0)
     m = shiver(m, vent, 15.0, 1.1, 0.9, 0.5)
-    k = home.a
-    for s, x, w in (("L", 1, up_l), ("R", -1, up_r)):
-        m.bend(f"{s} Clavicle", tilt=16 * x * w)
-        n, c = chest_space(m)
-        top = n + np.einsum("i,nij->nj", np.array([0.055 * x, 0.60, 0.10]) * k, c)
-        m.reach(s, top, w=w, elbow=(x, 0.1, 0.1), fingers=(-0.3 * x, 1, 0), palm=(-x, 0, 0))
-    m.look(yaw=0, pitch=6 - 14 * up_l, tilt=0, w=0.7)
-    f = dict(lift=0.24 * lift, z=0.06 * lift, pitch=-6 * lift)
-    home.planted(m, R=f)
-    keys = [(0, "grip"), (0.6, "open"), (1.9, "open"), (e, "grip")]
+    n, c = chest_space(m)
+    for s, x in (("L", 1), ("R", -1)):
+        spot = np.array([0.70 * x, -0.16, 0.20]) * (1 - shut[:, None]) + np.array([0.105 * x, -0.09, 0.47]) * shut[:, None]
+        turn = lambda v: np.einsum("nij,i->nj", c, np.array(v, float))
+        m.reach(s, n + home.a * np.einsum("nij,ni->nj", c, spot), w=arms[s], elbow=turn((0.8 * x, -0.5, -0.5)), fingers=turn((-0.9 * x, 0.1, 0.35)), palm=turn((0, 0, -1)))
+    m.look(yaw=0, pitch=4 - 8 * wide + 14 * shut * wide, tilt=0, w=0.7)
+    home.planted(m, R=dict(lift=0.24 * lift, z=0.06 * lift, pitch=-6 * lift))
+    m.touching = True  # the fists meet, and the loose rod hangs right behind them
+    keys = [(0, "grip"), (0.6, "fist"), (2.2, "fist"), (e, "grip")]
     return nodding(m.hands(keys, keys), 2, 6)
 
 
@@ -126,18 +129,22 @@ def sig():
     e, hit = 104 / 60, 46 / 60
     m = home(e)
     went = travels(m, 0.45, hit)
-    notch = m.c([(0, 0), (0.08, 0), (0.16, 0.45), (0.24, 0.45), (0.32, 0.80), (0.40, 0.80), (0.47, 1), (0.66, 1), (hit, 0), (e, 0)])
-    out = m.c([(0, 0), (0.67, 0), (hit, 1), (1.12, 1), (1.20, 0.66), (1.28, 0.66), (1.36, 0.30), (1.44, 0.30), (1.54, 0), (e, 0)])
+    notch = m.c([(0, 0), (0.08, 0), (0.16, 0.45), (0.24, 0.45), (0.32, 0.80), (0.40, 0.80), (0.47, 1), (0.56, 1), (0.74, 0), (e, 0)])
+    out = m.c([(0, 0), (0.58, 0), (0.68, 0.42), (hit, 1), (1.12, 1), (1.20, 0.66), (1.28, 0.66), (1.36, 0.30), (1.44, 0.30), (1.54, 0), (e, 0)])
     ring = sum(k * np.exp(-np.maximum(m.t - t, 0) / 0.07) * (m.t >= t) for t, k in ((0.16, 0.4), (0.32, 0.4), (0.47, 0.5), (hit, 1.0), (1.20, 0.5), (1.36, 0.5), (1.54, 0.5)))
     m.move(0, -0.02 * notch - 0.06 * out, -0.10 * notch + 0.14 * out).bend("Pelvis", turn=-18 * notch + 30 * out, nod=-6 * notch + 8 * out)
     m.torso(turn=-30 * notch + 32 * out, nod=-16 * notch + 16 * out, eyes=0.75)
     m.bend("R Clavicle", turn=-12 * notch + 16 * out)
     clank(m, np.clip(ring, 0, 1), 1.6)
     home.arm(m, "L", np.array([-0.02, 0.06, 0.06]) * notch[:, None] + np.array([0.02, -0.12, -0.30]) * out[:, None])
-    home.arm(m, "R", np.array([-0.06, 0.12, -0.34]) * notch[:, None])
-    rod = m.pos("R Hand") * (1 - out[:, None]) + np.array([-0.05, 1.50, 1.00]) * out[:, None]
-    m.reach("R", rod, w=m.c([(0, 0), (0.35, 1), (1.44, 1), (1.65, 0), (e, 0)]), elbow=(-0.6, -0.8, 0), fingers=(0, 0, 1), palm=(1, 0, 0))
+    # the rod: drawn back until the elbow stands far out behind him, level, the fist beside the jaw; and then straight out
+    cocked = m.pos("R UpperArm") + home.a * np.array([-0.07, -0.05, 0.02])
+    arm = m.c([(0, 0), (0.61, 0), (0.69, 0.30), (hit, 1), (1.12, 1), (1.20, 0.72), (1.28, 0.72), (1.36, 0.40), (1.44, 0.40), (1.58, 0.1), (e, 0)])
+    rod = cocked * (1 - arm[:, None]) + np.array([-0.05, 1.50, 1.02]) * arm[:, None]
+    m.reach("R", rod, w=m.c([(0, 0), (0.08, 0), (0.16, 0.45), (0.24, 0.45), (0.32, 0.80), (0.40, 0.80), (0.47, 1), (1.44, 1), (1.62, 0), (e, 0)]), elbow=(-0.35, 0.05, -1), fingers=(0, 0, 1), palm=(1, 0, 0))
+    m = shiver(m, bump(m, 0.42, 0.48, 0.55, 0.60), 16.0, 0.8, 0.6, 0.5)  # full pressure
     m.look(yaw=0, pitch=6 - 6 * notch + 6 * out, tilt=0)
-    footwork(m, home, went, L=[(0.40, 0.62, 0.20, 0.78, 4, 0, 0.12)], R=[(0.66, 0.84, -0.20, 0.22, -20, 26, 0.03), (1.40, 1.60, -0.24, 0.30, -34, 0, 0.06)])
+    footwork(m, home, went, L=[(0.36, 0.57, 0.20, 0.78, 4, 0, 0.12)], R=[(0.62, 0.80, -0.20, 0.22, -20, 26, 0.03), (1.40, 1.60, -0.24, 0.30, -34, 0, 0.06)])
     nodding(m, 2, 7)
+    m.touching = True
     return m.event(hit, "hit").hands([(0, "grip"), (e, "grip")], [(0, "grip"), (0.4, "fist"), (1.5, "fist"), (e, "grip")])

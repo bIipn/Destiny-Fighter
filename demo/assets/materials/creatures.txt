@@ -19,3 +19,6 @@ lechuza_head albedo=characters/lechuza_head.jpg normal=characters/lechuza_head_n
 lechuza_hair albedo=characters/lechuza_hair.png normal=characters/lechuza_hair_n.jpg rough=0.75 metal=0 flags=char,alpha,twoside
 pumpjack_body albedo=characters/pumpjack_body.jpg normal=characters/pumpjack_body_n.jpg orm=characters/pumpjack_body_orm.jpg metal=0.9 flags=char
 pumpjack_head albedo=characters/pumpjack_head.jpg normal=characters/pumpjack_head_n.jpg orm=characters/pumpjack_head_orm.jpg emissive=characters/pumpjack_head_glow.jpg glowk=9 metal=0.9 flags=char,twoside
+marfa_body albedo=characters/marfa_body.jpg normal=characters/marfa_body_n.jpg orm=characters/marfa_body_orm.jpg emissive=characters/marfa_body_glow.jpg glowk=6 metal=0 flags=char,twoside
+marfa_head albedo=characters/marfa_head.jpg normal=characters/marfa_head_n.jpg orm=characters/marfa_head_orm.jpg emissive=characters/marfa_head_glow.jpg glowk=9 metal=0 flags=char,twoside
+marfa_hair albedo=characters/marfa_hair.png normal=characters/marfa_hair_n.jpg rough=0.7 metal=0 flags=char,alpha,twoside

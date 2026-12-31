@@ -45,10 +45,16 @@ def torso(f, b):
     for x, y, r, sd in ((-.06, 1.66, .115, 23), (.10, 1.60, .105, 24), (-.20, 1.62, .11, 25)): log([(x, y, -.20), (x * .8, 1.30, -.20), (x * .75, .98, -.13)], r, r * .8, "Spine2", sd)
 
 
+CHIMNEY = np.array([(.36, 1.80, -.165), (.435, 1.945, -.180), (.500, 2.080, -.200)])          # the hollow in the stump: fire burnt it out from below
+
+
 def heap(f, b):
-    """What stands above the head: on his left the stump of a tree with snapped branches, on his right slag that ran down and froze."""
-    for pts, r0, r1, sd, n in (([(.08, 1.38, -.17), (.24, 1.64, -.16), (.38, 1.84, -.16), (.455, 1.965, -.17)], .175, .135, 5, 9), ([(.36, 1.80, -.14), (.52, 1.93, -.09), (.57, 2.06, -.10)], .075, .040, 1, 7), ([(.27, 1.76, -.20), (.215, 1.93, -.27), (.24, 2.08, -.32)], .075, .038, 2, 7), ([(.42, 1.72, -.20), (.60, 1.78, -.28), (.69, 1.86, -.30)], .06, .03, 3, 7), ([(.33, 1.66, -.04), (.42, 1.79, .04), (.43, 1.87, .06)], .055, .026, 4, 6), ([(.16, 1.58, -.20), (.10, 1.76, -.25), (.11, 1.88, -.27)], .06, .034, 6, 6)):
+    """What stands above the head: on his left the hollow stump of a tree, broken off and still burning inside like a chimney; on his right slag that ran down and froze."""
+    for pts, r0, r1, sd, n in (([(.08, 1.38, -.17), (.24, 1.62, -.16), (.36, 1.80, -.165), (.455, 1.985, -.187)], .175, .152, 5, 9), ([(.42, 1.70, -.20), (.60, 1.74, -.29), (.74, 1.84, -.35)], .066, .030, 3, 7), ([(.33, 1.66, -.04), (.42, 1.76, .04), (.44, 1.81, .07)], .055, .030, 4, 6), ([(.16, 1.56, -.22), (.09, 1.68, -.31), (.07, 1.76, -.37)], .066, .036, 6, 6)):
         p, r = cover.branch(pts, r0, r1, sd, n, 0.05); f.line(p, r, k=.03, bone="Spine2", part="wood")
+    f.line(CHIMNEY, [.062, .098, .150], k=.018, op=fd.CUT); r = np.random.default_rng(12); up = CHIMNEY[2] - CHIMNEY[1]; up /= np.linalg.norm(up); u = np.cross(up, (0, 0, 1.0)); u /= np.linalg.norm(u); w = np.cross(up, u); e = np.array([.448, 1.972, -.186])
+    for i, a in enumerate(np.linspace(0, 6.283, 13)[:-1]):          # the rim: splinters, long at the back, short in front
+        d = np.cos(a) * u + np.sin(a) * w; l = .035 + .085 * np.clip(.5 - .8 * d[2] - .3 * d[0], 0, 1) + r.uniform(0, .045); q = e + d * .122; f.cone(q - up * .05, q + up * l + d * r.uniform(-.004, .020), .034, .006, k=.010, flat=(1.0, .55), side=np.cross(up, d), bone="Spine2", part="wood")
     for c, s, a in (((-.19, 1.68, -.12), (.19, .15, .18), 8), ((-.36, 1.72, -.10), (.15, .12, .16), -20), ((-.27, 1.81, -.16), (.12, .085, .12), 12), ((-.46, 1.64, -.05), (.12, .12, .14), -35), ((-.10, 1.75, -.12), (.10, .07, .11), 10), ((-.31, 1.60, .07), (.12, .10, .09), -10), ((-.38, 1.80, -.20), (.07, .06, .08), 0)): f.egg(c, s, k=.03, turn=(8, 15, a), bone="Spine2", part="slag")
     r = np.random.default_rng(4)
     for i in range(9): x = -.10 - .045 * i + r.normal() * .01; z = .10 + .02 * r.normal() - .009 * i; y = 1.60 + .05 * np.sin(i * 1.7); l = r.uniform(.07, .20); f.line([(x, y, z - .03), (x - .004, y - l * .6, z + .018), (x - .006, y - l, z + .014)], [.03, .021, .026], k=.022, bone="Spine2", part="slag")
@@ -109,6 +115,7 @@ def head(f, b):
     f.line([P(.052, .094, .132), P(.090, .101, .112), P(.120, .088, .074)], [.013, .021, .015], k=.020, both=True, **put)                                                         # a frown
     f.line([P(.118, .018, .080), P(.104, -.006, .142), P(.076, -.012, .200)], [.017, .015, .008], k=.020, both=True, **put); f.egg(P(.120, .058, .010), (.022, .034, .036), k=.03, op=fd.PRESS, width=.03, amount=-.016, both=True)          # cheek bone, hollow temple
     f.line([P(.092, .010, .012), P(.092, -.070, .030), P(.076, -.100, .095), P(.050, -.108, .185), P(.030, -.104, .262)], [.022, .034, .029, .022, .019], k=.022, both=True, **jaw); f.egg(P(0, -.106, .262), (.046, .019, .034), k=.018, turn=R, **jaw); f.egg(P(0, -.092, .15), (.056, .018, .10), k=.02, turn=R, **jaw)          # lower jaw
+    f.egg(P(.084, -.022, .040), (.034, .060, .066), k=.03, turn=R, both=True, **put); f.egg(P(.080, -.072, .060), (.030, .040, .064), k=.03, turn=R, both=True, **jaw)          # what is left of his hide: charred cheeks
     f.slab(P(0, -.066, .255), (.12, .0085, .150), round=.008, k=.008, turn=R, op=fd.CUT); f.egg(P(0, -.064, .185), (.050, .024, .110), k=.015, turn=R, op=fd.CUT)
     for x, y, z, u in ((.034, .064, .190, 1), (.050, .036, .200, .8), (.040, .100, .045, .7), (.010, .086, .150, .9)): f.stroke([P(x, y, z - .06), P(x * .92, y - .006, z), P(x * .84, y - .020, z + .05)], .006, -.0045 * u, both=True)      # splits that run with the bone
     for s in (1, -1): f.cone(P(s * .10, .02, -.02), P(s * .175, .005, -.045), .028, .017, k=.02, flat=(1.2, .6), side=(0, 1, 0), bone="Head", part="wood")          # what is left of the ears
@@ -147,7 +154,7 @@ def fire(t):
 def warmth(b, p):
     """Where the fire still sits: chest and belly, fists, throat; the legs and the back are nearly out."""
     at = lambda c, r: np.exp(-(((p - c) / r) ** 2).sum(1))  # noqa: E731
-    w = 1.0 * at((0, 1.33, .12), (.26, .26, .30)) + .75 * at((.42, 1.95, -.16), (.20, .16, .22)) + .55 * at((-.22, 1.62, .08), (.25, .12, .16)) + .7 * at(b["Head"] + (0, -.02, .16), (.16, .14, .22)) + .30 * at((0, .95, .1), (.25, .22, .25)) + .80 * at((.10, 1.42, -.26), (.13, .24, .16)) + .55 * at((-.16, 1.10, -.22), (.12, .16, .16))
+    w = 1.0 * at((0, 1.33, .12), (.26, .26, .30)) + .55 * at((.42, 1.92, -.17), (.20, .18, .22)) + .55 * at((-.22, 1.62, .08), (.25, .12, .16)) + .7 * at(b["Head"] + (0, -.02, .16), (.16, .14, .22)) + .30 * at((0, .95, .1), (.25, .22, .25)) + .80 * at((.10, 1.42, -.26), (.13, .24, .16)) + .55 * at((-.16, 1.10, -.22), (.12, .16, .16))
     for s in ("L ", "R "): w = w + .85 * at(b[s + "Hand"] + b.R[bd.B[s + "Hand"]][:, 0] * .08, .17) + .45 * at(b.between(s + "Forearm", s + "Hand", .5), .17) + .30 * at(b[s + "UpperArm"], .16) + .25 * at(b[s + "Calf"], .14)
     return np.clip(w, 0, 1)
 
@@ -158,7 +165,7 @@ def paint(k):
     # ash: pale on what looks up, on the edges of the blocks, and in patches
     edge = step(.05, .35, k.crack) * (1 - step(.45, .8, k.crack)); ash = np.clip(step(.05, .9, up + .5 * mid + .3 * big) * .55 + edge * .5 * step(-.2, .4, big + mid) + .35 * step(.1, .6, soft(p, 7, 3, seed=5)) * step(.3, .9, k.plate), 0, 1) * (wood + .5 * core); col = mix(col, np.array([.60, .585, .56]) * (1 + .25 * mid)[:, None], (np.clip(ash, 0, .92) * (1 - .8 * k.crack))[:, None])
     # the head: bone burnt through, warm grey and blue grey, black where the fire licked last
-    pale = np.clip(.10 + .90 * step(-.55, .55, .55 * up + .55 * mid + .45 * big), 0, 1) * (1 - .55 * step(-.05, -.10, seen(k.body, p)[:, 1])); burnt = mix(np.array([.50, .455, .385]), np.array([.355, .385, .415]), step(-.15, .30, soft(p, 7, 2, seed=21))[:, None]) * (1 + .22 * k.grain + .25 * (k.block - .5))[:, None]; col = mix(col, mix(np.array([.085, .078, .077]), burnt, pale[:, None]), face[:, None])
+    top = seen(k.body, p); pale = np.clip(step(-.05, .80, .70 * up + .55 * mid + .40 * big + .55 * step(.70, .98, open_) - .25) * (1 - .80 * step(.050, .085, np.abs(top[:, 0])) * step(.12, .06, top[:, 2])) * (1 - .65 * step(-.05, -.09, top[:, 1])), 0, .95); burnt = mix(np.array([.50, .455, .385]), np.array([.355, .385, .415]), step(-.15, .30, soft(p, 7, 2, seed=21))[:, None]) * (1 + .22 * k.grain + .25 * (k.block - .5))[:, None]; col = mix(col, mix(np.array([.085, .078, .077]), burnt, pale[:, None]), face[:, None])
     glass = np.array([.125, .140, .150]) * (1 + .5 * mid)[:, None]; rust = np.array([.34, .165, .075]) * (1 + .5 * soft(p, 40, 2, seed=8))[:, None]; stone = mix(glass, rust, (step(.0, .5, soft(p * [1, .35, 1], 9, 3, seed=9) + .4 * (1 - open_)) * .8)[:, None]); stone = mix(stone, np.array([.50, .49, .47]), (step(.35, 1, up + .6 * mid) * .5)[:, None]); col = mix(col, stone, slg[:, None])
     bone = mix(np.array([.40, .355, .285]), np.array([.10, .088, .082]), step(-.25, .55, soft(p, 9, 3, seed=11) + .8 * step(.24, .40, k.along) + .5 * (1 - step(0, .10, k.along)) - .1)[:, None]) * (1 + .35 * k.grain)[:, None]; col = mix(col, bone, hrn[:, None]); col = mix(col, np.array([.05, .045, .045]), core[:, None])
     col *= (.45 + .55 * step(.05, .6, open_))[:, None] * (1 - .55 * k.small * (wood + .6 * face))[:, None]
@@ -167,6 +174,7 @@ def paint(k):
     f = lambda c, r: np.exp(-(((p - c) / r) ** 2).sum(1))  # noqa: E731
     split = np.abs(p[:, 0] - .010 * np.sin(p[:, 1] * 95) - .006 * soft(p, 45, 1)); t = np.maximum(t, face * (1 - step(.0015, .0070, split)) * f(on(k.body, 0, .11, .05), (.05, .09, .09)) * .85); shut = 1 - step(.25, .62, open_)          # one split down the forehead
     for q, r, much in ((on(k.body, 0, -.05, .16), (.070, .040, .12), 1.5), (on(k.body, 0, .006, .235), (.050, .036, .070), 1.6), (k.body["LEye"], .042, 1.0), (k.body["REye"], .042, 1.0)): t = np.maximum(t, np.clip(f(q, r) * much, 0, 1) * shut * .92 * (face + core))          # mouth, nose, and round the eyes
+    for q in CHIMNEY[:2]: t = np.maximum(t, np.clip(f(q, .115) * 1.7, 0, 1) * (1 - step(.30, .70, open_)) * .95 * wood)          # and down in the hollow stump
     t = np.clip(t, 0, 1)
     rough = mix(mix(.92, .97, ash), .34 + .3 * step(0, .6, mid), slg); rough = mix(rough, .55, hrn); return {"colour": col, "rough": np.clip(rough, .2, 1), "bare": np.full(len(p), .1), "glow": fire(t)}
 

@@ -9,5 +9,5 @@ float beam(vec2 a, float width) {
 // The same for a point as the lamp sees it: d from the lamp, f its direction, r its right
 float beamAt(vec3 d, vec3 f, vec3 r, float width) { float z = dot(d, f); return z < 0.05 ? 0.0 : beam(vec2(dot(d, r), dot(d, cross(f, r))) / z, width); }
 // The spotlight on the roof across the lot. It moves, so it is worked out on the spot instead of being kept in the lamp maps.
-uniform vec4 uSpotAt, uSpotDir; uniform vec3 uSpotCol;      // where, how strong (0 off); direction, how wide; colour
-float spotAt(vec3 P) { vec3 d = P - uSpotAt.xyz; float z = dot(d, uSpotDir.xyz), r2 = dot(d, d); return z < 0.05 ? 0.0 : uSpotAt.w * round_(sqrt(max(r2 - z * z, 0.0)) / (z * uSpotDir.w)) / (r2 + 0.4); }
+uniform highp vec4 uSpotAt, uSpotDir; uniform mediump vec3 uSpotCol;      // where, how strong (0 off); direction, how wide; colour
+float spotAt(highp vec3 P) { highp vec3 d = P - uSpotAt.xyz; highp float z = dot(d, uSpotDir.xyz), r2 = dot(d, d); return z < 0.05 ? 0.0 : uSpotAt.w * round_(sqrt(max(r2 - z * z, 0.0)) / (z * uSpotDir.w)) / (r2 + 0.4); }

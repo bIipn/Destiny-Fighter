@@ -79,9 +79,9 @@ def soon(who, feel, words, count):
     return top
 
 def spoken(name, who, how, text):
-    """Any other line, as in voices.py but with fewer tries."""
+    """Any other line, as in voices.py but with fewer tries: two for Lonnie, one for somebody far off in the crowd."""
     feel = mood(how); x = np.zeros(0)
-    for wait, f, words, _ in phrases(name, text, how): m = soon(who, f, words, 2); x = np.concatenate([x, np.zeros(n_of(wait)), dressed(m, who, f)]); print(f"   {who} alive {m['alive']:.2f} in the crowd {m['lost']:.2f} | {m['got']}", flush=True)
+    for wait, f, words, _ in phrases(name, text, how): m = soon(who, f, words, 2 if who == "lonnie" else 1); x = np.concatenate([x, np.zeros(n_of(wait)), dressed(m, who, f)]); print(f"   {who} alive {m['alive']:.2f} in the crowd {m['lost']:.2f} | {m['got']}", flush=True)
     x = finish(x, feel); return cut_short(x, len(x) / SR - 0.1, 0.08) if who == "lonnie" else x
 
 def keep(name, x, text, how): save(os.path.join("voice", name), x, 5, rate=32000); mouths.write(name, mouths.shapes(x, text, mouths.width(how))); print(f"{name}: {len(x) / SR:.2f} s", flush=True)

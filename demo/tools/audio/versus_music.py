@@ -76,6 +76,11 @@ def yard(x, r, much):
     sky = bigsky(1.5, r, 3000); return sum(g * np.stack([fold(x[:, c], ir[:, c])[:len(x)] for c in (0, 1)], 1) for ir, g in ((wall, much), (sky, .55 * much)))
 
 
+def daylight(x, much):
+    """A phone has no bottom at all, so the string, the hands and the pick have to carry the tune there."""
+    return np.stack([shelf(x[:, c], 1000, much) for c in (0, 1)], 1)
+
+
 # ---- The fighter screen: twenty bars that go round
 
 def stomp_and_clap(r, bars, x):
@@ -99,7 +104,7 @@ def versus_theme(r):
         if root and b > 3: [place(chug, chop(r, root + 12), when(16 * b + s), (.9 if s % 8 == 4 else .55) * r.uniform(.85, 1.1)) for s in range(0, 16, 1 if b // 4 == 2 else 2) if s % 2 == 0 or r.random() < .5]
     for _ in range(6): y = crowd.who("yeah", r)[:n_of(.55)]; place(lot_, crowd.stand(edges(y, .01, .2), r, 3, 8), when(20 * 16 - 4, abs(r.normal(0, .02))), r.uniform(.6, 1))
     a = loudspeaker(one, 3.4); c = loudspeaker(two, 2.4, 3600); g = loudspeaker(chug, 1.6, 3000); kit_ = np.stack([drive(drums[:, k] * .8, 1.25) for k in (0, 1)], 1)
-    x = 1.2 * kit_ + spread(.175 * bass, 0) + spread(.6 * a, -.22) + spread(.42 * c, .5) + spread(.2 * g, .28) + spread(.1 * lot_, .1); wetness = yard(kit_ + spread(.55 * a, .1) + spread(.4 * c, .3) + spread(.2 * lot_, 0), r, .3); return around(x + wetness, n)
+    x = 1.2 * kit_ + spread(.175 * bass, 0) + spread(.6 * a, -.22) + spread(.42 * c, .5) + spread(.2 * g, .28) + spread(.1 * lot_, .1); wetness = yard(kit_ + spread(.55 * a, .1) + spread(.4 * c, .3) + spread(.2 * lot_, 0), r, .3); return around(daylight(x + wetness, 3), n)
 
 # ---- Two men face to face, and one of them with his hand in the air
 
@@ -110,7 +115,7 @@ def versus_sting(r):
     for s, g in ((0, 1.2), (8, .45), (12, .6), (15, 1.2)): place(x, spread(boots(r, 6, g), 0), when(s))
     for s, g in ((0, 1), (15, 1)): place(x, hands(r, 8), when(s, .004), g); place(x, spread(oildrum(r, .75), -.4), when(s), .5 * g)
     for s in (4, 6, 10): place(x, spread(spur(r), .4), when(s), .2)
-    y = fuzz(r, bass, T); a = loudspeaker(lead, 2.8)[:len(x)]; x += spread(.24 * y[:len(x)], 0) + spread(.55 * a, -.15); return edges(x + yard(x, r, .35), .001, .7)
+    y = fuzz(r, bass, T); a = loudspeaker(lead, 2.8)[:len(x)]; x += spread(.24 * y[:len(x)], 0) + spread(.55 * a, -.15); return edges(daylight(x + yard(x, r, .35), 3), .001, .7)
 
 def versus_win(r):
     """The tune comes home, in the major, with the whole lot stamping."""
@@ -123,7 +128,7 @@ def versus_win(r):
     for s in (2, 6, 10, 14, 18, 30, 33): place(x, spread(spur(r), .45), when(s), .16)
     for k, note in enumerate(("E2", "B2", "E3", "G#3", "B3", "E4")): place(x, spread(real(STEEL, note, 3.0, r, .3, .9), .3), when(28) + .012 * k)
     place(x, spread(oildrum(r, .75), -.4), when(28), .5); y = fuzz(r, bass, T); a, c = loudspeaker(lead, 2.4)[:len(x)], loudspeaker(two, 1.9, 3400)[:len(x)]; x += spread(.22 * y[:len(x)], 0) + spread(.55 * a, -.25) + spread(.4 * c, .4)
-    t = clock(T); return (x + yard(x, r, .32)) * np.clip((T - t) / 2.2, 0, 1)[:, None]
+    t = clock(T); return daylight(x + yard(x, r, .32), 3.5) * np.clip((T - t) / 2.2, 0, 1)[:, None]
 
 # ---- Two small ones for the fight
 

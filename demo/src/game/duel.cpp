@@ -39,8 +39,9 @@ bool Duel::cast(int i, const Look& l) {
 bool Duel::pairUp(int clips) {
   if (!a[0].ok() || !a[1].ok() || !(look[0].versus || look[1].versus)) return true; if (!paired_) { fit_[0].create(a[0], a[1]); fit_[1].create(a[1], a[0]); paired_ = true; learnt_ = 0; return false; }
   static std::vector<std::string> all; if (all.empty()) for (auto& pc : kPair) for (const char* side : {"_l", "_r"}) { if (pc.sided) all.push_back(std::string("pair/") + pc.name + side); else if (side[1] == 'l') all.push_back(std::string("pair/") + pc.name); }
-  for (; clips > 0 && learnt_ < all.size() * 2; learnt_++) { const std::string& n = all[learnt_ / 2]; const Clip *b = findClip((n + "_b").c_str()), *t = findClip((n + "_t").c_str()); if (b && t) { fit_[learnt_ % 2].learn(*b, *t); clips--; } }
-  return learnt_ >= all.size() * 2;
+  const size_t common = all.size() * 2;                           // after the ones everybody has: his own special grab
+  for (; clips > 0 && learnt_ < common + 2; learnt_++) { const std::string n = learnt_ < common ? all[learnt_ / 2] : look[learnt_ % 2].id + "/sig"; const Clip *b = findClip((n + "_b").c_str()), *t = findClip((n + "_t").c_str()); if (b && t) { fit_[learnt_ % 2].learn(*b, *t); clips--; } }
+  return learnt_ >= common + 2;
 }
 bool Duel::create() { Look b, t; t.id = t.spare = "truck"; t.heavy = true; t.temper = FACE_ANGRY; return create(b, t); }
 void Duel::reset(const Bout& f) { for (int i = 0; i < 2; i++) { s_[i] = Side(); strain[i] = 0; a[i].snap(); a[i].fitted = nullptr; } if (!paired_) pairUp(); sway_ = Spring3(); haul_ = {}; ride_ = tussle_ = 0; sweatK = 0; update(f, f, 1, 1 / 60.0f, 1 / 60.0f); }

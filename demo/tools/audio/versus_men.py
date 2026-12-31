@@ -67,7 +67,7 @@ def body(r, speed): return join((slap(r, speed), 0, 1), (low(hit(r, "thud", spee
 # ---- Everett: from the bottom of the chest, and over at once
 
 def grunt_everett(r): return drive(grit("everett", r, r.uniform(.26, .42), (1.23, 1.38, 1.17, .77), r.uniform(.25, .6)), 1.6)
-def effort_everett(r): k = r.uniform(.88, 1.12); return join((blow(r, .8, .36, 2000, .16), 0, 1), (voice("everett", r, ("huh", "hah", "uh"), r.uniform(.16, .3), (1.5 * k, 1.6 * k, 1.1 * k)), .012, r.uniform(.45, 1.2)))
+def effort_everett(r): return join((blow(r, .8, .36, 2000, .16), 0, 1), (grit("everett", r, r.uniform(.16, .28), (1.45, 1.55, 1.05), r.uniform(.3, .8)), .012, r.uniform(.35, .85)))
 def hurt_everett(r): return join((drive(ache("everett", r, r.uniform(.28, .4), (1.9, 2.0, 1.5, 1.0), .5, r.uniform(.6, 1)), 1.5), 0, 1), (sigh(r, .72, .45, 1800), .1, r.uniform(.2, .4)))
 def taunt_everett(r):
     """Two open hands on his own chest, and one bark."""
@@ -81,7 +81,7 @@ def sig_everett(r):
 # ---- Nathan: all of it through the nose, and half of it at your expense
 
 def grunt_nathan(r): return grit("nathan", r, r.uniform(.28, .42), (1.15, 1.3, 1.2, .95), r.uniform(.7, 1.3))
-def effort_nathan(r): k = r.uniform(.88, 1.14); return join((nose(blow(r, 1.0, .32, 2600), .5), 0, 1), (voice("nathan", r, ("heh", "huh", "hah"), r.uniform(.15, .3), (1.3 * k, 1.45 * k, 1.2 * k)), .01, r.uniform(.3, 1)))
+def effort_nathan(r): return join((nose(blow(r, 1.0, .32, 2600, .15), .5), 0, 1), (grit("nathan", r, r.uniform(.14, .26), (1.3, 1.45, 1.1), r.uniform(.4, 1)), .01, r.uniform(.3, .75)))
 def hurt_nathan(r): return join((ache("nathan", r, r.uniform(.3, .44), (1.75, 1.85, 1.6, 1.15), .3, r.uniform(.5, .9)), 0, 1), (sigh(r, .9, .4, 2300), .1, r.uniform(.15, .35)))
 def laugh(r, part, speed):
     """Somebody who can't help it, through a mouth that is nearly shut. part = from, to in the recording: one laugh of his is Nathan's, the other one Billy's."""
@@ -94,7 +94,7 @@ def sig_nathan(r): return join((gasp(r, .9, .34), 0, .5), (voice("nathan", r, ("
 # ---- Jonathan: short, and round a piece of rubber
 
 def grunt_jonathan(r): return grit("jonathan", r, r.uniform(.19, .28), (1.25, 1.35, 1.1, .8), r.uniform(.5, 1))
-def effort_jonathan(r): k = r.uniform(.8, 1.25); return join((mouthpiece(teeth(r, r.uniform(.14, .22), 1500 * k, 5600 * k), .35), 0, 1), (mouthpiece(blow(r, 1.15, .2, 2200, .09), .6), .004, r.uniform(.3, .9)), (voice("jonathan", r, ("huh", "heh", "uh"), r.uniform(.1, .19), (1.3 * k ** .5, 1.35, 1.1)), .008, r.uniform(.3, .9)))
+def effort_jonathan(r): k = r.uniform(.8, 1.25); return join((mouthpiece(teeth(r, r.uniform(.14, .22), 1400 * k, 5000 * k), .5), 0, r.uniform(.5, .9)), (mouthpiece(blow(r, 1.1, .22, 2200, .1), .5), .004, 1), (grit("jonathan", r, r.uniform(.12, .2), (1.3, 1.4, 1.0), r.uniform(.4, .9)), .008, r.uniform(.3, .7)))
 def hurt_jonathan(r): return join((ache("jonathan", r, r.uniform(.22, .3), (1.6, 1.7, 1.2), .5, r.uniform(.25, .5)), 0, 1), (mouthpiece(teeth(r, .2), .5), .1, r.uniform(.2, .4)))
 def taunt_jonathan(r):
     """A breath round the rubber, one fist into the palm, and a word that never gets out."""
@@ -106,7 +106,7 @@ def sig_jonathan(r): return join((gasp(r, 1.3, .2), .06, .25), (mouthpiece(teeth
 # ---- Billy: light, quick, already somewhere else
 
 def grunt_billy(r): return grit("billy", r, r.uniform(.17, .26), (1.2, 1.35, 1.1), r.uniform(.5, 1))
-def effort_billy(r): k = r.uniform(.88, 1.14); return join((blow(r, 1.4, .2, 3500, .08), 0, 1), (voice("billy", r, ("huh", "heh", "uh"), r.uniform(.08, .17), (1.35 * k, 1.5 * k, 1.25 * k)), .006, r.uniform(.2, .8)))
+def effort_billy(r): return join((blow(r, 1.35, .2, 3300, .09), 0, 1), (grit("billy", r, r.uniform(.1, .18), (1.35, 1.5, 1.15), r.uniform(.4, .9)), .006, r.uniform(.25, .65)))
 def hurt_billy(r): return join((ache("billy", r, r.uniform(.22, .32), (1.7, 1.85, 1.4), .25, r.uniform(.4, .8)), 0, 1), (sigh(r, 1.2, .3, 3000), .07, r.uniform(.15, .35)))
 def taunt_billy(r): return join((gasp(r, 1.6, .14), 0, .2), (laugh(r, ((2.35, 3.38), (2.03, 2.84), (2.64, 3.38))[int(r.integers(3))], 1.12), .14, 1))
 def win_billy(r): return join((voice("billy", r, ("whoo",), r.uniform(.5, .62), (1.5, 2.1, 2.25, 1.9), .5, 1.2, 1, LONG), 0, 1), (laugh(r, (2.35, 3.1), 1.12), .72, .7))
@@ -141,5 +141,7 @@ for who_, (g, e, h) in dict(everett=(-20, -21, -18.5), nathan=(-20.5, -22, -19),
     for kind, count, lufs in (("grunt", 4, g), ("effort", 5, e), ("hurt", 5, h), ("taunt", 3, -19), ("win", 2, -17), ("sig", 1, -17.5)): FOUR[f"{kind}_{who_}"] = (globals()[f"{kind}_{who_}"], count, lufs, dict(floor=60, whole=kind == "sig"))
 TABLE = {**FOUR, **{f"breath_{w}": (globals()[f"breath_{w}"], 1, -21, dict(loop=True, quality=2.5)) for w in ("everett", "nathan", "jonathan", "billy")},
          "taunt_boone": (taunt_boone, 2, -21, KEEP), "win_boone": (win_boone, 2, -17, KEEP), "sig_boone": (sig_boone, 1, -17.5, dict(floor=60, whole=True)), "taunt_truck": (taunt_truck, 2, -20, dict(floor=50)), "win_truck": (win_truck, 2, -17, dict(floor=50)), "sig_truck": (sig_truck, 1, -17, dict(floor=50, whole=True))}
+
+for name_, takes in globals().get("PICKS", {}).items(): TABLE[name_] = (*TABLE[name_][:3], {**dict(*TABLE[name_][3:]), "picks": takes})
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])
