@@ -9,7 +9,7 @@ float unpack10(u32 p, int at) { i32 v = i32(p << (22 - at)) >> 22; return maxf(f
 struct Out { std::vector<u8> d; void raw(const void* p, size_t n) { const u8* b = static_cast<const u8*>(p); d.insert(d.end(), b, b + n); } template <class T> void put(const T& v) { raw(&v, sizeof v); } void name(const std::string& s, size_t n) { std::vector<char> c(n); memcpy(c.data(), s.data(), s.size() < n ? s.size() : n - 1); raw(c.data(), n); } };
 struct In {
   const std::vector<u8>& d; size_t at = 0; bool ok = true;
-  bool raw(void* p, size_t n) { if (!ok || n > d.size() - at) return ok = false; memcpy(p, d.data() + at, n); at += n; return true; }
+  bool raw(void* p, size_t n) { if (!ok || n > d.size() - at) return ok = false; if (n) memcpy(p, d.data() + at, n); at += n; return true; }
   template <class T> T get() { T v{}; raw(&v, sizeof v); return v; }
   std::string name(size_t n) { std::vector<char> c(n + 1); raw(c.data(), n); return c.data(); }
 };

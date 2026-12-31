@@ -203,7 +203,7 @@ vs_go_chupa_1 | frachand | vs_go_chupa | hollering | Get his goat, Chupa! Get hi
 vs_go_chupa_2 | woman1 | vs_go_chupa | half scared | Good Chupa! Stay over there!
 vs_go_sabine_1 | frachand2 | vs_go_sabine | hollering | Take him swimming, Sabine!
 vs_go_sabine_2 | righand2 | vs_go_sabine | hollering | Supper time, Sabine! Supper time!
-vs_go_lechuza_1 | woman1 | vs_go_lechuza | thrilled | Fly, Lechuza! Fly!
+vs_go_lechuza_1 | woman1 | vs_go_lechuza | thrilled | Claws out, Lechuza! Claws out!
 vs_go_lechuza_2 | righand | vs_go_lechuza | hollering, hat over his eyes | I ain't looking, Lechuza! I ain't looking!
 vs_go_jack_1 | frachand | vs_go_jack | hollering | Both barrels, Jack! Both barrels!
 vs_go_jack_2 | righand2 | vs_go_jack | hollering | Hop to it, Jackalope!

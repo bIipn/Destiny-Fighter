@@ -8,5 +8,6 @@ command -v emcc >/dev/null || { echo "Emscripten is missing: https://emscripten.
 [ -f build-web/build.ninja ] || emcmake cmake -G Ninja -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DDF_TOOLS=OFF
 ninja -C build-web headlights & python3 platform/web/pack.py assets "$out" & wait %1 && wait %2
 cp platform/web/index.html platform/web/poster.jpg build-web/headlights.js build-web/headlights.wasm "$out/"
+python3 platform/web/credits.py "$out"
 for f in "$out"/pack*.bin; do grep -q "\"$(basename "$f")\"" "$out/packs.json" || rm "$f"; done      # left over from a bigger build
 du -ch "$out"/* | tail -n 1

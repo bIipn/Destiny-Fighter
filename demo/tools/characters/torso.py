@@ -82,9 +82,9 @@ def slack(p, at, size, amount=0.85):
         t = p.t[k]; w = (np.exp(-np.sum(((p.rest[k].pos - np.array(at, np.float32)) / np.array(size, np.float32)) ** 2, -1)) * amount * bare(p, k)).astype(np.float32)
         t["normal"] = pt.mix(t["normal"], np.broadcast_to(FLAT, t["normal"].shape), w); t["color"] = pt.mix(t["color"], pt.blur_in(t["color"], p.rest[k].on.astype(np.float32), 20 if k == "body" else 40), w * 0.6)
 
-def seam(p, reach=0.12):
-    """Bring the body to the colour of the neck where the two meet, and let what difference is left fade out over chest and shoulders."""
-    ring = p.m.verts["pos"][mx.open_edge(p.m, "_body")].astype(float); near = []
+def seam(p, reach=0.12, ring=None):
+    """Bring the body to the colour of the neck where the two meet, and let what difference is left fade out over chest and shoulders. ring: places on the seam; needed once the body has other open edges too."""
+    ring = p.m.verts["pos"][mx.open_edge(p.m, "_body")].astype(float) if ring is None else ring; near = []
     for k in ("head", "body"):
         cv = p.canvas(k, 1024 if k == "head" else 512); c = cv2.resize(p.t[k]["color"], cv.on.shape[::-1], interpolation=cv2.INTER_AREA); c = pt.blur_in(c, cv.on.astype(np.float32), 2.0)
         near.append(np.stack([c[cv.on][i].mean(0) for i in cKDTree(cv.pos[cv.on]).query(ring, k=12)[1]]))

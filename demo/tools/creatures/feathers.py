@@ -41,14 +41,8 @@ def draw(C, A, Z, st, r, over):
         for a in range(19): p, e = tuple(int(v * 8) for v in q[a]), tuple(int(v * 8) for v in q[a + 1]); th = max(1, int(round(2.6 * over * (1 - t[a] * .75) * min(1, wide * 5)))); cv2.line(C, p, e, (quill * (1.1 - .3 * t[a])).tolist(), th, cv2.LINE_AA, 3); cv2.line(A, p, e, 1.0, th, cv2.LINE_AA, 3); cv2.line(Z, p, e, float(min(base + .26, 1)), th, cv2.LINE_AA, 3)
 
 
-def bunch(seed=3, wide=.128):
-    """A handful of small feathers in one cell, each row over the one below it. They end at different heights and lean a little, so that the end of a strip is neither straight nor scalloped."""
-    r = np.random.default_rng(seed); rows = (((.47,), .52, .985), ((.27, .68), .46, .93), ((.13, .50, .86), .36, .82), ((.31, .72), .26, .70), ((.12, .49, .87), .15, .59), ((.30, .70), .04, .46), ((.14, .50, .85), .0, .33))
-    return [(x + r.normal() * .022, y0 + r.normal() * .015, y1 + r.uniform(-.055, .012), wide * r.uniform(.78, 1.16) * (.80 if x < .15 or x > .84 else 1), (x - .5) * .12 + r.normal() * .045) for xs, y0, y1 in rows for x in xs]
-
-
 def fine(seed=3, wide=.074):
-    """The same with many narrow feathers: for a bird that is meant to be looked at from near."""
+    """Many narrow feathers in one cell, each row over the one below it. They end at different heights and lean a little, so that the end of a strip is neither straight nor scalloped."""
     r = np.random.default_rng(seed); out = []
     for j, top in enumerate(np.linspace(.66, .0, 10)): n = 5 if j else 3; out += [((i + .5 + .5 * (j % 2) * (n > 3)) / n * (.86 if j else .5) + (.05 if j else .25) + r.normal() * .02, top + r.normal() * .012, top + r.uniform(.24, .34), wide * r.uniform(.8, 1.15), r.normal() * .05) for i in range(n)]
     return [(min(max(x, .08), .92), max(a, 0), min(b_, .985), w * (.8 if x < .15 or x > .85 else 1), l) for x, a, b_, w, l in out]

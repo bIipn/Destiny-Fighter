@@ -12,11 +12,19 @@ pop     how far a loop's last frame is from its first (mm), and how much speed j
 
 import os
 import sys
-from motion import B, LEG, Clip, Motion, fk, np, qrot, skin
-from sources import DEMO, rig
+from motion import B, LEG, N, Clip, Motion, fk, np, qrot, skin
+from sources import CHARACTERS, DEMO, rig
 
 OUT = os.environ.get("DF_ANIM_OUT", os.path.join(DEMO, "assets", "anim"))
-CAST = ("truck", "lonnie", "strother", "wyatt", "ofelia")  # everyone else moves on Boone's frame
+CAST = ("truck", "lonnie", "strother", "wyatt", "ofelia")  # the people of scene/ with a body of their own
+
+
+def body_for(name):
+    """Whose body a clip is measured on: the fighter's whose folder it lies in, or Boone's."""
+    folder = name.split("/")[0]
+    if os.path.exists(os.path.join(CHARACTERS, folder + ".dfm")):
+        return folder
+    return next((who for who in CAST if who in name), "boone")
 
 
 def measure(path, who, step=6):
@@ -37,7 +45,8 @@ def measure(path, who, step=6):
         down = (low[s][1:] < 0.012) & (low[s][:-1] < 0.012)
         slides.append(np.minimum(*speed)[down])
     slide = np.concatenate(slides)
-    depth = min(skin(r.mesh, P, Q, i)[:, 1].min() for i in list(range(0, m.n, step)) + [m.n - 1])
+    body = m._skin_of(range(N))  # without a tail or a chain: those swing by themselves
+    depth = min(skin(body, P, Q, i)[:, 1].min() for i in list(range(0, m.n, step)) + [m.n - 1])
     out = dict(
         slide=slide.mean() if len(slide) else 0,
         worst=np.percentile(slide, 98) if len(slide) else 0,
@@ -68,7 +77,7 @@ if __name__ == "__main__":
             name = os.path.relpath(os.path.join(d, f), OUT)[:-4]
             if not f.endswith(".dfa") or name.startswith("pair/") or (words and not any(w in name for w in words)):
                 continue
-            m = measure(os.path.join(d, f), next((who for who in CAST if who in name), "boone"))
+            m = measure(os.path.join(d, f), body_for(name))
             flags = []
             if m["slide"] > 0.05:
                 flags.append("SLIDES")

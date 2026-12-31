@@ -893,10 +893,10 @@ class Motion:
         wide = up[i % (self.n - 1) if wrap else np.clip(i, 0, self.n - 1)].max(1)
         return np.maximum(blur(wide, r / 2, wrap), up)
 
-    def _raise(self, bone, start, fade, sink):
-        """Turn this bone, and what hangs from it, up until none of its skin is under the ground."""
+    def _raise(self, bone, start, fade, sink, part=None):
+        """Turn this bone, and what hangs from it, up until none of its skin (or of this part of it) is under the ground."""
         b = B[bone]
-        part = self._skin_of(CARRIED[bone])
+        part = part or self._skin_of(CARRIED[bone])
         P, Q = fk(self.rig.mesh, self.hip / self.rig.H, self.rot)
         turn = np.zeros((self.n, 3))  # axis times angle
         for i in range(start, self.n):

@@ -1,9 +1,11 @@
 """The common moves for somebody who does not stand like a boxer: the same blow or the same knock, at the same moment, but out of
-his own posture and back into it. Without this a creature that crouches would jump up straight for every punch.
+his own posture and back into it. Without this a creature that crouches would jump up straight for every punch, and the four
+friends would all throw Boone's.
 
-A creature says how he goes about it with  way = beast.Way(...)  and versus.py then makes everything in MOVES for him."""
+A fighter says how he goes about it with  way = beast.Way(...)  and versus.py then makes everything in MOVES for him. DOWN is for
+those whose body is so thick that they would sink into the ground when they fall."""
 
-from dfio import Clip
+from dfio import Clip, fk, skin
 from styles.kit import *
 
 BLOWS = {"jab": "L", "right": "R", "hook": "L", "overhand": "R", "upper": "R", "body_l": "L", "body_r": "R"}  # the hand that lands
@@ -16,6 +18,7 @@ MOVES = {  # clip: (is it a loop, pictures a second)
     **{clip: (False, 30) for clip in (*KNOCKS, *SLIPS, "guard_hit")},
     **{clip: (True, 30) for clip in ("guard", "stance_tired")},
 }
+DOWN = {clip: (clip.startswith("lie"), 30) for clip in ("fall_back", "fall_front", "lie_back", "lie_front", "rise_back", "rise_front", "ko_back", "ko_front")}
 BACK = [B[b] for b in ("Spine", "Spine1", "Spine2", "Neck", "Head", "L Clavicle", "R Clavicle")]
 HIPS = [B["Bip01"], B["Pelvis"]]
 
@@ -157,6 +160,66 @@ def tired(home):
     sag = np.einsum("nij,nj->ni", c, np.stack([0 * a, -0.10 + 0.03 * fill, 0 * a], -1)) / home.a  # straight down, however he leans
     home.finish(m, sag, sag, face=(yaw + waves(m, (5, 1, 0.5)), pitch + 16 - 20 * fill, side))
     return dangling(close(home.planted(m)), 0.08)
+
+
+def down(way, clip):
+    """Falling, lying there and getting up again, for a body much thicker than the man's who fell for everybody: it comes to lie on
+    the ground and not in it. The hips stay that much higher, a hump props his back up, hands and feet still reach down, and a long
+    face is turned until its jaw lies flat."""
+    m, events = way.common(clip)
+    r, loop = m.rig, clip.startswith("lie")
+    feet, e = m.feet(), m.seconds
+    if clip.startswith("rise"):  # up into his own stance; the last step of each foot goes to where he puts it
+        own = way.home().pick([0] * m.n)
+        m.mix(own, ease((m.t - e + 0.50) / 0.44))
+        for s, f in own.feet().items():
+            step = ease((m.t - e + (0.40 if (s, clip) == ("R", "rise_front") else 0.25)) / 0.21)
+            feet[s] = feet[s].mix(f, step)
+            feet[s].lift = feet[s].lift + 0.03 * way.home.k * np.sin(np.pi * step)
+    P, _ = m.world()
+    hands = {s: P[:, B[f"{s} Hand"]] for s in "LR"}
+    legs = {s: np.linalg.norm(P[:, LEG[s][2]] - P[:, LEG[s][0]], axis=1) for s in "LR"}
+
+    def under(bones, give):
+        """How deep the flesh on these bones is under the ground."""
+        part = m._skin_of([B[b] for b in bones], gap=0.02)
+        at = fk(r.mesh, m.hip / r.H, m.rot)
+        return np.array([max(-skin(part, *at, i)[:, 1].min() - give, 0) for i in range(m.n)])
+
+    give = 0.035 * way.home.k  # flesh and fur press flat
+    m.hip[:, 1] += m._ahead(under(("Pelvis", "Spine"), give), 0.10, loop)
+    back = m._skin_of([B["Spine1"], B["Spine2"]], gap=0.02)
+    for bone in ("Spine", "Spine1", "Spine"):  # a hump props him up
+        m._raise(bone, 0, 0.10, give, back)
+    P, _ = m.world()
+    for s, f in feet.items():
+        th, ca, fo, to = LEG[s]
+        f.lift = np.maximum(f.lift, 0)
+        reach = np.maximum(0.97 * (np.linalg.norm(r.off[ca]) + np.linalg.norm(r.off[fo])), legs[s])
+        drop = P[:, th, 1] - (P[:, fo, 1] - P[:, to, 1]) - f.lift  # from his hip down to where the ankle will be
+        out = np.stack([f.x, f.z], -1) + (P[:, fo] - P[:, to])[:, [0, 2]] - P[:, th][:, [0, 2]]
+        far = np.linalg.norm(out, axis=1)
+        near = np.minimum(far, np.sqrt(np.maximum(reach**2 - drop**2, 0.01)))
+        pull = out * ((near - far) / np.maximum(far, 1e-3))[:, None]
+        f.x, f.z, f.knee = f.x + pull[:, 0], f.z + pull[:, 1], unit(blur(f.knee, 5, loop))
+    m.set_feet(feet)
+    flat = 1 - ease((m.hip[:, 1] / r.H - 0.28) / 0.15)  # a thick calf lies on the ground too, but not while he still kneels
+    for s, f in feet.items():
+        f.lift = f.lift + flat * m._ahead(under((f"{s} Calf", f"{s} Foot"), 0.02), 0.12, loop)
+    m.set_feet(feet)
+    for s, at in hands.items():
+        m.reach(s, at, w=blur(1 - ease((at[:, 1] / way.home.k - 0.09) / 0.30), 4, loop))
+        for bone in ("UpperArm", "Forearm", "UpperArm", "Forearm"):
+            m._raise(f"{s} {bone}", 0, 0.18, 0.01)
+        soften(m, 2.5, bones=ARMS[s])
+    jaw = [b for b in range(N, len(r.mesh.parent)) if r.mesh.parent[b] == B["Head"]]
+    head = m._skin_of([B["Neck"], B["Head"], *jaw], gap=0.015)
+    for bone in ("Neck", "Head", "Neck", "Head"):
+        m._raise(bone, 0, 0.10, 0.01, head)
+    for t, name in events:
+        m.event(t, name)
+    m.touching = True
+    return close(m) if loop else m
 
 
 def make(way, clip):

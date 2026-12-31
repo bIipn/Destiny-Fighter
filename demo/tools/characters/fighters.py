@@ -8,12 +8,14 @@ import os
 import sys
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 import anatomy
 import boots
 import faceblend
 import gloves
 import mesh as mx
+import paint as pt
 import person
 import shorts
 import skin
@@ -24,7 +26,7 @@ from people import belly, build, crop
 from person import Person
 
 BODY = "Sports_Male_01"; NECK, TOP = 1.518, 1.804                 # the avatar's neck joint and height
-BLACK, BROWN = [(16, 13, 13), (30, 24, 23), (50, 41, 38)], [(46, 29, 19), (82, 54, 35), (124, 87, 57)]                 # hair, from its shadows to its lights
+BLACK, DARK, BROWN = [(18, 14, 14), (33, 26, 24), (54, 44, 40)], [(27, 20, 17), (46, 34, 28), (70, 52, 42)], [(46, 29, 19), (82, 54, 35), (124, 87, 57)]                 # hair, from its shadows to its lights
 SOOT = [(23, 18, 17), (41, 33, 30), (64, 52, 47)]                                                                     # black whiskers: skin shines through
 
 
@@ -56,8 +58,23 @@ class Fighter(Person):
             for n in ([k.replace("_", " ")] if k[0] != "X" else ["L" + k[1:].replace("_", " "), "R" + k[1:].replace("_", " ")]): S[mx.B[n], 0] *= v
         if any(x[0].endswith("_beard") for x in self.m.subs): lighter(self.m)
         if any(x[0].endswith("_shorts") for x in self.m.subs): self.lit.append(shorts.light(self.m))
-        return self.finish(S, s, quality=(86, 88, 84, 2))
+        stitch(self); ids = self.finish(S, s, quality=(86, 88, 84, 2))
+        for k in person.MATERIALS: person.MATERIALS[k] = person.MATERIALS[k].replace("rough=0.6 ", "rough=0.85 ")                 # hair in the headlights shines a little, not like metal
+        return ids
 
+
+def alive(p, amount=1.0, red=0.30, seed=61):
+    """Skin with blood under it instead of one flat colour: cheeks and nose redder, and all of it a little uneven in colour and in light."""
+    t = p.t["head"]; s = p.size["head"]; k = (p.head["skin"] * amount * (0.35 * pt.smooth(0.78, 0.60, skin.grid(s)[1]) + 0.65 * pt.smooth(0.56, 0.46, skin.grid(s)[1])))[..., None]; warm = np.clip(0.6 * pt.noise(s, s / 24, seed, 3) + 0.5 * pt.noise(s, s / 110, seed + 1, 2), -1, 1)[..., None] * np.array([0.02, -0.055, -0.065], np.float32)
+    t["color"] = np.clip(t["color"] * (1 + k * (warm + 0.05 * pt.noise(s, s / 55, seed + 2, 3)[..., None])), 0, 1).astype(np.float32); skin.flush(p, red)
+
+def stitch(p, near=0.0015):
+    """Where head and body meet, both get the same places, directions and bones, so that no crack opens there; and the body takes the colour of the neck once more after everything that was painted."""
+    m = p.m; q = m.verts["pos"].astype(float); w = mx.weld(q); t = w[mx.tris(m, "_head").astype(int)]; e, n = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    a, b = (np.unique(mx.tris(m, k).astype(int)) for k in ("_head", "_body")); a = a[np.isin(w[a], e[n == 1])]; d, i = cKDTree(q[a]).query(q[b]); far = d[d < near].max(); b, i = b[d < near], a[i[d < near]]      # b: corners of the body on the edge of the head, i: the head's own there
+    n = m.verts["normal"][b] + m.verts["normal"][i]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); print(f"  neck: {len(b)} corners joined, up to {far * 1000:.2f} mm apart")
+    for name, v in (("pos", m.verts["pos"][i]), ("normal", n), ("joints", m.verts["joints"][i]), ("weights", m.verts["weights"][i])): m.verts[name][b] = v; m.verts[name][i] = v
+    p.changed(); torso.seam(p, 0.07, m.verts["pos"][b].astype(float))
 
 def shave(p):
     """No stubble on cheeks, jaw and throat."""
@@ -67,7 +84,7 @@ def shave(p):
 # ---------------------------------------------------------------- Everett: a buff wrestler of 5 foot 8, white, brown full beard. Calm, friendly, stubborn.
 def everett_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.10, EyeSquint=0.25, BrowDown=0.12)
-    skin.scalp(p, BROWN[0]); whiskers.thatch(p, BROWN); whiskers.tidy(p); skin.pores(p, 0.55, 0.6); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((60, 84, 92), (128, 154, 158))); whiskers.beard(p, BROWN); whiskers.cut(p, BROWN, top=0.026, sides=0.012, spacing=0.0046)
+    skin.scalp(p, BROWN[0]); whiskers.tidy(p); alive(p, 1.0, 0.42); whiskers.thatch(p, BROWN); skin.pores(p, 0.55, 0.6); skin.lines(p, [skin.FOREHEAD], 0.22); skin.lines(p, [skin.CROW, skin.FOLDS], 0.40); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((52, 74, 84), (108, 134, 142))); whiskers.beard(p, BROWN); whiskers.cut(p, whiskers.calm(BROWN), top=0.028, sides=0.012, spacing=0.0046, messy=0.7)
 
 def everett_body(p):
     torso.flesh(p); torso.sun(p); torso.arms(p, BROWN[1], 0.3, 1.2); torso.nipples(p); torso.veins(p, torso.UPPER_ARM, 0.6); torso.veins(p, torso.BELLY, 0.2); torso.fuzz(p, BROWN[1]); torso.moles(p, 18, 1)
@@ -76,7 +93,7 @@ def everett_body(p):
 # ---------------------------------------------------------------- Nathan: 5 foot 11, long thin limbs, a round belly, goatee and moustache, warm brown skin. Easy-going.
 def nathan_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.24, EyeSquint=0.50, CheekSquint=0.25, BrowOuterUpLeft=0.30)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); whiskers.sideburns(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, BLACK, top=0.040, sides=0.018, spacing=0.0052, messy=0.5, up=0.3, lie=20)
+    shave(p); skin.scalp(p, DARK[0]); whiskers.tidy(p); whiskers.sideburns(p); alive(p, 1.0, 0.34); whiskers.thatch(p, DARK, whiskers.BURN, thinner=0.42, seed=23); skin.pores(p, 0.55, 0.6); skin.stubble(p, DARK[1], 0.30); skin.lines(p, [skin.CROW, skin.FOLDS], 0.42); skin.brows(p, DARK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, DARK, top=0.040, sides=0.018, spacing=0.0052, messy=0.5, up=0.3, lie=20)
 
 def nathan_body(p):
     torso.slack(p, (0, 1.12, 0.12), (0.15, 0.13, 0.10)); torso.flesh(p); torso.sun(p, 0.5); torso.arms(p, BLACK[1], 0.3, 0.6); torso.nipples(p, 0.0130, (0.80, 0.66, 0.62)); torso.fuzz(p, BLACK[1], chest=0.25, line=0.9, legs=0.5); torso.moles(p, 10, 2)
@@ -85,7 +102,7 @@ def nathan_body(p):
 # ---------------------------------------------------------------- Jonathan: a boxer of 5 foot 8, compact, light brown skin, black hair, a proud moustache. Serious, patient.
 def jonathan_face(p):
     if p.m.morphs: p.settle(BrowDown=0.22, EyeSquint=0.20)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); whiskers.sideburns(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.9); skin.eyes(p, ((50, 30, 16), (100, 62, 30))); whiskers.moustache(p, SOOT); whiskers.cut(p, BLACK, top=0.024, sides=0.010)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.tidy(p); whiskers.sideburns(p); alive(p, 0.9, 0.24); whiskers.thatch(p, BLACK, whiskers.BURN, thinner=0.42, seed=41); skin.pores(p, 0.55, 0.6); skin.stubble(p, BLACK[2], 0.22); skin.lines(p, [skin.FOREHEAD, skin.FROWN, skin.FOLDS], 0.24); skin.brows(p, BLACK[0], 0.9); skin.eyes(p, ((50, 30, 16), (100, 62, 30))); whiskers.moustache(p, SOOT); whiskers.cut(p, BLACK, top=0.024, sides=0.010)
 
 def jonathan_body(p):
     torso.flesh(p); torso.sun(p, 0.35); torso.arms(p, BLACK[1], 0.25, 0.9); torso.nipples(p, 0.0125, (0.80, 0.66, 0.62)); torso.veins(p, torso.UPPER_ARM[:1], 0.35); torso.fuzz(p, BLACK[1], chest=0.35, line=0.6, legs=0.5); torso.moles(p, 9, 3)
@@ -94,7 +111,7 @@ def jonathan_body(p):
 # ---------------------------------------------------------------- Billy: 5 foot 2, small, quick, wiry, brown skin, straight black hair, clean-shaven, the beginning of a grin.
 def billy_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.55, CheekSquint=0.35, EyeWide=0.10, BrowOuterUp=0.25, PP=0.40)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); whiskers.mop(p, BLACK)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.tidy(p); alive(p, 0.7, 0.20); whiskers.thatch(p, BLACK, seed=57); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); whiskers.mop(p, BLACK)
 
 def billy_body(p):
     torso.flesh(p); torso.sun(p, 0.2); torso.arms(p, BLACK[1], 0.10, 0.9); torso.nipples(p, 0.0115, (0.78, 0.65, 0.61)); torso.veins(p, torso.UPPER_ARM[:1], 0.4); torso.moles(p, 8, 4)
@@ -103,11 +120,11 @@ def billy_body(p):
 
 ARMS = lambda upper, shoulder, lower: {"arms/x-upperarm-muscle-incr": upper, "arms/x-upperarm-shoulder-muscle-incr": shoulder, "arms/x-lowerarm-muscle-incr": lower}
 ALL = {                                                           # whose features, whose skull (for heads that wore a cap), skin tone, build, height in metres, size of the head, longer or shorter bones
-    "everett": dict(face=[("Male_Adult_08", 1.0)], tone=(204, 150, 122), height=1.727, longer=dict(X_Clavicle=1.08),
+    "everett": dict(face=[("Male_Adult_08", 1.0)], tone=(189, 131, 100), height=1.727, longer=dict(X_Clavicle=1.08),
                     form=dict(muscle=1.0, weight=0.62, ideal=1.0, details={**ARMS(0.9, 0.7, 0.7), "torso/torso-muscle-pectoral-incr": 0.7, "torso/torso-muscle-dorsi-incr": 0.7, "torso/torso-vshape-incr": 0.4, "neck/neck-scale-horiz-incr": 1.0, "neck/neck-scale-depth-incr": 0.8})),
     "nathan": dict(face=[("Wood_Male_01", 1.0)], skull="Sports_Male_04", tone=(180, 125, 92), height=1.803, head=0.98, longer=dict(X_Clavicle=0.93), swell=[((0, 1.12, 0.14), (0.120, 0.105, 0.10), 0.024, (0, 0.10, 1))],
                    form=dict(muscle=0.28, weight=0.28, ideal=0.0, details={"stomach/stomach-pregnant-incr": 0.92, "stomach/stomach-tone-decr": 0.5})),
-    "jonathan": dict(face=[("Sports_Male_04", 1.0)], tone=(194, 142, 106), height=1.727,
+    "jonathan": dict(face=[("Sports_Male_04", 1.0)], tone=(184, 131, 95), height=1.727,
                      form=dict(muscle=0.86, weight=0.38, ideal=0.8, details={**ARMS(0, 0.6, 0), "torso/torso-muscle-dorsi-incr": 0.6, "torso/torso-vshape-incr": 0.5, "neck/neck-scale-horiz-incr": 0.5})),
     "billy": dict(face=[("Construction_Male_08", 0.45), ("Male_Adult_10", 0.35), ("Sports_Male_04", 0.20)], tone=(164, 112, 78), height=1.575, head=0.97,
                   form=dict(muscle=0.82, weight=0.10, ideal=0.7, details={"torso/torso-vshape-incr": 0.3})),

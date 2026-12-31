@@ -94,7 +94,7 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-SLATE, NIGHT, PALE, SORE = (.198, .212, .232), (.076, .076, .088), (.400, .355, .320), (.400, .185, .150)
+SLATE, NIGHT, PALE, SORE = (.172, .208, .256), (.066, .073, .096), (.400, .355, .320), (.400, .185, .150)
 
 
 def under(b, p, n): return step(.15, .75, n[:, 2] * .8 + .25 * soft(p, 7, 2, seed=21)) * step(.30, .10, np.abs(p[:, 0]) - .02) * step(b["Pelvis"][1] - .05, b["Pelvis"][1] + .05, p[:, 1]) * step(b["Neck"][1] + .06, b["Neck"][1], p[:, 1])          # belly, breast and throat

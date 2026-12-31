@@ -9,9 +9,9 @@ READ.update({                                                                   
     "vs_wins_3": "Wins it! /.3/ {talk} And I bet the other way.", "vs_wins_4": "That's your winner! /.1/ I never doubted it. /.45/ {talk} I doubted it a little.",
     "vs_draw": "A draw! /.1/ All bets go to the house! /.3/ I'm the house!",
     "vs_go_tizon_1": "Tee-sohn! Turn up the heat!", "vs_go_tizon_2": "Somebody find a hose! Go, Tee-sohn!", "vs_go_chupa_1": "Get his goat, Choopa! Get his goat!", "vs_go_chupa_2": "Good Choopa! Stay over there!",
-    "vs_go_sabine_1": "Take him swimming, Sabeen!", "vs_go_sabine_2": "Supper time, Sabeen! Supper time!", "vs_go_lechuza_1": "Fly, Leh-choo-zah! Fly!", "vs_go_lechuza_2": "I ain't looking, Leh-choo-zah! I ain't looking!",
+    "vs_go_sabine_1": "Take him swimming, Sabeen!", "vs_go_sabine_2": "Supper time, Sabeen! Supper time!", "vs_go_lechuza_1": "Claws out, Leh-choo-zah! Claws out!", "vs_go_lechuza_2": "I ain't looking, Leh-choo-zah! I ain't looking!",
 })
-listen.SAME.update({"1": "one", "2": "two", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "won": "one", "too": "two", "for": "four", "ate": "eight", "tin": "ten", "sabeen": "sabine", "pump jack": "pumpjack", "lah": "la", "camp out": "campout", "tee sohns": "tizon", "jackalopes": "jackalope", "somebodys": "somebody", "wind shield": "windshield"})
+listen.SAME.update({"1": "one", "2": "two", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "won": "one", "too": "two", "for": "four", "ate": "eight", "tin": "ten", "sabeen": "sabine", "pump jack": "pumpjack", "lah": "la", "camp out": "campout", "tee sohns": "tizon", "jackalopes": "jackalope", "somebodys": "somebody", "wind shield": "windshield", "suppertime": "supper time"})
 listen.SAME.update({way: "tizon" for way in ("tee sohn", "tee son", "t sohn", "t son", "t san", "t sone", "tee zone", "tyson")} | {way: "chupacabra" for way in ("choopa kahbra", "choopa cabra", "chupa cabra", "chupa cobra", "chuppacabra")} | {way: "lechuza" for way in ("leh choo zah", "let you za", "late you sa", "lay chusa", "lay choo sah", "le chuza", "letchuza")} | {way: "chupa" for way in ("choopa", "chuppa", "jupa")})     # how the listener writes down words it never learned
 
 COUNT = "One Two Three Four Five Six Seven Eight Nine Ten".split(); EVERY = 0.56             # he counts every 0.6 seconds, and a number that is still going would swallow the next one
@@ -80,7 +80,7 @@ def soon(who, feel, words, count):
             if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), crowd=through(x), alive=alive(x)), open(kept, "w"))
             out = json.load(open(kept)); lost = missed(words, out["crowd"]); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]) - lost; m.update(out, missed=missed(words, out["got"]), lost=lost)
         top = max(best, key=lambda m: m["score"])
-        if top["missed"] < 0.2 and top["alive"] > 0.5: break
+        if top["missed"] < 0.2 and top["alive"] > 0.5 and (who == "lonnie" or top["lost"] < 0.5): break                     # somebody in the crowd has to be understood through the crowd
     return top
 
 def spoken(name, who, how, text):

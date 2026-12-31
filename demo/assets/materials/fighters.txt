@@ -9,12 +9,12 @@ nathan_body albedo=characters/nathan_body.jpg normal=characters/nathan_body_n.jp
 nathan_hair albedo=characters/nathan_hair.png normal=characters/nathan_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
 nathan_head albedo=characters/nathan_head.jpg normal=characters/nathan_head_n.jpg orm=characters/nathan_head_orm.jpg metal=0 flags=char
 nathan_shorts albedo=characters/nathan_shorts.jpg normal=characters/nathan_shorts_n.jpg orm=characters/nathan_shorts_orm.jpg metal=0 flags=char,twoside
-jonathan_beard albedo=characters/jonathan_beard.png normal=characters/jonathan_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+jonathan_beard albedo=characters/jonathan_beard.png normal=characters/jonathan_beard_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 jonathan_body albedo=characters/jonathan_body.jpg normal=characters/jonathan_body_n.jpg orm=characters/jonathan_body_orm.jpg metal=0 flags=char
-jonathan_hair albedo=characters/jonathan_hair.png normal=characters/jonathan_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+jonathan_hair albedo=characters/jonathan_hair.png normal=characters/jonathan_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 jonathan_head albedo=characters/jonathan_head.jpg normal=characters/jonathan_head_n.jpg orm=characters/jonathan_head_orm.jpg metal=0 flags=char
 jonathan_shorts albedo=characters/jonathan_shorts.jpg normal=characters/jonathan_shorts_n.jpg orm=characters/jonathan_shorts_orm.jpg metal=0 flags=char,twoside
 billy_body albedo=characters/billy_body.jpg normal=characters/billy_body_n.jpg orm=characters/billy_body_orm.jpg metal=0 flags=char
-billy_hair albedo=characters/billy_hair.png normal=characters/billy_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+billy_hair albedo=characters/billy_hair.png normal=characters/billy_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 billy_head albedo=characters/billy_head.jpg normal=characters/billy_head_n.jpg orm=characters/billy_head_orm.jpg metal=0 flags=char
 billy_shorts albedo=characters/billy_shorts.jpg normal=characters/billy_shorts_n.jpg orm=characters/billy_shorts_orm.jpg metal=0 flags=char,twoside

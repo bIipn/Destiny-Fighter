@@ -24,6 +24,7 @@ from styles.kit import close
 
 WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
+THICK = "tizon thicket chupa sabine lechuza jack pumpjack".split()  # a hump, a long face, or a lot of him
 OWN = {"stance": (True, 30), "walk": (True, 30), "taunt": (False, 30), "win": (False, 30), "sig": (False, 60)}
 
 
@@ -79,8 +80,10 @@ CLIPS = {
     "vs/win_4": (False, 30, common.win_4),
     **{f"{who}/{clip}": (*how, his_own(who, clip)) for who in WHO for clip, how in OWN.items() if his_own(who, clip)},
     **{f"{who}/win": (True, 30, partial(encore, his)) for who, his in FIGHTERS.items() if who not in ("boone", "truck")},
-    # the creatures throw and take the common blows in their own posture, except where they have something better
+    # the four friends and the creatures throw and take the common blows in their own posture, except where they have something better
     **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(beast.make, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.MOVES.items() if clip not in his.way.leave},
+    # everybody gets up into his own stance; and the thick ones also fall and lie in their own way, or half of them would be under the ground
+    **{f"{who}/{clip}": (*how, partial(beast.down, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.DOWN.items() if who in THICK or clip.startswith("rise")},
 }
 
 

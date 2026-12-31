@@ -5,7 +5,7 @@
 
 The page uses the phone renderer, which has small models of its own (assets/lite): the big ones stay at home. Big pictures are halved (nobody sees the crowd from close by, so theirs twice), everything is joined into a few gzip packs, and packs.json says what is where.
 """
-import gzip, io, json, os, sys
+import gzip, hashlib, io, json, os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
@@ -65,8 +65,8 @@ def main():
         nonlocal buf, squeezed
         if not buf:
             return
-        name = f"pack{len(packs)}.bin"
         z = gzip.compress(bytes(buf), 6, mtime=0)
+        name = f"pack{len(packs)}-{hashlib.sha1(z).hexdigest()[:8]}.bin"      # new content, new name: a page that is open while a new version goes up never mixes the two
         open(os.path.join(out, name), "wb").write(z)
         packs.append({"name": name, "bytes": len(z), "full": len(buf), "turn": now})
         buf, squeezed = bytearray(), 0

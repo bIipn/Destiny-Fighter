@@ -15,10 +15,11 @@ import parts as pt
 import weigh
 from noise import mix, over, soft, step
 
-ID = "marfa"; PARTS = ("cloth", "inside"); WARM, RED, COLD = (1.0, .47, .115), (1.0, .235, .040), (.17, .52, 1.0)
-LIGHTS = (("head", [62, 63], "Head", COLD, .0270), ("crown", [64, 65], "Head", (.40, .74, 1.0), .0150), ("throat", [60, 61], "Neck", (1.0, .66, .34), .0150), ("chest", [55, 57], "Spine2", WARM, .0440), ("belly", [58, 59], "Spine1", RED, .0300))      # name, bones, what it hangs in, colour, size
+ID = "marfa"; PARTS = ("cloth", "inside"); WARM, RED, COLD = (1.0, .37, .055), (1.0, .17, .022), (.11, .44, 1.0)
+LIGHTS = (("head", [62, 63], "Head", COLD, .0270), ("crown", [64, 65], "Head", (.26, .62, 1.0), .0150), ("throat", [60, 61], "Neck", (1.0, .58, .22), .0150), ("chest", [55, 57], "Spine2", WARM, .0440), ("belly", [58, 59], "Spine1", RED, .0300))      # name, bones, what it hangs in, colour, size
 END = [66, 67, 68, 69]          # a long loose end of cloth that streams from the back of the head
 WIND = np.array([-.34, .30, -.89])          # she carries her own wind: everything loose on her lifts and streams this way
+TRAIL = np.array([-.34, -.26, -.89])          # but cloth is heavier than twigs: it trails, and sinks a little
 
 
 def bones():
@@ -103,8 +104,8 @@ def limbs(f, b, side):
 
 
 # ---------------------------------------------------------------- surface
-FABRICS = np.array([(.300, .272, .222), (.232, .200, .150), (.178, .190, .200), (.232, .165, .135), (.350, .325, .275)])          # cotton, tarp, work shirt, bandana, sheet: all of them years in the sun
-SHARE = np.array([.40, .68, .80, .87, 1.0])
+FABRICS = np.array([(.250, .222, .176), (.150, .146, .104), (.098, .132, .176), (.235, .078, .056), (.330, .304, .252)])          # cotton, tarp, work shirt, bandana, sheet: all of them years in the sun
+SHARE = np.array([.32, .55, .76, .88, 1.0])
 
 
 def wound(f, p, own):
@@ -147,7 +148,7 @@ def paint(k):
     c = fabric(k.num) * (1 + .13 * mid + .09 * fine + .10 * k.pull)[:, None]; c = over(c, (.135, .108, .078), old * .60); c = over(c, (.400, .372, .315), step(.45, .95, k.crease) * .25); c = over(c, (.095, .070, .048), seam * .85); c = over(c, (.120, .088, .060), step(.72, .30, k.ao) * .70); stain = step(.42, .60, soft(p, 15, 3, seed=27)); c = over(c, (.155, .098, .060), stain * .50)
     c = mix(c, np.array((.300, .190, .100)) * (1 + .3 * mid)[:, None], inner[:, None]); singe = step(2.3, 1.05, k.rip + .35 * mid) * (1 - inner); c = over(c, (.055, .038, .028), singe * .80)
     # light: the inside is lit, the cloth lets some of it through, and it leaks out between the turns, along the arms and legs too
-    lit = shine(b, p, k.n, inner); web = twigs_shadow(p); thin = step(-.45, .75, k.pull + .5 * mid + .5 * (k.high - .5)); through = (.010 + .105 * thin ** 1.6) * (1 - .90 * web) * (1 - .35 * old); spill = np.exp(-np.maximum(k.rip - 1, 0) * 1.7) * .20; leak = step(.0026, .0006, k.edge) * step(.05, .45, soft(p, 19, 2, seed=48)) * .16
+    lit = shine(b, p, k.n, inner); web = twigs_shadow(p); thin = step(-.45, .75, k.pull + .5 * mid + .5 * (k.high - .5)); through = (.005 + .044 * thin ** 1.8) * (1 - .90 * web) * (1 - .35 * old); spill = np.exp(-np.maximum(k.rip - 1, 0) * 1.7) * .11; leak = step(.0026, .0006, k.edge) * step(.05, .45, soft(p, 19, 2, seed=48)) * .22
     glow = lit * (inner * (.34 * (1 - .55 * web)) + (1 - inner) * (through + spill + leak))[:, None]; far = limb_glow(b, p) * (leak * (1 - inner))[:, None]; glow = glow + far
     dust = np.clip(step(.35, .95, k.N[:, 1] + .3 * mid), 0, 1) * (1 - inner) * .40; c = over(c, (.300, .258, .198), dust); rough = np.clip(.80 + .10 * fine + .1 * dust, .3, 1); return {"colour": np.clip(c, .004, 1), "rough": rough, "bare": np.zeros(len(p)), "glow": lamp(glow / (1 + .30 * glow.max(1, keepdims=True)))}
 
@@ -158,7 +159,7 @@ def limb_glow(b, p):
     for s in ("L ", "R "):
         for chain, c in ((("UpperArm", "Forearm", "Hand", "Finger2"), WARM), (("Thigh", "Calf", "Foot"), RED)):
             j = [b[s + n] for n in chain]; run = 0.0; total = sum(np.linalg.norm(y - x) for x, y in zip(j, j[1:]))
-            for x, y in zip(j, j[1:]): e = y - x; L = np.linalg.norm(e); t = np.clip((p - x) @ e / L ** 2, 0, 1); d = np.linalg.norm(p - x - e * t[:, None], axis=1); w = step(.062, .034, d) * (1 - (run + t * L) / total) ** 1.3; out = np.maximum(out, np.array(c) * (w * .75)[:, None]); run += L
+            for x, y in zip(j, j[1:]): e = y - x; L = np.linalg.norm(e); t = np.clip((p - x) @ e / L ** 2, 0, 1); d = np.linalg.norm(p - x - e * t[:, None], axis=1); w = step(.062, .034, d) * (1 - (run + t * L) / total) ** 1.3; out = np.maximum(out, np.array(c) * (w * 1.25)[:, None]); run += L
     return out
 
 
@@ -201,12 +202,12 @@ def pieces(b, f):
         def fire(P, n, a, c=np.array(c), at=at, r=size): k = soft((P - at) / r, 1.4, 3, seed=5); core = np.clip(.62 + .55 * k, 0, 1)[:, None]; return {"colour": np.clip(c * .5, 0, 1) * np.ones((len(P), 1)), "rough": np.full(len(P), .9), "bare": np.zeros(len(P)), "glow": lamp(mix(c * .55, np.array((1.0, .96, .88)), core))}
         v, t, a = pt.ball(at, size, 9, 14, stretch=(1, 1.35, 1)); v = at + (v - at) * (1 + .42 * soft((v - at) / size + 3 * size * 100, 1.15, 2, seed=9))[:, None]; out.append(pt.Piece(name, v, t, a, "head", bd.NAMES[two[1]], look=fire, size=.7, tag="light"))
 
-    def twigs(P, n, a): o = bark(P, n, a); o["glow"] = lamp(shine(b, P, n, np.ones(len(P))) * .11); return o          # the light catches them from inside
+    def twigs(P, n, a): o = bark(P, n, a); o["glow"] = lamp(shine(b, P, n, np.ones(len(P))) * .040); return o          # the light catches them from inside
 
     def cloth(num, seed):
         def look(P, n, a):
             u = np.abs(a[:, 0] - .5) * 2; k = soft(P, 30, 3, seed=seed); weave = np.sin(P[:, 1] * 2400) * np.sin((P[:, 0] + P[:, 2]) * 2400); c = fabric(np.full(len(P), num)) * (1 + .16 * k + .06 * weave)[:, None]; c = over(c, (.135, .108, .078), step(-.1, .7, soft(P, 9, 3, seed=seed + 1)) * .5); c = over(c, (.090, .066, .046), step(.80, 1.0, u + .12 * k) * .8)
-            return {"colour": np.clip(c, .004, 1), "rough": np.full(len(P), .86), "bare": np.zeros(len(P)), "height": .0006 * k + .0004 * soft(P * [1, 3, 1], 90, 2, seed=3), "glow": lamp(shine(b, P, n, np.zeros(len(P))) * ((.050 + .045 * k) * (1 - .85 * twigs_shadow(P)))[:, None])}
+            return {"colour": np.clip(c, .004, 1), "rough": np.full(len(P), .86), "bare": np.zeros(len(P)), "height": .0006 * k + .0004 * soft(P * [1, 3, 1], 90, 2, seed=3), "glow": lamp(shine(b, P, n, np.zeros(len(P))) * ((.018 + .017 * k) * (1 - .85 * twigs_shadow(P)))[:, None])}
         return look
     for i, (g, num) in enumerate(zip(f.wraps, (.10, .66, .50, .20, .95, .80, .40))): v, t, a = pt.sheet(g); out.append(pt.Piece(f"wrap{i}", v, t, a, "body" if i < len(BANDS) else "head", held(v), look=cloth(num, 70 + i), size=.8))
     out += [pt.Piece(f"end{i}", *streamer(b, *q)[:3], "head", streamer(b, *q)[3], look=cloth(num, 90 + i), size=.8) for i, (q, num) in enumerate((((-.010, .046, 1.0, 3), .10), ((.020, .034, .80, 11), .84), ((-.036, .030, .66, 17), .66)))]
@@ -230,12 +231,16 @@ def pieces(b, f):
 
 
 # ---------------------------------------------------------------- what hangs from it: torn cloth, tumbleweed, and the light that has got out
-def torn(tone, holes=.66):
+def torn(tone, holes=.66, check=None):
     def draw(C, A, Z, r, over_):
-        """A strip of worn cloth: threads both ways, folds, holes, and an end that is all threads."""
+        """A strip of worn cloth: threads both ways, folds, holes, a rip up the middle, and an end that is all threads. check: a second colour, how often it runs along and across, and whether it is dots."""
         H, W = A.shape; y, x = np.mgrid[0:H, 0:W]; u, v = (x.ravel() + .5) / W - .5, (y.ravel() + .5) / H; s = np.full(len(u), r.integers(1, 99) * 7.7); q = lambda a, b_: np.stack([u * a, v * b_, s], 1)  # noqa: E731
-        fold, blot = soft(q(7, 1.6), 1, 3, seed=2), soft(q(3, 4), 1, 3, seed=3); wave = .10 * v * np.sin(v * 5 + s) + .05 * soft(np.stack([v * 3, s, 0 * s], 1), 1, 2, seed=8); side = .45 * (1 - .52 * v ** 1.3) - np.abs(u - wave) - .12 * np.abs(soft(np.stack([v * 8, np.sign(u), s], 1), 1, 3, seed=4)) * (.35 + v); fray = .26 * np.abs(soft(q(4, 0), 1, 2, seed=5)) + .34 * np.modf(np.abs(np.sin(np.floor(u * 64) * 12.9898 + s) * 43758.5))[0] * np.abs(soft(q(9, 0), 1, 2, seed=7)); end_ = .985 - v - fray; hole = step(holes, holes + .07, soft(q(6, 5), 1, 2, seed=6) + .26 * v)
-        a = step(0, .012, side) * step(0, .008, end_) * (1 - hole); weave = np.sin(u * W * .9) * .5 + np.sin(v * H * .9) * .5; c = np.array(tone) * (1 + .20 * blot + .30 * fold + .07 * weave)[:, None]; c = over(c, (.052, .040, .028), step(-.1, .8, blot + .4 * v) * .60); c = over(c, (.030, .023, .017), step(.05, .0, np.minimum(side, end_)) * .6); C[:] = lamp(c).reshape(H, W, 3); A[:] = a.reshape(H, W); Z[:] = np.clip(.5 + .28 * fold, 0, 1).reshape(H, W)
+        fold, blot = soft(q(7, 1.6), 1, 3, seed=2), soft(q(3, 4), 1, 3, seed=3); wave = .10 * v * np.sin(v * 5 + s) + .05 * soft(np.stack([v * 3, s, 0 * s], 1), 1, 2, seed=8); side = .45 * (1 - .16 * v ** 1.3) - np.abs(u - wave) - .12 * np.abs(soft(np.stack([v * 8, np.sign(u), s], 1), 1, 3, seed=4)) * (.35 + v); fray = .26 * np.abs(soft(q(4, 0), 1, 2, seed=5)) + (.24 + .30 * v) * np.modf(np.abs(np.sin(np.floor(u * 64) * 12.9898 + s) * 43758.5))[0] * np.abs(soft(q(9, 0), 1, 2, seed=7)); end_ = .985 - v - fray; hole = step(holes, holes + .07, soft(q(6, 5), 1, 2, seed=6) + .26 * v)
+        slit = np.abs(u - wave - r.uniform(-.17, .17)) - .085 * np.clip((v - r.uniform(.38, .62)) / .5, 0, 1) ** .8 + .02 * soft(q(2, 9), 1, 2, seed=9)
+        a = step(0, .012, side) * step(0, .008, end_) * step(-.004, .008, slit) * (1 - hole); weave = np.sin(u * W * .9) * .5 + np.sin(v * H * .9) * .5; c = np.tile(np.array(tone, float), (len(u), 1))
+        if check:
+            dye, m, n, dots = check; x, y_ = np.modf((u + .5 - wave) * m)[0], np.modf(v * n)[0]; c = over(c, dye, step(.36, .27, np.hypot(np.abs(x) - .5, y_ - .5)) if dots else .45 * step(.50, .62, np.abs(x)) + .45 * step(.50, .62, y_) * (n > 0))
+        c = c * (1 + .20 * blot + .30 * fold + .07 * weave)[:, None]; c = over(c, (.052, .040, .028), step(-.1, .8, blot + .4 * v) * .55); c = over(c, (.030, .023, .017), step(.03, .0, np.minimum(side, end_)) * .4); C[:] = lamp(c).reshape(H, W, 3); A[:] = a.reshape(H, W); Z[:] = np.clip(.5 + .28 * fold, 0, 1).reshape(H, W)
     return draw
 
 
@@ -263,13 +268,13 @@ def motes(C, A, Z, r, over_):
 
 
 CELLS = (4, 3); CLOTH, LIT, TANGLE, MOTES = (0, 1, 2, 3), (4, 5, 6), (8, 9, 10), 7
-STYLES = [dict(tones=((.4, .3, .2),) * 2, draw=d) for d in (torn((.165, .145, .112)), torn((.122, .100, .070)), torn((.088, .097, .106)), torn((.128, .080, .062)), torn((.175, .150, .115), .60), torn((.135, .108, .076), .58), torn((.150, .140, .120), .62), motes, tangle(5, 2.1), tangle(7, 1.7), tangle(4, 2.6), tangle(6, 1.5))]
+STYLES = [dict(tones=((.4, .3, .2),) * 2, draw=d) for d in (torn((.215, .190, .150), check=((.075, .098, .135), 6, 0, False)), torn((.122, .108, .074)), torn((.120, .140, .165), check=((.215, .050, .038), 3, 13, False)), torn((.205, .055, .042), check=((.330, .300, .250), 4, 17, True)), torn((.190, .165, .125), .60), torn((.135, .108, .076), .58), torn((.215, .205, .185), .62, ((.080, .105, .145), 5, 0, False)), motes, tangle(5, 2.1), tangle(7, 1.7), tangle(4, 2.6), tangle(6, 1.5))]
 
 
 def lit(col):
     """Which of these glow, and where: the cloth next to the lights, from its root down, and the crumbs."""
     H, W = col.shape[0] // CELLS[1], col.shape[1] // CELLS[0]; out = np.zeros(col.shape[:2] + (3,), np.float32); y, x = np.mgrid[0:H, 0:W]; v = (y + .5) / H; p = np.stack([x.ravel() / W * 3, y.ravel() / H * 4, 0 * x.ravel()], 1)
-    for c, tint, much in ((4, WARM, .19), (5, WARM, .13), (6, COLD, .13), (7, (1.0, .74, .42), .55)): k = 1.0 if c == 7 else (1 - v) ** 1.7 * (.55 + .45 * soft(p + c * 7, 1.5, 3, seed=c).reshape(H, W)) * (1 - .75 * step(.55, .85, noise.ridged(p + c * 3, 1.6, 2, seed=c + 5)).reshape(H, W)); out[c // CELLS[0] * H:(c // CELLS[0] + 1) * H, c % CELLS[0] * W:(c % CELLS[0] + 1) * W] = lamp(np.array(tint) * np.broadcast_to(np.asarray(k)[..., None] * much, (H, W, 1)))
+    for c, tint, much in ((4, WARM, .080), (5, WARM, .055), (6, COLD, .055), (7, (1.0, .74, .42), .55)): k = 1.0 if c == 7 else (1 - v) ** 1.7 * (.55 + .45 * soft(p + c * 7, 1.5, 3, seed=c).reshape(H, W)) * (1 - .75 * step(.55, .85, noise.ridged(p + c * 3, 1.6, 2, seed=c + 5)).reshape(H, W)); out[c // CELLS[0] * H:(c // CELLS[0] + 1) * H, c % CELLS[0] * W:(c % CELLS[0] + 1) * W] = lamp(np.array(tint) * np.broadcast_to(np.asarray(k)[..., None] * much, (H, W, 1)))
     return out
 
 
@@ -284,9 +289,9 @@ def coat(b, f, v, t, vn):
         for a, c, m, long, wide in ((side + "UpperArm", side + "Forearm", 6, (.16, .34), (.050, .078)), (side + "Forearm", side + "Hand", 6, (.14, .32), (.040, .064)), (side + "Thigh", side + "Calf", 3, (.10, .30), (.052, .078)), (side + "Calf", side + "Foot", 1, (.12, .20), (.040, .060))):
             arm = "rm" in c or "rm" in a; e = b[c] - b[a]; q = b[a] + e * np.sort(r.uniform(.04, .96, m))[:, None]; x = e / np.linalg.norm(e); d = np.array([0, -.75, -.60]) + r.normal(size=(m, 3)) * .30 if arm else np.array([-.1, 0, -.7]) + r.normal(size=(m, 3)) * .7; d -= x * (d @ x)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True); hang(f.meet(q, d, .12, leave=True) - d * .002, d, r.uniform(*long, m), r.uniform(*wide, m), CLOTH, d + WIND * .4 + (0, -.7, 0), .80, up=WIND * .5 + (0, -1.0, 0))
             m = 3; q = b[a] + e * r.uniform(.0, .55, m)[:, None]; d = np.cross(x, r.normal(size=(m, 3))); d /= np.linalg.norm(d, axis=1, keepdims=True); hang(f.meet(q, d, .12, leave=True) - d * .004, d, r.uniform(.05, .10, m), r.uniform(.045, .070, m), TANGLE, d * .4 + WIND, .2, lift=.6, twist=.9)
-    for a, y, m, long, wide, cells, lift, fall in ((np.linspace(115, 245, 7), .066, 7, (.16, .32), (.034, .054), CLOTH, .10, .85), (np.linspace(-150, 190, 8), .040, 8, (.06, .15), (.028, .046), LIT[2:] + CLOTH[:2], .20, .75), (np.linspace(90, 270, 7), -.030, 7, (.10, .20), (.034, .052), CLOTH, .25, .75), (np.linspace(-170, 170, 9), .104, 9, (.05, .10), (.060, .090), TANGLE, .50, .4), (np.linspace(80, 280, 9), .050, 9, (.07, .15), (.060, .095), TANGLE, .6, .3)): p, n = on_head(f, F, a + r.uniform(-9, 9, m), np.full(m, y) + r.normal(size=m) * .008); hang(p - n * .004, n, r.uniform(*long, m), r.uniform(*wide, m), cells, WIND + (0, .05, 0), fall, lift=lift, twist=.3 if cells is not TANGLE else .9)
+    for a, y, m, long, wide, cells, lift, fall in ((np.linspace(120, 240, 6), .058, 6, (.17, .36), (.024, .040), LIT[2:] * 3 + CLOTH, .06, .90), (np.linspace(-150, 190, 8), .040, 8, (.06, .15), (.028, .046), LIT[2:] + CLOTH[:2], .20, .75), (np.linspace(90, 270, 7), -.030, 7, (.10, .20), (.034, .052), CLOTH, .25, .75), (np.linspace(-170, 170, 9), .104, 9, (.05, .10), (.060, .090), TANGLE, .50, .4), (np.linspace(80, 280, 9), .050, 9, (.07, .15), (.060, .095), TANGLE, .6, .3)): p, n = on_head(f, F, a + r.uniform(-9, 9, m), np.full(m, y) + r.normal(size=m) * .008); hang(p - n * .004, n, r.uniform(*long, m), r.uniform(*wide, m), cells, WIND if cells is TANGLE else TRAIL, fall, lift=lift, up=WIND if cells is TANGLE else TRAIL, twist=.9 if cells is TANGLE else .5, curl=.14 if cells is TANGLE else .34)
     k = end(b); w = np.gradient(k, axis=0); w /= np.linalg.norm(w, axis=1, keepdims=True)          # the long end that streams from the back of the head
-    for i in range(4): m = 3; X, Y, Z = fd.along((0, 0, 0), w[i], (1, 0, 0)); o = np.array([Y * np.cos(a) + Z * np.sin(a) for a in np.radians([80, 100, 95]) + r.normal(size=m) * .5]); p = k[i] + Y * np.linspace(-.014, .014, m)[:, None] + o * .003; P, uv, N = fe.row(p, w[i] + r.normal(size=(m, 3)) * .10, o, r.uniform(.08, .13, m), r.uniform(.036, .054, m), o * .05, r.choice(CLOTH, m), CELLS, narrow=.9); out.append(dict(p=P, uv=uv, n=N, root=p, bone=(bd.NAMES[END[i]], bd.NAMES[END[min(i + 1, 3)]]), shade=(.8, .95, 1, 1), soft=(0, .02, .05, .10)))
+    for i in (3,): m = 3; X, Y, Z = fd.along((0, 0, 0), w[i], (1, 0, 0)); o = np.array([Y * np.cos(a) + Z * np.sin(a) for a in np.radians([80, 100, 95]) + r.normal(size=m) * .5]); p = k[i] + Y * np.linspace(-.020, .020, m)[:, None] + o * .003; P, uv, N = fe.row(p, w[i] + r.normal(size=(m, 3)) * .10, o, r.uniform(.08, .13, m), r.uniform(.036, .054, m), o * .05, r.choice(CLOTH, m), CELLS, narrow=.9); out.append(dict(p=P, uv=uv, n=N, root=p, bone=(bd.NAMES[END[i]], bd.NAMES[END[min(i + 1, 3)]]), shade=(.8, .95, 1, 1), soft=(0, .02, .05, .10)))
     for (name, two, *_), at, m, far in zip(LIGHTS, places(b), (4, 3, 2, 6, 3), (.085, .080, .060, .150, .100)):          # crumbs of light that have got out; they float along with the light they came from
         d = r.normal(size=(m, 3)) + (0, .5, -.2); d /= np.linalg.norm(d, axis=1, keepdims=True); p = at + d * far * r.uniform(.9, 1.25, m)[:, None]; P, uv, N = fe.row(p, r.normal(size=(m, 3)) + (0, 1, 0), r.normal(size=(m, 3)), r.uniform(.10, .17, m), r.uniform(.07, .11, m), r.normal(size=(m, 3)) * .1, np.full(m, MOTES), CELLS, narrow=1.0); out.append(dict(p=P, uv=uv, n=N, root=p, bone=bd.NAMES[two[1]], shade=(1, 1, 1, 1), soft=(.2, .3, .4, .5)))
     return out
@@ -296,8 +301,9 @@ def coat(b, f, v, t, vn):
 def shapes(b, v, now, jaw, tags):
     """It has no eyes and no mouth, but it answers all the same: its tears narrow, gape and slant."""
     F = frame(b); a = faces.Face(F, v, now, tags); q = F.seen(v); line = np.interp(np.degrees(np.arctan2(q[:, 0], q[:, 2] + .010)), [-90, 14, 66, 100], [-.036, -.020, -.058, -.030]); a.jaw(step(.002, -.010, q[:, 1] - line) * step(-.050, .010, q[:, 2]) * np.clip(np.where(tags == "skin", 1, jaw), 0, 1) * (np.linalg.norm(q - [0, -.04, .0], axis=1) < .085), F(0, -.022, -.040), 21)
-    for i, (x, y) in enumerate(((.022, .032), (-.022, .062))):          # the long tear closes, one half at a time
-        d = faces.push(v, [(F(x, y + .013, .046), np.array([.030, .020, .040]) * F.size, F.way(.002, -.0085, .001)), (F(x, y - .013, .046), np.array([.030, .020, .040]) * F.size, F.way(-.002, .0080, .001))], a.skin); a._put("EyeBlink", i, d); a._put("EyeSquint", i, d * .55); a._put("EyeWide", i, d * -.45)
+    _, turn, high = trail(*RIPS[0][:4], 18, 20); ang = np.degrees(np.arctan2(q[:, 0], q[:, 2] + .010)); off = q[:, 1] - np.interp(ang, turn, high); lip = step(.088, .038, np.abs(off)) * step(-84, -56, ang) * step(72, 44, ang) * a.skin
+    for i, half in enumerate((step(-16, 6, ang), step(6, -16, ang))):          # the long tear closes, one half at a time: its two lips come together
+        d = (-off * lip * half)[:, None] * F.way(0, 1, 0); a._put("EyeBlink", i, d * .62); a._put("EyeSquint", i, d * .34); a._put("EyeWide", i, d * -.26)
     a.pair("BrowDown", ((.016, .074, .046), (.034, .024, .05), (-.002, -.010, .004))); a.pair("BrowOuterUp", ((.040, .080, .020), (.034, .028, .05), (.004, .012, 0))); a.pair("NoseSneer", ((.014, .000, .050), (.026, .024, .04), (.003, .008, .003))); a.pair("CheekSquint", ((.034, .008, .036), (.024, .022, .04), (0, .006, .002))); a.one("AK_03_BrowInnerUp", ((0, .080, .046), (.028, .022, .04), (0, .010, .002)))
     a.pair("MouthSmile", ((.034, -.034, .032), (.026, .026, .04), (.005, .012, .002))); a.pair("MouthFrown", ((.031, -.036, .032), (.026, .026, .04), (.001, -.010, 0))); a.pair("MouthStretch", ((.034, -.038, .030), (.026, .026, .04), (.008, -.001, -.004))); a.pair("MouthUpperUp", ((.016, -.022, .044), (.024, .016, .03), (0, .007, .002))); a.pair("MouthLowerDown", ((.016, -.050, .040), (.024, .016, .03), (0, -.007, 0))); return a.out
 
@@ -312,4 +318,4 @@ def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "He
 
 
 GLOW = 34; MATERIAL = {"body": f"glowk={GLOW} metal=0 flags=char,twoside", "head": f"glowk={GLOW} metal=0 flags=char,twoside"}; HAIR = f"glowk={GLOW} rough=0.85 metal=0 flags=char,alpha,twoside"; CRUMBS = .002; BIND = {"soft": .012, "rounds": 3, "much": .5}; PATCHES = {"body": 120, "head": 50}
-RIG = "# the five lights float: hardly any weight, slow to follow; the long end of cloth streams from the head as if there were wind\n" + "".join(f"chain {n} {p} {q} stiff=0.12 damp=0.10 heavy={-0.05 if i < 2 else 0.05} reach={24 if i < 2 else 45}\n" for i, (n, (p, q), *_) in enumerate(LIGHTS)) + "chain end " + " ".join(map(str, END)) + " stiff=0.10 damp=0.30 heavy=0.10 reach=50\n"
+RIG = "# the five lights float: hardly any weight, slow to follow; the long end of cloth streams from the head as if there were wind\n" + "".join(f"chain {n} {p} {q} stiff=0.12 damp=0.10 heavy={-0.05 if i < 2 else 0.05} reach={24 if i < 2 else 45}\n" for i, (n, (p, q), *_) in enumerate(LIGHTS)) + "chain end " + " ".join(map(str, END)) + " stiff=0.10 damp=0.24 heavy=0.04 reach=50\n"
