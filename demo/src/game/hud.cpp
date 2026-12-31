@@ -89,8 +89,15 @@ static void holdUp(const Menu& m, bool touch, float a, const char* head) {
 void Hud::settings(const Menu& m, const char* speed, float a) { holdUp(m, touch, a, "SETTINGS"); text(TEXT, touch ? 34.0f : 24.0f, left() + 200, 1046, speed, A(DIM, a * 0.8f)); }
 void Hud::pause(const Menu& m, const char* speed, float a, const fight::Style* const* moves) {
   holdUp(m, touch, a, "HOLD UP"); if (moves) { moveList(moves, a); text(TEXT, touch ? 34.0f : 24.0f, touch ? 960.0f : 1010.0f, touch ? 1046.0f : 1040.0f, speed, A(DIM, a * 0.8f)); return; }
-  struct Line { Btn b; const char* up; const char* down; }; const Line keys[] = {{BTN_SQUARE, "Jab", "Left elbow"}, {BTN_TRIANGLE, "Right hand", "Right elbow"}, {BTN_CIRCLE, "Slip", ""}, {BTN_CROSS, "Shoot the double-leg", "Stay heavy and rest"}, {BTN_R2, "Guard (hold)", ""}}; float cx = 1010; text(BOLD, 26, cx + 110, 290, "ON YOUR FEET", A(AMBER, a), LEFT, 3); text(BOLD, 26, cx + 470, 290, "ON TOP OF HIM", A(AMBER, a), LEFT, 3); stick(pad, cx, 352, 58, {}, a); text(TEXT, 32, cx + 110, 364, "Move and circle", A(PAPER, a)); text(TEXT, 32, cx + 470, 364, "Lean against his bucks", A(PAPER, a));
-  for (int i = 0; i < 5; i++) { float y = 440 + float(i) * 76; button(keys[i].b, pad, cx, y - 12, 54, a); text(TEXT, 32, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, 32, cx + 470, y, keys[i].down, A(PAPER, a)); } text(TEXT, 30, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a)); text(TEXT, touch ? 34.0f : 24.0f, cx, 938, speed, A(DIM, a * 0.8f));
+  struct Line { Btn b; const char* up; const char* down; }; const Line keys[] = {{BTN_SQUARE, "Jab", "Left elbow"}, {BTN_TRIANGLE, "Right hand", "Right elbow"}, {BTN_CIRCLE, "Slip", ""}, {BTN_CROSS, "Shoot the double-leg", "Stay heavy and rest"}, {BTN_R2, touch ? "Hold it: hands up" : "Guard (hold)", ""}};
+  const float cx = touch ? 960.0f : 1010.0f, two = touch ? 570.0f : 470.0f, big = touch ? 40.0f : 32.0f, small = touch ? 34.0f : 26.0f;
+  text(BOLD, small, cx + 110, 290, "ON YOUR FEET", A(AMBER, a), LEFT, 3); text(BOLD, small, cx + two, 290, "ON TOP OF HIM", A(AMBER, a), LEFT, 3); stick(pad, cx, 352, 58, {}, a); text(TEXT, big, cx + 110, 364, "Move and circle", A(PAPER, a)); text(TEXT, big, cx + two, 364, "Lean against his bucks", A(PAPER, a));
+  for (int i = 0; i < 5; i++) {
+    const float y = 440 + float(i) * 76; const bool pill = touch && keys[i].b == BTN_R2;      // a phone has no R2: there it says what the button on the glass says
+    if (pill) { panel(cx - 66, y - 38, 150, 52, {0.08f, 0.083f, 0.094f, a}, 14); outline(cx - 66, y - 38, 150, 52, {1, 1, 1, 0.24f * a}, 14); text(BOLD, 32, cx + 9, y - 1, "GUARD", A(PAPER, a), CENTER, 1, 0); } else button(keys[i].b, pad, cx, y - 12, 54, a);
+    text(TEXT, big, cx + 110, y, keys[i].up, A(PAPER, a)); text(TEXT, big, cx + two, y, keys[i].down, A(PAPER, a));
+  }
+  text(TEXT, touch ? 38.0f : 30.0f, cx, 850, "When he taps, let go. Press nothing.", A(DIM, a)); text(TEXT, touch ? 34.0f : 24.0f, cx, 938, speed, A(DIM, a * 0.8f));
 }
 
 void Hud::corner(const Menu& m, float a, float leftS) {

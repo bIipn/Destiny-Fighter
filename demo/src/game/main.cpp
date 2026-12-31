@@ -39,10 +39,13 @@ gfx::Quality quality(int q) { gfx::Quality x; if (gLite) {} else if (q <= -1) x 
   x.lite = gLite; return x;
 }
 
+void holdUp(Game& g, bool touch) {                              // two seconds in, somebody presses pause: the real menu, not only its darkness
+  PadState p; p.connected = true; p.touch = touch; for (int i = 0; i < 150; i++) g.frame(p, 1 / 60.0f); p.buttons = BTN_OPTIONS; g.frame(p, 1 / 60.0f); p.buttons = 0; g.frame(p, 1 / 60.0f);
+}
 bool jump(Game& g, const std::string& to, const Args& a) {
   if (!a.one.empty()) g.pickFighters(a.one.c_str(), a.two.empty() ? "truck" : a.two.c_str()); if (to == "settings") { g.paused = false; PadState p; p.connected = true; for (int i = 0; i < 90; i++) g.frame(p, 1 / 60.0f); for (u32 b : {BTN_DOWN, BTN_DOWN, BTN_CROSS}) { p.buttons = b; g.frame(p, 1 / 60.0f); p.buttons = 0; g.frame(p, 1 / 60.0f); } return true; }
-  g.demo = !a.alone; g.special = a.special; if (to == "select") { g.go(Mode::Select); return true; } if (to == "faceoff") { g.go(Mode::FaceOff); return true; } if (to == "match" || to == "waiting") { g.go(Mode::Match); g.paused = to == "waiting"; return true; } if (to == "result") { g.playOut(); return true; } g.demo = false;
-  if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false); else if (to == "failed2" || to == "failed3") { g.losses = to[6] - '1'; g.forceResult(fight::R_LOSE_KO, false); } else if (to == "paused") { g.go(Mode::Fight); g.paused = true; }
+  g.demo = !a.alone; g.special = a.special; if (to == "select") { g.go(Mode::Select); return true; } if (to == "faceoff") { g.go(Mode::FaceOff); return true; } if (to == "match" || to == "waiting") { g.go(Mode::Match); if (to == "waiting") holdUp(g, a.touch); return true; } if (to == "result") { g.playOut(); return true; } g.demo = false;
+  if (to.empty() || to == "title") return true; if (to == "intro") g.go(Mode::Intro); else if (to == "fight") g.go(Mode::Fight); else if (to == "won") g.forceResult(fight::R_WIN_TAP, false); else if (to == "late") g.forceResult(fight::R_WIN_TAP, true); else if (to == "decision") g.forceResult(fight::R_WIN_DECISION, false); else if (to == "failed") g.forceResult(fight::R_LOSE_KO, false); else if (to == "failed2" || to == "failed3") { g.losses = to[6] - '1'; g.forceResult(fight::R_LOSE_KO, false); } else if (to == "paused") { g.go(Mode::Fight); holdUp(g, a.touch); }
   else if (to == "corner") { g.go(Mode::Fight); g.go(Mode::Corner); } else if (to == "card") { g.forceResult(fight::R_WIN_TAP, false); g.go(Mode::Card); } else { logf("no such place: %s", to.c_str()); return false; } return true;
 }
 
