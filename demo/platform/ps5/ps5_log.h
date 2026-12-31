@@ -11,6 +11,7 @@
 namespace ps5 {
 // ---- the log
 double seconds();                                        // since the program started
+double ownTime();                                        // how long the processor has worked for this thread, without its waiting; 0 if the console does not tell
 void logOpen();
 void logText(const char* text, size_t n, const char* tag = nullptr);     // any thread; adds the time and a line end
 void logSave();                                          // write what is new to the files (any thread, a few milliseconds)

@@ -8,12 +8,15 @@ using namespace fight;
 
 bool Game::create(int crowd) {
   if (!loadLibrary()) return false;
-  if (!duel_.create()) { logf("the fighters are missing"); return false; }
+  if (!storyDuel()) { logf("the fighters are missing"); return false; }
   struct P { Actor* a; const char *name, *other; float s; }; for (P p : {P{&cast_.lonnie, "lonnie", "crowd01", 0.97f}, P{&cast_.strother, "strother", "crowd02", 1}, P{&cast_.wyatt, "wyatt", "crowd03", 1}, P{&cast_.ofelia, "ofelia", "crowd04", 1}, P{&cast_.driver, "crowd05", "crowd01", 1.04f}, P{&cast_.kid, "crowd06", "crowd02", 0.86f}}) if (!p.a->create(p.name, p.s)) p.a->create(p.other, p.s);
   crowd_.create(crowd); world_.create(); voice_.attach("lonnie", &cast_.lonnie); voice_.attach("boone", &duel_.a[0]); voice_.attach("truck", &duel_.a[1]); voice_.attach("wyatt", &cast_.wyatt); voice_.attach("ofelia", &cast_.ofelia); voice_.bind(&crowd_); pause_.items = {"Carry on", "Start the fight over", "Subtitles", "Vibration", "Light", "Effects", "Quit to the title"}; settings(false); if (canQuit) pause_.items.push_back("Quit the game");
   hNight_ = aud::loop("night", {}, 0.5f, false); hFlare_ = aud::loop("flare", normalize(arena().scene.flare) * 28.0f, 0.8f); for (auto& g : arena().scene.glows) if (!hNeon_) hNeon_ = aud::loop("neon", g.pos, 0.5f); { auto& tr = arena().scene.trucks; for (size_t i = 2; i < tr.size(); i += 7) hIdle_.push_back(aud::loop("engine_idle", tr[i].pos + vec3{0, 0.8f, 0}, 0.5f)); } hMusic_ = aud::loop("conjunto_phone", markPos("cooler", {3.4f, 0, -3.9f}) + vec3{0.5f, 0.4f, 0}, 0.0f); hBreath_ = aud::loop("breath_hard", {}, 0, false); hTruck_ = aud::loop("breath_truck", {}, 0); hHeart_ = aud::loop("heart", {}, 0, false); hTitle_ = aud::loop("title_theme", {}, 0, false);
   go(Mode::Title); return true;
 }
+
+// The two men of the story.
+bool Game::storyDuel() { hud_.names[0] = "BOONE"; hud_.names[1] = "TRUCK"; return duel_.create(); }
 
 void Game::go(Mode m) {
   mode = m; modeT = 0; paused = false; if (hTruck2_) { aud::stop(hTruck2_, 0.6f); hTruck2_ = 0; } voice_.reset(); fx_.clear(); skip_ = 0; hurt_ = 0; still_ = 0; place_ = -1; tape_ = -1; over_ = 0; aud::focus(0); if (m != Mode::Won && world_.later) world_.set(false); if (m != Mode::Fight) duel_.a[0].fade = duel_.a[1].fade = 1;

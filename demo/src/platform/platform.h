@@ -17,7 +17,8 @@ struct PlatformConfig { const char* title = "Headlights"; int width = 1920, heig
 namespace plat {
 bool init(const PlatformConfig& cfg);          // window, GL 3.3 core context, controller, log file
 void shutdown();
-bool pump(PadState& pad);                      // false when the player wants to quit
+bool pump(PadState& pad);                      // the first controller, or whatever else steers. False when the player wants to quit
+int  pads(PadState out[2]);                    // after pump(): both controllers, and how many there are
 void swap();
 void drawableSize(int& w, int& h);
 double seconds();                              // monotonic clock
@@ -28,7 +29,9 @@ const char* saveRoot();                        // ends with '/'; log and setting
 bool startAudio(void (*mix)(float* interleaved, int frames, void* user), void* user);
 void stopAudio();
 void rumble(float low, float high, int ms);
+void rumble2(int who, float low, float high, int ms);      // who: 0 or 1
 void lightbar(float r, float g, float b);
+void lightbar2(int who, float r, float g, float b);
 // Last-resort message for when graphics cannot start. Must not need OpenGL.
 void fatal(const char* message);
 bool headlessContext(int w, int h);            // Linux tools only

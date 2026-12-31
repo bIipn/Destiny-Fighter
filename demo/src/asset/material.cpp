@@ -29,6 +29,7 @@ bool loadMaterials(const char* path, std::unordered_map<std::string, MaterialDef
       }
     }
     if (!hasOrm && line.find("metal=") == std::string::npos) m.metal = 0;   // plain materials are not metal unless they say so
+    if ((m.flags & MAT_CHAR) && line.find("metal=") == std::string::npos) m.metal = 0;
     if (!hasOrm && line.find("rough=") == std::string::npos) m.rough = 0.8f;
     out[m.name] = m;
   }

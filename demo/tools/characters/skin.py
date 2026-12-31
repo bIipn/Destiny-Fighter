@@ -64,7 +64,6 @@ def basic(p, rgb=None, amount=1.0, bare="skin", ivory=(184, 169, 144)):
     find(p); delight(p); teeth(p, ivory)
     if rgb is not None: tone(p, rgb, amount)
     if (p.where("skin") > 0.5).any(): hands(p, bare=bare)
-    if p.m.morphs: lids(p)
     shine(p)
 
 
@@ -131,12 +130,14 @@ def soften(p, places, amount=0.8):
 CREASE = [(0.5368, 0.2735), (0.5528, 0.2678), (0.5695, 0.2668), (0.5795, 0.2684), (0.5914, 0.2736), (0.5982, 0.2829)]      # the fold above his left eye, from the nose outward
 LASHES = [(0.5945, 0.2844), (0.5897, 0.2749), (0.5798, 0.2703), (0.5698, 0.2700), (0.5545, 0.2697), (0.5442, 0.2757), (0.5396, 0.2813)]       # the edge of the lid, and back
 
-def lids(p, amount=0.9, tint=(1.0, 0.92, 0.90)):
-    """The narrow strip between fold and lashes is stretched over the whole eye when it closes, and the photographs have shadow, lashes and make-up there. Paint it with the skin just above, a little redder."""
-    t = p.t["head"]; s = p.size["head"]
+def lids(p, amount=0.92, own=0.6, tint=(0.96, 0.89, 0.87)):
+    """The narrow strip between fold and lashes is stretched over the whole eye when it closes, and the photographs have shadow, lashes and make-up there. Paint it with the person's own skin, a little redder, and keep the edge dark, where the lashes are.
+    Comes after everything else: a single pore on the strip would turn into a ring on the closed lid."""
+    t = p.t["head"]; s = p.size["head"]; ref = p.head["ref"]; open_to_light = p.head["lids"] = np.zeros((s, s), np.float32)
     for turn in (lambda a: a, lambda a: 1 - a):
-        up = lambda line, dy: [(turn(a), b + dy) for a, b in line]; strip = pt.region(s, up(CREASE, -0.0012) + up(LASHES, 0.0010), 0.0004) * amount; above = pt.region(s, up(CREASE, -0.0090) + up(CREASE[::-1], -0.0025), 0.0008)
-        t["color"] = pt.mix(t["color"], pt.blur_in(t["color"], above, s / 90) * np.array(tint, np.float32), strip); t["normal"] = pt.mix(t["normal"], np.array([0.5, 0.5, 1.0], np.float32), strip * 0.8)
+        up = lambda line, dy: [(turn(a), b + dy) for a, b in line]; strip = pt.region(s, up(CREASE, -0.0012) + up(LASHES, 0.0010), 0.0004) * amount; above = pt.region(s, up(CREASE, -0.0090) + up(CREASE[::-1], -0.0025), 0.0008); edge = pt.region(s, up(LASHES, 0.0014) + up(LASHES[::-1], 0.0040), 0.0004)
+        t["color"] = pt.mix(t["color"], (pt.blur_in(t["color"], above, s / 90) * (1 - own) + ref * own) * np.array(tint, np.float32), strip); t["color"] = t["color"] * (1 - edge * (1 - np.minimum(1, 0.4 * pt.luma(ref) / np.maximum(pt.luma(t["color"]), 0.01))))[..., None]
+        t["normal"] = pt.mix(t["normal"], np.array([0.5, 0.5, 1.0], np.float32), strip); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.55, np.float32), strip); np.maximum(open_to_light, pt.region(s, up(CREASE, -0.0012) + up(LASHES, 0.0045), 0.0010) * 0.95, out=open_to_light)
 
 def scar(p, points, width=0.0030, depth=1.0, amount=0.6):
     """An old healed cut: a little paler and shinier than the skin round it, with a slight groove; thin at the ends."""

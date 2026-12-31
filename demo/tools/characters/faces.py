@@ -1,6 +1,6 @@
 """Faces that move: lips that close, teeth that show but never come through the skin, eyelids that meet. For the six who talk.
 
-Everything happens at original avatar size, before a person is stretched. Places are fractions of the head picture, which all avatars share.
+Lips, teeth and lids are set at original avatar size; shade and normals follow once a person has been stretched. Places are fractions of the head picture, which all avatars share.
 """
 import numpy as np
 from scipy.spatial import cKDTree
@@ -66,7 +66,7 @@ def skin_of(m, p):
 def coming_through(m, ids, p, skin, margin=0.0008, thick=0.008):
     """Which teeth of a row stick out through the skin? Looks from just outside each corner and each small face of a tooth toward the middle of the mouth: no skin may lie there.
     Gives the points in question (numbers within ids) and the way into the mouth for every point of the row."""
-    T = mx.tris(m, "_head").astype(int); t = np.searchsorted(ids, T[np.isin(T, ids).all(1)]); r = p[ids]; q = np.concatenate([r, r[t].mean(1)]); a = np.append(r.mean(0)[:2], r[:, 2].min()) - q; a[:, 1] *= 0.2; a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
+    T = mx.tris(m, "_head").astype(int); t = np.searchsorted(ids, T[np.isin(T, ids).all(1)]); r = p[ids]; q = np.concatenate([r, r[t].mean(1)]); a = np.append(r.mean(0)[:2], r[:, 2].min()) - q; a = mx.unit(a * (1, 0.2, 1))
     bad = skin.run((q - a * margin).astype(np.float32), a.astype(np.float32), query="DISTANCE") < thick; return np.union1d(np.nonzero(bad[: len(ids)])[0], t[bad[len(ids):]]).astype(int), a[: len(ids)] * (1, 0, 1)
 
 def tuck(m, ids, full, step=0.0003, width=0.004):
@@ -97,17 +97,19 @@ def close_eyes(m, overlap=0.0004):
         top, low = lid_edges(m, "Right" in name); fall = np.zeros(len(p)); fall[d["vertex"]] = -d["dpos"][:, 1]
         d["dpos"] *= np.interp(np.abs(p[d["vertex"], 0]), np.abs(p[top, 0]), np.maximum(1, (p[top, 1] - p[low, 1] + overlap) / np.maximum(fall[top], 1e-3)))[:, None]
 
-def light_lids(m):
-    """At rest the lid is folded away in the dark. It must not bring that darkness along when it closes."""
-    for name, d in m.morphs.items():
-        if "EyeBlink" in name: k = np.linalg.norm(d["dpos"], axis=1); i = d["vertex"][k > 0.3 * k.max()]; m.verts["color"][i, 0] = np.maximum(m.verts["color"][i, 0], 215)
-
 def turn_normals(m, least=0.03):
     """Light has to follow a face that moves: keep with every shape how far it turns the skin."""
     ids = np.unique(mx.tris(m, "_head").astype(int)); n = m.verts["normal"][ids].astype(float); rest = mx.smooth_normals(m)[ids]
     for name, d in m.morphs.items():
         go, turn = np.zeros((2, len(m.verts), 3)); go[d["vertex"]] = d["dpos"]; turn[ids] = qrot(from_to(rest, mx.smooth_normals(m, m.verts["pos"] + go)[ids]), n) - n; turn[np.linalg.norm(turn, axis=1) < least] = 0
         i = np.nonzero(np.any(go != 0, axis=1) | np.any(turn != 0, axis=1))[0]; m.morphs[name] = d = np.zeros(len(i), DELTA); d["vertex"], d["dpos"], d["dnrm"] = i, go[i], turn[i]
+
+def light_lids(m):
+    """At rest the upper lid is folded away in the dark and looks down. It must not bring that along when it closes: lift the shade, and let it face the way it will when closed. Call after turn_normals."""
+    n = m.verts["normal"]
+    for name, d in m.morphs.items():
+        if "EyeBlink" not in name: continue
+        k = np.linalg.norm(d["dpos"], axis=1); k /= k.max(); i = d["vertex"]; shut = mx.unit(n[i] + d["dnrm"]); n[i] = mx.unit(n[i] + (shut - n[i]) * mx.smooth(0.15, 0.5, k)[:, None]); d["dnrm"] = shut - n[i]; up = i[k > 0.3]; m.verts["color"][up, 0] = np.maximum(m.verts["color"][up, 0], 225)
 
 def faults(m):
     """For check.py, on a finished person: face shapes in which a tooth comes through the skin or an eye stays open."""

@@ -19,13 +19,14 @@ void main() {
   vAmb = max(vec3(dot(fact(3, row), vec4(1.0, N)), dot(fact(4, row), vec4(1.0, N)), dot(fact(5, row), vec4(1.0, N))), vec3(0.0));
 #ifdef NEAR
   vT = vec4(dot(r0.xyz, aTan.xyz), dot(r1.xyz, aTan.xyz), dot(r2.xyz, aTan.xyz), sign(aTan.w)); vBind = p.xyz; vCol = aCol; vFacts = vec4(f1.w, f2.xyz);
-  float E[6]; vec3 L; float low = sat(P.y / 0.9), high = sat((P.y - 0.9) / 0.75);
+  float E[6]; vec3 L; float h = P.y - f2.z, low = sat(h / 0.9), high = sat((h - 0.9) / 0.75);
   for (int i = 0; i < 6; i++) E[i] = uPick[i].x < 0.0 ? 0.0 : reach(int(uPick[i].x), P, L) * mix(mix(uPick[i].y, uPick[i].z, low), uPick[i].w, high);
   vE0 = vec4(E[0], E[1], E[2], E[3]); vE1 = vec2(E[4], E[5]);
 #else
   int part = int(aPart + 0.5); vLayer = uLayer[part]; float low = sat(1.0 - p.y / 1.1); vCol = vec4(aCol.r, f2.x * sat(low * 0.8 + 0.35), f0.w, f2.y);
   vec3 sum = vec3(0.0); float rim = 0.0;
-  for (int k = 0; k < 4; k++) { vec4 two = fact(6 + k, row); for (int h = 0; h < 2; h++) { vec2 w = h == 0 ? two.xy : two.zw; if (w.y <= 0.0) continue; vec3 L; int i = int(w.x); float E = reach(i, P, L) * w.y, nl = dot(N, L); sum += uL3[i].rgb * E * sat((nl + 0.18) / 1.39); rim += E * sat(nl + 0.45); } }
+  float h = P.y - f2.z, foot = sat(h / 0.9), head = sat((h - 0.9) / 0.75);
+  for (int k = 0; k < 6; k++) { vec4 f = fact(6 + k, row); if (f.x < 0.0) break; int i = int(f.x); vec3 L = normalize(uL0[i].xyz - P); float E = mix(mix(f.y, f.z, foot), f.w, head), nl = dot(N, L); sum += uL3[i].rgb * (E * sat((nl + 0.18) / 1.39)); rim += E * sat(nl + 0.45); }
   vLight = vec4(sum, rim);
 #endif
 }

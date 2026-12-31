@@ -19,6 +19,19 @@ import dfio  # noqa: E402
 DEMO = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(DEMO, "assets", "env")
 
+LIGHT = False  # True while the small versions for the phone are made: the same shapes with sharp edges and far fewer segments
+
+
+def fewer(n, least=4):
+    """How many segments a round thing gets."""
+    return min(n, max(least, round(n * 0.38))) if LIGHT else n
+
+
+def thinned(v, more_than=3):
+    """Every second value of a list, the first and the last included."""
+    v = np.asarray(v, float)
+    return v[np.unique(np.round(np.linspace(0, len(v) - 1, len(v) // 2 + 1)).astype(int))] if LIGHT and len(v) > more_than else v
+
 
 def unit(v):
     v = np.asarray(v, float)
@@ -171,7 +184,7 @@ def quads(rows, cols, wrap_r=False, wrap_c=False, first=0):
 def box(w, h, d, r=0.004, seg=0):
     """Box with bevelled edges, centred on the origin. seg 0: one bevel shaded round (44 triangles). seg 1 and up: truly round edges."""
     half = np.array([w, h, d]) / 2.0
-    r = min(r, 0.49 * min(w, h, d))
+    r = 0 if LIGHT else min(r, 0.49 * min(w, h, d))
     P, N, T = [], [], []
     if r <= 0:
         for ax in range(3):
@@ -282,7 +295,7 @@ def rounded(pts, seg=4):
     for i in range(len(p)):
         a, b, c = np.array(p[i - 1][:2], float), np.array(p[i][:2], float), np.array(p[(i + 1) % len(p)][:2], float)
         r = p[i][2]
-        if r <= 0:
+        if r <= 0 or (LIGHT and r < 0.03):
             out.append(b)
             continue
         u, v = unit(a - b), unit(c - b)
@@ -296,7 +309,7 @@ def rounded(pts, seg=4):
         s, e = b + u * t - o, b + v * t - o
         a0, a1 = np.arctan2(s[1], s[0]), np.arctan2(e[1], e[0])
         da = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
-        n = max(1, int(np.ceil(seg * abs(da) / (np.pi / 2))))
+        n = max(1, int(np.ceil((1 if LIGHT else seg) * abs(da) / (np.pi / 2))))
         for k in range(n + 1):
             w = a0 + da * k / n
             out.append(o + rr * np.array([np.cos(w), np.sin(w)]))
@@ -311,6 +324,7 @@ def rect(w, h, r=0.0, seg=4, x=0, y=0):
 
 
 def circle(r, n=24, x=0, y=0):
+    n = fewer(n, 6)
     a = np.arange(n) * 2 * np.pi / n
     return np.stack([x + r * np.cos(a), y + r * np.sin(a)], -1)
 
@@ -372,8 +386,8 @@ def plate(outline, h, r=0.003, holes=(), back=True, soft=38, both=True, extra=No
     """Outline in the XY plane given thickness h along Z (centred), with bevelled rims. Good for brackets, letters, boards, panels.
     extra: points inside the faces, for plates that will be bent."""
     o = ccw(outline)
-    r = min(r, h * 0.45)
-    hs = [ccw(q) for q in holes]
+    r = 0 if LIGHT else min(r, h * 0.45)
+    hs = [ccw(q) for q in holes if not LIGHT or abs(area2(q)) > 0.003]
     gs = []
 
     def cap(z, nz, inset):
@@ -402,7 +416,9 @@ def plate(outline, h, r=0.003, holes=(), back=True, soft=38, both=True, extra=No
         ]
         N = [up, up, np.c_[na, np.zeros(m)], np.c_[nb, np.zeros(m)], np.c_[na, np.zeros(m)], np.c_[nb, np.zeros(m)]]
         strips = [(0, 1, 3, 2), (2, 3, 5, 4)]
-        if both and back:
+        if LIGHT:
+            strips = strips[1:]
+        elif both and back:
             P += [np.c_[c, np.full(m, -h / 2)], np.c_[cq, np.full(m, -h / 2)]]
             N += [dn, dn]
             strips.append((4, 5, 7, 6))
@@ -427,6 +443,7 @@ def card(w, h, uv=(0, 0, 1, 1), nx=1, ny=1):
 # ---------------------------------------------------------------- things made by moving a shape along a line
 def curve(pts, r=0.05, seg=4):
     """A path through points with every inner corner rounded to radius r (r can be a list)."""
+    seg = 1 if LIGHT else seg
     p = np.asarray(pts, float)
     out = [p[0]]
     rs = np.broadcast_to(np.asarray(r, float), (len(p),))
@@ -472,9 +489,10 @@ def frames(path, closed=False, up=None):
 
 def tube(path, r=0.01, n=8, closed=False, caps=True, up=None):
     """Round bar or pipe along a path. r can vary along it."""
-    p = np.asarray(path, float)
+    p = np.asarray(path, float) if closed or np.ndim(r) else thinned(path, 5)
     m = len(p)
     r = np.broadcast_to(np.asarray(r, float), (m,))
+    n, caps = fewer(n, 3 if r.max() < 0.012 else 4 if r.max() < 0.03 else 6), caps and not (LIGHT and r.max() < 0.02)
     t, s, u = frames(p, closed, up)
     a = np.arange(n) * 2 * np.pi / n
     d = np.cos(a)[None, :, None] * s[:, None] + np.sin(a)[None, :, None] * u[:, None]
@@ -488,7 +506,7 @@ def tube(path, r=0.01, n=8, closed=False, caps=True, up=None):
 
 def sweep(section, path, up=(0, 1, 0), closed_section=True, closed_path=False, caps=True, soft=38, scale=None):
     """Move a 2D section (x = to the side, y = up) along a path. Bumpers, trim, gutters, rails."""
-    p = np.asarray(path, float)
+    p = np.asarray(path, float) if closed_path or scale is not None else thinned(path, 5)
     m = len(p)
     t, s, u = frames(p, closed_path, up)
     sec = np.asarray(section, float)
@@ -528,7 +546,7 @@ def _edge_n(sec, i):
 
 def lathe(profile, n=32, soft=38, arc=360, uv=None):
     """Spin a profile of (radius, y) points around the Y axis. Points run bottom to top on the outside. uv: (repeats around, v0, v1)."""
-    q = np.asarray(profile, float)
+    q, n = np.asarray(profile, float), fewer(n, 8)
     d = unit(np.diff(q, axis=0))
     en = np.stack([d[:, 1], -d[:, 0]], -1)
     lim = np.cos(np.radians(soft))
@@ -556,6 +574,7 @@ def rod(a, b, r=0.01, n=8):
 
 
 def disc(r, n=24, uv=None):
+    n = fewer(n, 7)
     a = np.arange(n) * 2 * np.pi / n
     p = np.stack([r * np.cos(a), r * np.sin(a), np.zeros(n)], -1)
     c = np.stack([0.5 + 0.5 * np.cos(a), 0.5 - 0.5 * np.sin(a)], -1)
@@ -568,6 +587,7 @@ def disc(r, n=24, uv=None):
 
 
 def wire(a, b, sag=0.3, r=0.006, n=4, seg=14):
+    seg = fewer(seg)
     t = np.linspace(0, 1, seg + 1)
     a, b = np.asarray(a, float), np.asarray(b, float)
     p = a + (b - a) * t[:, None]
@@ -586,7 +606,8 @@ def surf_normals(fn, a, b, out=None):
 
 def grid(fn, us, vs, out=None, uv=False):
     """A curved surface fn(u, v) sampled on a grid. out: a direction the visible side roughly faces."""
-    U, V = np.meshgrid(np.asarray(us, float), np.asarray(vs, float), indexing="ij")
+    us, vs = thinned(us), thinned(vs)
+    U, V = np.meshgrid(us, vs, indexing="ij")
     a, b = U.ravel(), V.ravel()
     uvs = np.stack([(a - a.min()) / max(np.ptp(a), 1e-9), (b - b.min()) / max(np.ptp(b), 1e-9)], -1) if uv else None
     return oriented(fn(a, b), surf_normals(fn, a, b, None if out is None else np.asarray(out, float)), quads(len(us), len(vs)), uvs)
@@ -612,6 +633,8 @@ def resample(poly, step, rows=(), cols=()):
 def hem(p, n, d, r=0.005, depth=0.02, seg=1, closed=False):
     """The rolled edge of a sheet: from points p with normals n it turns over by radius r toward d and runs `depth` inward."""
     p, n, d = (np.asarray(x, float) for x in (p, n, d))
+    if LIGHT:  # only the deep ones, which hide what lies under the hood and give the window frames their thickness
+        return oriented(np.concatenate([p, p - n * depth]), np.concatenate([d, d]), quads(2, len(p), False, closed)) if depth >= 0.03 else join([])
     rings, norms = [], []
     for k in range(seg + 1):
         w = np.pi / 2 * k / seg
@@ -635,6 +658,7 @@ def panel(outline, fn, out, holes=(), step=0.12, r=0.006, depth=0.02, seg=1, gap
     rows, cols: extra b and a values where the surface bends quickly, so the triangles follow it.
     open: function(a, b) -> True for edges that carry on into another surface and get neither gap nor rim."""
     out = np.asarray(out, float)
+    step, r = (step * 2.5, 0) if LIGHT else (step, r)
     free = lambda o: np.zeros(len(o), bool) if open is None else open(*((o + np.roll(o, -1, 0)) / 2).T)
     o = ccw(outline)
     o = resample(offset(o, np.where(free(o), 0, -gap)), step, rows, cols)

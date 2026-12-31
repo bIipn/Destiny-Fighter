@@ -17,7 +17,7 @@ void Fight::begin(const Setup& s) {
   lesson = s.teach && round == 1 ? L_CIRCLE : L_OFF;
   reads = lesson == L_OFF ? 1 : 0;
   if (s.truckTired) f[TRUCK].stamina = TIRED_START;
-  toTheMarks();
+  toTheMarks(); gauge();
 }
 
 void Fight::freshen(const Setup& s) { setup = s; rng = Rng(s.seed); }
@@ -29,7 +29,7 @@ void Fight::nextRound(Corner c) {
   b.stamina = minf(1, b.stamina + BREAK_BOONE); b.head = clampf(b.head - BREAK_HEAD, 0, FIT_TO_GO); b.body = maxf(0, b.body - 0.10f);
   const float fullest = FULLEST[round - 1] * (setup.truckTired ? 0.8f : 1.0f);
   t.stamina = maxf(t.stamina, minf(fullest, t.stamina + BREAK_TRUCK)); t.head = maxf(0, t.head - 0.05f);
-  toTheMarks();
+  toTheMarks(); gauge();
 }
 
 // A man is finished standing up when his head has had enough, and Truck on his back when it hurts too much: the bar runs out for whichever comes first.
@@ -53,7 +53,7 @@ void Fight::toTheMarks() {
 void Fight::step(const Input& in) {
   numEv = 0; tick++; promptAge++;
   for (Fighter& x : f) x.frame++;
-  if (phase != PH_FIGHT) { close(); return; }
+  if (phase != PH_FIGHT) { close(); gauge(); return; }
   if (!rung) { rung = true; emit(E_BELL); }
   remember(in);
   if (together(f[BOONE].state)) tiedUp(in); else onTheFeet(in);
@@ -63,6 +63,7 @@ void Fight::step(const Input& in) {
   lot();
   runClock();
   slowTime();
+  gauge();
 }
 
 // The fight is decided, but a man still has to fall down, or climb off. phase turns to PH_OVER when that is done.

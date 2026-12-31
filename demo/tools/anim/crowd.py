@@ -16,7 +16,7 @@ def loop(name, start, seconds, hands=None, mirror=False, edit=None, fade=0.45, w
         m.hands(*hands)
     if edit:
         m = edit(m) or m
-    return m.tread(clear=0.045)
+    return m.level().tread(clear=0.045)
 
 
 def sitting(name, start, seconds, height, feet=None, hands=None, mirror=False, edit=None, who=WHO):
@@ -29,7 +29,7 @@ def sitting(name, start, seconds, height, feet=None, hands=None, mirror=False, e
         m.hands(*hands)
     if edit:
         m = edit(m) or m
-    return m.sit(height, feet)
+    return m.level().sit(height, feet)
 
 
 # ---------------------------------------------------------------- what the plain loops need on top
@@ -167,16 +167,19 @@ def wince(kind):
         m.bend(f"{s} Clavicle", tilt=(-14 if s == "L" else 14) * go)
     head = m.pos("Head")
     if kind == 1:  # both hands on top of his head
+        w = m.c([(0, 0), (0.06, 0), (0.44, 1), (0.92, 0.97), (1.42, 0), (1.5, 0)])
+        out = 4 * (1 - w)  # on the way they go around in front of him, not straight up through his own shoulders
         for s, k in (("L", 1), ("R", -1)):
             m.reach(
                 s,
-                head + np.array([0.13 * k, 0.19, 0.02]),
-                w=late,
-                elbow=(1.0 * k, 0.1, 0.35),
+                head + np.array([0.12 * k, 0.17, 0.03]) + out[:, None] * [0.09 * k, -0.04, 0.33],
+                w=w,
+                elbow=np.stack([np.full(m.n, 1.0 * k), 0.1 - 0.30 * out, 0.35 - 0.12 * out], -1),
                 fingers=(-0.8 * k, 0.35, -0.5),
                 palm=(-0.3 * k, -1, 0),
             )
-        m.hands("open", "open")
+        fingers = [(0, "relaxed"), (0.3, "open"), (1.0, "open"), (1.45, "relaxed")]
+        m.hands(fingers, fingers)
     else:  # a fist to his mouth
         m.reach(
             "R",

@@ -20,7 +20,8 @@ void logf(const char* fmt, ...) {
 }
 
 namespace plat {
-static SDL_Window* gWin = nullptr; static SDL_GLContext gCtx = nullptr; static SDL_GameController* gPad = nullptr; static SDL_AudioDeviceID gAudio = 0;
+static SDL_Window* gWin = nullptr; static SDL_GLContext gCtx = nullptr; static SDL_AudioDeviceID gAudio = 0;
+static SDL_GameController* gPads[2] = {}; static PadState gLast[2]; static u32 gQuick[2] = {};      // two controllers; gQuick: buttons that went down since the last look, even if they are up again
 static std::string gAssets, gSave; static bool gHeadless = false, gKeyboardLast = true; static int gW = 1920, gH = 1080;
 static void (*gMix)(float*, int, void*) = nullptr; static void* gMixUser = nullptr;
 
@@ -38,9 +39,12 @@ const char* saveRoot() { findFolders(); return gSave.c_str(); }
 void* glProc(const char* n) { return SDL_GL_GetProcAddress(n); }
 double seconds() { static u64 t0 = SDL_GetPerformanceCounter(); return double(SDL_GetPerformanceCounter() - t0) / double(SDL_GetPerformanceFrequency()); }
 
-static void openPad() {
-  if (gPad) return;
-  for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) { gPad = SDL_GameControllerOpen(i); if (gPad) { logf("controller: %s", SDL_GameControllerName(gPad)); return; } }
+static SDL_JoystickID idOf(SDL_GameController* p) { return SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(p)); }
+static void openPads() {
+  for (int i = 0; i < SDL_NumJoysticks(); i++) {
+    if (!SDL_IsGameController(i)) continue; bool known = false; for (auto* p : gPads) known = known || (p && idOf(p) == SDL_JoystickGetDeviceInstanceID(i));
+    for (auto*& p : gPads) if (!known && !p) { p = SDL_GameControllerOpen(i); known = true; if (p) logf("controller %d: %s", int(&p - gPads) + 1, SDL_GameControllerName(p)); }
+  }
 }
 
 bool init(const PlatformConfig& c) {
@@ -69,19 +73,34 @@ bool init(const PlatformConfig& c) {
   bool ok = loadGL(glProc);
 #endif
   if (ok) logf("graphics: %s", (const char*)glGetString(GL_RENDERER));
-  SDL_GameControllerEventState(SDL_ENABLE); openPad(); return ok;
+  SDL_GameControllerEventState(SDL_ENABLE); openPads(); return ok;
 }
 
 void shutdown() {
-  stopAudio(); if (gPad) SDL_GameControllerClose(gPad);
-  gPad = nullptr; if (gCtx) SDL_GL_DeleteContext(gCtx);
+  stopAudio(); for (auto*& p : gPads) { if (p) SDL_GameControllerClose(p); p = nullptr; }
+  if (gCtx) SDL_GL_DeleteContext(gCtx);
   if (gWin) SDL_DestroyWindow(gWin);
   gCtx = nullptr; gWin = nullptr; SDL_Quit(); if (gLog) fclose(gLog);
   gLog = nullptr;
 }
 
-static float axis(SDL_GameControllerAxis a) { return clampf(SDL_GameControllerGetAxis(gPad, a) / 32000.0f, -1, 1); }
 static void deadzone(float& x, float& y) { float l = sqrtf(x * x + y * y); if (l < 0.18f) { x = y = 0; return; } float k = minf(1, (l - 0.18f) / 0.78f) / l; x *= k; y *= k; }
+static const struct { SDL_GameControllerButton b; u32 m; } kMap[] = {{SDL_CONTROLLER_BUTTON_A, BTN_CROSS}, {SDL_CONTROLLER_BUTTON_B, BTN_CIRCLE}, {SDL_CONTROLLER_BUTTON_X, BTN_SQUARE}, {SDL_CONTROLLER_BUTTON_Y, BTN_TRIANGLE},
+  {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, BTN_L1}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, BTN_R1}, {SDL_CONTROLLER_BUTTON_LEFTSTICK, BTN_L3}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, BTN_R3}, {SDL_CONTROLLER_BUTTON_DPAD_UP, BTN_UP}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, BTN_DOWN},
+  {SDL_CONTROLLER_BUTTON_DPAD_LEFT, BTN_LEFT}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, BTN_RIGHT}, {SDL_CONTROLLER_BUTTON_START, BTN_OPTIONS}, {SDL_CONTROLLER_BUTTON_BACK, BTN_CREATE}, {SDL_CONTROLLER_BUTTON_TOUCHPAD, BTN_TOUCH}};
+
+// Adds what one controller is doing to p.
+static void look(int i, PadState& p) {
+  SDL_GameController* c = gPads[i]; if (!c) return; auto axis = [&](SDL_GameControllerAxis a) { return clampf(SDL_GameControllerGetAxis(c, a) / 32000.0f, -1, 1); };
+  p.connected = true; float lx = axis(SDL_CONTROLLER_AXIS_LEFTX), ly = -axis(SDL_CONTROLLER_AXIS_LEFTY), rx = axis(SDL_CONTROLLER_AXIS_RIGHTX), ry = -axis(SDL_CONTROLLER_AXIS_RIGHTY); deadzone(lx, ly); deadzone(rx, ry);
+  if (lx != 0 || ly != 0) { p.lx = lx; p.ly = ly; }
+  if (rx != 0 || ry != 0) { p.rx = rx; p.ry = ry; }
+  p.l2 = maxf(p.l2, axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT)); p.r2 = maxf(p.r2, axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)); if (p.l2 > 0.5f) p.buttons |= BTN_L2;
+  if (p.r2 > 0.5f) p.buttons |= BTN_R2;
+  for (auto& m : kMap) if (SDL_GameControllerGetButton(c, m.b)) p.buttons |= m.m;
+  p.tapped |= gQuick[i]; gQuick[i] = 0; const SDL_GameControllerType t = SDL_GameControllerGetType(c);
+  p.kind = (t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4 || t == SDL_CONTROLLER_TYPE_PS5) ? PadKind::PlayStation : (t == SDL_CONTROLLER_TYPE_XBOX360 || t == SDL_CONTROLLER_TYPE_XBOXONE) ? PadKind::Xbox : PadKind::Other;
+}
 
 bool pump(PadState& p) {
   p = PadState(); if (gHeadless) return true;
@@ -89,13 +108,13 @@ bool pump(PadState& p) {
   while (SDL_PollEvent(&e)) {
     if (e.type == SDL_QUIT) run = false;
     if (e.type == SDL_KEYDOWN) { gKeyboardLast = true; if ((e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) || e.key.keysym.sym == SDLK_F11) { bool fs = SDL_GetWindowFlags(gWin) & SDL_WINDOW_FULLSCREEN_DESKTOP; SDL_SetWindowFullscreen(gWin, fs ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); } }
-    if (e.type == SDL_CONTROLLERBUTTONDOWN) gKeyboardLast = false;
+    if (e.type == SDL_CONTROLLERBUTTONDOWN) { gKeyboardLast = false; for (int i = 0; i < 2; i++) if (gPads[i] && idOf(gPads[i]) == e.cbutton.which) for (auto& m : kMap) if (m.b == e.cbutton.button) gQuick[i] |= m.m; }
 #ifdef __EMSCRIPTEN__
     if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_KEYDOWN) gTouchLast = false;
 #endif
     if (e.type == SDL_CONTROLLERAXISMOTION && abs(e.caxis.value) > 12000) gKeyboardLast = false;
-    if (e.type == SDL_CONTROLLERDEVICEADDED) openPad();
-    if (e.type == SDL_CONTROLLERDEVICEREMOVED && gPad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gPad))) { SDL_GameControllerClose(gPad); gPad = nullptr; gKeyboardLast = true; openPad(); }
+    if (e.type == SDL_CONTROLLERDEVICEADDED) openPads();
+    if (e.type == SDL_CONTROLLERDEVICEREMOVED) for (auto*& c : gPads) if (c && idOf(c) == e.cdevice.which) { SDL_GameControllerClose(c); c = nullptr; if (&c == gPads) gKeyboardLast = true; openPads(); }
   }
   const u8* k = SDL_GetKeyboardState(nullptr); auto key = [&](int s, u32 b) { if (k[s]) p.buttons |= b; };
   if (k[SDL_SCANCODE_D]) p.lx += 1;
@@ -107,25 +126,14 @@ bool pump(PadState& p) {
   key(SDL_SCANCODE_LSHIFT, BTN_R2); key(SDL_SCANCODE_Q, BTN_L1); key(SDL_SCANCODE_E, BTN_R1); key(SDL_SCANCODE_ESCAPE, BTN_OPTIONS); key(SDL_SCANCODE_TAB, BTN_CREATE);
   key(SDL_SCANCODE_UP, BTN_UP); key(SDL_SCANCODE_DOWN, BTN_DOWN); key(SDL_SCANCODE_LEFT, BTN_LEFT); key(SDL_SCANCODE_RIGHT, BTN_RIGHT);
   if (k[SDL_SCANCODE_LSHIFT]) p.r2 = 1;
-  if (gPad) {
-    p.connected = true; float lx = axis(SDL_CONTROLLER_AXIS_LEFTX), ly = -axis(SDL_CONTROLLER_AXIS_LEFTY), rx = axis(SDL_CONTROLLER_AXIS_RIGHTX), ry = -axis(SDL_CONTROLLER_AXIS_RIGHTY);
-    deadzone(lx, ly); deadzone(rx, ry); if (lx != 0 || ly != 0) { p.lx = lx; p.ly = ly; }
-    if (rx != 0 || ry != 0) { p.rx = rx; p.ry = ry; }
-    p.l2 = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT); p.r2 = maxf(p.r2, axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)); if (p.l2 > 0.5f) p.buttons |= BTN_L2;
-    if (p.r2 > 0.5f) p.buttons |= BTN_R2;
-    static const struct { SDL_GameControllerButton b; u32 m; } map[] = {{SDL_CONTROLLER_BUTTON_A, BTN_CROSS}, {SDL_CONTROLLER_BUTTON_B, BTN_CIRCLE}, {SDL_CONTROLLER_BUTTON_X, BTN_SQUARE}, {SDL_CONTROLLER_BUTTON_Y, BTN_TRIANGLE},
-      {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, BTN_L1}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, BTN_R1}, {SDL_CONTROLLER_BUTTON_LEFTSTICK, BTN_L3}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, BTN_R3}, {SDL_CONTROLLER_BUTTON_DPAD_UP, BTN_UP}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, BTN_DOWN},
-      {SDL_CONTROLLER_BUTTON_DPAD_LEFT, BTN_LEFT}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, BTN_RIGHT}, {SDL_CONTROLLER_BUTTON_START, BTN_OPTIONS}, {SDL_CONTROLLER_BUTTON_BACK, BTN_CREATE}, {SDL_CONTROLLER_BUTTON_TOUCHPAD, BTN_TOUCH}};
-    for (auto& m : map) if (SDL_GameControllerGetButton(gPad, m.b)) p.buttons |= m.m;
-    SDL_GameControllerType t = SDL_GameControllerGetType(gPad);
-    p.kind = (t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4 || t == SDL_CONTROLLER_TYPE_PS5) ? PadKind::PlayStation : (t == SDL_CONTROLLER_TYPE_XBOX360 || t == SDL_CONTROLLER_TYPE_XBOXONE) ? PadKind::Xbox : PadKind::Other;
-  }
+  look(0, p);
   if (gKeyboardLast) p.kind = PadKind::Keyboard;
 #ifdef __EMSCRIPTEN__
-  if (gThumbs.connected) { p.connected = true; p.touch = gTouchLast; p.tapX = gTapX; p.tapY = gTapY; gTapX = gTapY = -1; if (gThumbs.lx != 0 || gThumbs.ly != 0) { p.lx = gThumbs.lx; p.ly = gThumbs.ly; } p.buttons |= gThumbs.buttons; p.tapped = gTapped; gTapped = 0; if (p.buttons & BTN_R2) p.r2 = 1; if (gKeyboardLast) p.kind = PadKind::PlayStation; }
+  if (gThumbs.connected) { p.connected = true; p.touch = gTouchLast; p.tapX = gTapX; p.tapY = gTapY; gTapX = gTapY = -1; if (gThumbs.lx != 0 || gThumbs.ly != 0) { p.lx = gThumbs.lx; p.ly = gThumbs.ly; } p.buttons |= gThumbs.buttons; p.tapped |= gTapped; gTapped = 0; if (p.buttons & BTN_R2) p.r2 = 1; if (gKeyboardLast) p.kind = PadKind::PlayStation; }
 #endif
-  return run;
+  gLast[0] = p; return run;
 }
+int pads(PadState out[2]) { gLast[1] = PadState(); look(1, gLast[1]); out[0] = gLast[0]; out[1] = gLast[1]; return int(out[0].connected) + int(out[1].connected); }
 
 void swap() { if (gWin) SDL_GL_SwapWindow(gWin); }
 void drawableSize(int& w, int& h) {
@@ -143,11 +151,13 @@ bool startAudio(void (*mix)(float*, int, void*), void* user) {
   SDL_PauseAudioDevice(gAudio, 0); return true;
 }
 void stopAudio() { if (gAudio) SDL_CloseAudioDevice(gAudio); gAudio = 0; gMix = nullptr; }
-void rumble(float lo, float hi, int ms) { if (gPad) SDL_GameControllerRumble(gPad, u16(sat(lo) * 65535), u16(sat(hi) * 65535), u32(ms));
+void rumble2(int who, float lo, float hi, int ms) { if (who == 0) rumble(lo, hi, ms); else if (gPads[1]) SDL_GameControllerRumble(gPads[1], u16(sat(lo) * 65535), u16(sat(hi) * 65535), u32(ms)); }
+void rumble(float lo, float hi, int ms) { if (gPads[0]) SDL_GameControllerRumble(gPads[0], u16(sat(lo) * 65535), u16(sat(hi) * 65535), u32(ms));
 #ifdef __EMSCRIPTEN__
   else if (gThumbs.connected) EM_ASM({ if (navigator.vibrate) navigator.vibrate($0); }, minf(float(ms), 200) * minf(maxf(lo, hi) + 0.2f, 1));      // Android phones; iPhones have no such thing
 #endif
 }
-void lightbar(float r, float g, float b) { if (gPad) SDL_GameControllerSetLED(gPad, u8(sat(r) * 255), u8(sat(g) * 255), u8(sat(b) * 255)); }
+void lightbar(float r, float g, float b) { lightbar2(0, r, g, b); }
+void lightbar2(int who, float r, float g, float b) { if (gPads[who]) SDL_GameControllerSetLED(gPads[who], u8(sat(r) * 255), u8(sat(g) * 255), u8(sat(b) * 255)); }
 void fatal(const char* m) { logf("FATAL: %s", m); if (!gHeadless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Headlights", m, gWin); }
 }

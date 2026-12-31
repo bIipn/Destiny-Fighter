@@ -15,7 +15,7 @@
 using namespace fight;
 
 // Stand-ins for the parts of the game that need a screen.
-namespace gfx { static std::deque<Mesh> gM; int addModel(const char* p) { gM.emplace_back(); if (!loadMesh(p, gM.back())) { gM.pop_back(); return -1; } return int(gM.size()) - 1; } const Mesh& mesh(int m) { return gM[size_t(m)]; } bool loadMaterialFile(const char*) { return true; } }
+namespace gfx { static std::deque<Mesh> gM; int addModel(const char* p) { gM.emplace_back(); if (!loadMesh(p, gM.back())) { gM.pop_back(); return -1; } return int(gM.size()) - 1; } const Mesh& mesh(int m) { return gM[size_t(m)]; } bool loadMaterialFile(const char*, u32) { return true; } }
 namespace plat { double seconds() { return 0; } const char* assetRoot() { const char* a = getenv("DF_ASSETS"); return a ? a : "assets/"; } }
 void logf(const char* f, ...) { va_list v; va_start(v, f); vfprintf(stderr, f, v); va_end(v); fputc('\n', stderr); }
 

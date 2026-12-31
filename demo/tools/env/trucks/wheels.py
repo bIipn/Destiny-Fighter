@@ -1,5 +1,6 @@
 """Tyres and rims. Built standing up: the axle runs along X and the outside faces +X."""
 
+import kit
 from kit import *
 
 # Where things sit in the tyre picture (truck_rubber): tread on top, sidewall underneath.
@@ -20,9 +21,13 @@ def tyre(R, W, rim, lugs=0, n=36, repeats=6):
         (sh, w * 0.965),
         (R - 0.012, w * 0.90),
     ]
-    outer = lathe(side, n, 60, uv=(-2, WALL[1], WALL[0]))  # -2: so that the lettering reads the right way
-    inner = lathe([side[1], side[3], side[5]], n, 60, uv=(2, WALL[1], WALL[0])).turned("x", 180)
-    tread = lathe([(R - 0.012, -w * 0.90), (R, -w * 0.72), (R, w * 0.72), (R - 0.012, w * 0.90)], n, 60, uv=(repeats, TREAD[1], TREAD[0]))
+    crown = [(R - 0.012, -w * 0.90), (R, -w * 0.72), (R, w * 0.72), (R - 0.012, w * 0.90)]
+    back = [side[1], side[3], side[5]]
+    if kit.LIGHT:
+        n, side, crown, back = 46, [side[1], side[3], side[5]], [crown[0], crown[3]], [side[1], side[5]]
+    outer = lathe(side[::-1], n, 60, uv=(-2, WALL[0], WALL[1]))  # -2: so that the lettering reads the right way
+    inner = lathe(back[::-1], n, 60, uv=(2, WALL[0], WALL[1])).turned("x", 180)
+    tread = lathe(crown, n, 60, uv=(repeats, TREAD[1], TREAD[0]))
     g = [outer, inner, tread]
     for i in range(lugs):
         for sd in (1, -1):
@@ -51,7 +56,7 @@ def _windows(k, ri, ro, spread, r=0.012):
 
 def rim(style, r, W, low=False):
     """Returns {material: shape}. Styles: steel, spoke, alloy, mesh, beadlock. low: for wheels nobody looks at."""
-    w, n, edge = W / 2, 22 if low else 30, r - 0.022
+    w, n, edge = W / 2, 40 if kit.LIGHT else 22 if low else 30, r - 0.022
     spin = lambda profile, m, soft=50: lathe(profile[::-1], m, soft).turned("z", -90)
     inner = np.concatenate([circle(q, 10) for q in (0.055, 0.075, 0.11, 0.14)]) if low else None  # points for the dish where there are no holes
     face = lambda holes, thick, bevel: plate(circle(edge, n), thick, bevel, holes, back=False, both=False, extra=None if holes else inner).turned(
@@ -105,7 +110,8 @@ def rim(style, r, W, low=False):
 
 def wheel(model, s, x, z, low=False):
     """One wheel on each side of the truck."""
-    t = tyre(s.tyre_r, s.tyre_w, s.rim_r, s.lugs, 26 if low else 36)
+    low = low or kit.LIGHT
+    t = tyre(s.tyre_r, s.tyre_w, s.rim_r, 0 if kit.LIGHT else s.lugs, 26 if low else 36)
     for sd in (1, -1):
         place = lambda g: (g if sd > 0 else g.turned("y", 180)).turned("x", 37 * sd + z * 50).at(sd * x, s.tyre_r - 0.008, z)
         model.add("truck_rubber", place(t))

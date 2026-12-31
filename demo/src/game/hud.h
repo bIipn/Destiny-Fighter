@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "fight/fight.h"
 #include "game/camera.h"
 #include "game/voice.h"
 #include "gfx/ui.h"
@@ -17,7 +18,8 @@ class Hud {
   bool subtitles = true, touch = false, still = false; PadKind pad = PadKind::PlayStation;
   void update(float dt) { t_ += dt; step_ = dt; }                 // still: single pictures, so nothing is caught halfway through fading in
   void fight(const fight::Fight& f, const CameraRig& rig, float show, float dt);
-  void bars(const fight::Fight& f, float alpha, float dt);         // health and wind, both of them
+  void bars(const fight::Bout& f, float alpha, float dt);          // health and wind, both of them
+  std::string names[2] = {"BOONE", "TRUCK"};                      // over the bars
   void pulled() { pull_ = 1; }                                 // one press while he is being held
   void talk(const Voice& v, bool film);                            // film: inside the black bar under the picture
   void title(float t, float alpha);

@@ -134,7 +134,7 @@ int playGame() {                                                           // th
 #endif
 
 void testPage(const char* why) {
-  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.lastLog = lastRun().tail; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive;
+  DiagnosticsHost host; host.why = why; host.line = systemLine; host.step = stepLine; host.copyLog = copyLog; host.lastLog = lastRun().tail; host.mayPlay = !TEST_ONLY; host.choices = kQuality; host.choice = &gQuality; host.tick = stillAlive; host.ownTime = ownTime;
   const int before = gQuality; logf("%s", why); testPageOpen(true); runDiagnostics(host); testPageOpen(false);
   if (gQuality != before) logf("picture quality: %s, chosen on the test page", kQuality[gQuality]);
 }

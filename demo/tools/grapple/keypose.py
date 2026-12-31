@@ -94,7 +94,7 @@ def solve(words, base, hands=None, soft=None, loose=1.0, steps=60, hits=True, fr
     for h in words: h.w = None; h.off = None
     keep = remembered(words, base, held, soft, loose, steps, hits, *([free, WRIST] if free else []))
     if keep and os.path.exists(keep): out.root, out.R, out.cost, out.notes = pickle.load(open(keep, "rb")); return out
-    S = Solver(base.root[None], base.R[None]); S.w_ref[..., :3] = 1 / (.25 * loose); S.w_ref[..., 3:] = np.repeat(1 / (looseness() * loose), 3); S.w_comfort[:] = 0; S.soft = out.soft; S.tasks = words; S.w_limit = 45.0
+    S = Solver(base.root[None], base.R[None]); S.w_ref[..., :3] = 1 / (.25 * loose); S.w_ref[..., 3:] = np.repeat(1 / (looseness() * loose), 3); S.soft = out.soft; S.tasks = words; S.w_limit = 45.0
     if free:
         from clip import pick
         stay = np.ones((2, NV), bool)

@@ -14,7 +14,7 @@ struct Person {
   int model = -1, key = 0;                                     // key: the same person keeps the same key from frame to frame
   const xform* bones = nullptr; float scale = 1;               // 81 world transforms from poseToWorld()
   const float* morphs = nullptr;                               // face shapes: one weight per shape in the mesh
-  vec3 tint{1, 1, 1}, jiggle; float fade = 1, sweat = 0, dust = 0.35f; int wounds = -1; bool shadow = true;
+  vec3 tint{1, 1, 1}, jiggle; float fade = 1, sweat = 0, dust = 0.35f, glow = 1; int wounds = -1; bool shadow = true;
 };
 struct Prop { int model = -1; vec3 pos; quat rot; float scale = 1; vec3 tint{1, 1, 1}; float fade = 1, glow = 1; int light = -1; bool shadow = true; };   // light: the headlights this pickup owns, which it must not block
 struct Light { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 1, gap = 1.4f; bool shadow = true; };           // width below 0: a round spotlight, -width metres wide to each side for every metre of distance. It is the only light that moves; it throws the shadows of people, not of things
@@ -32,8 +32,9 @@ struct Frame {
 bool init(const Quality& q);
 void setQuality(const Quality& q);
 void setExtras(bool on);                                       // glow, beams, mirrors, motion blur and depth of field: the player can switch them off, whatever the quality
-bool loadMaterialFile(const char* path);                       // before addModel()
+bool loadMaterialFile(const char* path, u32 flags = 0);        // before addModel(). flags: MatFlags that all of them get
 int  addModel(const char* path);                               // -1 if it cannot be read
+void dropModel(int model);                                     // gives its memory back; the number may be used again
 const Mesh& mesh(int model);
 void setStatic(const std::vector<Prop>& props);                // things that never move: drawn every frame, shadows kept
 void scatter(int model, const std::vector<vec4>& at);          // many small copies: position and size; turned at random

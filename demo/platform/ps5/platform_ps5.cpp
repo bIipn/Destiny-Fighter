@@ -21,13 +21,13 @@ std::atomic<u64> gSwaps{0}; std::atomic<int> gFatalWaiting{0}; char gFatalText[1
 double gLastSwap = 0, gBadSince = 0, gFirstAt = 0; int gSteady = 0, gBadSwaps = 0, gOwn = 0;       // gOwn: pictures drawn by the game's own code
 
 // How fast the game runs, one line in the log every half minute. This is what we need to know to tune it for the real console.
-struct Speed { double from = 0, work = 0, wait = 0, worst = 0, mostWork = 0; int pictures = 0, late = 0; } gSpeed;
-void measure(double work, double wait) {                                   // seconds spent on this picture by us, and by the graphics chip and the TV after that
-  Speed& s = gSpeed; double now = ps5::seconds(), gap = work + wait; if (!ps5::startupIsFinished() || gap > 1) { s = {}; return; }      // a pause is not slowness
+struct Speed { double from = 0, work = 0, worst = 0, mostWork = 0; int pictures = 0, late = 0; } gSpeed;
+void measure(double gap, double work) {                                    // seconds since the last picture, and how much of that the processor really worked for it
+  Speed& s = gSpeed; double now = ps5::seconds(); if (!ps5::startupIsFinished() || gap > 1) { s = {}; return; }      // a pause is not slowness
   if (!s.pictures) s.from = now - gap;
-  s.pictures++; s.work += work; s.wait += wait; s.worst = std::max(s.worst, gap); s.mostWork = std::max(s.mostWork, work); s.late += gap > 0.025; if (now - s.from < 30) return;
+  s.pictures++; s.work += work; s.worst = std::max(s.worst, gap); s.mostWork = std::max(s.mostWork, work); s.late += gap > 0.025; if (now - s.from < 30) return;
   ps5::SoundStats a = ps5::soundStats(true); double n = s.pictures;
-  logf("speed: %.1f pictures a second, %d of %d late, slowest %.0f ms; our own work %.1f ms (most %.1f), then waiting %.1f ms; sound: slowest block %.1f of 5.3 ms, %u late", n / (now - s.from), s.late, s.pictures, s.worst * 1000, s.work / n * 1000, s.mostWork * 1000, s.wait / n * 1000, double(a.worstMs), a.late);
+  logf("speed: %.1f pictures a second, %d of %d late, slowest %.0f ms; the processor worked %.1f ms on each (most %.1f), the rest was waiting for the graphics chip and the TV; sound: slowest block %.1f of 5.3 ms, %u late", n / (now - s.from), s.late, s.pictures, s.worst * 1000, s.work / n * 1000, s.mostWork * 1000, double(a.worstMs), a.late);
   // The game has turned its quality down long before this. If it still crawls after a whole minute, the next start uses the light picture. If it is only not smooth, the player decides.
   static int crawls = 0, jerks = 0; const double rate = n / (now - s.from); s = {}; crawls = rate < 26 ? crawls + 1 : 0; jerks = rate < 45 ? jerks + 1 : 0;
   if (crawls == 2) logf("too slow: only %.0f pictures a second", rate);
@@ -104,7 +104,9 @@ void swap() {
     return;
   }
   if (gBadSwaps) logf("the console shows our pictures again, after %d that it refused", gBadSwaps);
-  gBadSwaps = 0; double now = seconds(); u64 n = ++gSwaps; if (n > 1) measure(done - gLastSwap, now - done);
+  static double ownBefore = 0; const double own = ps5::ownTime();
+  gBadSwaps = 0; double now = seconds(); u64 n = ++gSwaps; if (n > 1) measure(now - gLastSwap, own - ownBefore);
+  ownBefore = own;
   if (ps5::graphicsLoading(false)) { gOwn = 1; gFirstAt = now; logf("first picture drawn by the game's own code"); }
   else if (gOwn && ++gOwn <= 6) logf("picture %d came %.0f ms later", gOwn, (now - gLastSwap) * 1000);      // the first ones build the last bits of the shaders
   // The start counts as finished when the game has said that it is loaded and has shown some pictures, or, if it never says so, once it has run smoothly for a while.
@@ -122,6 +124,10 @@ bool startAudio(void (*mix)(float*, int, void*), void* user) { ps5::soundMixer(m
 void stopAudio() { ps5::soundMixer(nullptr, nullptr); }
 void rumble(float low, float high, int ms) { ps5::padRumble(low, high, ms); }
 void lightbar(float r, float g, float b) { ps5::padLight(r, g, b); }
+// Two players: pump() first, then pads(). who: 0 or 1.
+int pads(PadState out[2]) { return ps5::padBoth(out); }
+void rumble2(int who, float low, float high, int ms) { ps5::padRumble(low, high, ms, who); }
+void lightbar2(int who, float r, float g, float b) { ps5::padLight(r, g, b, who); }
 bool headlessContext(int, int) { return false; }
 
 void fatal(const char* message) {

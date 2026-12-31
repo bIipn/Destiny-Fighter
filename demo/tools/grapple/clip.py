@@ -43,7 +43,7 @@ def hermite(s, p1, m0, m1): return ((s**3 - 2 * s**2 + s)[:, None] * m0 + (3 * s
 
 
 class Clip:
-    def __init__(self, name, frames, loop=False): self.name, self.F, self.loop = name, frames, loop; self.keys, self.events, self.falls, self.steps, self.breaths, self.shakes, self.thuds, self.extra, self.soft, self.trail_k, self.hand_keys, self.nudge = [], [], [], {}, [], [], [], [], {}, 1.0, [], []
+    def __init__(self, name, frames, loop=False): self.name, self.F, self.loop = name, frames, loop; self.keys, self.events, self.falls, self.steps, self.breaths, self.shakes, self.thuds, self.extra, self.soft, self.trail_k, self.hand_keys = [], [], [], {}, [], [], [], [], {}, 1.0, []
 
     # ------------------------------------------------------------ writing it down
     def key(self, f, pose, flow=1.0, only=None):

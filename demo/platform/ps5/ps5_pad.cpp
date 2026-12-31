@@ -6,10 +6,14 @@
 
 namespace ps5 {
 namespace {
-struct Slot { int user = -1, handle = -1; bool connected = false; u32 quiet = 0; ScePadData now = {}; u32 held = 0, tapped = 0; double heard = -1; };        // one per signed-in person. held and tapped: buttons of the game
-Slot gSlots[4]; int gActive = 0; bool gStarted = false; double gNextLook = 0;
-ScePadColor gLight = {64, 40, 16, 255}; bool gLightSent = false; double gLightNext = 0;
-ScePadVibration gShake = {0, 0}; bool gShakeSent = true; double gShakeEnd = 0;
+ScePadColor gLight = {64, 40, 16, 255};
+struct Slot {                                                                               // one per signed-in person
+  int user = -1, handle = -1; bool connected = false; u32 quiet = 0;
+  ScePadData now = {}; u32 held = 0, tapped = 0; double heard = -1;                         // held and tapped: buttons of the game
+  ScePadColor light = gLight; bool lightSent = false; double lightNext = 0;
+  ScePadVibration shake = {0, 0}; bool shakeSent = true; double shakeEnd = 0;
+};
+Slot gSlots[4]; int gActive = 0, gPlayer[2] = {-1, -1}; bool gStarted = false; double gNextLook = 0;
 
 struct Map { u32 pad, btn; };
 constexpr Map kButtons[] = {
@@ -57,12 +61,18 @@ bool look(Slot& s, double now) {
   else if (n < 0 || now - s.heard > 0.25) { ScePadData d = {}; if (scePadReadState(s.handle, &d) != 0) d.connected = 0; take(d); }      // silent for a quarter of a second: ask the other way
   return s.now.connected;
 }
-void sendExtras(double now) {
-  int h = gSlots[gActive].handle; if (h < 0) return;
-  if (!gLightSent && now >= gLightNext) { gLightSent = true; gLightNext = now + 0.03; scePadSetLightBar(h, &gLight); }
-  if (gShakeEnd > 0 && now >= gShakeEnd) { gShakeEnd = 0; gShake = {0, 0}; gShakeSent = false; }
-  if (!gShakeSent) { gShakeSent = true; scePadSetVibration(h, &gShake); }
+void sendExtras(Slot& s, double now) {
+  if (!s.lightSent && now >= s.lightNext) { s.lightSent = true; s.lightNext = now + 0.03; scePadSetLightBar(s.handle, &s.light); }
+  if (s.shakeEnd > 0 && now >= s.shakeEnd) { s.shakeEnd = 0; s.shake = {0, 0}; s.shakeSent = false; }
+  if (!s.shakeSent) { s.shakeSent = true; scePadSetVibration(s.handle, &s.shake); }
 }
+// What the game gets to see. While the system menu is open, that is "not connected", so that the game can pause.
+void give(const Slot& s, PadState& out) {
+  out = PadState(); out.kind = PadKind::PlayStation; const ScePadData& d = s.now; if (!s.connected || (d.buttons & PAD_TAKEN)) return;
+  out.connected = true; out.buttons = s.held; out.tapped = s.tapped;
+  stick(d.left.x, d.left.y, out.lx, out.ly); stick(d.right.x, d.right.y, out.rx, out.ry); out.l2 = d.trigger.l2 / 255.0f; out.r2 = d.trigger.r2 / 255.0f;
+}
+Slot* whose(int player) { const int i = player < 0 ? gActive : player < 2 ? gPlayer[player] : -1; return i < 0 ? nullptr : &gSlots[i]; }
 }
 
 bool padStart() {
@@ -75,30 +85,44 @@ bool padStart() {
 void padRead(PadState& out) {
   out = PadState(); out.kind = PadKind::PlayStation; if (!gStarted) return;
   double now = seconds(); if (now >= gNextLook) { gNextLook = now + 0.5; lookForPeople(); }
-  bool have[4] = {};
-  for (int i = 0; i < 4; i++) {
-    Slot& s = gSlots[i]; if (s.handle < 0) continue;
-    have[i] = look(s, now);
-    if (have[i] != s.connected) { s.connected = have[i]; logf("controller: %s (user %x)", have[i] ? "connected" : "lost", unsigned(s.user)); if (have[i]) { scePadSetVibrationMode(s.handle, 2); gLightSent = gShakeSent = false; } }
+  for (Slot& s : gSlots) {
+    if (s.handle < 0) continue;
+    const bool on = look(s, now); if (on != s.connected) { s.connected = on; logf("controller: %s (user %x)", on ? "connected" : "lost", unsigned(s.user)); if (on) { scePadSetVibrationMode(s.handle, 2); s.lightSent = s.shakeSent = false; } }
+    if (on) sendExtras(s, now);
   }
   // The person who last pressed something plays.
-  if (!have[gActive] || !busy(gSlots[gActive])) for (int i = 0; i < 4; i++) if (i != gActive && have[i] && (!have[gActive] || busy(gSlots[i]))) { gActive = i; gLightSent = gShakeSent = false; break; }
-  if (!have[gActive]) return;
-  const Slot& s = gSlots[gActive]; const ScePadData& d = s.now; if (d.buttons & PAD_TAKEN) { sendExtras(now); return; }      // the system menu is open: hands off, and "not connected", so that the game can pause
-  out.connected = true; out.buttons = s.held; out.tapped = s.tapped;
-  stick(d.left.x, d.left.y, out.lx, out.ly); stick(d.right.x, d.right.y, out.rx, out.ry); out.l2 = d.trigger.l2 / 255.0f; out.r2 = d.trigger.r2 / 255.0f;
-  sendExtras(now);
+  const Slot& a = gSlots[gActive]; if (!a.connected || !busy(a)) for (int i = 0; i < 4; i++) if (i != gActive && gSlots[i].connected && (!a.connected || busy(gSlots[i]))) { gActive = i; break; }
+  give(gSlots[gActive], out);
+}
+
+// Two people, each with a user and a controller of their own. Whoever pressed something last becomes player one, and the next controller that is on belongs to player two.
+// Both keep their place while their controller is away; it only goes to someone else if that person leaves, or if a third one presses a button meanwhile.
+int padBoth(PadState out[2]) {
+  int there = 0;
+  for (int p = 0; p < 2; p++) {
+    int& mine = gPlayer[p]; const int other = gPlayer[1 - p]; auto free = [&](int i) { return i != other && gSlots[i].connected; };
+    if (mine < 0 || !gSlots[mine].connected) {
+      const bool open = mine < 0 || gSlots[mine].user == -1; int next = open && !p && free(gActive) ? gActive : -1;
+      for (int i = 0; i < 4 && next < 0; i++) if (free(i) && (open || busy(gSlots[i]))) next = i;
+      if (next >= 0) { mine = next; logf("controller: user %x is player %d", unsigned(gSlots[mine].user), p + 1); }
+    }
+    if (mine >= 0) give(gSlots[mine], out[p]); else out[p] = PadState();
+    there += out[p].connected;
+  }
+  return there;
 }
 
 bool padHolding(u32 buttons) { PadState p; gNextLook = 0; padRead(p); return (p.buttons & buttons) == buttons; }
 
-void padRumble(float low, float high, int ms) {
+void padRumble(float low, float high, int ms, int player) {
+  Slot* s = whose(player); if (!s) return;
   ScePadVibration v = {u8(sat(low) * 255), u8(sat(high) * 255)}; if (ms <= 0) v = {0, 0};
-  gShakeEnd = v.large || v.small ? seconds() + ms * 0.001 : 0; if (v.large != gShake.large || v.small != gShake.small) { gShake = v; gShakeSent = false; }
+  s->shakeEnd = v.large || v.small ? seconds() + ms * 0.001 : 0; if (v.large != s->shake.large || v.small != s->shake.small) { s->shake = v; s->shakeSent = false; }
 }
-void padLight(float r, float g, float b) {
+void padLight(float r, float g, float b, int player) {
   ScePadColor c = {u8(sat(r) * 255), u8(sat(g) * 255), u8(sat(b) * 255), 255}; if (c.r < 14 && c.g < 14 && c.b < 14) c.r = 14;       // the console refuses a light that is fully off
-  if (c.r != gLight.r || c.g != gLight.g || c.b != gLight.b) { gLight = c; gLightSent = false; }
+  auto set = [&](Slot& s) { if (c.r != s.light.r || c.g != s.light.g || c.b != s.light.b) { s.light = c; s.lightSent = false; } };
+  if (player < 0) { gLight = c; for (Slot& s : gSlots) set(s); } else if (Slot* s = whose(player)) set(*s);
 }
 void padStatus(char* out, size_t room) {
   int people = 0, pads = 0; for (Slot& s : gSlots) { people += s.user != -1; pads += s.connected; }

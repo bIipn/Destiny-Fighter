@@ -70,7 +70,7 @@ stage=$out/stage/$title; rm -rf -- "$out/stage"; mkdir -p "$stage/sce_sys" "$sta
 cp "$T/host/libc.prx" "$stage/sce_module/libc.prx"; cp "$here/app/param.json" "$here/art/icon0.png" "$stage/sce_sys/"; cp "$here/art/start.jpg" "$stage/"
 dds=$out/picture_to_dds; [[ $dds -nt $here/tools/picture_to_dds.cpp ]] || { "$clang" -O2 -w -I"$demo/third_party" -c "$demo/third_party/stb/stb_impl.c" -o "$out/stb_host.o"; clang++-18 -std=c++20 -O2 -I"$demo/third_party" "$here/tools/picture_to_dds.cpp" "$out/stb_host.o" -o "$dds"; }
 for n in pic0 pic1; do [[ $out/$n.dds -nt $here/art/$n.jpg && $out/$n.dds -nt $dds ]] || "$dds" "$here/art/$n.jpg" "$out/$n.dds"; cp "$out/$n.dds" "$stage/sce_sys/"; done
-cp -r "$demo/assets" "$stage/assets"; find "$stage/assets" -name '.*' -type f -delete
+cp -rL "$demo/assets" "$stage/assets"; find "$stage/assets" -name '.*' -type f -delete
 # The app checks this list when it starts, because copying over a network often leaves files out.
 (cd "$stage" && find assets -type f ! -name files.list -printf '%s %p\n' | LC_ALL=C sort -k2 > "$out/files.list" && mv "$out/files.list" assets/files.list)
 # Everyone's licences travel with the program.

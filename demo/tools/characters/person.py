@@ -116,8 +116,8 @@ class Person:
     def finish(self, shape=None, scale=1.0, frozen=None, quality=(88, 92, 85, 1)):
         """Stretch to size, bake shade, write the mesh, the pictures and the material lines. quality: colour, normals, surface picture, and how much smaller the surface picture is."""
         m = self.m; os.makedirs(OUT, exist_ok=True)
-        if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m)
-        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); faces.light_mouth(m, self.inside_mouth()); faces.light_lids(m); faces.turn_normals(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
+        if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m); skin.lids(self)
+        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); faces.light_mouth(m, self.inside_mouth()); faces.turn_normals(m); faces.light_lids(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
         for k in ("body", "head"): self.pictures(k, quality)
         if "hair" in self.t: self.cutout("hair", self.t["hair"])
         for k, mat in self.extra.items():
@@ -134,7 +134,7 @@ class Person:
     def pictures(self, k, quality, **mat):
         """Colour, normal and occlusion-roughness-skin pictures of one part."""
         t = self.t[k]; n = f"{self.name}_{k}"; s = t["color"].shape[0]; cv = pt.Canvas(self.m, "_" + k, s); small = pt.Canvas(self.m, "_" + k, s // 4); o = np.ones((s // 4,) * 2, np.float32); o[small.on] = mx.occlusion(self.m, small.pos[small.on].astype(float), small.nrm[small.on].astype(float), 0.07, 40, skip=("_hair", "_beard"))
-        o = pt.cv2.resize(np.squeeze(pt.spread(o, small.on)), (s, s), interpolation=pt.cv2.INTER_CUBIC); ao = np.clip(0.35 + 0.65 * o, 0, 1) * t.get("cavity", 1.0); ao = np.where(self.head["eyes"] > 0, skin.eye_shade(s), np.maximum(ao, 0.92 * self.head["mouth"])) if k == "head" else ao; rough = t.get("rough", np.full((s, s), 0.85)); bare = t.get("skin", np.zeros((s, s)))
+        o = pt.cv2.resize(np.squeeze(pt.spread(o, small.on)), (s, s), interpolation=pt.cv2.INTER_CUBIC); ao = np.clip(0.35 + 0.65 * o, 0, 1) * t.get("cavity", 1.0); ao = np.where(self.head["eyes"] > 0, skin.eye_shade(s), np.maximum(ao, np.maximum(0.92 * self.head["mouth"], self.head.get("lids", 0)))) if k == "head" else ao; rough = t.get("rough", np.full((s, s), 0.85)); bare = t.get("skin", np.zeros((s, s)))
         pt.save_jpg(f"{OUT}/{n}.jpg", cv.fill(t["color"][..., :3]), quality[0]); pt.save_jpg(f"{OUT}/{n}_orm.jpg", cv.fill(np.stack([ao, rough, bare], -1)), quality[2], quality[3]); line = f"albedo=characters/{n}.jpg "
         if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", cv.fill(t["normal"]), min(quality[1], 90) if k == "head" else quality[1]); line += f"normal=characters/{n}_n.jpg "     # a head has the finest texels, so it can be packed a little harder
         MATERIALS[f"{self.tag}_{k}"] = line + f"orm=characters/{n}_orm.jpg metal=0 flags=char" + (",twoside" if mat.get("twoside") else "")

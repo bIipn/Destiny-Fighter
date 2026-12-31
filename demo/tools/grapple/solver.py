@@ -63,7 +63,7 @@ class Solver:
         self.men = [man(w) for w in WHO]; self.root0, self.R0 = np.asarray(root, float).copy(), np.asarray(R, float).copy(); self.F = len(self.root0); self.e = np.zeros((self.F, 2, NV)); self.tasks = []
         self.lim = [limits(m) for m in self.men]
         self.w_ref = np.zeros((self.F, 2, NV)); self.w_ref[..., :3] = 1 / .08; self.w_ref[..., 3:] = np.repeat(1 / looseness(), 3)
-        self.w_smooth = np.zeros((self.F, 2, NV)); self.w_hit = 260.0; self.w_ground = 330.0; self.w_limit = 18.0; self.w_comfort = np.zeros((self.F, 2, NV)); self.soft = {}; self.give = {}; self.sink = [np.full((self.F, len(m.gp_w)), .004) for m in self.men]; self.pairs = self._pairs(); self.room = None; self.skin_rows = None; self.use_hits = True; self._allowed = None; self._sorted = {}
+        self.w_smooth = np.zeros((self.F, 2, NV)); self.w_hit = 260.0; self.w_ground = 330.0; self.w_limit = 18.0; self.soft = {}; self.give = {}; self.sink = [np.full((self.F, len(m.gp_w)), .004) for m in self.men]; self.pairs = self._pairs(); self.room = None; self.skin_rows = None; self.use_hits = True; self._allowed = None; self._sorted = {}
         self.anti = [np.array(m.affects) for m in self.men]
 
     # ------------------------------------------------------------ body maths

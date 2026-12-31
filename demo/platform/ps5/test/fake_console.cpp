@@ -9,6 +9,7 @@
 //   FAKE_BREAK    any of: egl window context crash latecrash plaincrash hang swap pictures black sound port pad history video notify memory    what goes wrong
 //   FAKE_RAM      gigabytes of memory for pictures (12)
 //   FAKE_PAD_AT, FAKE_DATA_AT         the controller, or the /data folder, turns up this many seconds late
+//   FAKE_SECOND   "3-7", FAKE_BUTTONS2      a second person with a controller of their own, and what they press
 //   FAKE_ASLEEP   "5-9"               the console goes to sleep in between: the whole program stands still, the clock does not
 //   FAKE_SECONDS  the person closes the app from the PS menu after this long
 //   FAKE_SIZE     "640x360"           picture size, because drawing with a processor is slow
@@ -107,18 +108,19 @@ int sceSystemServiceLoadExec(const char* path, const char**) { SAY("[fake %.1f] 
 // ---------------------------------------------------------------- controller
 int sceUserServiceInitialize(void*) { return broken("pad") ? -1 : 0; }
 int sceUserServiceGetForegroundUser(int* user) { *user = 0x1eb6f120; return 0; }
-int sceUserServiceGetLoginUserIdList(int users[4]) { users[0] = 0x1eb6f120; users[1] = users[2] = users[3] = -1; return 0; }
+static double second(bool until) { const char* s = env("FAKE_SECOND", "1e9"); char* e; const double from = strtod(s, &e); return !until ? from : *e == '-' ? atof(e + 1) : 1e9; }
+int sceUserServiceGetLoginUserIdList(int users[4]) { users[0] = 0x1eb6f120; users[1] = now() >= second(false) ? 0x2b0b : -1; users[2] = users[3] = -1; return 0; }
 int scePadInit(void) { return broken("pad") ? int(0x80920001) : 0; }
-int scePadOpen(int, int, int, void*) { return 0x101; }
+int scePadOpen(int user, int, int, void*) { return user == 0x2b0b ? 0x102 : 0x101; }
 int scePadGetHandle(int, int, int) { return -1; }
 int scePadClose(int) { return 0; }
 int scePadSetVibrationMode(int, int) { return 0; }
-int scePadSetVibration(int, const ScePadVibration* v) { SAY("[fake %.1f] rumble %d %d\n", now(), v->large, v->small); return 0; }
+int scePadSetVibration(int pad, const ScePadVibration* v) { SAY("[fake %.1f] rumble %d %d%s\n", now(), v->large, v->small, pad == 0x102 ? " on the second controller" : ""); return 0; }
 int scePadSetLightBar(int, const ScePadColor* c) { static int said = 0; if (said++ < 5) SAY("[fake %.1f] light bar %d %d %d\n", now(), c->r, c->g, c->b); return 0; }
-static void padAt(double t, ScePadData* d) {
-  memset(d, 0, sizeof *d); d->left = d->right = {128, 128}; d->connected = t >= atof(env("FAKE_PAD_AT", "0")); d->timestamp = u64(t * 1e6);
+static void padAt(int pad, double t, ScePadData* d) {
+  const bool two = pad == 0x102; memset(d, 0, sizeof *d); d->left = d->right = {128, 128}; d->connected = two ? t >= second(false) && t < second(true) : t >= atof(env("FAKE_PAD_AT", "0")); d->timestamp = u64(t * 1e6);
   static const struct { const char* name; u32 bit; } names[] = {{"CROSS", PAD_CROSS}, {"CIRCLE", PAD_CIRCLE}, {"SQUARE", PAD_SQUARE}, {"TRIANGLE", PAD_TRIANGLE}, {"L1", PAD_L1}, {"R1", PAD_R1}, {"OPTIONS", PAD_OPTIONS}, {"TOUCH", PAD_TOUCH}, {"UP", PAD_UP}, {"DOWN", PAD_DOWN}, {"LEFT", PAD_LEFT}, {"RIGHT", PAD_RIGHT}};
-  for (const char* s = env("FAKE_BUTTONS"); *s;) {
+  for (const char* s = env(two ? "FAKE_BUTTONS2" : "FAKE_BUTTONS"); *s;) {
     char* e; double from = strtod(s, &e), to = *e == '-' ? strtod(e + 1, &e) : from + 0.15; const char* end = strchr(e, ','); std::string held = end ? std::string(static_cast<const char*>(e), end) : std::string(e); s = end ? end + 1 : e + strlen(e);
     if (t < from || t > to) continue;
     for (const auto& n : names) if (held.find(n.name) != std::string::npos) d->buttons |= n.bit;
@@ -127,11 +129,17 @@ static void padAt(double t, ScePadData* d) {
     if (held.find("R2") != std::string::npos) d->trigger.r2 = 255;
   }
 }
-int scePadReadState(int, ScePadData* d) { houseKeeping(); padAt(now(), d); return 0; }
-int scePadRead(int, ScePadData* d, int most) {        // the controller speaks 250 times a second, and the last 64 are kept
-  static double last = 0; houseKeeping(); if (broken("history")) return int(0x80920003); const double t = now(); const int n = std::min({most, 64, int((t - last) * 250)}); if (n <= 0) return 0;
-  for (int i = 0; i < n; i++) padAt(t - (n - 1 - i) * 0.004, d + i);
+int scePadReadState(int pad, ScePadData* d) { houseKeeping(); padAt(pad, now(), d); return 0; }
+int scePadRead(int pad, ScePadData* d, int most) {    // the controller speaks 250 times a second, and the last 64 are kept
+  static double lasts[2] = {}; double& last = lasts[pad == 0x102]; houseKeeping(); if (broken("history")) return int(0x80920003); const double t = now(); const int n = std::min({most, 64, int((t - last) * 250)}); if (n <= 0) return 0;
+  for (int i = 0; i < n; i++) padAt(pad, t - (n - 1 - i) * 0.004, d + i);
   last = t; return n;
+}
+// Two people on the couch: what a game would be told about each of them. Both feel it when they press SQUARE.
+static void twoPeople() {
+  if (second(false) > 1e8) return;
+  static std::string told[2]; PadState p[2]; const int n = plat::pads(p);
+  for (int i = 0; i < 2; i++) { const std::string is = !p[i].connected ? "away" : (p[i].buttons | p[i].tapped) & BTN_SQUARE ? "SQUARE" : "ready"; if (is != told[i]) SAY("[fake %.1f] player %d: %s, %d there\n", now(), i + 1, is.c_str(), n); told[i] = is; if (p[i].tapped & BTN_SQUARE) plat::rumble2(i, 1, 0, 100); }
 }
 
 // ---------------------------------------------------------------- sound: recorded to a file, at the speed of the real thing
@@ -170,7 +178,7 @@ EGLBoolean __wrap_eglChooseConfig(EGLDisplay d, const EGLint* want, EGLConfig* c
 EGLSurface __wrap_eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWindowType, const EGLint*) { if (broken("window")) return EGL_NO_SURFACE; sscanf(env("FAKE_SIZE", "1920x1080"), "%dx%d", &gWide, &gHigh); if (gVideoOpen) SAY("[fake] the TV output is still in use by the plain picture\n"); const EGLint a[] = {EGL_WIDTH, gWide, EGL_HEIGHT, gHigh, EGL_NONE}; return eglCreatePbufferSurface(d, c, a); }
 EGLContext __wrap_eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext s, const EGLint* a) { if (broken("crash")) *reinterpret_cast<volatile int*>(uintptr_t(0x18)) = 1; if (broken("hang")) for (;;) sceKernelUsleep(100000); return broken("context") ? EGL_NO_CONTEXT : __real_eglCreateContext(d, c, s, a); }
 EGLBoolean __wrap_eglSwapBuffers(EGLDisplay d, EGLSurface s) {
-  glFinish(); houseKeeping(); static int n = 0; n++; if (broken("swap") && n > 8) return EGL_FALSE;            // glFinish: or pictures pile up faster than they are drawn
+  glFinish(); houseKeeping(); twoPeople(); static int n = 0; n++; if (broken("swap") && n > 8) return EGL_FALSE;            // glFinish: or pictures pile up faster than they are drawn
   if (broken("latecrash") && ps5::startupIsFinished()) *reinterpret_cast<volatile int*>(uintptr_t(0x28)) = 1;
   if (broken("pictures") && n == 8) printf("[ps5-gallium] resource-allocate-failed rc=80020023 target=2 format=84 bytes=39190528 alignment=65536 limit=0000000080000000\n");      // the words of the real driver
   if (n == 2 || shotDue()) { std::vector<u8> px(size_t(gWide) * size_t(gHigh) * 4); GLint read = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindBuffer(GL_PIXEL_PACK_BUFFER, 0); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, gWide, gHigh, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(read)); picture("tv", gWide, gHigh, px.data(), true); }

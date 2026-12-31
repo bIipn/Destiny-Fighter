@@ -140,7 +140,7 @@ void runDiagnostics(const DiagnosticsHost& host) {
   constexpr int KEEP = 180; float gap[KEEP] = {}, work[KEEP] = {}; int n = 0; double t0 = plat::seconds(), last = t0; float shown[4] = {}; int chime = 0;
   for (int frame = 0; !host.frames || frame < host.frames; frame++) {
     if (!plat::pump(pad)) break;
-    double now = plat::seconds(); float time = host.frames ? 0.9f : float(now - t0); u32 pressed = (pad.buttons & ~before) | pad.tapped; before = pad.buttons; if (host.tick) host.tick();
+    const double own = host.ownTime ? host.ownTime() : 0; double now = plat::seconds(); float time = host.frames ? 0.9f : float(now - t0); u32 pressed = (pad.buttons & ~before) | pad.tapped; before = pad.buttons; if (host.tick) host.tick();
     if (chime == 0 && time > 0.5f) { tones.ask[0] = 24000; chime = 1; } else if (chime == 1 && time > 1.3f) { tones.ask[1] = 24000; chime = 2; }       // once by itself, left then right
     if (pressed & BTN_SQUARE) tones.ask[0] = 48000;
     if (pressed & BTN_CIRCLE) tones.ask[1] = 48000;
@@ -158,7 +158,7 @@ void runDiagnostics(const DiagnosticsHost& host) {
     else {
       for (int i = 0; host.line && host.line(i, line, sizeof line); i++, y += 27) flat.text(x, y, line, strstr(line, "!!") ? kAmber : kGrey);
       y += 10; flat.textf(x, y, kGrey, "OpenGL        %.70s", version ? version : "?"); y += 27; flat.textf(x, y, kGrey, "graphics      %.70s", renderer ? renderer : "?"); y += 27; flat.textf(x, y, person.bad ? kRed : kGrey, "person        %s", person.note.c_str()); y += 27;
-      flat.textf(x, y, shown[0] > 17.5f || shown[0] <= 0 ? kAmber : kGrey, "picture       %.1f a second, %.2f ms each, slowest %.1f ms; our own work %.2f ms", shown[0] > 0 ? double(1000 / shown[0]) : 0.0, double(shown[0]), double(shown[1]), double(shown[2])); y += 34;
+      flat.textf(x, y, shown[0] > 17.5f || shown[0] <= 0 ? kAmber : kGrey, "picture       %.1f a second, %.2f ms each, slowest %.1f ms; the processor's part %.2f ms", shown[0] > 0 ? double(1000 / shown[0]) : 0.0, double(shown[0]), double(shown[1]), double(shown[2])); y += 34;
       for (int i = 0; i < KEEP; i++) { float g = minf(gap[(n + i) % KEEP] * 1.6f, 64); flat.box(x + float(i) * 4, y + 64 - g, 3, g, gap[(n + i) % KEEP] > 18 ? kAmber : kDim); } flat.box(x, y + 64 - 16.67f * 1.6f, KEEP * 4, 1, kGreen); flat.text(x + KEEP * 4 + 12, y + 26, "16.7 ms", kGreen); y += 84;
       drawPad(flat, pad, x, y); y += 114;
       for (int i = 0; host.step && host.step(i, line, sizeof line); i++, y += 25) flat.text(x, y, line, strstr(line, "FAIL") ? kRed : strstr(line, "!!") ? kAmber : kDim);
@@ -168,10 +168,11 @@ void runDiagnostics(const DiagnosticsHost& host) {
     if (!host.mayPlay) flat.text(x, y + 34, "This page is all there is in this build. Close it with the PS button.", kAmber);
     else { float end = flat.text(x, y + 34, "CROSS play the game", kAmber); if (host.choices && host.choice) flat.textf(end + 48, y + 34, kAmber, "LEFT / RIGHT picture quality: %s", host.choices[*host.choice]); }
     flat.draw(); glCheck("test page");
-    float mine = float((plat::seconds() - now) * 1000); if (!host.frames) plat::swap();
+    if (!host.frames) plat::swap();
+    const float mine = host.ownTime ? float((host.ownTime() - own) * 1000) : 0;
     double after = plat::seconds(); gap[n] = float((after - last) * 1000); work[n] = mine; last = after; n = (n + 1) % KEEP;
     if (frame % 30 == 29) { float g = 0, top = 0, own = 0; int c = frame + 1 < KEEP ? frame + 1 : KEEP; for (int i = 0; i < c; i++) { g += gap[i]; own += work[i]; top = maxf(top, frame + 1 < KEEP && i < 3 ? 0 : gap[i]); } shown[0] = g / float(c); shown[1] = top; shown[2] = own / float(c); }
-    if (frame == 300) logf("test page: %.2f ms a picture, slowest %.1f ms, our own work %.2f ms, sound %s", double(shown[0]), double(shown[1]), double(shown[2]), tones.played > 48000 ? "running" : "NOT RUNNING");
+    if (frame == 300) logf("test page: %.2f ms a picture, slowest %.1f ms, the processor's part %.2f ms, sound %s", double(shown[0]), double(shown[1]), double(shown[2]), tones.played > 48000 ? "running" : "NOT RUNNING");
   }
   plat::stopAudio(); plat::rumble(0, 0, 0); flat.stop(); person.stop(); glBindVertexArray(0); glUseProgram(0); glDisable(GL_DEPTH_TEST);
 }

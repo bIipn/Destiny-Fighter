@@ -96,11 +96,11 @@ def jab():
     )
     out = bump(m, 0.03, hit + 0.01, 0.19, 0.34)
     m.borrow(real, m.c([(0, 0.6), (0.20, 0.6), (e, 0)]), hip=0)
-    m.move(x=0.015 * out, y=-0.015 * out, z=0.095 * out).torso(nod=-13 * out, turn=-9 * out, eyes=0).bend(
-        "L Clavicle", turn=-13 * out, tilt=6 * out
+    m.move(x=0.015 * out, y=0.012 * out, z=0.105 * out).torso(nod=-13 * out, turn=-9 * out, eyes=0).bend(
+        "L Clavicle", turn=-13 * out, tilt=14 * out
     )
     l, r = held(home, "L", True), held(home, "R", True)
-    far = ((0.005, 1.645, 0.80), (0.75, -0.65, 0.0), (-0.15, -1, 0.05))
+    far = ((0.0, 1.70, 0.905), (0.75, -0.65, 0.0), (-0.15, -1, 0.05))  # on Truck's mouth, from where the game lets him throw it
     arm(
         m,
         "L",
@@ -109,7 +109,7 @@ def jab():
             (0.045, (0.105, 1.44, 0.41), (0.60, -0.95, 0.10), (-0.80, -0.55, -0.2)),
             (hit, *far),
             (0.165, *far),
-            (0.25, (0.095, 1.50, 0.50), (0.65, -0.95, 0.05), (-0.7, -0.7, -0.2)),
+            (0.25, (0.090, 1.52, 0.54), (0.65, -0.95, 0.05), (-0.7, -0.7, -0.2)),
             (0.345, *l),
             (e, *l),
         ],

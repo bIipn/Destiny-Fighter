@@ -71,7 +71,7 @@ python body.py                                       breath, heart
 python cries.py                                      grunts and groans
 python place.py                                      the night, the trucks, small props, the menus
 python music.py                                      all the music
-python voices.py                                     every spoken line and its mouth movements (about an hour)
+python voices.py                                     every spoken line and its mouth movements (an hour or two)
 python crowd.py                                      the lot full of people. Run it after voices.py
 ```
 

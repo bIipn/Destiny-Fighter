@@ -1,7 +1,7 @@
 #include "common.glsl"
 #include "gout.glsl"
 in vec3 vN; in vec4 vT; in vec2 vUv; in vec4 vCol; in vec4 vNow; in vec4 vPrev; in vec3 vP; in vec3 vBind; flat in vec4 vB; flat in vec4 vD; flat in float vFade; flat in float vWound;
-uniform sampler2D uAlb, uNrm, uOrm, uWounds; uniform vec3 uTint, uEye, uFace; uniform float uRough, uMetal, uBump, uCut, uFrame, uPart, uTintable;   // uPart: 0 body, 1 head, -1 neither; uFace: the left eye of the resting body
+uniform sampler2D uAlb, uNrm, uOrm, uWounds; uniform vec3 uTint, uEye, uFace; uniform sampler2D uEmis; uniform vec4 uGlow; uniform float uRough, uMetal, uBump, uCut, uFrame, uPart, uTintable;   // uPart: 0 body, 1 head, -1 neither; uFace: the left eye of the resting body
 void main() {
   if (vFade < 0.999 && ignAt(gl_FragCoord.xy, uFrame) > vFade) discard;
   vec4 t = texture(uAlb, vUv); if (uCut > 0.5 && t.a < mix(0.25, 0.6, ignAt(gl_FragCoord.xy, uFrame + 3.0))) discard;
@@ -20,5 +20,7 @@ void main() {
   // light shines through ears, a little through the nostrils, and hardly anywhere else
   vec3 fp = vec3(abs(vBind.x), vBind.yz - uFace.yz); float ear = smoothstep(uFace.x + 0.030, uFace.x + 0.044, fp.x) * smoothstep(0.075, 0.045, abs(fp.y + 0.015)), nose = smoothstep(0.030, 0.046, fp.z) * smoothstep(0.022, 0.008, fp.x) * smoothstep(0.050, 0.030, abs(fp.y + 0.036));
   float thin = skin * vCol.b * (0.03 + 0.55 * ear + 0.25 * nose); int id = skin > 0.4 ? ID_SKIN : ID_CLOTH;
-  writeSurface(al, ao, n, rough, id, id == ID_SKIN ? 0.0 : 0.0, wet, thin, vD.y, vNow, vPrev);
+  // embers: light from inside. The colour goes into the surface, its strength next to it
+  float glow = 0.0; if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; float mx = max(max(e.r, e.g), e.b), k = sat(mx * 3.0); if (mx > 0.002) { al = mix(al, e / mx, k); glow = uGlow.w * mx * vD.y; wet *= 1.0 - k; } }
+  writeSurface(al, ao, n, rough, id, orm.b < 0.02 ? uMetal : 0.0, wet, thin, glow, vNow, vPrev);
 }

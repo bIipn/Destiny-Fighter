@@ -25,6 +25,8 @@ SHAPES = ("AA_VI_00_Sil AA_VI_01_PP AA_VI_02_FF AA_VI_03_TH AA_VI_04_DD AA_VI_05
           "AK_48_MouthUpperUpLeft AK_49_MouthUpperUpRight AK_50_NoseSneerLeft AK_51_NoseSneerRight").split()
 
 
+def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
 def smooth(a, b, x):
     """0 at a, 1 at b, with soft ends."""
     t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -97,11 +99,11 @@ def smooth_normals(m, pos=None):
     un = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-20)
     for i, (x, y, z) in enumerate(((a, b, c), (b, c, a), (c, a, b))):                       # each corner counts by its angle
         u, v = y - x, z - x; ang = np.arccos(np.clip(np.sum(u * v, 1) / np.maximum(np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1), 1e-20), -1, 1)); np.add.at(acc, w[t[:, i]], un * ang[:, None])
-    n = acc[w]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return unit(acc[w])
 
 def move(m, new_pos):
     """Move the points and turn the stored normals along with the surface."""
-    old, new = smooth_normals(m), smooth_normals(m, new_pos); q = dfio.from_to(old, new); n = dfio.qrot(q, m.verts["normal"].astype(float)); m.verts["normal"] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); m.verts["pos"] = new_pos
+    old, new = smooth_normals(m), smooth_normals(m, new_pos); q = dfio.from_to(old, new); m.verts["normal"] = unit(dfio.qrot(q, m.verts["normal"].astype(float))); m.verts["pos"] = new_pos
 
 
 def single_cards(m, name="_hair", over="_head", melt=0.6):

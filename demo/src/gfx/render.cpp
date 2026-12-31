@@ -41,7 +41,7 @@ struct PersonInst { float a[4], b[4], c[4], d[4]; };
 struct ShPerson { float a[4]; };
 struct ShProp { float r0[4], r1[4], r2[4], a[4]; };
 
-std::unordered_map<std::string, MaterialDef> gDefs; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex;
+std::unordered_map<std::string, MaterialDef> gDefs; std::unordered_map<std::string, int> gMatIdx; std::unordered_map<std::string, GLuint> gTex; std::vector<int> gFree;      // gFree: numbers of models that were dropped
 Shader sPerson, sProp, sShPerson, sShProp, sHalf, sAo, sBeams, sBlur, sLight, sSprite, sGlare, sTaa, sLens, sDown, sUp, sFinal, sStamp, sMark;
 GLuint gNoise, gQuadVao[3], gQuadInst[2]; Target gG, gHdr, gHalf, gAo[2], gBeam[2], gHist[2], gLens, gBloom[7]; GLuint gHdrDepthFbo = 0, gStaticDepth = 0, gShadowDepth = 0, gStaticFbo = 0, gShadowFbo = 0;
 int gW = 0, gH = 0, gFrame = 0, gShTile = 0, gHistIdx = 0; bool gStaticDirty = true, gHistValid = false; std::unordered_map<int, std::vector<float>> gPrev; mat4 gPrevVP; u64 gLightHash = 0;
@@ -51,6 +51,7 @@ int material(const std::string& n) {
   auto it = gMatIdx.find(n); if (it != gMatIdx.end()) return it->second;
   Mat m; auto d = gDefs.find(n); if (d != gDefs.end()) m.d = d->second; else { logf("no material called %s", n.c_str()); m.d.name = n; m.d.tint = {0.45f, 0.42f, 0.40f}; m.d.metal = 0; m.d.rough = 0.8f; }
   m.alb = tex(m.d.albedo, TEX_SRGB, gWhite); m.nrm = tex(m.d.normal, 0, gFlat); m.orm = tex(m.d.orm, 0, 0); if (!m.orm) { bool skin = (m.d.flags & MAT_CHAR) && n.find("head") != std::string::npos; static GLuint noSkin = solidTexture(255, 255, 0, 255), allSkin = solidTexture(255, 255, 255, 255); m.orm = (m.d.flags & MAT_CHAR) ? (skin ? allSkin : noSkin) : gWhite; }
+  m.emis = tex(m.d.emissive, TEX_SRGB, 0); if (m.emis && m.d.glowK <= 0) m.d.glowK = 6;
   m.head = n.find("head") != std::string::npos || n.find("hair") != std::string::npos || n.find("beard") != std::string::npos ? 1.0f : 0.0f; m.part = n.size() > 5 && n.compare(n.size() - 5, 5, "_head") == 0 ? 1.0f : n.size() > 5 && n.compare(n.size() - 5, 5, "_body") == 0 ? 0.0f : -1.0f; gMats.push_back(m); return gMatIdx[n] = int(gMats.size()) - 1;
 }
 
@@ -101,7 +102,7 @@ void drawModel(Model& m, int count, bool person, Shader& s) {
   if (person) s.v3("uFace", eyeOf(m));
   for (size_t i = 0; i < m.mesh.subs.size(); i++) {
     const Mat& mt = gMats[size_t(m.mats[i])]; const MaterialDef& d = mt.d; s.tex("uAlb", 0, mt.alb); s.tex("uNrm", 1, mt.nrm); s.tex("uOrm", 2, mt.orm); s.v3("uTint", d.tint); s.f("uRough", d.rough); s.f("uMetal", d.metal); s.f("uBump", d.bump); s.f("uCut", d.flags & MAT_ALPHA ? 1.0f : 0.0f);
-    if (person) { s.f("uPart", mt.part); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); bool lit = d.glowK > 0 || d.glow.x + d.glow.y + d.glow.z > 0; s.i("uKind", d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : lit ? 3 : 0); s.v3("uGlow", d.glow); s.f("uGlowK", d.glowK > 0 ? d.glowK : 1.0f); }
+    if (person) { const bool own = m.mesh.skinned() && mt.emis; const vec3 g = d.glow.x + d.glow.y + d.glow.z > 0 ? d.glow : vec3{1, 1, 1}; if (own) s.tex("uEmis", 5, mt.emis); s.v4("uGlow", V4(g, own ? d.glowK : 0.0f)); s.f("uPart", mt.part); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); bool lit = d.glowK > 0 || d.glow.x + d.glow.y + d.glow.z > 0; s.i("uKind", d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : lit ? 3 : 0); s.v3("uGlow", d.glow); s.f("uGlowK", d.glowK > 0 ? d.glowK : 1.0f); }
     glDrawElementsInstanced(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4), count); gTime.draws++; gTime.tris += int(m.mesh.subs[i].count / 3) * count;
   }
 }
@@ -129,7 +130,7 @@ const Mesh& mesh(int m) { return gModels[size_t(m)].mesh; }
 static bool gWantExtras = true;
 void setQuality(const Quality& q) { const bool lite = gQ.lite; gQ = q; gQ.lite = lite; gQ.extras = q.extras && gWantExtras; gW = gH = 0; }
 void setExtras(bool on) { gWantExtras = on; gQ.extras = on; }
-bool loadMaterialFile(const char* p) { bool ok = loadMaterials(p, gDefs); if (!ok) logf("materials missing: %s", p); return ok; }
+bool loadMaterialFile(const char* p, u32 flags) { std::unordered_map<std::string, MaterialDef> d; if (!loadMaterials(p, d)) return false; for (auto& [n, m] : d) { m.flags |= flags; gDefs[n] = m; } return true; }
 
 bool init(const Quality& q) {
   gQ = q; gWhite = solidTexture(255, 255, 255, 255); gFlat = solidTexture(128, 128, 255, 255); double t0 = plat::seconds();
@@ -157,7 +158,17 @@ int addModel(const char* path) {
   if (!m.mesh.morphs.empty()) { glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size(), vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW); glEnableVertexAttribArray(7); glVertexAttribPointer(7, 3, GL_FLOAT, GL_FALSE, 12, nullptr); }
   glBindBuffer(GL_ARRAY_BUFFER, m.inst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.inst, person ? 4 : 5, person ? int(sizeof(PersonInst)) : int(sizeof(PropInst)));
   std::vector<u32> li = lighten(m.mesh, person ? 0.024f : maxf(m.radius * 0.02f, 0.01f)); m.shCount = int(li.size()); glBindVertexArray(m.shVao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); vertexAttribs(person); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(li.size() * 4), li.data(), GL_STATIC_DRAW);
-  glBindBuffer(GL_ARRAY_BUFFER, m.shInst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.shInst, person ? 1 : 4, person ? int(sizeof(ShPerson)) : int(sizeof(ShProp))); glBindVertexArray(0); gModels.push_back(std::move(m)); return int(gModels.size()) - 1;
+  glBindBuffer(GL_ARRAY_BUFFER, m.shInst); glBufferData(GL_ARRAY_BUFFER, 256, nullptr, GL_STREAM_DRAW); instanceAttribs(m.shInst, person ? 1 : 4, person ? int(sizeof(ShPerson)) : int(sizeof(ShProp))); glBindVertexArray(0); return placeModel(std::move(m));
+}
+int placeModel(Model&& m) { if (gFree.empty()) { gModels.push_back(std::move(m)); return int(gModels.size()) - 1; } const int i = gFree.back(); gFree.pop_back(); gModels[size_t(i)] = std::move(m); return i; }
+void dropModel(int id) {
+  if (id < 0 || id >= int(gModels.size())) return; if (gQ.lite) lite::dropModel(id);
+  Model& m = gModels[size_t(id)]; std::vector<int> mine = m.mats; for (GLuint b : {m.vbo, m.ibo, m.shIbo, m.inst, m.shInst, m.face}) if (b) glDeleteBuffers(1, &b); for (GLuint v : {m.vao, m.shVao}) if (v) glDeleteVertexArrays(1, &v); m = Model(); gFree.push_back(id); if (gQ.lite) return;
+  auto uses = [](const Mat& a, GLuint t) { return a.alb == t || a.nrm == t || a.orm == t || a.emis == t; };
+  for (int k : mine) {      // pictures nobody else needs
+    bool other = false; for (auto& o : gModels) for (int j : o.mats) other = other || j == k; if (other) continue; Mat& a = gMats[size_t(k)]; const GLuint all[4] = {a.alb, a.nrm, a.orm, a.emis}; gMatIdx.erase(a.d.name); a = Mat();
+    for (GLuint t : all) { bool kept = !t; for (auto& o : gModels) for (int j : o.mats) kept = kept || uses(gMats[size_t(j)], t); for (int j : mine) kept = kept || uses(gMats[size_t(j)], t); auto it = gTex.begin(); while (it != gTex.end() && it->second != t) ++it; if (kept || it == gTex.end() || t == gWhite || t == gFlat) continue; glDeleteTextures(1, &t); gTex.erase(it); }
+  }
 }
 void setStatic(const std::vector<Prop>& p) { gStatic = p; gStaticDirty = true; gStaticVersion++; }
 void scatter(int model, const std::vector<vec4>& at) {
@@ -214,7 +225,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   // ---- solid things
   gG.bind(); const float zero[4] = {0, 0, 0, 0}; for (int i = 0; i < 4; i++) glClearBufferfv(GL_COLOR, i, zero); const float one = 1; glClearBufferfv(GL_DEPTH, 0, &one);
   sPerson.use(); rays(sPerson); sPerson.m4("uVP", vpj); sPerson.m4("uVPNow", vp); sPerson.m4("uVPPrev", prevVP); sPerson.tex("uBones", 4, gBones); sPerson.tex("uWounds", 3, gWounds.color[0]);
-  for (size_t k = 0; k < gModels.size(); k++) { if (!gModels[k].mesh.skinned()) continue; std::vector<PersonInst> v; for (int i = 0; i < np; i++) { const Person& p = f.people[size_t(i)]; if (p.model != int(k) || p.fade <= 0.01f) continue; vec3 d = centers[size_t(i)] - f.cam.eye; if (dot(d, fwd) < -1.2f) continue; v.push_back({{float(i * 2), float(i * 2 + 1), p.fade, p.scale}, {p.tint.x, p.tint.y, p.tint.z, p.sweat}, {p.jiggle.x, p.jiggle.y, p.jiggle.z, float(p.wounds)}, {p.dust, 0, 0, 0}}); }
+  for (size_t k = 0; k < gModels.size(); k++) { if (!gModels[k].mesh.skinned()) continue; std::vector<PersonInst> v; for (int i = 0; i < np; i++) { const Person& p = f.people[size_t(i)]; if (p.model != int(k) || p.fade <= 0.01f) continue; vec3 d = centers[size_t(i)] - f.cam.eye; if (dot(d, fwd) < -1.2f) continue; v.push_back({{float(i * 2), float(i * 2 + 1), p.fade, p.scale}, {p.tint.x, p.tint.y, p.tint.z, p.sweat}, {p.jiggle.x, p.jiggle.y, p.jiggle.z, float(p.wounds)}, {p.dust, p.glow, 0, 0}}); }
     if (v.empty()) continue;
     glBindVertexArray(gModels[k].vao); glBindBuffer(GL_ARRAY_BUFFER, gModels[k].inst); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(PersonInst)), v.data(), GL_STREAM_DRAW); drawModel(gModels[k], int(v.size()), true, sPerson); }
   sProp.use(); rays(sProp); sProp.m4("uVP", vpj); sProp.m4("uVPNow", vp); sProp.m4("uVPPrev", prevVP); sProp.tex("uGround", 3, gGround.color[0]); sProp.tex("uPuddles", 4, gPuddles); sProp.f("uWet", f.look.wet); vec3 side1 = normalize(cross(fwd + right * (th * asp), up)), side2 = normalize(cross(up, fwd - right * (th * asp)));

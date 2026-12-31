@@ -12,7 +12,8 @@ constexpr float BAKE = 48; constexpr int PAD = 7, ATLAS = 1024;
 struct Glyph { float u0, v0, u1, v1, x, y, w, h, adv; int index; };
 struct Face { std::vector<u8> data; stbtt_fontinfo info; float scale = 1; std::unordered_map<int, Glyph> g; };
 struct Vert { float x, y, u, v; float c[4]; float s[4]; };
-Face gFace[3]; Shader gShader; GLuint gAtlas, gVao, gVbo; std::vector<Vert> gV; int gW, gH; float gScale = 1, gOx = 0, gOy = 0;
+Face gFace[3]; Shader gShader; GLuint gAtlas, gVao, gVbo; std::vector<Vert> gV; struct Cut { size_t at; GLuint pic; }; std::vector<Cut> gCuts; std::unordered_map<std::string, GLuint> gPics;      // gCuts: from this corner on, pictures come from another file
+ int gW, gH; float gScale = 1, gOx = 0, gOy = 0;
 
 int decode(const char*& s) { u8 c = u8(*s++); if (c < 0x80) return c; int n = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : 1, v = c & (0x3F >> n); while (n-- && (u8(*s) & 0xC0) == 0x80) v = v << 6 | (u8(*s++) & 0x3F); return v; }
 void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, vec4 c, vec4 s) {
@@ -22,7 +23,7 @@ vec4 lin(vec4 c) { return c; }
 }
 
 bool init() {
-  const char* files[3] = {"BarlowCondensed-ExtraBold.ttf", "BarlowCondensed-SemiBold.ttf", "Barlow-Medium.ttf"}; std::vector<u8> px(size_t(ATLAS) * ATLAS, 0); int cx = 1, cy = 1, row = 0; bool full = false; std::vector<int> cps; for (int i = 32; i < 127; i++) cps.push_back(i); for (int c : {0xA0, 0xB7, 0xD7, 0xE1, 0xE9, 0xED, 0xF1, 0xF3, 0xFA, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026}) cps.push_back(c);
+  const char* files[3] = {"BarlowCondensed-ExtraBold.ttf", "BarlowCondensed-SemiBold.ttf", "Barlow-Medium.ttf"}; std::vector<u8> px(size_t(ATLAS) * ATLAS, 0); int cx = 1, cy = 1, row = 0; bool full = false; std::vector<int> cps; for (int i = 32; i < 127; i++) cps.push_back(i); for (int c : {0xA0, 0xB7, 0xD7, 0xC1, 0xC9, 0xCD, 0xD1, 0xD3, 0xDA, 0xE1, 0xE9, 0xED, 0xF1, 0xF3, 0xFA, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026}) cps.push_back(c);
   for (int f = 0; f < 3; f++) {
     Face& F = gFace[f]; if (!readFile((std::string(plat::assetRoot()) + "fonts/" + files[f]).c_str(), F.data) || !stbtt_InitFont(&F.info, F.data.data(), stbtt_GetFontOffsetForIndex(F.data.data(), 0))) { logf("font missing: %s", files[f]); return false; }
     F.scale = stbtt_ScaleForPixelHeight(&F.info, BAKE);
@@ -38,13 +39,13 @@ bool init() {
   return gShader.load("ui");
 }
 
-void begin(int w, int h) { gW = w; gH = h; gV.clear(); float a = float(w) / h; gScale = a >= W / H ? h / H : w / W; gOx = (w - W * gScale) * 0.5f; gOy = (h - H * gScale) * 0.5f; }
+void begin(int w, int h) { gW = w; gH = h; gV.clear(); gCuts.clear(); float a = float(w) / h; gScale = a >= W / H ? h / H : w / W; gOx = (w - W * gScale) * 0.5f; gOy = (h - H * gScale) * 0.5f; }
 float left() { return -gOx / gScale; }
 float right() { return W + gOx / gScale; }
 void end(GLuint target) {
   if (gV.empty()) return;
   glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, gW, gH); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); gShader.use(); gShader.tex("uFont", 0, gAtlas);
-  gShader.v4("uView", {2 * gScale / gW, -2 * gScale / gH, 2 * gOx / gW - 1, 1 - 2 * gOy / gH}); glBindVertexArray(gVao); glBindBuffer(GL_ARRAY_BUFFER, gVbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(gV.size() * sizeof(Vert)), gV.data(), GL_STREAM_DRAW); glDrawArrays(GL_TRIANGLES, 0, GLsizei(gV.size())); glDisable(GL_BLEND); gV.clear();
+  gShader.v4("uView", {2 * gScale / gW, -2 * gScale / gH, 2 * gOx / gW - 1, 1 - 2 * gOy / gH}); glBindVertexArray(gVao); glBindBuffer(GL_ARRAY_BUFFER, gVbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(gV.size() * sizeof(Vert)), gV.data(), GL_STREAM_DRAW); for (size_t i = 0; i <= gCuts.size(); i++) { const size_t from = i ? gCuts[i - 1].at : 0, to = i < gCuts.size() ? gCuts[i].at : gV.size(); if (i) gShader.tex("uPic", 1, gCuts[i - 1].pic); if (to > from) glDrawArrays(GL_TRIANGLES, GLint(from), GLsizei(to - from)); } glDisable(GL_BLEND); gV.clear();
 }
 
 float width(Font f, float size, const char* s, float track) { Face& F = gFace[f]; float x = 0; int prev = -1; while (*s) { auto it = F.g.find(decode(s)); if (it == F.g.end()) continue; if (prev >= 0) x += stbtt_GetGlyphKernAdvance(&F.info, prev, it->second.index) * F.scale / BAKE * size + track; x += it->second.adv * size; prev = it->second.index; } return x; }
@@ -85,4 +86,8 @@ float stick(PadKind k, float x, float y, float s, vec2 d, float a) {
   if (l > 0.01f) arrow(x + n.x * r * 1.42f, y - n.y * r * 1.42f, s * 0.44f, atan2f(n.y, n.x), {0.98f, 0.80f, 0.42f, a}); return s;
 }
 void fade(vec4 c) { if (c.w > 0.002f) panel(left() - 4, -gOy / gScale - 4, right() - left() + 8, H + 2 * gOy / gScale + 8, c, 0); }
+GLuint image(const char* path) { auto it = gPics.find(path); if (it != gPics.end()) return it->second; const std::string p = std::string(plat::assetRoot()) + path; FILE* f = fopen(p.c_str(), "rb"); if (f) fclose(f); return gPics[path] = f ? loadTexture(p.c_str(), TEX_CLAMP) : 0; }
+void picture(GLuint pic, float x, float y, float w, float h, vec4 tint, float r, bool mirrored) {
+  if (!pic || tint.w <= 0.002f) return; if (gCuts.empty() || gCuts.back().pic != pic) gCuts.push_back({gV.size(), pic}); quad(x, y, x + w, y + h, mirrored ? 1.0f : 0.0f, 0, mirrored ? 0.0f : 1.0f, 1, tint, {9, w / 2, h / 2, minf(r, minf(w, h) / 2)});
+}
 }  // namespace ui

@@ -12,6 +12,7 @@ struct DiagnosticsHost {                           // what only the platform kno
   bool (*copyLog)(char* where, size_t room) = nullptr;         // copies the log somewhere the person can take it from
   const char* lastLog = "";                        // the end of the log of the start before this one
   void (*tick)() = nullptr;                        // called every picture
+  double (*ownTime)() = nullptr;                   // seconds the processor has worked for this thread, without the waiting
   bool mayPlay = true;                             // is there a game to go on to?
   const char* const* choices = nullptr; int* choice = nullptr;  // picture quality for the game: names with a null at the end, and which one is chosen
   GLuint target = 0; int frames = 0;               // for tests: draw here, and stop after this many pictures (0: until a button)

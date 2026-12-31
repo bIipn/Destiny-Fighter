@@ -144,7 +144,7 @@ CLIPS = {
     "scene/wyatt_nod": (False, scene.wyatt_nod),
     "scene/ofelia_talk": (True, lambda: loop("rbx/f_gestic_talk_angry_01", 4.6, 6.0, hands=("half", "open"), who="ofelia")),
     "scene/ofelia_hold": (True, scene.ofelia_hold),
-    "scene/ofelia_arms": (True, lambda: loop("rbx/m_idle_neutral_08", 23.2, 4.5, mirror=True, who="ofelia")),
+    "scene/ofelia_arms": (True, lambda: loop("rbx/m_idle_neutral_08", 22.0, 5.7, mirror=True, who="ofelia")),  # folded
 }
 
 

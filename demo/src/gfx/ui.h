@@ -25,4 +25,6 @@ void arrow(float x, float y, float size, float angle, vec4 color);    // angle: 
 float button(Btn b, PadKind pad, float x, float y, float size, float alpha = 1);           // centred on x, y. Returns its width
 float stick(PadKind pad, float x, float y, float size, vec2 dir, float alpha = 1);         // a stick (or the movement keys) pushed toward dir
 void fade(vec4 color);                                                // the whole screen
+GLuint image(const char* path);                                        // a picture from the assets folder, loaded once; 0 if there is none
+void picture(GLuint image, float x, float y, float w, float h, vec4 tint = {1, 1, 1, 1}, float radius = 0, bool mirrored = false);
 }

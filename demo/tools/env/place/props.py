@@ -236,13 +236,7 @@ def dumpster():
         for z in (-0.45, 0.45):
             m.add("props", paint(rod((s * 0.72, 0.06, z), (s * 0.77, 0.06, z), 0.06, 12), "black"))
         lid = plate(rect(w / 2 - 0.02, d + 0.06, 0.02), 0.03, 0.008)
-        m.add(
-            "props",
-            paint(
-                lid.turned("x", -90 + 9.5).at(s * w / 4, 1.275, 0) if s > 0 else lid.turned("x", -90 + 118).at(s * w / 4, 1.90, -d / 2 - 0.33),
-                "black",
-            ),
-        )
+        m.add("props", paint(lid.turned("x", -90 + 9.5).at(s * w / 4, 1.275, 0), "black"))
     m.add(S, box(w - 0.04, 0.02, d - 0.04, 0.004).at(0, 0.13, 0))
     u0, v0, u1, v1 = piece("dumpster")
     paint_on = lambda g: g.mapped(np.stack([lerp(u0, u1, 0.5 + (g.p[:, 0] + g.p[:, 2] * 0.55) / 2.7), lerp(v1, v0, g.p[:, 1] / 1.45)], -1))

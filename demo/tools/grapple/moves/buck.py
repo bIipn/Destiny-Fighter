@@ -13,7 +13,7 @@ def buck(d):
     """Heels in, hips up, then the whole trunk rolls. It ends at the moment nobody could hold for long."""
     k, s, o, ts, to = sides(d); M = mount(); c = Clip("buck_" + tag(d), 45)
     load = M.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(0, -50), *T_.foot("L", -.24, -.46, turn=6), *T_.foot("R", .24, -.46, turn=-6), *B_.hips(0, .52, .10, turn=0, lean=12, w=.3, w_turn=1), *B_.chest(0, 30))
-    up = load.but(*T_.hips(.02 * k, .50, -.13, turn=0, lean=-66, roll=-6 * k), *T_.chest(0, -84, 0, -6 * k), *T_.head(0, -62), *T_.down("upper back", w=.7), *B_.hips(.05 * k, .82, .14, turn=0, lean=40, tip=10 * k), *B_.chest(0, 52, 12 * k), *B_.head(0, 26), *B_.hand(o, -.20 * k, .74, .74, palm=(0, -.9, .3), fingers=(0, 0, 1)), *B_.ankle("L", .32, .30, -.30, toe=(.1, -.5, -1)), *B_.ankle("R", -.32, .30, -.30, toe=(-.1, -.5, -1)), *T_.hand(to, -.36 * k, .64, .34, palm=(k, 0, -.3), fingers=(0, .9, .2)), hands={f"boone {o}": "open", f"truck {to}": "open"}, loose=1.4)
+    up = load.but(*T_.hips(.02 * k, .50, -.13, turn=0, lean=-66, roll=-6 * k), *T_.chest(0, -84, 0, -6 * k), *T_.head(0, -62), *T_.down("upper back", w=.7), *B_.hips(.05 * k, .82, .14, turn=0, lean=40, tip=10 * k), *B_.chest(0, 52, 12 * k), *B_.head(0, 26), *B_.hand(o, -.20 * k, .74, .74, palm=(0, -.9, .3), fingers=(0, 0, 1)), *B_.ankle("L", .32, .30, -.30, toe=(.1, -.5, -1)), *B_.ankle("R", -.32, .30, -.30, toe=(-.1, -.5, -1)), *T_.grab(ts, f"boone {s} forearm", .45), *T_.hand(to, -.36 * k, .64, .34, palm=(k, 0, -.3), fingers=(0, .9, .2)), hands={f"boone {o}": "open", f"truck {to}": "open"}, loose=1.4)      # his near hand has slid down and trapped the forearm
     T = tipped(d); c.key(0, M).key(11, load, .6).key(27, up, .9).key(45, T, (.5, 0))
     return c.shake("truck", "all", 10, 44, .35, 9).event("step", 9)
 
@@ -24,8 +24,8 @@ def save(d):
     post = T.but(*B_.hips(.26 * k, .62, .14, turn=4 * d, lean=40, tip=40 * k), *B_.chest(0, 48, 44 * k), *B_.head(0, 20, 6 * k), *B_.post(s, .82 * k, .42, fingers=(.9 * k, 0, .4)), *B_.ankle(o, -.26 * k, .50, -.22, toe=(0, -.4, -1)), *B_.knee(o, -.22 * k, .20, y=.62), *T_.hips(.08 * k, .38, -.14, turn=0, lean=-76, roll=-26 * k), *T_.chest(0, -84, 0, -24 * k), hands={f"boone {s}": "flat", f"boone {o}": "open"})
     ride = M.but(*B_.hips(.06 * k, .56, .12, turn=2 * d, lean=30, tip=10 * k, w=.5, w_turn=1), *B_.chest(0, 44, 12 * k), *B_.post(s, .66 * k, .46, fingers=(.8 * k, 0, .5), w=.5), *T_.hips(.02 * k, .22, -.12, turn=0, lean=-88, roll=-8 * k, w=.7, w_turn=1), *T_.head(0, -76),
                  *T_.hand(ts, .66 * k, .22, .84, palm=(-.3 * k, .8, 0), fingers=(.5 * k, .2, .8)), *T_.elbow(ts, .50 * k, .11, .66), hands={f"boone {s}": "flat", f"truck {ts}": "open"})      # the arm that held him has fallen open
-    back = ride.but(*B_.hand(s, .32 * k, .56, .42, palm=(0, -1, 0), fingers=(-.2 * k, 0, 1)), *B_.elbow(s, .46 * k, .78, .28), hands={f"boone {s}": "open"})
-    c.key(0, T).key(6, post, (1.3, .8)).key(17, ride).key(24, back, only=f"boone {s} arm").key(30, M).via(20, f"boone {s} arm", *B_.hand(s, .56 * k, .36, .38), *B_.elbow(s, .52 * k, .64, .24)); return c.event("slap", 6).thud("boone", 6, (3, 0, -4 * k), ("trunk", "head")).thud("truck", 17, (-4, 0, 0), ("trunk", "head"))
+    back = ride.but(*B_.hand(s, .32 * k, .62, .38, palm=(0, -1, 0), fingers=(-.2 * k, 0, 1)), *B_.elbow(s, .46 * k, .82, .22), hands={f"boone {s}": "open"})
+    c.key(0, T).key(6, post, (1.3, .8)).key(17, ride).key(24, back, only=f"boone {s} arm").key(30, M).via(20, f"boone {s} arm", *B_.hand(s, .58 * k, .46, .32), *B_.elbow(s, .52 * k, .72, .18)); return c.event("slap", 6).thud("boone", 6, (3, 0, -4 * k), ("trunk", "head")).thud("truck", 17, (-4, 0, 0), ("trunk", "head"))
 
 
 @cache

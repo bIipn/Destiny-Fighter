@@ -29,4 +29,5 @@ Level makeLevel(const Mesh& big, const SmallMesh& to, const std::vector<std::vec
 void addMorphs(const Mesh& big, const std::vector<u32>& order, SmallMesh& out);
 Vertex unpack(const SmallMesh& m, const Level& l, size_t i);
 u32 packDir(vec3 v, float w);                                                // a direction in four bytes; w: which way the third axis of the surface goes
+inline vec3 unpackDir(u32 d) { auto part = [&](int at) { return float(i32(d << (22 - at)) >> 22) / 511.0f; }; return {part(0), part(10), part(20)}; }
 }  // namespace gfx::lite

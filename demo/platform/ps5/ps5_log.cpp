@@ -122,6 +122,7 @@ double seconds() {
   static timespec t0 = {0, 0}; timespec t; clock_gettime(CLOCK_MONOTONIC, &t); if (!t0.tv_sec && !t0.tv_nsec) t0 = t;
   return double(t.tv_sec - t0.tv_sec) + double(t.tv_nsec - t0.tv_nsec) * 1e-9;
 }
+double ownTime() { timespec t; return clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0 ? double(t.tv_sec) + double(t.tv_nsec) * 1e-9 : 0; }
 
 void logOpen() {
   seconds();

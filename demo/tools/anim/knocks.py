@@ -99,15 +99,15 @@ def punch(side, push, chest, big=False):
 
 
 def light(who, side):
-    """Mostly his head."""
-    e, give = 0.62, 0.075 if who == "boone" else 0.05
+    """Mostly his head, but his shoulders go with it and he rocks back on his heels: it has to be seen from across a room."""
+    e, give = 0.62, 0.13 if who == "boone" else 0.10
     way = lambda v: [(0, 0), (0.14, v), (e, 0)]
-    push, chest, soft = (20, 14, 0.45) if who == "boone" else (22, 16, 0.60)
+    push, chest, soft = (25, 24, 0.36) if who == "boone" else (31, 30, 0.46)
     return shaken(
         who,
         e,
         punch(side, push, chest),
-        {"x": way(-side * give * 0.6), "z": way(-give), "y": way(-give * 0.3)},
+        {"x": way(-side * give * 0.6), "z": way(-give), "y": way(-give * 0.35), "turn": way(-side * 6)},
         soft=soft,
         neck=0.25,
         arms=0.2,

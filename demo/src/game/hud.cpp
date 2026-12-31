@@ -25,10 +25,10 @@ int Menu::update(const PadState& p, u32 pressed, float dt, bool side) {
 }
 
 // Who is winning, at a glance: how much each man has left before he goes down, with what the last blow took still showing for a moment, and under it his wind.
-void Hud::bars(const Fight& f, float a, float dt) {
+void Hud::bars(const Bout& f, float a, float dt) {
   const float cx = W / 2, gap = 124, w = touch ? 500.0f : 450.0f, h = touch ? 27.0f : 21.0f, thin = touch ? 10.0f : 7.0f, y = 70, say = f.round == 1 ? sat(9 - float(f.tick) / 60) : 0;
   for (int i = 0; i < 2; i++) {
-    Bar& b = bar_[i]; const float hp = f.health(Who(i)), wind = f.f[i].stamina; if (a < 0.02f) { b = {hp, hp, wind, 0, 0}; continue; }
+    Bar& b = bar_[i]; const float hp = f.hp[i], wind = f.f[i].stamina; if (a < 0.02f) { b = {hp, hp, wind, 0, 0}; continue; }
     if (hp < b.hp) { if (hp < b.hp - 0.0015f) { b.jolt = minf(b.jolt + 0.30f + (b.hp - hp) * 6, 1); b.hold = 0.55f; } b.hp = hp; } else b.hp = minf(hp, b.hp + dt * 0.07f);        // it drops at once and creeps back
     if ((b.hold -= dt) < 0 || still) b.was += (b.hp - b.was) * (still ? 1 : damp(5, dt)); b.was = maxf(b.was, b.hp); b.jolt = maxf(b.jolt - dt * 3, 0); b.wind += (wind - b.wind) * damp(7, dt);
     const float x = (i ? cx + gap : cx - gap - w) + sinf(t_ * 75) * 5 * b.jolt * b.jolt, low = smoothstepf(0.32f, 0.16f, b.hp), beat = 0.5f + 0.5f * sinf(t_ * 9);
@@ -37,7 +37,7 @@ void Hud::bars(const Fight& f, float a, float dt) {
     glow(x, y, w, h + thin + 8, {0, 0, 0, 0.30f * a}, 34); panel(x - 3, y - 3, w + 6, h + 6, {0.02f, 0.02f, 0.025f, 0.66f * a}, 7); outline(x - 3, y - 3, w + 6, h + 6, mix4({1, 1, 1, 0.26f * a}, {1, 0.30f, 0.20f, a}, maxf(low * beat, b.jolt * 0.6f)), 7);
     fill(0, b.was, y, h, A({0.98f, 0.95f, 0.88f, 1}, 0.90f * a), 4); fill(0, b.hp, y, h, A(c, a), 4); fill(0, b.hp, y + 2, h * 0.34f, {1, 1, 1, 0.13f * a}, 3); for (int k = 1; k < 4; k++) panel(x + w * 0.25f * float(k) - 1, y, 2, h, {0, 0, 0, 0.34f * a});
     const float y2 = y + h + 8; float gasp = b.wind < 0.22f ? 0.55f + 0.45f * sinf(t_ * 11) : 1; panel(x - 1, y2 - 1, w + 2, thin + 2, {0.02f, 0.02f, 0.025f, 0.55f * a}, 4); fill(0, sat(b.wind), y2, thin, A(PAPER, 0.80f * gasp * a), 3);
-    text(BOLD, touch ? 34.0f : 30.0f, i ? x + w : x, y - 13, i ? "TRUCK" : "BOONE", A(PAPER, 0.95f * a), i ? RIGHT : LEFT, 3);
+    text(BOLD, touch ? 34.0f : 30.0f, i ? x + w : x, y - 13, names[i].c_str(), A(PAPER, 0.95f * a), i ? RIGHT : LEFT, 3);
     if (say > 0) { text(BOLD, touch ? 26.0f : 22.0f, i ? x : x + w, y - 13, "HEALTH", A(PAPER, 0.62f * a * say), i ? LEFT : RIGHT, 3); text(BOLD, touch ? 26.0f : 22.0f, i ? x : x + w, y2 + thin + 26, "STAMINA", A(PAPER, 0.62f * a * say), i ? LEFT : RIGHT, 3); }
   }
 }

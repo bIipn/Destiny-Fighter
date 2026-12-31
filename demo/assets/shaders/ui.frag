@@ -1,4 +1,4 @@
-in vec2 vUv; in vec4 vCol; flat in vec4 vShape; layout(location=0) out vec4 o; uniform sampler2D uFont;
+in vec2 vUv; in vec4 vCol; flat in vec4 vShape; layout(location=0) out vec4 o; uniform sampler2D uFont, uPic;
 #include "common.glsl"
 float cover(float d, float px) { return sat(0.5 - d / max(px, 1e-5)); }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * sat(dot(q, e) / dot(e, e))); }
@@ -19,6 +19,7 @@ void main() {
   } else if (k == 6) { float px = fwidth(vUv.x), r = length(vUv), d = r - 1.0; a = cover(d, px) * mix(0.82, 1.0, smoothstep(0.80, 0.97, r)); c = mix(c, c + 0.16, smoothstep(0.86, 0.95, r)); }      // the round button behind them
   else if (k == 7) { float px = fwidth(vUv.x); vec2 q = vUv; float d = max(q.x - 0.5, max(-(q.x * 0.0 + 1.0), abs(q.y) - (0.5 - q.x) * 0.75)); a = cover(max(d, -0.35 - q.x), px); }                      // an arrowhead pointing along +x
   else if (k == 8) { float px = fwidth(vUv.x), r = length(vUv), an = atan(vUv.x, vUv.y); an = an < 0.0 ? an + 2.0 * PI : an; a = cover(abs(r - 0.92) - 0.08, px) * step(an, vShape.y * 2.0 * PI); }      // a ring that fills clockwise
+  else if (k == 9) { vec2 p = (vUv * 2.0 - 1.0) * vShape.yz; a = cover(roundBox(p, vShape.yz, vShape.w), fwidth(p.x)); c = texture(uPic, vUv).rgb * vCol.rgb; }                                          // a picture
   else a = 1.0;
   a *= vCol.a; if (a <= 0.001) discard; o = vec4(c, a);
 }

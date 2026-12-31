@@ -72,7 +72,7 @@ void Actor::reach(int a, int b, int c, vec3 target, vec3 pole) {
 
 void Actor::pose(float dt) {
   // ---- the clip, in the world
-  float hipH = mesh->bindLocal[0].p.y * scale; Pose ps; sampleClip(*clip_, time, ps); quat turn = yawQuat(yaw); vec3 P = pos + rotate(turn, ps.hip * hipH); quat Q[NUM_BODY_BONES]; Q[0] = turn * ps.q[0]; for (int i = 1; i < NUM_BODY_BONES; i++) Q[i] = ps.q[i];
+  float hipH = mesh->bindLocal[0].p.y * scale; Pose ps; if (fitted) ps = *fitted; else { sampleClip(*clip_, time, ps); ps.hip = ps.hip * hipH; } quat turn = yawQuat(yaw); vec3 P = pos + rotate(turn, ps.hip); quat Q[NUM_BODY_BONES]; Q[0] = turn * ps.q[0]; for (int i = 1; i < NUM_BODY_BONES; i++) Q[i] = ps.q[i];
   if (fresh_) { offP_ = offPV_ = {}; for (int i = 0; i < NUM_BODY_BONES; i++) { off_[i] = offV_[i] = {}; base_[i] = basePrev_[i] = Q[i]; } baseP_ = basePrevP_ = P; joined_ = false; }
   else if (joined_) {   // a new clip: remember how far we are from it and let that difference melt away
     offP_ = baseP_ - P; offPV_ = clampLen((baseP_ - basePrevP_) * (1 / lastDt_) - vel, 3); for (int i = 0; i < NUM_BODY_BONES; i++) { off_[i] = toRotVec(normalize(base_[i] * conj(Q[i]))); offV_[i] = clampLen(toRotVec(normalize(base_[i] * conj(basePrev_[i]))) * (0.6f / lastDt_), 12); } joined_ = false;
@@ -90,13 +90,15 @@ void Actor::pose(float dt) {
   neck_.step({}, 3.4f, 0.34f, quickDt); spine_.step({}, 2.6f, 0.42f, quickDt); if (length2(spine_.x) > 1e-7f) { quat q = fromRotVec(clampLen(spine_.x, 0.55f) * 0.5f); turnFrom(B_SPINE, q); turnFrom(B_SPINE2, q); } if (length2(neck_.x) > 1e-7f) { quat q = fromRotVec(clampLen(neck_.x, 0.9f) * 0.5f); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }
   // ---- eyes on something
   if (watching && watching->ok() && !watching->bones.empty()) lookAt = watching->headCenter();
-  lookK_ += (look - lookK_) * damp(6, dt); if (lookK_ > 0.01f) {
+  lookK_ += (look - lookK_) * damp(lookFade, dt); if (lookK_ > 0.01f) {
     quat hf = bones[B_HEAD].q * headFwd_; vec3 f = rotate(hf, {0, 0, 1}), want = normalize(lookAt - bones[B_HEAD].p); if (fresh_) lookDir_ = want; lookDir_ = normalize(lerp(lookDir_, want, damp(9, dt))); float ang = acosf(clampf(dot(f, lookDir_), -1, 1)), lim = 1.05f; quat q = scaleRot(fromTo(f, lookDir_), lookK_ * (ang > lim ? lim / ang * sat((2.6f - ang) / (2.6f - lim)) : 1.0f)); turnFrom(B_NECK, scaleRot(q, 0.45f)); turnFrom(B_HEAD, scaleRot(q, 0.55f));
   }
   neckLimit();
   // ---- hands to where the punch lands
   for (int h = 0; h < 2; h++) if (fistK[h] > 0.005f) { int a = h ? B_R_ARM : B_L_ARM, e = h ? B_R_FORE : B_L_FORE, w = h ? B_R_HAND : B_L_HAND; vec3 to = bones[size_t(w)].p + clampLen(fist[h] - bones[size_t(w)].p, 0.42f) * fistK[h]; vec3 d = normalize(to - bones[size_t(a)].p); float over = length(to - bones[size_t(a)].p) - (length(bones[size_t(e)].p - bones[size_t(a)].p) + length(bones[size_t(w)].p - bones[size_t(e)].p)); if (over > 0) { vec3 ax = cross(bones[size_t(a)].p - bones[B_SPINE].p, d); turnFrom(B_SPINE, fromRotVec(clampLen(ax, 1) * minf(over * 1.6f, 0.35f))); } quat keep = bones[size_t(w)].q; reach(a, e, w, to, bones[size_t(e)].p - bones[size_t(a)].p + vec3{0, -0.05f, 0}); quat fix = normalize(keep * conj(bones[size_t(w)].q)); turnFrom(w, scaleRot(fix, 0.6f)); }
   if (hold && plant < 0.01f) { feetSet_ = false; plantK_ = 0; standing(dt); } else { holding_ = false; feet(dt); }
+  // ---- and the shin to where a kick lands
+  for (int i = 0; i < 2; i++) if (bootK[i] > 0.005f) { const int T = i ? B_R_THIGH : B_L_THIGH, C = i ? B_R_CALF : B_L_CALF, F = i ? B_R_FOOT : B_L_FOOT; const vec3 knee = bones[size_t(C)].p, ankle = bones[size_t(F)].p, shin = lerp(knee, ankle, 0.72f), to = ankle + clampLen(boot[i] - shin, 0.45f) * bootK[i]; const quat keep = bones[size_t(F)].q; reach(T, C, F, to, knee - (bones[size_t(T)].p + ankle) * 0.5f); turnFrom(F, scaleRot(normalize(keep * conj(bones[size_t(F)].q)), 0.7f)); }
   for (int i = 0; i < 2; i++) shown_[i] = bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p;
   // ---- the belly lags behind the body
   vec3 b = bones[B_SPINE].p; if (!bellySet_ || dt > 0.2f) { bellyWorld_ = b; bellyVel_ = {}; bellySet_ = true; } { int n = 1 + int(dt * 240); float hh = dt / n, w = TAU * 3.1f; for (int i = 0; i < n; i++) { bellyVel_ += ((b - bellyWorld_) * (w * w) - bellyVel_ * (2 * 0.22f * w)) * hh; bellyWorld_ += bellyVel_ * hh; } if (length(bellyWorld_ - b) > 0.35f) { bellyWorld_ = b; bellyVel_ = {}; } }
@@ -179,6 +181,6 @@ void Actor::faceUpdate(float dt) {
 
 void Actor::submit(gfx::Frame& f, int key) const {
   if (!ok() || fade <= 0.01f || bones.empty()) return;
-  gfx::Person p; p.model = model; p.key = key; p.bones = bones.data(); p.scale = scale; p.morphs = morph_.empty() ? nullptr : morph_.data(); p.tint = tint; p.jiggle = clampLen(bellyWorld_ - bones[B_SPINE].p, 0.05f); p.fade = fade; p.sweat = sweat; p.dust = dust; p.wounds = wounds; p.shadow = shadow; f.people.push_back(p);
+  gfx::Person p; p.model = model; p.key = key; p.bones = bones.data(); p.scale = scale; p.morphs = morph_.empty() ? nullptr : morph_.data(); p.tint = tint; p.jiggle = clampLen(bellyWorld_ - bones[B_SPINE].p, 0.05f); p.fade = fade; p.sweat = sweat; p.dust = dust; p.glow = glow; p.wounds = wounds; p.shadow = shadow; f.people.push_back(p);
 }
 }  // namespace game

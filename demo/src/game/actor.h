@@ -48,12 +48,14 @@ class Actor {
   float quick = 0;                                             // seconds that have really gone by, for when time hangs on a blow and the head must still snap. 0: the same as dt
   float stepTime = 0.24f; bool landed[2] = {false, false};     // a foot came down this frame
   vec3 footPos(int i) const { return bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p; }
-  vec3 lookAt; float look = 0;                                 // 0 to 1
+  vec3 lookAt; float look = 0, lookFade = 6;                   // 0 to 1; how quickly the eyes let go or find it again
   const Actor* watching = nullptr;                             // follows this person's face instead of a fixed point
   vec3 fist[2]; float fistK[2] = {0, 0};                       // pull a hand (left, right) to a point in the world
+  vec3 boot[2]; float bootK[2] = {0, 0};                       // the same for a kicking foot: the shin lands there
+  const Pose* fitted = nullptr;                                // this pose instead of the clip's, for paired moves on bodies they were not made for; its hip is in metres from pos
   float breathRate = 0.25f, breathDepth = 0.3f;
   Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;
-  vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f; int wounds = -1; bool shadow = true;
+  vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f, glow = 1; int wounds = -1; bool shadow = true;
   std::vector<xform> bones;
   xform plain[15];                                             // pelvis to hands the way the clip alone has them: before leaning, sinking, flinching and looking
 

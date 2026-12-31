@@ -65,6 +65,7 @@ static vec3 rightOf(float yaw) { return {-cosf(yaw), 0, sinf(yaw)}; }          /
 void emit(Ev type, Who who = BOONE, float power = 0, int dir = 0, Move move = MV_NONE, vec3 pos = {});
 void enter(Who who, State s, int length = 0, int dir = 0);
 void spend(Who who, float amount); void shove(Who who, vec3 dir, float metres);
+void gauge() { hp[BOONE] = health(BOONE); hp[TRUCK] = health(TRUCK); }
 void toTheMarks(); void finish(Result r); void close(); void runClock(); void slowTime(); void breathe();
 float gap() const; float bearing(Who who) const; float strength(Who who) const; float pace(Who who) const;
 void remember(const Input& in); bool pressed(u32 buttons);

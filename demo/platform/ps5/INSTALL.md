@@ -11,7 +11,7 @@ You need your PS5 with nexHEN, kstuff and ShadowMountPlus, a computer, and the f
 ## Way 1: a USB stick (easiest)
 
 1. Unpack **Headlights-PS5.zip** on the computer. Windows: right-click it, *Extract All*. Mac: double-click it.
-2. Open what came out of it and drag the folder **homebrew** onto the stick: that folder itself, not the one around it. Any normal stick with 1 GB of free space will do, as long as it is formatted as *exFAT* or *FAT32*. New ones are; the PS5 cannot read *NTFS*. This is how it must look on the stick:
+2. Open what came out of it and drag the folder **homebrew** onto the stick: that folder itself, not the one around it. Any normal stick with 1 GB of free space will do, as long as it is formatted as *exFAT* or *FAT32*. New ones usually are; the PS5 cannot read *NTFS*. This is how it must look on the stick:
 
         homebrew
            PPSA99280
@@ -38,6 +38,14 @@ Want it on the console itself? The start message of ShadowMountPlus shows an add
 1. The Headlights picture while the console opens the game.
 2. The first time, the same picture with a list of 14 short lines at the top. That is the game checking your console: one after the other they turn green. The last two take longest. The line at the bottom shows how far it is; we expect 10 to 30 seconds. From the second time on you only see the picture and the line.
 3. The title. Press **CROSS** and play.
+
+## Two players
+
+1. Switch on the second controller with its PS button. A controller this console does not know yet first needs its USB cable: plug it in and press the PS button.
+2. The console asks who is using it. Choose **another user, not yours**: with the same user, both controllers would move the same fighter. If there is no second user, choose *Add User* there: your friend can play as a guest or get a user without PSN.
+3. That is all. The game notices the second controller by itself, also in the middle of the game. Whoever pressed a button last when the match is set up is player one.
+
+To check it, open the test page: the line *controllers* must say **2 signed in, 2 connected**, and the picture of the controller follows whoever presses something.
 
 ## The test page
 

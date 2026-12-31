@@ -1,12 +1,14 @@
 """Builds the models of the lot. Run by build.sh:
 
     blender -b --factory-startup -P build.py -- [name ...]        (no names: every model, then scene.txt)
+    blender -b --factory-startup -P build.py -- light [name ...]  (the phone's trucks: whole and clean at a quarter of the triangles)
 """
 import os
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit  # noqa: E402
 import place.sheet  # noqa: E402  who shares which picture
 import trucks.sheet  # noqa: E402
 from place import far, ground, hands, horizon, icehouse, props  # noqa: E402
@@ -54,9 +56,13 @@ MODELS = {
 
 if __name__ == "__main__":
     import scene
-    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or [*MODELS, "scene"]:
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    kit.LIGHT = names[:1] == ["light"]
+    for name in (names[1:] or fleet.SPECS) if kit.LIGHT else names or [*MODELS, "scene"]:
         start = time.time()
-        if name == "scene":
+        if kit.LIGHT:
+            fleet.build(name).save(os.path.join(kit.HERE, "light"))
+        elif name == "scene":
             scene.build()
         else:
             MODELS[name](name).save()

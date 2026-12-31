@@ -32,7 +32,7 @@ class Game {
 
  private:
   // game.cpp
-  void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds(); void settings(bool save);
+  bool storyDuel(); void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds(); void settings(bool save);
   // scenes.cpp
   void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
   void hold(const Actor& a, int hand, const char* model, vec3 off = {}, float turn = 0);      // something in a hand (0 left, 1 right) until the next stage(). off: along the palm toward the thumb, toward the finger tips, out of the palm

@@ -33,7 +33,7 @@ def working_the_lot(name, start, seconds, left="open", right="open", rooted=True
     a, d = m.find_loop(start, seconds, 0.4)
     m = m.cut(a, min(a + d + fade + 0.1, m.seconds)).loop(d, fade).face(0, "Pelvis").center()
     m.bigger(k, UPPER, wrap=True).torso(nod=nod, eyes=0.8)
-    strong_wrists(m).hands(left, right)
+    strong_wrists(m).hands(left, right).level()
     return stay(m) if rooted else m.tread()
 
 

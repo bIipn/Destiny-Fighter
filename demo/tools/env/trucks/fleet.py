@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from kit import *
 from place.atlas import sign
 from trucks import bed, cabin, cargo, fronts, sides, wheels
-from trucks.atlas import TAIL_AMBER
+from trucks.atlas import BULB, TAIL_AMBER
 from trucks.body import Body
 
 
@@ -508,7 +508,8 @@ def build(name):
     s.extra(b)
     wheels.wheel(m, s, s.track, s.axle_f)
     wheels.wheel(m, s, s.track, s.axle_r, low=True)
-    if name == "strother_truck":  # the others get theirs in scene.py, but this one drives away with his
+    if name == "strother_truck":  # the others get their plates in scene.py, but this one drives away with his
+        m.add("truck_lamps", cab_gap(b))
         for x, y, z, turn_ in plates(name):
             m.add("signs", card(0.305, 0.152, sign("plate_8")).turned("y", turn_).at(x, y, z))
     m.build({"truck_paint": paint_layout(s), "truck_glass": box_layout(1.5)}, rays=40, reach=0.9, ground=0.45, dust=dirt(s), tint=color(s))
@@ -529,6 +530,19 @@ def cab_light(name):
     for mat, g in sides.lit_glass(b, "cab_light"):
         m.add(mat, g)
     return m.build({}, rays=0)
+
+
+def cab_gap(b):
+    """The lit lining just inside the passenger window: a warm line along the top of the glass once that comes down an inch."""
+    rim = []
+    for z, y in sorted(map(tuple, b.passenger_glass.p[:, [2, 1]])):  # the upper outline of the glass
+        while len(rim) > 1 and (rim[-1][0] - rim[-2][0]) * (y - rim[-2][1]) >= (rim[-1][1] - rim[-2][1]) * (z - rim[-2][0]):
+            rim.pop()
+        rim.append((z, y))
+    z = np.linspace(rim[0][0], rim[-1][0], 40)
+    y = np.interp(z, *zip(*rim))
+    q = b.glasshouse(np.tile(z, 2), np.concatenate([y + 0.02, y - 0.07]), -0.06) * (-1, 1, 1)
+    return oriented(q, np.tile([-1.0, 0, 0], (len(q), 1)), quads(2, len(z))).mapped_flat(*BULB)
 
 
 def window(name):

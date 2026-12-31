@@ -10,9 +10,11 @@ def tap_loop():
     """He slaps the gravel, four times, not evenly. Boone has the elbow up and has stopped."""
     P = tapping(); c = Clip("tap_loop", 60, loop=True)
     down = P.but(*T_.hand("R", .80, .004, .42, palm=(0, -1, 0), fingers=(.95, 0, .2), w=1.3), *T_.head(-16, -80)); high = P.but(*T_.hand("R", .76, .26, .38, palm=(0, -.95, .2), fingers=(.9, .3, .2)), *T_.head(-22, -74), *T_.chest(-4, -81)); mid = P.but(*T_.hand("R", .79, .14, .40, palm=(0, -1, .1), fingers=(.93, .1, .2)))
-    c.key(0, P)
-    for a, f, top in ((1, 6, mid), (14, 20, high), (28, 33, mid), (41, 47, high)): c.key(a, top, only="truck").key(f, down, (1.8, .2), only="truck").event("slap", f)      # the same frames as SLAPS in src/fight/tuning.h
-    c.key(60, P); return c.breathe("boone", 1.0, .9).breathe("truck", .5, 1.0).shake("boone", "R arm", 0, 60, .35, 6).shake("truck", "L arm", 0, 60, .5, 8)
+    c.key(0, P).key(60, P)
+    for a, f, top in ((0, 6, P), (14, 20, high), (28, 33, mid), (41, 47, high)):      # the same frames as SLAPS in src/fight/tuning.h
+        if a: c.key(a, top, only="truck")
+        c.key(f, down, (1.8, .2), only="truck").event("slap", f)
+    return c.breathe("boone", 1.0, .9).breathe("truck", .5, 1.0).shake("boone", "R arm", 0, 60, .35, 6).shake("truck", "L arm", 0, 60, .5, 8)
 
 
 @move

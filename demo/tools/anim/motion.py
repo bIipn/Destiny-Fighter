@@ -442,6 +442,20 @@ class Motion:
         Q[:, h] = qmul(slerp(one, r, w), Q[:, h])
         return self.set_world(Q)
 
+    def level(self, most=8.0):
+        """Heads that lie on a shoulder draw the eye: whatever tilt goes beyond this many degrees is softly held back."""
+        _, Q = self.world()
+        h, k = B["Head"], B["Neck"]
+        face = self._face(Q, h)
+        side = np.cross(Y, face)  # his left, shorter the more he looks straight up or down
+        clear = ease(np.linalg.norm(side, axis=1) / 0.5)
+        lean = np.arcsin(np.clip(np.sum(self._face(Q, h, Y) * unit(side), -1), -1, 1)) / DEG
+        r = axis_angle(face, (lean - most * np.tanh(lean / most)) * clear * DEG)
+        one = np.broadcast_to([0, 0, 0, 1.0], r.shape)
+        Q[:, k] = qmul(slerp(one, r, np.full(self.n, 0.5)), Q[:, k])
+        Q[:, h] = qmul(r, Q[:, h])
+        return self.set_world(Q)
+
     # ---- arms
     def reach(self, side, target, w=1.0, elbow=None, fingers=None, palm=None):
         """Put the wrist at target. elbow, fingers and palm are the directions they point; left out, they stay as they were."""
@@ -830,7 +844,7 @@ class Motion:
             up[i] = max(-(skin(body, P, Q, i)[:, 1] + soft).min() - sink, 0)
         self.hip[:, 1] += self._ahead(up, fade)
         for s in "LR":
-            for joint in ("UpperArm", "Forearm", "UpperArm"):
+            for joint in ("UpperArm", "Forearm", "UpperArm", "Forearm"):
                 self._raise(f"{s} {joint}", start, fade, sink)
         return self
 
@@ -880,16 +894,18 @@ class Motion:
         b = B[bone]
         part = self._skin_of(CARRIED[bone])
         P, Q = fk(self.rig.mesh, self.hip / self.rig.H, self.rot)
-        angle, axis = np.zeros(self.n), np.zeros((self.n, 3))
+        turn = np.zeros((self.n, 3))  # axis times angle
         for i in range(start, self.n):
             v = skin(part, P, Q, i)
             r = v[v[:, 1].argmin()] - P[i, b]
             flat = max(np.hypot(r[0], r[2]), 0.08)
-            axis[i] = [-r[2], 0, r[0]]
-            angle[i] = np.clip((-v[:, 1].min() - sink) / flat, 0, 0.5)
-        if angle.any():
+            turn[i] = unit([-r[2], 0, r[0]]) * np.clip((-v[:, 1].min() - sink) / flat, 0, 0.5)
+        if turn.any():
             Q = Q[:, :N]
-            q = axis_angle(blur(axis, fade * self.fps / 2), self._ahead(angle, fade))
+            need = np.linalg.norm(turn, axis=1)
+            turn = blur(turn, fade * self.fps / 2)  # the turn as a whole: when the lowest point changes sides, it goes over smoothly
+            size = np.linalg.norm(turn, axis=1)
+            q = axis_angle(turn, size * np.clip(self._ahead(need, fade) / np.maximum(size, 1e-4), 1, 2))
             Q[:, CARRIED[bone]] = qmul(q[:, None], Q[:, CARRIED[bone]])
             self.set_world(Q)
 

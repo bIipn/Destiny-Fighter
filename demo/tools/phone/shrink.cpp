@@ -17,13 +17,14 @@
 void logf(const char* f, ...);
 namespace {
 using namespace gfx::lite;
-struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = false; };      // triangles for each level, and for the shadow; hair: how many of the hair cards stay; loose: many separate things in one model
+struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = false; float hands = 1; };      // triangles for each level, and for the shadow; hair: how many of the hair cards stay; loose: many separate things in one model; hands: see prepare()
 
 Plan planFor(const std::string& n) {
   auto is = [&](const char* s) { return n.find(s) != std::string::npos; };
-  if (is("characters/boone") || is("characters/truck")) return {{15000, 5200}, 900, 0.62f};
+  if (is("characters/boone") || is("characters/truck")) return {{16000, 5200}, 900, 0.62f, false, 1.6f};
   if (is("characters/crowd")) return {{2600, 1000}, 150, 0.7f};
-  if (is("characters/")) return {{12500, 3000}, 800, 0.62f};
+  for (const char* c : {"ofelia", "lonnie", "strother", "wyatt"}) if (is(c)) return {{16000, 3400}, 800, 0.62f, false, 2.2f};
+  if (is("characters/")) return {{17000, 5600}, 900, 0.62f, false, 1.6f};                    // the fighters of Versus
   if (is("env/ground")) return {{9000}, 0};
   if (is("env/icehouse")) return {{12000}, 900};
   if (is("env/horizon")) return {{4200}, 0};
@@ -60,12 +61,18 @@ std::vector<std::vector<vec3>> bent(const Mesh& m, const std::string& root) {
 }
 
 struct Work { const Mesh& m; std::vector<float> pos, attr, weight; size_t na = 0; std::vector<u8> lock; float extent = 1; };
-void prepare(Work& w, const std::string& root) {
+void prepare(Work& w, const std::string& root, float hands) {
   const Mesh& m = w.m; size_t n = m.verts.size(); vec3 e = m.bmax - m.bmin; w.extent = maxf(e.x, maxf(e.y, e.z)); auto poses = m.skinned() ? bent(m, root) : std::vector<std::vector<vec3>>();
   float uv = 1e-3f; for (auto& v : m.verts) uv = maxf(uv, maxf(fabsf(v.uv[0]), fabsf(v.uv[1]))); bool person = m.skinned();
   w.weight = {0.35f, 0.35f, 0.35f, 0.5f, 0.5f, 0.1f, 0.1f, 0.1f}; for (size_t k = 0; k < poses.size() * 3; k++) w.weight.push_back(0.8f); w.na = w.weight.size();
+  // people talk and fight with their hands, but those are small: the tool sees them larger than they are, and so leaves them their fingers
+  auto handOf = [&](int j) { for (; j >= 0; j = m.parent[size_t(j)]) if (j == B_L_HAND || j == B_R_HAND) return j; return -1; };
+  auto larger = [&](const Vertex& v) {
+    vec3 p{v.pos[0], v.pos[1], v.pos[2]}; if (!person || hands <= 1) return p; float share = 0; int hand = -1; for (int j = 0; j < 4; j++) if (int h = v.weights[j] ? handOf(v.joints[j]) : -1; h >= 0) { hand = h; share += v.weights[j] / 255.0f; }
+    if (hand < 0) return p; const xform& b = m.invBind[size_t(hand)]; vec3 wrist = rotate(conj(b.q), b.p * -1.0f); return wrist + (p - wrist) * (1 + (hands - 1) * share);
+  };
   for (size_t i = 0; i < n; i++) {
-    const Vertex& v = m.verts[i]; for (float x : v.pos) w.pos.push_back(x);
+    const Vertex& v = m.verts[i]; vec3 at = larger(v); for (int k = 0; k < 3; k++) w.pos.push_back(at[k]);
     for (float x : v.normal) w.attr.push_back(x);
     for (float x : v.uv) w.attr.push_back(person ? x : x / uv);
     w.attr.push_back(v.color[0] / 255.0f); w.attr.push_back(v.color[2] / 255.0f); w.attr.push_back(v.color[person ? 3 : 1] / 255.0f);
@@ -154,7 +161,7 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
   Mesh m; if (!loadMesh(from.c_str(), m)) return false;
   Plan plan = planFor(name); SmallMesh s; startSmall(m, s); s.stamp = stamp;
   std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
-  Work w{m}; prepare(w, root); std::vector<std::vector<u32>> now = all; bool first = true;
+  Work w{m}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
   for (int t : plan.levels) { now = reduce(w, now, t, false, false); std::vector<u32> order; s.levels.push_back(makeLevel(m, s, now, &order)); if (first) addMorphs(m, order, s); first = false; }
   std::vector<std::vector<u32>> sh; if (plan.shadow) { sh = reduce(w, all, plan.shadow, true, plan.loose); } else sh.resize(m.subs.size());
   s.shadow = makeLevel(m, s, sh);

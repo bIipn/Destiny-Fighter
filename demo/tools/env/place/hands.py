@@ -120,7 +120,7 @@ def _shell(k, L=0.0135, W=0.0066):
     p = np.stack([V * half * W / 2, up * 0.0020 * (1 - V * V) * (1 - U * U * 0.8), U * L / 2], -1).reshape(-1, 3)
     n = unit(np.stack([V * 0.55, np.full_like(V, 1.0) * 1.0, U * 0.25], -1).reshape(-1, 3))
     uv = np.stack([(k + 0.5 + V * half * 0.5 * 44 / 64) / 8, (48 - U * 40) / 512], -1).reshape(-1, 2)
-    return Geo(p, n, quads(5, 3), uv)
+    return oriented(p, n, quads(5, 3), uv)
 
 
 def seed_shells(name):
@@ -140,7 +140,7 @@ def seed_shells(name):
     t = [(0, 1 + i, 1 + (i + 1) % ways) for i in range(ways)] + (quads(rows, ways, wrap_c=True) + 1).tolist()
     heap = soft_normals(p, t, 80)
     if heap.n[:, 1].mean() < 0:
-        heap = heap.flipped_winding()
+        heap = heap.inside_out()
     m.add(M, heap.mapped(np.stack([0.5 + heap.p[:, 0] / 0.31, 0.594 + heap.p[:, 2] / 0.33], -1)))
     for i in range(200):
         far = i >= 172

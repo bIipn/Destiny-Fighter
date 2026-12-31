@@ -124,6 +124,12 @@ def house(x, z):
     return local(spot(*HOUSE), HOUSE[0] + 180, x, z)
 
 
+def stands(model, p, yaw):
+    """How high a truck stands: its tyres sink a little into the gravel, and none of them hangs in the air."""
+    s = fleet.spec(model)
+    return float(min(height(*local(p, yaw, x, z)) for x in (s.track, -s.track) for z in (s.axle_f, s.axle_r))) - 0.004
+
+
 def outline(name, p, yaw):
     """A truck's footprint: the body and the two mirrors, as corner lists."""
     s = fleet.spec(name)
@@ -154,22 +160,22 @@ def ring():
         yaw = a + 180 + crooked
         trucks.append((name, a, p, yaw))
         solids.append((name + " %g" % a, outline(name, p, yaw)))
-        line("truck", name, p[0], float(height(*p)), p[1], yaw % 360, "tint=" + tint, "lamp=" + lamp, "power=" + n(power))
+        line("truck", name, p[0], stands(name, p, yaw), p[1], yaw % 360, "tint=" + tint, "lamp=" + lamp, "power=" + n(power))
     return trucks
 
 
 def plates(i, model, p, yaw, on=0):
     """Twelve plates for all the trucks: the same number comes back only on the far side of the ring."""
     for x, y, z, turn in fleet.plates(model):
-        drop(props.number_plate("plate_%d" % (i % 12)), local(p, yaw, x, z), yaw + turn, float(height(*p)) + y, on)
+        drop(props.number_plate("plate_%d" % (i % 12)), local(p, yaw, x, z), yaw + turn, stands(model, p, yaw) + y, on)
 
 
 def cargo(trucks):
     for i, (model, _, p, yaw) in enumerate(trucks):
         plates(i, model, p, yaw, i + 1)
     for i in DOOR_SIGNS:
-        _, _, p, yaw = trucks[i]
-        drop(fleet.door_sign(""), p, yaw, float(height(*p)), i + 1)
+        model, _, p, yaw = trucks[i]
+        drop(fleet.door_sign(""), p, yaw, stands(model, p, yaw), i + 1)
     title("What they carry. on=7: this belongs to the seventh truck above and leaves with it")
     for name, rows in CARGO.items():
         for i in rows:
@@ -184,7 +190,7 @@ def cargo(trucks):
                 "cargo_roof_bar": (0, s.roof + 0.085, s.ws_top + 0.02),
                 "cargo_spotlight": (0.52, 2.20, 0.35),
             }.get(name, (0, 0, 0))
-            put(name, local(p, yaw, x, z), yaw, float(height(*p)) + y, on=i + 1)
+            put(name, local(p, yaw, x, z), yaw, stands(model, p, yaw) + y, on=i + 1)
 
 
 def crowd(trucks):
@@ -209,7 +215,7 @@ def crowd(trucks):
         name, a, p, yaw = trucks[i]
         s = fleet.spec(name)
         q = local(p, yaw, side * 0.47, s.nose - 0.20)
-        seat("hood", q, facing(q), float(height(*p)) + s.hood_f + 0.012 - SIT)
+        seat("hood", q, facing(q), stands(name, p, yaw) + s.hood_f + 0.012 - SIT)
     for i, sides in (
         (1, (1,)),
         (3, (-1, 1)),
@@ -225,12 +231,12 @@ def crowd(trucks):
         s = fleet.spec(name)
         for k in sides:
             q = local(p, yaw, k * 0.40, s.bed_f - 0.42)
-            seat("bed", q, facing(q), float(height(*p)) + s.floor + 0.012)
+            seat("bed", q, facing(q), stands(name, p, yaw) + s.floor + 0.012)
     for i, x in ((5, -0.2), (12, 0.25)):  # two who climbed onto a cab
         name, a, p, yaw = trucks[i]
         s = fleet.spec(name)
         q = local(p, yaw, x, (s.ws_top + s.roof_r) / 2)
-        seat("roof", q, facing(q), float(height(*p)) + s.roof - 0.012)
+        seat("roof", q, facing(q), stands(name, p, yaw) + s.roof - 0.012)
     for x, z, turn in ((-1.0, 1.5, 0), (-0.3, 1.15, 40), (3.2, 1.6, -15), (4.0, 1.9, -60)):  # by the icehouse doors, dark against the light
         q = house(x, z)
         seat("stand", q, facing(q) + turn)
@@ -252,7 +258,7 @@ def corner(trucks):
         mark(name, p, facing(p, look))
     name, a, p, yaw = trucks[6]
     s = fleet.spec(name)
-    mark("bumper", local(p, yaw, 0.0, s.bumper_f - 0.075), yaw, float(height(*p)) + s.bumper_y + 0.112)
+    mark("bumper", local(p, yaw, 0.0, s.bumper_f - 0.075), yaw, stands(name, p, yaw) + s.bumper_y + 0.112)
     mark("corner_boone", (0.25, -4.45), 0)
     mark("corner_lonnie", (-0.28, -3.86), facing((-0.28, -3.86), (0.25, -4.45)))
     mark("corner_truck", (0.0, 4.35), 180)
@@ -267,31 +273,33 @@ def outsiders():
     a = 110.5
     s = fleet.spec("strother_truck")
     p = spot(a, 18.3)
-    put("strother_truck", p, a)
-    put("strother_window", p, a)  # the game winds it down an inch and up again
+    y = stands("strother_truck", p, a)
+    put("strother_truck", p, a, y)
+    put("strother_window", p, a, y)  # the game winds it down an inch and up again
     story["strother_truck"] = p, a
     solids.append(("strother_truck", outline("strother_truck", p, a)))
     q = local(p, a, 0.05, s.bed_r - 0.32)
-    mark("strother", q, facing(q), float(height(*p)) + s.floor - 0.005 - 0.80)
+    mark("strother", q, facing(q), y + s.floor - 0.005 - 0.80)
     put("seed_shells", q, a + 30)
     q = local(p, a, 1.55, 0.95)
     mark("driver", q, a + 60, float(height(*q)))
     a = 331.0
     s = fleet.spec("tackett_truck")
     p = spot(a, 18.2)
-    put("tackett_truck", p, a - 4, tint="0.11,0.13,0.16")
+    y = stands("tackett_truck", p, a - 4)
+    put("tackett_truck", p, a - 4, y, tint="0.11,0.13,0.16")
     plates(9, "tackett_truck", p, a - 4)
     solids.append(("tackett_truck", outline("tackett_truck", p, a - 4)))
     q = local(p, a - 4, -0.10, s.bed_r - 0.30)
-    mark("payoff_truck", q, facing(q), float(height(*p)) + s.floor - 0.005 - 0.75)
+    mark("payoff_truck", q, facing(q), y + s.floor - 0.005 - 0.75)
     a = 41.0
     s = fleet.spec("water_truck")
     p, yaw = spot(a, 17.6), a + 180 + 8
-    put("water_truck", p, yaw, tint="0.30,0.37,0.40")
+    y = stands("water_truck", p, yaw)
+    put("water_truck", p, yaw, y, tint="0.30,0.37,0.40")
     story["water_truck"] = p, yaw
     plates(11, "water_truck", p, yaw)
     solids.append(("water_truck", outline("water_truck", p, yaw)))
-    y = float(height(*p))
     mark("payoff_boone", local(p, yaw, -0.18, s.bumper_f - 0.05), yaw, y)
     q = local(p, yaw, 1.13, s.nose - 0.42)
     mark("payoff_lonnie", q, facing(q, local(p, yaw, 0.0, s.nose - 0.50)), y)
@@ -346,14 +354,14 @@ def clutter(trucks):
         drop(drinks[(0, 1, 2, 3, 4, 5, 4, 5)[i % 8]], spot(a, r), rng.uniform(0, 360))
     dropped(rng)
     for i, x in ((0, 0.45), (10, -0.5)):  # hard hats on hoods, up by the windshield
-        s = fleet.spec(trucks[i][0])
-        p, yaw = trucks[i][2], trucks[i][3]
-        on_hood = float(height(*p)) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005
+        model, _, p, yaw = trucks[i]
+        s = fleet.spec(model)
+        on_hood = stands(model, p, yaw) + lerp(s.hood_c, s.hood_f, 0.22) + 0.005
         drop(props.hard_hat(""), local(p, yaw, x, s.cowl + 0.30), yaw + 25, on_hood, i + 1)
     for i in (6, 16):  # gloves over a mirror
-        s = fleet.spec(trucks[i][0])
-        p, yaw = trucks[i][2], trucks[i][3]
-        drop(props.gloves(""), local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, float(height(*p)) + s.belt + 0.265, i + 1)
+        model, _, p, yaw = trucks[i]
+        s = fleet.spec(model)
+        drop(props.gloves(""), local(p, yaw, max(x for _, x in s.flank) + 0.13, s.door_f - 0.17), yaw + 80, stands(model, p, yaw) + s.belt + 0.265, i + 1)
 
 
 def dropped(rng):
@@ -467,7 +475,7 @@ def lights(story):
     ):
         p, yaw = story[name]
         q = local(p, yaw, x, z)
-        line("glow", q[0], float(height(*p)) + up, q[1], *colour, radius)
+        line("glow", q[0], stands(name, p, yaw) + up, q[1], *colour, radius)
     for x in (-2.6, 1.5):
         glow(x, icehouse.SIGN_Y + 0.55, 1.25, (2.6, 1.9, 1.1), 4.5)
     glow(-5.9, 2.35, 0.45, (1.2, 0.82, 0.40), 4)
