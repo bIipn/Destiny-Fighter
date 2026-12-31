@@ -1,5 +1,6 @@
 """Pumpjack: an oilfield that got up. The beam nods, whatever happens. The joints move one after the other, and stop dead."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -15,6 +16,22 @@ home = Stance(
     right=((-0.27, -0.24, 0.18), (-0.6, -0.8, -0.6), (1, 0, 0), (0, 0.05, 1)),
     face=(0, 6, 0),
     hands=("grip", "grip"),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # a gate: one iron arm across, the other one up
+        home,
+        left=((-0.04, -0.12, 0.36), (1.0, -0.35, 0.1), (0.0, 0.2, -1.0)),
+        right=((-0.16, 0.10, 0.30), (-0.5, -1.0, 0.1), (0.9, 0.0, -0.5)),
+        hip=(0.0, 0.90, -0.04),
+        back=(14, 2, 0),
+        face=(0, 12, 0),
+        fingers=("fist", "fist"),
+    ),
+    rise=0.65,
+    knock=0.15,
+    follow=0.5,
+    heavy=True,
 )
 
 
@@ -118,13 +135,9 @@ def sig():
     clank(m, np.clip(ring, 0, 1), 1.6)
     home.arm(m, "L", np.array([-0.02, 0.06, 0.06]) * notch[:, None] + np.array([0.02, -0.12, -0.30]) * out[:, None])
     home.arm(m, "R", np.array([-0.06, 0.12, -0.34]) * notch[:, None])
-    r = np.array(home.row("R")[0])
-    n, c = chest_space(m)
-    cocked = m.pos("R Hand")
-    goal = np.array([-0.05, 1.50, 1.00])
-    path = cocked * (1 - out[:, None]) + goal * out[:, None]
-    m.reach("R", path, w=np.clip(out * 3, 0, 1), elbow=(-0.6, -0.8, 0), fingers=(0, 0, 1), palm=(1, 0, 0))
+    rod = m.pos("R Hand") * (1 - out[:, None]) + np.array([-0.05, 1.50, 1.00]) * out[:, None]
+    m.reach("R", rod, w=m.c([(0, 0), (0.35, 1), (1.44, 1), (1.65, 0), (e, 0)]), elbow=(-0.6, -0.8, 0), fingers=(0, 0, 1), palm=(1, 0, 0))
     m.look(yaw=0, pitch=6 - 6 * notch + 6 * out, tilt=0)
-    footwork(m, home, went, L=[(0.40, 0.62, 0.20, 0.78, 4, 0, 0.12)], R=[(0.66, 0.84, -0.20, 0.22, -20, 26, 0.03), (1.40, 1.60, -0.24, 0.30, -34, 0, 0.06)], z_L=m.c([(0, 0), (e, 0)]))
+    footwork(m, home, went, L=[(0.40, 0.62, 0.20, 0.78, 4, 0, 0.12)], R=[(0.66, 0.84, -0.20, 0.22, -20, 26, 0.03), (1.40, 1.60, -0.24, 0.30, -34, 0, 0.06)])
     nodding(m, 2, 7)
     return m.event(hit, "hit").hands([(0, "grip"), (e, "grip")], [(0, "grip"), (0.4, "fist"), (1.5, "fist"), (e, "grip")])

@@ -146,10 +146,10 @@ def other_side(name): return name if name is None else name.replace("L ", "\0", 
 
 
 class Field:
-    def __init__(self, parts=("skin",)): self.rows, self.points, self.part, self.bone, self.parts = [], [], [], [], list(parts)
+    def __init__(self, parts=("skin",)): self.rows, self.points, self.part, self.bone, self.parts, self.zoom = [], [], [], [], list(parts), 1.0     # zoom: every thickness that follows is multiplied by it
 
     def _put(self, kind, op, k, o, R, numbers, bone, part, amount=0.0, width=0.0, line=(0, 0)):
-        row = np.zeros(WIDE); row[:3] = kind, op, max(k, 1e-5); row[3:6] = o; row[6:15] = np.asarray(R).reshape(-1); row[15:15 + len(numbers)] = numbers; row[21] = width; row[22:24] = line; row[24] = amount
+        z = self.zoom; row = np.zeros(WIDE); row[:3] = kind, op, max(k * z, 1e-5); row[3:6] = o; row[6:15] = np.asarray(R).reshape(-1); row[15:15 + len(numbers)] = numbers; row[21] = width * z; row[22:24] = line; row[24] = amount * z
         self.rows.append(row); self.part.append(-1 if part is None else self.parts.index(part)); self.bone.append(bone); self.frozen = None
 
     def _both(self, both, make):
@@ -160,12 +160,12 @@ class Field:
         """A limb from a to b. flat: how wide it is along `side` and across it."""
         def make(s):
             m = np.array([s, 1, 1]); p, q = np.asarray(a, float) * m, np.asarray(b, float) * m; sd = None if side is None else np.asarray(side, float) * m
-            self._put(CONE, op, k, p, along(p, q, sd), [np.linalg.norm(q - p), ra, rb, flat[0], flat[1]], bone if s > 0 else other_side(bone), part, amount, width)
+            self._put(CONE, op, k, p, along(p, q, sd), [np.linalg.norm(q - p), ra * self.zoom, rb * self.zoom, flat[0], flat[1]], bone if s > 0 else other_side(bone), part, amount, width)
         self._both(both, make); return self
 
     def egg(self, c, r, k=0.03, turn=None, op=ADD, bone=None, part=None, both=False, amount=0.0, width=0.0):
         """An egg. r: one number, three, or six (+x, -x, +y, -y, +z, -z). turn: its axes as rows, or three angles in degrees."""
-        r = np.broadcast_to(np.asarray(r, float), (3,)) if np.size(r) != 6 else np.asarray(r, float); r6 = np.repeat(r, 2) if len(r) == 3 else r; R = np.eye(3) if turn is None else turned(*turn) if np.ndim(turn) == 1 else np.asarray(turn, float)
+        r = np.broadcast_to(np.asarray(r, float), (3,)) if np.size(r) != 6 else np.asarray(r, float); r6 = (np.repeat(r, 2) if len(r) == 3 else r) * self.zoom; R = np.eye(3) if turn is None else turned(*turn) if np.ndim(turn) == 1 else np.asarray(turn, float)
         def make(s):
             if s > 0: self._put(EGG, op, k, c, R, r6, bone, part, amount, width)
             else: M = np.diag([-1.0, 1, 1]); self._put(EGG, op, k, M @ np.asarray(c, float), M @ R @ M, r6[[1, 0, 2, 3, 4, 5]], other_side(bone), part, amount, width)
@@ -174,12 +174,12 @@ class Field:
     def slab(self, c, half, round=0.01, k=0.02, turn=None, op=ADD, bone=None, part=None, both=False, amount=0.0, width=0.0):
         R = np.eye(3) if turn is None else turned(*turn) if np.ndim(turn) == 1 else np.asarray(turn, float)
         def make(s):
-            M = np.diag([s, 1.0, 1.0]); self._put(SLAB, op, k, M @ np.asarray(c, float), M @ R @ M, [*half, round], bone if s > 0 else other_side(bone), part, amount, width)
+            M = np.diag([s, 1.0, 1.0]); self._put(SLAB, op, k, M @ np.asarray(c, float), M @ R @ M, np.array([*half, round]) * self.zoom, bone if s > 0 else other_side(bone), part, amount, width)
         self._both(both, make); return self
 
     def line(self, points, radii, k=0.02, op=ADD, bone=None, part=None, both=False, amount=0.0, width=0.0):
         """A tube through many points: horns, tails, veins; or, as PRESS, a stroke with a finger: `width` wide, `amount` out of the skin."""
-        p = np.asarray(points, float); r = np.broadcast_to(np.asarray(radii, float), (len(p),))
+        p = np.asarray(points, float); r = np.broadcast_to(np.asarray(radii, float), (len(p),)) * self.zoom
         def make(s):
             at = sum(len(x) for x in self.points); self.points.append(np.column_stack([p * [s, 1, 1], r])); self._put(LINE, op, k, (0, 0, 0), np.eye(3), [], bone if s > 0 else other_side(bone), part, amount, width, (at, at + len(p)))
         self._both(both, make); return self
@@ -202,9 +202,13 @@ class Field:
             lo, hi = np.minimum(lo, a), np.maximum(hi, b)
         return lo - pad, hi + pad
 
-    def meet(self, starts, way, far=0.7, step=0.003):
-        """The first places where rays from outside touch the skin (the far end where they miss)."""
-        p = np.atleast_2d(np.asarray(starts, float)); w = np.broadcast_to(np.asarray(way, float), p.shape); w = w / np.linalg.norm(w, axis=1, keepdims=True); t = np.arange(0, far, step); d = self((p[:, None] + w[:, None] * t[None, :, None]).reshape(-1, 3))[0].reshape(len(p), -1); i = np.where((d < 0).any(1), (d < 0).argmax(1), len(t) - 1); e = np.take_along_axis(d, i[:, None], 1)[:, 0]; return p + w * (t[i] + np.minimum(e, 0))[:, None]
+    def meet(self, starts, way, far=0.7, step=0.003, leave=False):
+        """The first places where rays from outside touch the skin, or with `leave` where rays from inside come out of it (the far end where they miss)."""
+        p = np.atleast_2d(np.asarray(starts, float)); w = np.broadcast_to(np.asarray(way, float), p.shape); w = w / np.linalg.norm(w, axis=1, keepdims=True); t = np.arange(0, far, step); d = self((p[:, None] + w[:, None] * t[None, :, None]).reshape(-1, 3))[0].reshape(len(p), -1) * (-1 if leave else 1); i = np.where((d < 0).any(1), (d < 0).argmax(1), len(t) - 1); e = np.take_along_axis(d, i[:, None], 1)[:, 0]; return p + w * (t[i] + np.minimum(e, 0))[:, None]
+
+    def round(self, height, turns, gap=0.0, axis=(0, 0), far=0.5):
+        """A line that runs round the body: at each angle (degrees, 0 in front) the place on the skin at that height, plus a gap."""
+        t = np.radians(np.asarray(turns, float)); out = np.stack([np.sin(t), 0 * t, np.cos(t)], 1); mid = np.stack([0 * t + axis[0], np.broadcast_to(np.asarray(height, float), t.shape), 0 * t + axis[1]], 1); return self.meet(mid, out, far, leave=True) + out * gap
 
     def sampler(self, points, block=0.05, reach=0.03): return Sampler(self, points, block, reach)
 

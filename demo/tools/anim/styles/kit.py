@@ -4,6 +4,7 @@ they belong. Everything in fighter.py and motion.py comes along.
 A "home" is a function home(seconds) that gives a fighter's stance, held that long.
 """
 
+import copy
 import os
 
 import hands
@@ -63,13 +64,6 @@ def grip(m, side, frame=0):
     P, Q = m.pick([frame]).world()
     _, u, _, h = ARM[side]
     return P[0, h], unit(P[0, B[f"{side} Forearm"]] - (P[0, u] + P[0, h]) / 2), qrot(Q[0, h], X), qrot(Q[0, h], Y)
-
-
-def skull(m, x, y, z):
-    """A point carried by the head, for hands at the mouth or in the hair: metres to his left, up and forward of its joint."""
-    P, Q = m.world()
-    k = B["Head"]
-    return P[:, k] + sum(m._face(Q, k, a) * np.reshape(np.asarray(v, float), (-1, 1)) for a, v in zip(np.eye(3), (x, y, z)))
 
 
 def lead(m, side, rows, w=1.0):
@@ -219,6 +213,13 @@ class Stance:
             m.bend(f"{s} Clavicle", *v)
         return self.finish(m)
 
+    def like(self, **change):
+        """The same stance with something changed: hip, pelvis, back, face, fingers, rows, shoulders or feet."""
+        other = copy.copy(self)
+        for k, v in change.items():
+            setattr(other, k, v)
+        return other
+
     def finish(self, m, left=0.0, right=0.0, w=1.0, face=None, hands=True):
         """Hands where they belong on this chest (plus a path, in the chest's directions), eyes ahead."""
         self.arm(m, "L", left, w)
@@ -241,6 +242,12 @@ class Stance:
         P, _ = m.world()
         fingers = turn(row[3]) if len(row) > 3 else P[:, ARM[side][3]] - P[:, ARM[side][2]]
         return m.reach(side, P[:, ARM[side][3]], w=w, fingers=fingers, palm=turn(row[2]))
+
+    def table(self, m, side, rows, carry=0.0):
+        """Lead one arm through a table of moments, as arm() of fighter.py does, but told in Boone's metres. A row with nothing
+        but a time means: where the stance has this hand."""
+        full = [(r[0], tuple(self.a * np.asarray(r[1], float)), *r[2:]) if len(r) > 1 else (r[0], *self.row(side)) for r in rows]
+        return arm(m, side, full, carry=carry)
 
     def planted(self, m, **change):
         """Both feet where the stance has them. change: L=dict(z=curve, lift=curve, ...) moves one."""

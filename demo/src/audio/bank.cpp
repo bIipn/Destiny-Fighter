@@ -100,7 +100,7 @@ bool Bank::readSounds(const char* folder) {
       if (!eq) { if (!strcmp(w, "focus")) s.focus = true; else if (!strcmp(w, "loop")) s.loop = true; else if (!strcmp(w, "ring")) s.ring = true; else files.push_back(w); continue; }
       *eq = 0; const char* v = eq + 1; float f = float(atof(v));
       if (!strcmp(w, "gain")) s.gain = f; else if (!strcmp(w, "near")) s.nearD = maxf(f, 0.1f); else if (!strcmp(w, "far")) s.farD = f;
-      else if (!strcmp(w, "vary")) s.vary = f; else if (!strcmp(w, "wet")) s.wet = f; else if (!strcmp(w, "bus")) s.bus = busOf(v);
+      else if (!strcmp(w, "vary")) s.vary = f; else if (!strcmp(w, "wet")) s.wet = f; else if (!strcmp(w, "late")) s.late = f; else if (!strcmp(w, "bus")) s.bus = busOf(v);
       else note("sound: %s has an option I don't know: %s", s.name, w);
     }
     s.first = int(clips.size());

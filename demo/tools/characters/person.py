@@ -123,7 +123,7 @@ class Person:
         m = self.m; os.makedirs(OUT, exist_ok=True)
         if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m); skin.lids(self)
         mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m)
-        if self.own_hair: c = self.t["hair"]["color"]; ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * (1 - 0.32 * skin.thick(np.median(pt.luma(c[c[..., 3] > 0.5][:, :3]))))     # as painted hair does: skin.hair_shade
+        if self.own_hair: c = self.t["hair"]["color"]; ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * (1 - 0.32 * skin.thick(c[c[..., 3] > 0.5]))     # as painted hair does: skin.hair_shade
         for ids, least in self.lit: m.verts["color"][ids, 0] = np.maximum(m.verts["color"][ids, 0], least)
         faces.light_mouth(m, self.inside_mouth()); faces.turn_normals(m); faces.light_lids(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
         for k in ("body", "head"): self.pictures(k, quality)

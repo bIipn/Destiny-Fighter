@@ -11,7 +11,7 @@ READ.update({                                                                   
     "vs_go_tizon_1": "Tee-sohn! Turn up the heat!", "vs_go_tizon_2": "Somebody find a hose! Go, Tee-sohn!", "vs_go_chupa_1": "Get his goat, Choopa! Get his goat!", "vs_go_chupa_2": "Good Choopa! Stay over there!",
     "vs_go_sabine_1": "Take him swimming, Sabeen!", "vs_go_sabine_2": "Supper time, Sabeen! Supper time!", "vs_go_lechuza_1": "Fly, Leh-choo-zah! Fly!", "vs_go_lechuza_2": "I ain't looking, Leh-choo-zah! I ain't looking!",
 })
-listen.SAME.update({"1": "one", "2": "two", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "won": "one", "too": "two", "for": "four", "ate": "eight", "tin": "ten", "sabeen": "sabine", "pump jack": "pumpjack", "lah": "la"})
+listen.SAME.update({"1": "one", "2": "two", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "won": "one", "too": "two", "for": "four", "ate": "eight", "tin": "ten", "sabeen": "sabine", "pump jack": "pumpjack", "lah": "la", "camp out": "campout", "tee sohns": "tizon", "jackalopes": "jackalope", "somebodys": "somebody", "wind shield": "windshield"})
 listen.SAME.update({way: "tizon" for way in ("tee sohn", "tee son", "t sohn", "t son", "t san", "t sone", "tee zone", "tyson")} | {way: "chupacabra" for way in ("choopa kahbra", "choopa cabra", "chupa cabra", "chupa cobra", "chuppacabra")} | {way: "lechuza" for way in ("leh choo zah", "let you za", "late you sa", "lay chusa", "lay choo sah", "le chuza", "letchuza")} | {way: "chupa" for way in ("choopa", "chuppa", "jupa")})     # how the listener writes down words it never learned
 
 COUNT = "One Two Three Four Five Six Seven Eight Nine Ten".split(); EVERY = 0.56             # he counts every 0.6 seconds, and a number that is still going would swallow the next one
@@ -66,10 +66,22 @@ def versus(longest=0.58):
         if best is None or score > best[0]: best = (score, z, len(y) / SR, understood(z))
     print(f"   {best[2]:.2f} s, heard: {best[3]}"); return best[1]
 
+def soon(who, feel, words, count):
+    """As take() in voices.py, but happy sooner: there are eighty of these lines."""
+    for more in (0, 4):
+        best = ranked(who, feel, words, voice_of(who, feel), "whole", count, more)[:3]
+        for m in best:
+            kept = f"{m['path'][:-4]}.{feel}.json"
+            if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), crowd=through(x), alive=alive(x)), open(kept, "w"))
+            out = json.load(open(kept)); lost = missed(words, out["crowd"]); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]) - lost; m.update(out, missed=missed(words, out["got"]), lost=lost)
+        top = max(best, key=lambda m: m["score"])
+        if top["missed"] < 0.2 and top["alive"] > 0.5: break
+    return top
+
 def spoken(name, who, how, text):
-    """Any other line, as in voices.py but with fewer tries: there are eighty of these."""
+    """Any other line, as in voices.py but with fewer tries."""
     feel = mood(how); x = np.zeros(0)
-    for wait, f, words, _ in phrases(name, text, how): m = take(who, f, words, 3); x = np.concatenate([x, np.zeros(n_of(wait)), dressed(m, who, f)]); print(f"   {who} alive {m['alive']:.2f} in the crowd {m['lost']:.2f} | {m['got']}", flush=True)
+    for wait, f, words, _ in phrases(name, text, how): m = soon(who, f, words, 2); x = np.concatenate([x, np.zeros(n_of(wait)), dressed(m, who, f)]); print(f"   {who} alive {m['alive']:.2f} in the crowd {m['lost']:.2f} | {m['got']}", flush=True)
     x = finish(x, feel); return cut_short(x, len(x) / SR - 0.1, 0.08) if who == "lonnie" else x
 
 def keep(name, x, text, how): save(os.path.join("voice", name), x, 5, rate=32000); mouths.write(name, mouths.shapes(x, text, mouths.width(how))); print(f"{name}: {len(x) / SR:.2f} s", flush=True)

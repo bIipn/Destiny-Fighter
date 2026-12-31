@@ -92,7 +92,9 @@ def over(x, *beds):
     for b, share in beds: x = x + share * b[:len(x)] / np.std(b)
     return x
 
-def shared(x): return shelf(high(x, 110, 2), 7000, -3)
+def shared(x):
+    """The lowest octaves belong to the blows: no rumble from the crowd."""
+    return shelf(high(x, 115, 5), 7000, -3)
 
 def crowd_murmur(r):
     x = bed(20, 2, 31, (("talk", 4.0, 1, 3, 16), ("ha", 0.2, 0.7, 5, 16), ("bottle", 0.14, 0.25, 4, 12), ("shout", 0.05, 0.4, 10, 16))); return seamless(shared(over(x, (people(TALKING, 22, r), 1.1))), 2)
@@ -100,7 +102,7 @@ def crowd_excited(r):
     x = bed(18, 2, 32, (("shout", 5.5, 1, 3, 15), ("talk", 2, 0.5, 3, 12), ("yeah", 1.4, 0.9, 4, 16), ("whoo", 0.9, 0.8, 5, 16), ("clap", 0.5, 0.6, 4, 14), ("tailgate", 0.16, 0.8, 6, 14), ("ha", 0.5, 0.7, 4, 14), ("whistle", 0.1, 0.3, 6, 15))); return seamless(shared(over(x, (people((("crowd1",),), 20, r), 1.0), (people(TALKING, 20, r), 0.35))), 2)
 def crowd_roar(r):
     """Kept thin on purpose. The game plays this from four sides at once, and forty people going wild are still forty people: pile up more and it turns into the sea."""
-    x = bed(16, 2, 33, (("yeah", 1.5, 1, 3, 13), ("whoo", 2.5, 0.9, 3, 14), ("oh", 0.9, 0.9, 4, 14), ("ooh", 0.35, 0.8, 4, 15), ("shout", 0.9, 1, 3, 12), ("clap", 1.2, 0.7, 3, 13), ("tailgate", 0.35, 1, 5, 13), ("whistle", 0.2, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 0.25), (people(CLAPPING, 18, r), 0.12))), 2)
+    x = bed(16, 2, 33, (("yeah", 1.5, 1, 3, 13), ("whoo", 2.5, 0.9, 3, 14), ("oh", 0.9, 0.9, 4, 14), ("ooh", 0.35, 0.8, 4, 15), ("shout", 0.9, 1, 3, 12), ("clap", 1.2, 0.7, 3, 13), ("tailgate", 0.35, 1, 5, 13), ("whistle", 0.2, 0.4, 5, 15))); return seamless(shared(over(x, (people(CHEERING, 18, r), 0.9), (people(CLAPPING, 18, r), 0.35))), 2)
 
 def together(r, kinds, count, seconds, spread, fade, near=3, far=15):
     """Everybody at once, but nobody quite at the same moment."""
@@ -137,7 +139,7 @@ laugh_one = laugh
 
 TABLE = {
     "crowd_murmur": (crowd_murmur, 1, -24, dict(loop=True, quality=4)), "crowd_excited": (crowd_excited, 1, -19, dict(loop=True, quality=4)), "crowd_roar": (crowd_roar, 1, -15, dict(loop=True, quality=4)),
-    "crowd_ooh": (crowd_ooh, 4, -17, dict(quality=4)), "crowd_cheer": (crowd_cheer, 4, -15, dict(quality=4, picks=(4, 7, 6, 12))), "crowd_laugh": (crowd_laugh, 3, -19, dict(quality=4)), "crowd_boo": (crowd_boo, 2, -18, dict(quality=4)), "crowd_gasp": (crowd_gasp, 3, -20, dict(quality=4)),
+    "crowd_ooh": (crowd_ooh, 4, -17, dict(quality=4)), "crowd_cheer": (crowd_cheer, 4, -15, dict(quality=4, picks=(20, 19, 6, 15))), "crowd_laugh": (crowd_laugh, 3, -19, dict(quality=4)), "crowd_boo": (crowd_boo, 2, -18, dict(quality=4)), "crowd_gasp": (crowd_gasp, 3, -20, dict(quality=4)),
     "shout_rig": (shout_rig, 7, -16, dict(quality=4)), "shout_frac": (shout_frac, 6, -16, dict(quality=4)), "laugh_one": (laugh_one, 5, -19, dict(quality=4)), "clap": (lambda r, k=iter((0, 1, 2, 3)): clap(r, next(k)), 4, -20, dict(quality=4)), "whistle": (whistle, 5, -20, dict(quality=4)), "tailgate": (tailgate, 4, -18, dict(quality=4)), "bottle": (bottle, 3, -24, dict(quality=4)),
 }
 

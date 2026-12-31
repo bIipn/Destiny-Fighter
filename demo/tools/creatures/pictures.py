@@ -55,7 +55,7 @@ def paint(c, b, f, name, groups, v, vn, shade, size, out, say):
         if "height" in o: bump[skin] = bk.unit(bump[skin] + slopes(sheet, _all(o["height"], skin, n), scale)[skin] * [1, 1, 0])
     for i, (p, old, _, _) in enumerate(groups):
         if p is None: continue
-        d = np.flatnonzero(who == i); A = np.zeros((len(verts), p.a.shape[1])); A[base[i]:base[i + 1]] = p.a[old]; o = p.look(P[d], nn[d], sheet.spread(A)[d]); col[d], rough[d] = o["colour"], o["rough"]; bare[d] = o.get("bare", 0); glow[d] = o.get("glow", 0); ao[d] = np.minimum(ao[d] * o.get("ao", 1), 1)
+        d = np.flatnonzero(who == i); A = np.zeros((len(verts), p.a.shape[1])); A[base[i]:base[i + 1]] = p.a[old]; o = p.look(P[d], nn[d], sheet.spread(A)[d], *(shade.rims(P[d], nn[d]) if p.close else ())); col[d], rough[d] = o["colour"], o["rough"]; bare[d] = o.get("bare", 0); glow[d] = o.get("glow", 0); ao[d] = np.minimum(ao[d] * o.get("ao", 1), 1)
         if "height" in o: bump[d] = slopes(sheet, _all(o["height"], d, n), scale)[d]
     path = os.path.join(out, "characters", f"{c.ID}_{name}"); bk.save(path + ".jpg", sheet.picture(col), 86); bk.save(path + "_n.jpg", sheet.picture(bump) * .5 + .5, 78); bk.save(path + "_orm.jpg", sheet.picture(np.stack([ao, rough, bare], 1)), 80)
     if glow.max() > .01: bk.save(path + "_glow.jpg", cv2.resize(sheet.picture(glow), (size // 2, size // 2), interpolation=cv2.INTER_AREA), 86)

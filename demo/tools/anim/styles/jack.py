@@ -1,5 +1,6 @@
 """Jack: two long ears, a rack of antlers and no patience. Up on the balls of his feet, every hair awake."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -15,6 +16,21 @@ home = Stance(
     right=((-0.10, -0.08, 0.27), (-0.7, -0.9, -0.1), (0.5, -0.8, 0.1), (0.15, -0.45, 1)),
     face=(0, 6, 0),
     hands=("half", "half"),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # both paws before the nose
+        home,
+        left=((0.10, 0.03, 0.24), (0.5, -1.0, 0.0), (-0.9, 0.0, -0.5)),
+        right=((-0.06, 0.00, 0.27), (-0.5, -1.0, 0.0), (0.9, 0.0, -0.5)),
+        hip=(0.0, 0.79, -0.06),
+        back=(20, 4, 0),
+        face=(0, 16, 0),
+        fingers=("fist", "fist"),
+    ),
+    rise=0.7,
+    knock=0.3,
+    follow=1.0,
 )
 
 
@@ -66,7 +82,7 @@ def taunt():
     one, two = np.clip(np.sin(a), 0, 1) * drum, np.clip(-np.sin(a), 0, 1) * drum
     home.arm(m, "L", np.stack([-0.10 * drum, 0.10 * drum + 0.06 * one, 0.24 * one + 0.02 * drum], -1) + np.array([0.12, -0.12, -0.22]) * lean[:, None])
     home.arm(m, "R", np.stack([0.04 * drum, 0.14 * drum + 0.06 * two, 0.24 * two + 0.02 * drum], -1) + np.array([-0.18, -0.10, -0.22]) * lean[:, None])
-    m = shiver(m, 0.5 + 0 * drum, 12.0, 0.7, 0.7, 0.4)
+    m = shiver(m, 0.5, 12.0, 0.7, 0.7, 0.4)
     m.look(yaw=0, pitch=6 + 6 * lean, tilt=-9 * lean)
     home.planted(m, L=dict(pitch=6 * drum), R=dict(lift=0.16 * thump, pitch=-44 * thump, z=0.08 * thump))
     return m.hands([(0, "half"), (0.2, "fist"), (1.05, "fist"), (1.3, "half"), (e, "half")], [(0, "half"), (0.2, "fist"), (1.05, "fist"), (1.3, "half"), (e, "half")])
@@ -113,8 +129,6 @@ def sig():
     m.move(0, -0.34 * down + 0.10 * tuck + 0.16 * out, -0.05 * down).bend("Pelvis", nod=62 * down + 16 * tuck - 6 * out).torso(nod=22 * down - 10 * out, eyes=0.2)
     m.look(yaw=0, pitch=6 + 60 * down, tilt=0, w=1 - 0.5 * down)
     k = home.k
-    for s, x in (("L", 1), ("R", -1)):  # hands flat on the ground under him
-        m.reach(s, np.stack([np.full(m.n, 0.19 * x), np.full(m.n, 0.09), m.c([(0, 0.60), (e, 0.60)])], -1), w=bump(m, 0.16, 0.28, 0.62, 0.84), elbow=(x, 0.3, -0.6), fingers=(-0.15 * x, -0.2, 1), palm=(0, -1, 0.1))
     m.turn(yaw)
     m.move(0, 0, 0.10 * down)
     L = dict(x=[(0, 0.12), (0.06, 0.12), (0.22, -0.11), (0.72, -0.11), (0.98, 0.10), (1.10, 0.12), (e, 0.12)], z=[(0, 0.18), (0.06, 0.18), (0.22, 0.24), (0.31, 0.24), (0.38, 0.52), (hit, 1.40), (0.53, 1.34), (0.68, 0.62), (0.80, 0.50), (0.94, 0.56), (1.10, 0.58), (e, 0.58)],
@@ -125,7 +139,10 @@ def sig():
              yaw=[(0, -30), (0.02, -34), (0.20, -190), (0.72, -184), (1.0, -386), (e, -390)], pitch=[(0, 32), (0.18, 30), (0.31, 40), (0.38, 88), (hit, 104), (0.54, 98), (0.72, 40), (0.82, 30), (e, 32)], knee=[(0, -24), (0.20, -184), (0.72, -184), (1.0, -380), (e, -384)])
     f = {"L": told(m, k, **L), "R": told(m, k, **R)}
     for s in f:
-        f[s].z = f[s].z - went * (1 - 0 * went)
+        f[s].z = f[s].z - went
     m.set_feet(f)
+    for s, x in (("L", 1), ("R", -1)):  # his back to you, both hands flat on the ground, and there they stay
+        m.reach(s, np.stack([np.full(m.n, -0.19 * x), np.full(m.n, 0.09), -0.52 * k - went], -1), w=bump(m, 0.16, 0.27, 0.62, 0.82),
+                elbow=(-x, 0.3, 0.6), fingers=(0.15 * x, -0.2, -1), palm=(0, -1, -0.1))
     keys = [(0, "half"), (0.2, "open"), (0.8, "open"), (e, "half")]
     return soften(m, 0.7).event(hit, "hit").hands(keys, keys)

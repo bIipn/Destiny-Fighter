@@ -27,7 +27,7 @@ python fit_voices.py ~/recordings
 python fit_voices.py ~/lonnie.m4a lonnie             one long recording. It works out which line is which by the words
 ```
 
-It trims, cleans and levels each line, puts the far ones out in the lot, saves them in the right place and makes the mouth movements. It also warns you when a recording is too noisy or too loud, and tells you which lines still have the old voice.
+It trims, cleans and levels each line, clears up a voice that sounds muffled, puts the far ones out in the lot, saves them in the right place and makes the mouth movements. It also warns you when a recording is too noisy or too loud, and tells you which lines still have the old voice.
 
 Two rules:
 
@@ -39,7 +39,7 @@ Two rules:
 Open `assets/audio/sounds.txt`. Each line is one sound, with the files it picks from:
 
 ```
-crunch  sfx/crunch_1.ogg sfx/crunch_2.ogg  gain=1.00 near=4 far=60 vary=0.03 focus wet=0.3
+crunch  sfx/crunch_1.ogg sfx/crunch_2.ogg  gain=1.45 near=4 far=60 vary=0.03 focus wet=0.3 bus=fight
 ```
 
 | Word | What it does |
@@ -51,6 +51,7 @@ crunch  sfx/crunch_1.ogg sfx/crunch_2.ogg  gain=1.00 near=4 far=60 vary=0.03 foc
 | `focus` | Stays with you when the world goes quiet |
 | `loop` | Goes round and round |
 | `ring` | Comes from a few places in the crowd at once |
+| `late` | Seconds before it starts. People need a moment to see what happened |
 | `bus` | Which fader it belongs to: fight, body, crowd, voice, world, music or ui |
 
 ## Making the sounds again
@@ -66,7 +67,7 @@ export DF_AUDIO_WORK=~/df-audio-work                 downloads and half-finished
 python fetch.py                                      the open recordings (25 MB)
 python fetch.py speech                               the speech engines (1.3 GB, only for voices.py and crowd.py)
 
-python fight.py                                      fists, boots, cloth, dirt
+python fight.py                                      fists, boots, cloth, dirt, puddles
 python body.py                                       breath, heart
 python cries.py                                      grunts and groans
 python place.py                                      the night, the trucks, small props, the menus

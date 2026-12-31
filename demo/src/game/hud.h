@@ -24,6 +24,7 @@ struct FighterScreen { Picker side[2]; int turn = 0; int light = 0, level = 1; b
 
 class Hud {
  public:
+  bool waiting = false;                                        // the pause menu is up: nothing asks for a button behind it
   bool called = false;                                         // Versus: what Lonnie calls out stands on the screen in big letters already
   bool subtitles = true, touch = false, still = false; PadKind pad = PadKind::PlayStation;
   void update(float dt) { t_ += dt; step_ = dt; callT_ = maxf(callT_ - dt, 0); countT_ += dt; for (float& c : chainT_) c = maxf(c - dt, 0); }                 // still: single pictures, so nothing is caught halfway through fading in

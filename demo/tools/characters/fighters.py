@@ -36,7 +36,7 @@ def rounder(p):
     finger = mx.weights(p.m)[:, 23:53].sum(1); flags = {"body": finger[mx.tris(p.m, "_body").astype(int)].mean(1) < 0.5, "head": skin.head_parts(p) != 2}
     return np.concatenate([flags.get(x[0].split("_")[-1], np.zeros(x[2] // 3, bool)) for x in p.m.subs])
 
-def lighter(m, part="_beard", least=0.0010):
+def lighter(m, part="_beard", least=0.0020):
     """Forget moves of the face that are too small to see in hair: they are most of the file."""
     hairs = np.zeros(len(m.verts), bool); hairs[mx.tris(m, part).ravel().astype(int)] = True
     for k, d in m.morphs.items(): m.morphs[k] = d[~hairs[d["vertex"]] | (np.linalg.norm(d["dpos"], axis=1) > least)]
@@ -56,7 +56,7 @@ class Fighter(Person):
             for n in ([k.replace("_", " ")] if k[0] != "X" else ["L" + k[1:].replace("_", " "), "R" + k[1:].replace("_", " ")]): S[mx.B[n], 0] *= v
         if any(x[0].endswith("_beard") for x in self.m.subs): lighter(self.m)
         if any(x[0].endswith("_shorts") for x in self.m.subs): self.lit.append(shorts.light(self.m))
-        return self.finish(S, s, quality=(87, 89, 84, 2))
+        return self.finish(S, s, quality=(86, 88, 84, 2))
 
 
 def shave(p):
@@ -67,7 +67,7 @@ def shave(p):
 # ---------------------------------------------------------------- Everett: a buff wrestler of 5 foot 8, white, brown full beard. Calm, friendly, stubborn.
 def everett_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.10, EyeSquint=0.25, BrowDown=0.12)
-    skin.scalp(p, BROWN[0]); whiskers.thatch(p, BROWN); skin.pores(p, 0.55, 0.6); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((60, 84, 92), (128, 154, 158))); whiskers.beard(p, BROWN); whiskers.cut(p, BROWN, top=0.026, sides=0.012, spacing=0.0046)
+    skin.scalp(p, BROWN[0]); whiskers.thatch(p, BROWN); whiskers.tidy(p); skin.pores(p, 0.55, 0.6); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((60, 84, 92), (128, 154, 158))); whiskers.beard(p, BROWN); whiskers.cut(p, BROWN, top=0.026, sides=0.012, spacing=0.0046)
 
 def everett_body(p):
     torso.flesh(p); torso.sun(p); torso.arms(p, BROWN[1], 0.3, 1.2); torso.nipples(p); torso.veins(p, torso.UPPER_ARM, 0.6); torso.veins(p, torso.BELLY, 0.2); torso.fuzz(p, BROWN[1]); torso.moles(p, 18, 1)
@@ -76,7 +76,7 @@ def everett_body(p):
 # ---------------------------------------------------------------- Nathan: 5 foot 11, long thin limbs, a round belly, goatee and moustache, warm brown skin. Easy-going.
 def nathan_face(p):
     if p.m.morphs: p.settle(MouthSmile=0.24, EyeSquint=0.50, CheekSquint=0.25, BrowOuterUpLeft=0.30)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, BLACK, top=0.040, sides=0.018, spacing=0.0052, messy=0.5, up=0.3, lie=20)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); whiskers.sideburns(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((58, 33, 17), (112, 68, 32))); whiskers.goatee(p, SOOT); crop(p, BLACK, top=0.040, sides=0.018, spacing=0.0052, messy=0.5, up=0.3, lie=20)
 
 def nathan_body(p):
     torso.slack(p, (0, 1.12, 0.12), (0.15, 0.13, 0.10)); torso.flesh(p); torso.sun(p, 0.5); torso.arms(p, BLACK[1], 0.3, 0.6); torso.nipples(p, 0.0130, (0.80, 0.66, 0.62)); torso.fuzz(p, BLACK[1], chest=0.25, line=0.9, legs=0.5); torso.moles(p, 10, 2)
@@ -85,7 +85,7 @@ def nathan_body(p):
 # ---------------------------------------------------------------- Jonathan: a boxer of 5 foot 8, compact, light brown skin, black hair, a proud moustache. Serious, patient.
 def jonathan_face(p):
     if p.m.morphs: p.settle(BrowDown=0.22, EyeSquint=0.20)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.9); skin.eyes(p, ((50, 30, 16), (100, 62, 30))); whiskers.moustache(p, SOOT); whiskers.cut(p, BLACK, top=0.024, sides=0.010)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); whiskers.sideburns(p, BLACK); skin.pores(p, 0.55, 0.6); skin.brows(p, BLACK[0], 0.9); skin.eyes(p, ((50, 30, 16), (100, 62, 30))); whiskers.moustache(p, SOOT); whiskers.cut(p, BLACK, top=0.024, sides=0.010)
 
 def jonathan_body(p):
     torso.flesh(p); torso.sun(p, 0.35); torso.arms(p, BLACK[1], 0.25, 0.9); torso.nipples(p, 0.0125, (0.80, 0.66, 0.62)); torso.veins(p, torso.UPPER_ARM[:1], 0.35); torso.fuzz(p, BLACK[1], chest=0.35, line=0.6, legs=0.5); torso.moles(p, 9, 3)
@@ -93,8 +93,8 @@ def jonathan_body(p):
 
 # ---------------------------------------------------------------- Billy: 5 foot 2, small, quick, wiry, brown skin, straight black hair, clean-shaven, the beginning of a grin.
 def billy_face(p):
-    if p.m.morphs: p.settle(MouthSmile=0.30, CheekSquint=0.15)
-    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); crop(p, BLACK, top=0.036, sides=0.016, spacing=0.0050, messy=0.4, up=0.35, lie=18)
+    if p.m.morphs: p.settle(MouthSmile=0.55, CheekSquint=0.35, EyeWide=0.10, BrowOuterUp=0.25, PP=0.40)
+    shave(p); skin.scalp(p, BLACK[0]); whiskers.thatch(p, BLACK); whiskers.tidy(p); skin.pores(p, 0.4, 0.5); skin.brows(p, BLACK[0], 0.85); skin.eyes(p, ((40, 24, 14), (84, 50, 26))); whiskers.mop(p, BLACK)
 
 def billy_body(p):
     torso.flesh(p); torso.sun(p, 0.2); torso.arms(p, BLACK[1], 0.10, 0.9); torso.nipples(p, 0.0115, (0.78, 0.65, 0.61)); torso.veins(p, torso.UPPER_ARM[:1], 0.4); torso.moles(p, 8, 4)

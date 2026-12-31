@@ -26,6 +26,8 @@ const char* saveRoot() { return "./"; }
 bool startAudio(void (*)(float*, int, void*), void*) { return false; }
 void stopAudio() {}
 void rumble(float, float, int) {}
+void rumble2(int, float, float, int) {}
+void lightbar2(int, float, float, float) {}
 void lightbar(float, float, float) {}
 void fatal(const char* m) { printf("%s\n", m); exit(1); }
 }

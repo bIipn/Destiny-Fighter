@@ -136,9 +136,10 @@ void Mixer::render(Voice& v, int n) {
 // ---- The crowd: three beds (murmur, excited, roar), each heard from four sides of the ring at different moments of the recording
 
 void Mixer::setBeds(const Clip* const* clips, const float* gains) {
+  static const float pace[SPOTS] = {1, 0.95f, 1.045f, 0.975f};           // each side at its own speed: nobody hears the same whistle again from the next side, and the four never fall into step
   for (int b = 0; b < BEDS; b++) for (int s = 0; s < SPOTS; s++) {
     Voice& v = beds[b * SPOTS + s]; v = Voice(); if (!clips[b]) continue;
-    float a = (s + 0.5f) * TAU / SPOTS; v.on = v.loop = true; v.bus = BUS_CROWD; v.clip = clips[b]; v.at = double(clips[b]->frames) * ((s * 5 + b * 2) % 12) / 12.0;
+    float a = (s + 0.5f) * TAU / SPOTS; v.on = v.loop = true; v.bus = BUS_CROWD; v.clip = clips[b]; v.at = double(clips[b]->frames) * ((s * 5 + b * 2) % 12) / 12.0; v.pitch = pace[(s + b) % SPOTS];
     v.pos = {sinf(a) * 6.4f, 1.6f, cosf(a) * 6.4f}; v.nearD = 5; v.farD = 90; v.wet = 0.6f; v.gain = v.gainTo = 0; bedGain[b] = gains[b];
   }
 }

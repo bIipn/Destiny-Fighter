@@ -5,3 +5,9 @@ thicket_hair albedo=characters/thicket_hair.png normal=characters/thicket_hair_n
 tizon_body albedo=characters/tizon_body.jpg normal=characters/tizon_body_n.jpg orm=characters/tizon_body_orm.jpg emissive=characters/tizon_body_glow.jpg glowk=7 metal=0 flags=char
 tizon_head albedo=characters/tizon_head.jpg normal=characters/tizon_head_n.jpg orm=characters/tizon_head_orm.jpg emissive=characters/tizon_head_glow.jpg glowk=8 metal=0 flags=char
 tizon_gear albedo=characters/tizon_gear.jpg normal=characters/tizon_gear_n.jpg orm=characters/tizon_gear_orm.jpg emissive=characters/tizon_gear_glow.jpg glowk=5 metal=0.85 flags=char,twoside
+chupa_body albedo=characters/chupa_body.jpg normal=characters/chupa_body_n.jpg orm=characters/chupa_body_orm.jpg metal=0 flags=char
+chupa_head albedo=characters/chupa_head.jpg normal=characters/chupa_head_n.jpg orm=characters/chupa_head_orm.jpg metal=0 flags=char,twoside
+chupa_hair albedo=characters/chupa_hair.png normal=characters/chupa_hair_n.jpg rough=0.7 metal=0 flags=char,alpha,twoside
+sabine_body albedo=characters/sabine_body.jpg normal=characters/sabine_body_n.jpg orm=characters/sabine_body_orm.jpg metal=0 flags=char
+sabine_head albedo=characters/sabine_head.jpg normal=characters/sabine_head_n.jpg orm=characters/sabine_head_orm.jpg metal=0 flags=char,twoside
+sabine_hair albedo=characters/sabine_hair.png normal=characters/sabine_hair_n.jpg rough=0.55 metal=0 flags=char,alpha,twoside

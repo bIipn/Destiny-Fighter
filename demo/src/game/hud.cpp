@@ -39,7 +39,7 @@ void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
   char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, 24, cx, 130, s, A(DIM, a), CENTER, 5);
   bars(f, a, dt);
   // ---- one instruction at a time
-  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * (still ? 1 : damp(on ? 24 : 11, dt)); float k = promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
+  bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * (still ? 1 : damp(on ? 24 : 11, dt)); float k = waiting ? 0 : promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;
   const Row* row = nullptr; for (auto& r : kRows) if (r.p == last_) row = &r; if (!row) return;
   float y = 806, in = (1 - promptK_) * 26;
   if (last_ == PR_LISTEN) { float tr = 26 + 14 * promptK_; text(HEAD, 104, cx + tr / 2, 872, row->head, A(PAPER, k * (0.84f + 0.12f * sinf(t_ * 5))), CENTER, tr, 0.9f); float w = 64 + width(BOLD, 34, "when his back foot digs in"); button(BTN_CIRCLE, pad, cx - w / 2 + 24, 926, 50, k); text(BOLD, 34, cx - w / 2 + 64, 938, "when his back foot digs in", A(PAPER, 0.9f * k)); return; }

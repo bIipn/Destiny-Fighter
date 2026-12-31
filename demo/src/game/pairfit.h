@@ -10,11 +10,12 @@ class Actor;
 
 // A body in numbers: where its bones sit, and how thick it is around them.
 struct Build {
-  enum { PARTS = 14, ALONG = 6, AROUND = 16 };                 // pelvis, three pieces of back, neck, head, upper arm and forearm (left, right), thigh and calf (left, right)
+  enum { PARTS = 14, ALONG = 6, AROUND = 16, CORNERS = 84, BOOT = 12 };      // pelvis, three pieces of back, neck, head, upper arm and forearm (left, right), thigh and calf (left, right)
   vec3 at[NUM_BODY_BONES];                                     // each bone in the frame of the one it hangs on, in metres
   float from[PARTS] = {}, to[PARTS] = {};                      // the stretch of its bone that each part covers
   float girth[PARTS][ALONG][AROUND] = {};                      // from the bone to the skin, that far along it and in that direction around it
-  vec3 sole[2][3];                                             // heel, ball and tip of each boot, in the frame of the foot (the tip: of the toes)
+  vec3 boot[2][BOOT];                                          // what sticks out of each foot: six points in the frame of the foot, six in that of the toes
+  struct Corner { int bone = 0; vec3 at; } corner[CORNERS];    // the same for pelvis, back, neck and head, humps and horns too: what touches the ground first
   float palm = 0.02f;                                          // how far the palm is from the bones of the hand
   void measure(const Mesh& m, float scale = 1);
   float radius(int part, float share, float y, float z) const;

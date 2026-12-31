@@ -16,6 +16,7 @@ class Piece:
     look: object = None                # look(places, normals, numbers) -> dict(colour=, rough=, height=, bare=, glow=)
     size: float = 1.0                  # how much of the picture it gets, compared with the skin
     tag: str = ""
+    close: bool = False                # look() also wants to know how near the next edge and the next other part are (see bake.Shade.rims)
     copies: tuple = (1, 1)             # so many equal things one after the other, and how many of them get a place of their own on the picture
 
 

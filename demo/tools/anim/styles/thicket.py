@@ -1,5 +1,6 @@
 """Thicket: too tall for the brush he lives in. Stooped, arms hanging to his knees, always smelling who is there."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -15,6 +16,23 @@ home = Stance(
     right=((-0.25, -0.44, 0.30), (-0.8, 0.1, -0.8), (0.8, 0.0, -0.5), (0.1, -0.76, 0.62)),
     face=(0, 12, 0),
     hands=("relaxed", "relaxed"),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # low and wide: his face looks out between his forearms
+        home,
+        left=((0.31, -0.04, 0.36), (0.6, -1.0, 0.0), (-0.8, 0.0, -0.6)),
+        right=((-0.28, -0.08, 0.40), (-0.6, -1.0, 0.0), (0.8, 0.0, -0.6)),
+        hip=(0.0, 0.85, -0.05),
+        fingers=("half", "half"),
+    ),
+    rise=0.5,
+    kick=0.65,
+    knock=0.15,
+    follow=0.6,
+    lag=0.05,
+    hand="half",
+    heavy=True,
 )
 
 
@@ -60,15 +78,13 @@ def taunt():
     m.torso(turn=21 * shake * np.sin(a - 0.5), tilt=7 * shake * np.sin(a), nod=8 * shake - 27 * call, eyes=0.1)
     m.bend("Neck", turn=11 * shake * np.sin(a - 0.1)).bend("Head", turn=19 * shake * np.sin(a + 0.3), tilt=11 * shake * np.sin(a + 1.0))
     for s, x in (("L", 1), ("R", -1)):  # the arms fly out and round, half a beat late
-        own = home.row(s)
-        k = home.a
-        by_mouth = ((0.30 * x * k, -0.08 * k, 0.34 * k), (0.9 * x, -0.5, -0.1), (-0.9 * x, 0, -0.3))
-        arm(m, s, [(0, *own), (1.05, *own), (1.40, *by_mouth), (2.08, *by_mouth), (e, *own)],
-            carry=np.stack([0.13 * x * shake + 0.05 * shake * np.sin(a - 1.6), 0.05 * shake, 0.17 * x * shake * np.sin(a - 1.4)], -1))
+        by_mouth = ((0.30 * x, -0.08, 0.34), (0.9 * x, -0.5, -0.1), (-0.9 * x, 0, -0.3))
+        fly = np.stack([0.13 * x * shake + 0.05 * shake * np.sin(a - 1.6), 0.05 * shake, 0.17 * x * shake * np.sin(a - 1.4)], -1)
+        home.table(m, s, [(0,), (1.05,), (1.40, *by_mouth), (2.08, *by_mouth), (e,)], carry=fly)
     hoot = call * (0.7 + 0.3 * np.cos(2 * np.pi * (m.t - 1.40) / 0.34))
     m.look(yaw=14 * np.sin(2 * np.pi * (m.t - 1.4) / 1.36) * call, pitch=12 - 40 * hoot, tilt=0, w=1 - 0.9 * shake)
     for s, x in (("L", 1), ("R", -1)):  # hands like a funnel round the mouth
-        m.reach(s, skull(m, 0.17 * x, -0.17, 0.20), w=bump(m, 1.06, 1.38, 2.10, 2.46), elbow=(0.9 * x, -0.45, -0.05), fingers=(-0.10 * x, 0.72, 0.62), palm=(-0.95 * x, 0.05, -0.25))
+        m.reach(s, m.on_head((0.17 * x, -0.17, 0.20)), w=bump(m, 1.06, 1.38, 2.10, 2.46), elbow=(0.9 * x, -0.45, -0.05), fingers=(-0.10 * x, 0.72, 0.62), palm=(-0.95 * x, 0.05, -0.25))
     home.planted(m)
     keys = [(0, "relaxed"), (1.1, "relaxed"), (1.4, "cup"), (2.05, "cup"), (e, "relaxed")]
     return m.hands(keys, keys)
@@ -83,18 +99,16 @@ def win():
     s = np.sin(a) * bump(m, 0.45, 0.85, 2.15, 2.65)
     think = m.c([(0, 0), (2.75, 0), (3.3, 1), (e, 1)])
     m.move(0.10 * s, 0.07 * up - 0.02 * np.abs(s), 0.02).bend("Pelvis", nod=-6 * up, tilt=6 * s).torso(nod=-34 * up, tilt=-19 * s + 6 * think, eyes=0.4)
-    k = home.a
     sway = np.stack([-0.20 * s, -0.04 * np.abs(s), 0 * s], -1)
     for side, x in (("L", 1), ("R", -1)):
-        own = home.row(side)
-        out = ((0.50 * x * k, -0.02 * k, 0.24 * k), (0.8 * x, -0.5, -0.4), (-0.6 * x, 0, 0.6))
-        high = ((0.28 * x * k, 0.55 * k, 0.06 * k), (0.9 * x, 0, -0.2), (-0.6 * x, 0, 0.7))
-        hang = ((0.26 * x * k, -0.50 * k, 0.16 * k), (0.8 * x, 0.0, -0.8), (-0.8 * x, 0.0, -0.5))
-        rows = [(0, *own), (0.42, *out), (0.80, *high), (2.35, *high)]
-        arm(m, side, rows + ([(3.1, *hang), (e, *hang)] if side == "L" else [(e, *high)]), carry=sway)
+        out = ((0.50 * x, -0.02, 0.24), (0.8 * x, -0.5, -0.4), (-0.6 * x, 0, 0.6))
+        high = ((0.28 * x, 0.55, 0.06), (0.9 * x, 0, -0.2), (-0.6 * x, 0, 0.7))
+        hang = ((0.26 * x, -0.50, 0.16), (0.8 * x, 0.0, -0.8), (-0.8 * x, 0.0, -0.5))
+        rows = [(0,), (0.42, *out), (0.80, *high), (2.35, *high)]
+        home.table(m, side, rows + ([(3.1, *hang), (e, *hang)] if side == "L" else [(e, *high)]), carry=sway)
     scratch = 0.045 * np.sin(2 * np.pi * m.t * 3.0) * bump(m, 3.2, 3.4, 4.15, 4.4)
     m.look(yaw=8 * s - 14 * think, pitch=12 - 30 * up * (1 - think) + 2 * think, tilt=8 * s + 15 * think, w=0.85)
-    m.reach("R", skull(m, -0.13 + scratch, 0.41, -0.02 + 0.4 * scratch), w=m.c([(0, 0), (2.5, 0), (3.2, 1), (e, 1)]), elbow=(-1, 0.15, 0.25), fingers=(0.75, -0.45, -0.1), palm=(-0.45, -0.9, 0.0))
+    m.reach("R", m.on_head(m.c((-0.13, 0.41, -0.02)) + scratch[:, None] * [1, 0, 0.4]), w=m.c([(0, 0), (2.5, 0), (3.2, 1), (e, 1)]), elbow=(-1, 0.15, 0.25), fingers=(0.75, -0.45, -0.1), palm=(-0.45, -0.9, 0.0))
     home.planted(m)
     return m.hands([(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "relaxed"), (e, "relaxed")], [(0, "relaxed"), (0.6, "splay"), (2.4, "splay"), (3.1, "half"), (e, "half")])
 

@@ -18,6 +18,8 @@ void lamp(vec3 L, vec3 C, float sh) {
   float s = ggxD(nh, gA) * smithV(n2, gNv, gA); s = mix(s, s * 0.75 + 0.5 * ggxD(nh, 0.5) * smithV(n2, gNv, 0.5), gSkin);
   vec3 sp = (gF0 + (1.0 - gF0) * f5) * s; sp += vec3(0.04 + 0.96 * f5) * ggxD(nh, gWetA) * smithV(n2, gNv, gWetA) * gWet; gS += C * min(sp, vec3(24.0)) * n2 * lit * (PI * 0.5);
 }
+// The same clothes in other colours, for the second of two who look alike: strong colours change places, jeans go black, plain grey turns to rust.
+vec3 otherColours(vec3 c) { float hi = max(max(c.r, c.g), c.b), lo = min(min(c.r, c.g), c.b); vec3 plain = c.b > c.r * 1.15 ? c * 0.30 : c * vec3(1.55, 0.72, 0.52), strong = mix(vec3(hi * 0.33), c.brg, 0.88) * 0.80; return mix(plain, strong, smoothstep(0.80, 0.90, (hi - lo) / max(hi, 0.001))); }
 void main() {
   vec4 t = texture(uAlb, vUv), q = texture(uNrm, vUv); vec3 P = vP.xyz; gV = normalize(uEye - P);
 #ifdef ALPHA
@@ -25,7 +27,7 @@ void main() {
 #else
   float skin = t.a;
 #endif
-  vec3 al = t.rgb * uTint * mix(vec3(1.0), vTint.rgb, uMat.z * (1.0 - skin)); float rough = q.z, wet = 0.0; gAo = q.w * mix(1.0, vCol.r, 0.8);
+  vec3 al = uTint * (vTint.r < 0.0 ? mix(t.rgb, otherColours(t.rgb), uMat.z * (1.0 - skin)) : t.rgb * mix(vec3(1.0), vTint.rgb, uMat.z * (1.0 - skin))); float rough = q.z, wet = 0.0; gAo = q.w * mix(1.0, vCol.r, 0.8);
   // dust from the ground: heavier low down and on cloth. Sweat: forehead, nose, neck, collar
   vec4 n0 = texture(uNoise, vec2(vBind.x + vBind.z, vBind.y) * 0.55), n1 = texture(uNoise, vec2(vBind.x - vBind.z * 0.6, vBind.y) * 3.7);
   float low = sat(1.0 - vBind.y / 1.1), dusty = vFacts.y * (1.0 - skin * 0.55) * sat(low * 0.8 + 0.35) * sat(n0.x * 2.2 - 0.55); al = mix(al, vec3(0.52, 0.45, 0.36), dusty * 0.75); rough = mix(rough, 0.95, dusty);
@@ -47,7 +49,7 @@ void main() {
   if (uSun.w > 0.5) { float nl = dot(n, uSun.xyz); lamp(uSun.xyz, uSunCol, nl > -0.35 ? sunAt(P + g * (0.014 + 0.022 * (1.0 - sat(nl)))) : 0.0); }
   float ring = ringAt(P); vec3 up = uBounce * ring * exp(-max(P.y, 0.0) * 0.35), aoC = mix(vec3(gAo), pow(vec3(gAo), vec3(0.75, 1.0, 1.1)), gSkin), R = reflect(-gV, n);
   vec3 env = around(R, up, ring, rough) + vAmb * 0.35; float f5 = fifth(1.0 - gNv); vec3 Fe = gF0 + (max(vec3(1.0 - rough), gF0) - gF0) * f5;
-  vec3 c = al * (gD + (vAmb + ambient(n.y, up)) * aoC) + gS + vAmb * gFuzz * gEdge * 0.35 * al + env * Fe * gAo * mix(1.0, 1.6, wet); if (uGlow.w > 0.0) c += texture(uEmis, vUv).rgb * uGlow.rgb * uGlow.w; o = develop(hazed(c, vP.w, gV), vP.w);
+  vec3 c = al * (gD + (vAmb + ambient(n.y, up)) * aoC) + gS + vAmb * gFuzz * gEdge * 0.35 * al + env * Fe * gAo * mix(1.0, 1.6, wet); if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; c += (vTint.r < 0.0 ? e.brg : e) * uGlow.w; } o = develop(hazed(c, vP.w, gV), vP.w);
 #ifdef ALPHA
   o.a = sat((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5) * (vFacts.z < 0.999 ? sat(vFacts.z + (ign(gl_FragCoord.xy) - 0.5) * 0.25) : 1.0);
 #elif defined(CUT)

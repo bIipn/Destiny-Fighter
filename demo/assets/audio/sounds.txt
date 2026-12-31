@@ -6,6 +6,7 @@
 #   loop    carries on until stopped              bus=           fight (blows), body (breath, steps, cloth), crowd, world (the place), music, ui (the menu)
 #                                                                when somebody talks or a big shot lands, crowd, world and music make room, body a little, fight never
 #   wet=    how much echo from the lot (1 = normal)               ring   heard from all round the circle, not from one spot
+#   late=   seconds before it starts: people need a moment to see what happened
 
 # ---- The fight
 punch_light      sfx/punch_light_1.ogg sfx/punch_light_2.ogg sfx/punch_light_3.ogg sfx/punch_light_4.ogg sfx/punch_light_5.ogg sfx/punch_light_6.ogg sfx/punch_light_7.ogg  gain=1.20 near=3 far=60 vary=0.07 bus=fight
@@ -48,11 +49,11 @@ ring             sfx/ring.ogg  gain=0.70 near=2 far=20 focus vary=0.02 bus=body
 crowd_murmur     sfx/crowd_murmur.ogg  gain=0.40 near=6 far=60 loop vary=0 bus=crowd
 crowd_excited    sfx/crowd_excited.ogg  gain=0.44 near=6 far=80 loop vary=0 bus=crowd
 crowd_roar       sfx/crowd_roar.ogg  gain=0.46 near=7 far=100 loop vary=0 bus=crowd
-crowd_ooh        sfx/crowd_ooh_1.ogg sfx/crowd_ooh_2.ogg sfx/crowd_ooh_3.ogg sfx/crowd_ooh_4.ogg  gain=0.62 near=7 far=90 ring vary=0.03 bus=crowd
-crowd_cheer      sfx/crowd_cheer_1.ogg sfx/crowd_cheer_2.ogg sfx/crowd_cheer_3.ogg sfx/crowd_cheer_4.ogg  gain=0.62 near=7 far=100 ring vary=0.03 bus=crowd
-crowd_laugh      sfx/crowd_laugh_1.ogg sfx/crowd_laugh_2.ogg sfx/crowd_laugh_3.ogg  gain=0.55 near=7 far=70 ring vary=0.03 bus=crowd
-crowd_boo        sfx/crowd_boo_1.ogg sfx/crowd_boo_2.ogg  gain=0.55 near=7 far=80 ring vary=0.03 bus=crowd
-crowd_gasp       sfx/crowd_gasp_1.ogg sfx/crowd_gasp_2.ogg sfx/crowd_gasp_3.ogg  gain=0.60 near=7 far=70 ring vary=0.03 bus=crowd
+crowd_ooh        sfx/crowd_ooh_1.ogg sfx/crowd_ooh_2.ogg sfx/crowd_ooh_3.ogg sfx/crowd_ooh_4.ogg  gain=0.62 near=7 far=90 ring late=0.16 vary=0.03 bus=crowd
+crowd_cheer      sfx/crowd_cheer_1.ogg sfx/crowd_cheer_2.ogg sfx/crowd_cheer_3.ogg sfx/crowd_cheer_4.ogg  gain=0.62 near=7 far=100 ring late=0.22 vary=0.03 bus=crowd
+crowd_laugh      sfx/crowd_laugh_1.ogg sfx/crowd_laugh_2.ogg sfx/crowd_laugh_3.ogg  gain=0.55 near=7 far=70 ring late=0.3 vary=0.03 bus=crowd
+crowd_boo        sfx/crowd_boo_1.ogg sfx/crowd_boo_2.ogg  gain=0.55 near=7 far=80 ring late=0.35 vary=0.03 bus=crowd
+crowd_gasp       sfx/crowd_gasp_1.ogg sfx/crowd_gasp_2.ogg sfx/crowd_gasp_3.ogg  gain=0.60 near=7 far=70 ring late=0.16 vary=0.03 bus=crowd
 shout_rig        sfx/shout_rig_1.ogg sfx/shout_rig_2.ogg sfx/shout_rig_3.ogg sfx/shout_rig_4.ogg sfx/shout_rig_5.ogg sfx/shout_rig_6.ogg sfx/shout_rig_7.ogg  gain=0.42 near=5 far=60 bus=crowd vary=0.05
 shout_frac       sfx/shout_frac_1.ogg sfx/shout_frac_2.ogg sfx/shout_frac_3.ogg sfx/shout_frac_4.ogg sfx/shout_frac_5.ogg sfx/shout_frac_6.ogg  gain=0.42 near=5 far=60 bus=crowd vary=0.05
 laugh_one        sfx/laugh_one_1.ogg sfx/laugh_one_2.ogg sfx/laugh_one_3.ogg sfx/laugh_one_4.ogg sfx/laugh_one_5.ogg  gain=0.40 near=5 far=45 bus=crowd vary=0.06
@@ -197,3 +198,14 @@ breath_marfa     sfx/breath_marfa.ogg  gain=0.55 near=1.8 far=14 loop focus vary
 taunt_marfa      sfx/taunt_marfa_1.ogg sfx/taunt_marfa_2.ogg sfx/taunt_marfa_3.ogg  gain=0.95 near=5 far=60 vary=0.03 bus=body
 win_marfa        sfx/win_marfa_1.ogg sfx/win_marfa_2.ogg  gain=1.00 near=6 far=100 vary=0.02 bus=body
 sig_marfa        sfx/sig_marfa.ogg  gain=1.00 near=5 far=70 vary=0.02 bus=body
+
+# ---- Versus: the lot
+crowd_down       sfx/crowd_down_1.ogg sfx/crowd_down_2.ogg sfx/crowd_down_3.ogg  gain=0.62 near=7 far=100 ring vary=0.03 bus=crowd
+crowd_count      sfx/crowd_count_1.ogg sfx/crowd_count_2.ogg sfx/crowd_count_3.ogg sfx/crowd_count_4.ogg sfx/crowd_count_5.ogg  gain=0.70 near=7 far=90 ring vary=0.02 bus=crowd
+
+# ---- Versus: the screen and the music
+versus_theme     music/versus_theme.ogg  gain=0.80 loop vary=0 bus=music
+versus_sting     music/versus_sting.ogg  gain=0.95 vary=0 bus=music
+versus_win       music/versus_win.ogg  gain=0.95 vary=0 bus=music
+heat_ready       sfx/heat_ready_1.ogg sfx/heat_ready_2.ogg  gain=0.75 vary=0.01 bus=ui
+combo            sfx/combo_1.ogg sfx/combo_2.ogg sfx/combo_3.ogg  gain=0.80 vary=0.02 bus=ui

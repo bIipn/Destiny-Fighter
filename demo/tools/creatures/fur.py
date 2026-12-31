@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 
 import bake as bk
+import feathers
 from body import NAMES
 from noise import mix
 
@@ -40,9 +41,16 @@ def lie(b, f, p, own, seen, size, from_, down=(0, -1.0, -.15)):
     h = np.exp(-((seen / size) ** 2).sum(1) ** 2)[:, None]; r = bk.unit((seen - from_) * [1.4, .8, -.2 if from_[2] > .2 else 1]); return bk.unit(f.ways[own] * (1 - h) + r @ f.head_turn.T * h)
 
 
-def grow(field, p, n, flow, length, width, lift, fall, cell, grid, seed, curl=.12, off=.006, thick_end=.8, up=(0, -1, 0)):
+def around(p, way, long, places, r):
+    """Shorten the hairs that would lie across an eye (or anything else round, at `places`)."""
+    long = long.copy()
+    for e in places: t = np.clip(((e - p) * way).sum(1), 0, long); d = np.linalg.norm(p + way * t[:, None] - e, axis=1); hit = d < r; long[hit] = np.maximum(t - np.sqrt(np.maximum(r * r - d * d, 0)), 0)[hit]
+    return long
+
+
+def grow(field, p, n, flow, length, width, lift, fall, cell, grid, seed, curl=.12, off=.006, thick_end=.8, up=(0, -1, 0), twist=.35, calm=.44):
     """Strips from places p with normals n. flow: which way they lie; lift: how steep they start (0 flat, 1 straight out); fall: how much their weight pulls them down; cell: which picture; grid: (columns, rows) of pictures.
-    Gives points (n, 4 rows, 2 sides), uv, normals for lighting."""
+    twist: how far they turn out of the skin; calm: how much the light sees the skin instead of the strip. Gives points (n, 4 rows, 2 sides), uv, normals for lighting."""
     r = np.random.default_rng(seed); k = len(p); flow = flow - n * (flow * n).sum(1, keepdims=True); flow = bk.unit(flow + 1e-6 * r.normal(size=p.shape)); a = r.normal(size=k) * curl; side0 = np.cross(n, flow); flow = flow * np.cos(a)[:, None] + side0 * np.sin(a)[:, None]; d = bk.unit(flow * (1 - lift)[:, None] + n * lift[:, None]); P = [p - n * .004]; D = [d]; S = field.sampler(p, .06, .05); grav = np.asarray(up, float)
     for i in range(3):
         d = bk.unit(d + grav * (fall * (.35 + .5 * i))[:, None] + side0 * (r.normal(size=k) * curl * .6)[:, None]); q = P[-1] + d * (length / 3)[:, None]
@@ -51,9 +59,9 @@ def grow(field, p, n, flow, length, width, lift, fall, cell, grid, seed, curl=.1
             for t in np.array([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]) * .002: g += t * (field(q + t)[0])[:, None]
             q = q + bk.unit(g) * np.clip(low - e, 0, .05)[:, None]
         d = bk.unit(q - P[-1]); P.append(q); D.append(d)
-    P, D = np.stack(P, 1), np.stack(D, 1); N = n[:, None] - D * (n[:, None] * D).sum(-1, keepdims=True); N = bk.unit(N + 1e-9); tw = r.normal(size=k) * .35; X = np.cross(N, D); X = X * np.cos(tw)[:, None, None] + N * np.sin(tw)[:, None, None]; w = (width[:, None] / 2 * np.array([.62, 1, 1, thick_end]))[..., None]; v = np.stack([P - X * w, P + X * w], 2)
+    P, D = np.stack(P, 1), np.stack(D, 1); N = n[:, None] - D * (n[:, None] * D).sum(-1, keepdims=True); N = bk.unit(N + 1e-9); tw = r.normal(size=k) * twist; X = np.cross(N, D); X = X * np.cos(tw)[:, None, None] + N * np.sin(tw)[:, None, None]; w = (width[:, None] / 2 * np.array([.62, 1, 1, thick_end]))[..., None]; v = np.stack([P - X * w, P + X * w], 2)
     cx, cy = cell % grid[0], cell // grid[0]; m = r.random(k) < .5; u0, u1 = (cx + .03) / grid[0], (cx + .97) / grid[0]; u0, u1 = np.where(m, u1, u0), np.where(m, u0, u1); t = np.array([.0, .34, .67, 1.0]); vv = (cy[:, None] + .01 + .98 * t) / grid[1]; uv = np.stack([np.stack([np.repeat(u0[:, None], 4, 1), vv], -1), np.stack([np.repeat(u1[:, None], 4, 1), vv], -1)], 2)
-    light = bk.unit(N * .75 + n[:, None] * .6)[:, :, None] + np.stack([-X, X], 2) * .14; return v, uv, bk.unit(light)
+    light = bk.unit(N * (1 - calm) + n[:, None] * calm)[:, :, None] + np.stack([-X, X], 2) * .14; return v, uv, bk.unit(light)
 
 
 STRIP = np.array([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7])
@@ -67,6 +75,7 @@ def locks(size, grid, styles, seed=1, over=2):
     W, H = size * over // grid[0], size * over // grid[1]; col, alf, hgt = np.zeros((size * over, size * over, 3), np.float32), np.zeros((size * over, size * over), np.float32), np.zeros((size * over, size * over), np.float32); r = np.random.default_rng(seed)
     for c, st in enumerate(styles):
         C, A, Z = np.zeros((H, W, 3), np.float32), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32); n, m = st.get("count", 150), st.get("clumps", 4); ends = (np.arange(m) + .5 + r.uniform(-.28, .28, m)) / m * .84 + .08; reach = r.uniform(st.get("long", .72), .99, m); reach[r.integers(m)] = .99; root, tip = (np.array(x, float) for x in st["tones"]); t = np.linspace(0, 1, 26); wv, wk = r.uniform(0, 6.28, m), r.uniform(.8, 1.4, m)
+        if "feather" in st: feathers.draw(C, A, Z, st, r, over); n = 0
         for i in range(n):
             x0 = r.uniform(.10, .90); g = np.argmin(np.abs(ends - x0) + r.normal(size=m) * .06); e = reach[g] * r.uniform(1 - st.get("fray", .22), 1); x1 = ends[g] + r.normal() * .018; gather = t ** st.get("early", .8); own = st.get("wave", .03); x = x0 * (1 - gather) + x1 * gather + own * np.sin(t * 6.28 * wk[g] * st.get("waves", 1.2) + wv[g]) * t + r.normal() * .02 * np.sin(t * 3.1 + r.uniform(0, 6)) * (1 - .5 * t)
             if st.get("curly"): f = r.uniform(5, 10); x = x + st["curly"] * np.sin(t * 6.28 * f + r.uniform(0, 6.28)) * np.minimum(t * 3, 1)

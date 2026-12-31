@@ -1,0 +1,2 @@
+chain tail 55 57 58 59 60 stiff=0.42 damp=0.35 heavy=0.35 reach=38
+chain bell 61 62 stiff=0.03 damp=0.12 heavy=1.5 reach=80

@@ -49,7 +49,7 @@ struct Grid {                                                    // the skin in 
     if (k[0] < 0) return 9; float in = 0; for (int j = 0; j < 3; j++) if (k[j] >= 0) { const Vertex& v = s->skin[size_t(k[j])]; in += dot(p - vec3{v.pos[0], v.pos[1], v.pos[2]}, vec3{v.normal[0], v.normal[1], v.normal[2]}); } return in < 0 ? -sqrtf(d[0]) : sqrtf(d[0]); }
 };
 static vec3 palmOf(const Shape& s, int side) { const int H = side ? B_R_HAND : B_L_HAND, F = (side ? B_R_FINGER0 : B_L_FINGER0) + 6; const float mid = s.m->bindLocal[size_t(F)].p.x; return s.bones[size_t(H)] * vec3{mid * 0.75f, 0.02f, 0}; }
-static float lowest(const Shape& s) { float y = 9; for (int i : outer(*s.m).v) y = std::min(y, s.skin[size_t(i)].pos[1]); return y; }
+static float lowest(const Shape& s, int* bone = nullptr) { float y = 9; for (int i : outer(*s.m).v) if (s.skin[size_t(i)].pos[1] < y) { y = s.skin[size_t(i)].pos[1]; if (bone) *bone = owner(s.m->verts[size_t(i)]); } return y; }
 static float sole(const Shape& s, int side) { float y = 9; const int F = side ? B_R_FOOT : B_L_FOOT; for (int i : outer(*s.m).v) { int b = owner(s.m->verts[size_t(i)]); if (b == F || b == F + 1) y = std::min(y, s.skin[size_t(i)].pos[1]); } return y; }
 static float inside(const Shape& a, const Grid& b, float* mean) { float deep = 0, sum = 0; int n = 0, c = 0; for (int i : outer(*a.m).v) { if (++c % 7) continue; int o = owner(a.m->verts[size_t(i)]); if (o >= B_L_FINGER0 && o < B_FACE0) continue; const float* p = a.skin[size_t(i)].pos; float d = b.outside({p[0], p[1], p[2]}, 1); if (d < 0) { deep = std::max(deep, -d); sum -= d; n++; } } if (mean) *mean = n ? sum / float(n) * std::min(1.0f, float(n) / 100) : 0; return deep; }
 
@@ -69,9 +69,9 @@ static Result measure(const string& clip, const string& a, const string& b, int 
     if (!full) continue;
     Grid g[2], gw[2]; for (int i = 0; i < 2; i++) { g[i].set(s[i]); gw[i].set(w[i]); }
     for (int i = 0; i < 2; i++) {
-      for (int e = 0; e < 2; e++) { const float was = gw[1 - i].outside(palmOf(w[i], e)); if (was < 0.035f) { const float is = g[1 - i].outside(palmOf(s[i], e), 5); const float off = std::max(is - std::max(was, 0.0f), 0.0f), in = std::max(std::min(was, 0.0f) - is, 0.0f); r.hands += off + in; r.nHands++; if (off > r.handOff) { r.handOff = off; r.handFrame = f; } r.handIn = std::max(r.handIn, in); }
+      for (int e = 0; e < 2; e++) { const float was = gw[1 - i].outside(palmOf(w[i], e)); if (was < 0.035f && palmOf(w[i], e).y > 0.12f) { const float is = g[1 - i].outside(palmOf(s[i], e), 5); const float off = std::max(is - std::max(was, 0.0f), 0.0f), in = std::max(std::min(was, 0.0f) - is, 0.0f); r.hands += off + in; r.nHands++; if (gSay && off > 0.03f) printf("    frame %d %s hand of the %s: %.1f cm away\n", f, e ? "right" : "left", i ? "other" : "top", off * 100); if (off > r.handOff) { r.handOff = off; r.handFrame = f; } r.handIn = std::max(r.handIn, in); }
         const float wasF = sole(w[i], e); if (wasF < 0.012f) r.footOff = std::max(r.footOff, fabsf(sole(s[i], e) - wasF)); }
-      r.under = std::max(r.under, std::max(0.0f, std::min(0.0f, lowest(w[i])) - lowest(s[i])));
+      { int bone = 0; const float down = std::max(0.0f, std::min(0.0f, lowest(w[i])) - lowest(s[i], &bone)); if (gSay && down > 0.03f) printf("    frame %d %s bone %d: %.1f cm under the ground\n", f, i ? "other" : "top", bone, down * 100); r.under = std::max(r.under, down); }
       const float d = inside(s[i], g[1 - i], nullptr), dw = inside(w[i], gw[1 - i], nullptr); r.deepWas = std::max(r.deepWas, dw); if (d > r.deep) { r.deep = d; r.deepFrame = f; } }
   }
   return r;
@@ -82,9 +82,9 @@ static void table(const string& path) {
   string o = "// Boone and Truck in numbers, a tenth of a millimetre to one. Written by pairfit_test --table: do not change by hand.\n";
   for (const char* n : {"boone", "truck"}) {
     Build b; b.measure(body(n)); char s[64]; auto put = [&](float v) { snprintf(s, sizeof s, "%d,", int(lroundf(v * 10000))); o += s; };
-    o += string("const short k") + (n[0] == 'b' ? "Boone" : "Truck") + "[] = {"; for (auto& v : b.at) { put(v.x); put(v.y); put(v.z); } o += "\n  "; for (int p = 0; p < Build::PARTS; p++) { put(b.from[p]); put(b.to[p]); } for (auto& f : b.sole) for (auto& v : f) { put(v.x); put(v.y); put(v.z); } put(b.palm);
+    o += string("const short k") + (n[0] == 'b' ? "Boone" : "Truck") + "[] = {"; for (auto& v : b.at) { put(v.x); put(v.y); put(v.z); } o += "\n  "; for (int p = 0; p < Build::PARTS; p++) { put(b.from[p]); put(b.to[p]); } for (auto& f : b.boot) for (auto& v : f) { put(v.x); put(v.y); put(v.z); } put(b.palm);
     for (auto& p : b.girth) { o += "\n  "; for (auto& r : p) for (float v : r) put(v); } o.back() = '}'; o += ";\n"; }
-  o += "Build read(const short* p) { Build b; auto get = [&] { return float(*p++) * 1e-4f; }; for (auto& v : b.at) { v.x = get(); v.y = get(); v.z = get(); } for (int i = 0; i < Build::PARTS; i++) { b.from[i] = get(); b.to[i] = get(); } for (auto& f : b.sole) for (auto& v : f) { v.x = get(); v.y = get(); v.z = get(); } b.palm = get(); for (auto& q : b.girth) for (auto& r : q) for (float& v : r) v = get(); return b; }\n"
+  o += "Build read(const short* p) { Build b; auto get = [&] { return float(*p++) * 1e-4f; }; for (auto& v : b.at) { v.x = get(); v.y = get(); v.z = get(); } for (int i = 0; i < Build::PARTS; i++) { b.from[i] = get(); b.to[i] = get(); } for (auto& f : b.boot) for (auto& v : f) { v.x = get(); v.y = get(); v.z = get(); } b.palm = get(); for (auto& q : b.girth) for (auto& r : q) for (float& v : r) v = get(); return b; }\n"
        "const Build& boone() { static const Build b = read(kBoone); return b; }\nconst Build& truck() { static const Build b = read(kTruck); return b; }\n";
   if (!writeFile(path.c_str(), o.data(), o.size())) die("cannot write " + path);
 }

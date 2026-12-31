@@ -51,7 +51,7 @@ static const Clip* pickClip(Sound& s) {                             // a variati
 static int startSound(Sound& s, vec3 pos, float g, float p, bool world, bool loop, float delay = 0) {
   const Clip* clip = pickClip(s); if (!clip) return 0;
   Cmd c; if (s.loop && !loop) { loop = true; c.from = gRng.f() * clip->seconds(); c.rise = 0.2f; c.life = 5; c.fall = 7; }      // something endless, asked for once: it swells up and dies away again
-  c.pos = pos; c.world = world; c.loop = loop; c.focus = s.focus; c.bus = s.bus; c.nearD = s.nearD; c.farD = s.farD; c.wet = s.wet; c.time = delay;
+  c.pos = pos; c.world = world; c.loop = loop; c.focus = s.focus; c.bus = s.bus; c.nearD = s.nearD; c.farD = s.farD; c.wet = s.wet; c.time = delay + s.late * gRng.range(0.85f, 1.2f);
   float ownGain = s.gain * (s.vary > 0 && !loop ? decibels(gRng.range(-22, 14) * s.vary) : 1), ownPitch = loop ? 1 : 1 + gRng.range(-s.vary, s.vary);
   c.gain = ownGain * g; c.pitch = ownPitch * p; return start(clip, c, -1, ownGain, ownPitch);
 }

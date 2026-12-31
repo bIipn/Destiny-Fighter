@@ -20,29 +20,57 @@ def zone(size, half, soft=0.004):
 
 SCALP = [(0.500, 0.0), (0.4780, 0.1230), (0.4400, 0.1420), (0.3850, 0.1420), (0.3300, 0.1440), (0.3240, 0.1800), (0.3230, 0.2300), (0.3215, 0.3050), (0.2960, 0.3090), (0.2880, 0.2760), (0.2740, 0.2640), (0.2500, 0.2760), (0.2250, 0.2880), (0.2000, 0.3000), (0.1880, 0.3250), (0.1780, 0.3500), (0.1560, 0.3820), (0.1250, 0.4150), (0.0900, 0.4000), (0.0500, 0.3800), (0.0, 0.3650), (0.0, 0.0)]
 
-def thatch(p, tones, area=None, length=30, seed=19):
+def thatch(p, tones, area=None, length=30, seed=19, stray=0.35):
     """One head of hair in one colour: the photographed hair takes the colours in `tones`, and shaved partings, bald spots and thin places inside the outline
     of the scalp are closed with combed, painted hair. Call after skin.scalp."""
-    s = p.size["head"]; t = p.t["head"]; cv = p.canvas("head"); full = zone(s, SCALP if area is None else area, 0.013); full = np.clip(full + 0.9 * pt.noise(s, s / 200, seed, 2) * full * (1 - full), 0, 1)
+    s = p.size["head"]; t = p.t["head"]; cv = p.canvas("head"); full = zone(s, SCALP if area is None else area, 0.008); full = np.clip(full + 0.9 * pt.noise(s, s / 200, seed, 2) * full * (1 - full), 0, 1)
     full = full * (1 - np.maximum(*(skin.blob(s, e, 0.042, 0.050, 0.3) for e in skin.EARS))); own = pt.blur(p.head["hair"], s / 260); light = pt.luma(t["color"]); there = (own > 0.95) & cv.on; middle, spread = float(np.median(light[there])), float(light[there].std())
     thin = pt.smooth(1.15, 1.75, pt.blur(light, s / 160) / max(middle, 0.02)); bare = np.clip(full * np.maximum(1 - pt.smooth(0.35, 0.90, own), thin), 0, 1).astype(np.float32)
     t["color"] = pt.mix(t["color"], pt.ramp(tones, 0.46 + 0.24 * np.clip((light - middle) / max(spread, 0.02), -2, 2)), full * pt.smooth(0.35, 0.90, own) * 0.9)
-    strands(p, tones, bare, torso.angle_of(cv, cv.pos - np.array([0.006, 1.800, -0.030], np.float32)), length, seed, 0.95); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.80, np.float32), bare)
+    strands(p, tones, bare, torso.angle_of(cv, cv.pos - np.array([0.006, 1.800, -0.030], np.float32)), length, seed, 0.95, stray); t["skin"] = t["skin"] * (1 - full); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.80, np.float32), bare)
     p.head["hair"] = np.maximum(p.head["hair"], full).astype(np.float32); p.head["skin"] = np.minimum(p.head["skin"], 1 - full)
+
+FOREHEAD = [(0.500, 0.158), (0.440, 0.158), (0.390, 0.157), (0.350, 0.160), (0.335, 0.185), (0.332, 0.230), (0.331, 0.290), (0.336, 0.312), (0.372, 0.290), (0.385, 0.225), (0.430, 0.205), (0.500, 0.205)]
+
+def tidy(p):
+    """Wash single hairs and thin tufts off the forehead and the temples, so the hairline stands clean. Call after thatch, before skin.pores."""
+    area = zone(p.size["head"], FOREHEAD, 0.007); skin.clean(p, area); iron(p, area)
+
+def iron(p, area, amount=0.85):
+    """Flatten what is left of old hairs in the relief and the colour of the skin."""
+    t = p.t["head"]; s = p.size["head"]; t["normal"] = pt.mix(t["normal"], np.array([0.5, 0.5, 1.0], np.float32), area * amount); t["color"] = pt.mix(t["color"], pt.blur_in(t["color"], (area > 0.02).astype(np.float32), s / 220), area * amount)
+
+BURN = [(0.3215, 0.285), (0.3205, 0.315), (0.3175, 0.340), (0.3130, 0.352), (0.2960, 0.350), (0.2930, 0.338), (0.2940, 0.315), (0.2960, 0.285)]
+BESIDE = [(0.2925, 0.310), (0.2915, 0.350), (0.3000, 0.362), (0.3200, 0.358), (0.3300, 0.318), (0.3420, 0.330), (0.3380, 0.400), (0.3180, 0.415), (0.2830, 0.410), (0.2800, 0.380), (0.2790, 0.345), (0.2765, 0.322), (0.2800, 0.306)]
+OVER_EAR = [(0.2960, 0.3130), (0.2885, 0.2800), (0.2740, 0.2680), (0.2500, 0.2800), (0.2260, 0.2915), (0.2340, 0.3000), (0.2500, 0.2920), (0.2660, 0.2920), (0.2780, 0.3080)]
+
+def sideburns(p, tones):
+    """Short square sideburns down to the middle of the ear, and clean skin round them: the photographed ones are thin and brown. Call after thatch, before skin.pores."""
+    area = np.maximum(zone(p.size["head"], BESIDE, 0.004), zone(p.size["head"], OVER_EAR, 0.004)); skin.clean(p, area); iron(p, area); thatch(p, tones, BURN, 16, stray=0.05)
 
 def cut(p, tones, low=1.705, **kw):
     """A haircut whose strips stand only on the top of the head, above `low` (metres); the shaved sides are painted hair on the skin. See people.crop for the rest."""
     whole = p.head["hair"]; p.head["hair"] = (whole * pt.smooth(low - 0.022, low + 0.010, p.canvas("head").pos[..., 1])).astype(np.float32); crop(p, tones, **kw); p.head["hair"] = whole
+
+def mop(p, tones, top=0.056, sides=0.021, spacing=0.0053, seed=3, sweep=1.0, crown=(0.006, 1.800, -0.030)):
+    """Fuller, straight hair: it falls from the crown over the top of the forehead and a little to his left, and lies close at the sides. top and sides: length in metres; sweep: how far the fringe goes sideways."""
+    s = p.size["head"]; h = pt.blur(p.head["hair"], s / 300); ears = np.maximum(*(skin.blob(s, e, 0.050, 0.085, 0.1) for e in skin.EARS)); m = pt.smooth(0.45, 0.95, h) * (1 - skin.beard_zone(s)) * (1 - ears); r = np.random.default_rng(seed)
+    root, n, tx = hair.scatter(p, m, spacing, seed, min_y=1.63); N = len(root); k = pt.smooth(1.690, 1.765, root[:, 1]); front = pt.smooth(0.030, 0.090, root[:, 2]) * k; edge = pt.smooth(0.80, 0.98, pt.blur(h, s / 90)[tuple(np.clip((tx[:, ::-1] * s).astype(int), 0, s - 1).T)])
+    away = root - np.array(crown); away[:, 2] += 0.02; flow = away + np.array([0, -0.02, 0.055]) * k[:, None] + np.array([0, -0.06, -0.02]) * (1 - k)[:, None] + np.array([0.10, 0, 0]) * (front * sweep)[:, None] + r.normal(0, 0.008, away.shape); long = (sides + (top - sides) * k) * np.maximum(0.62 + 0.38 * edge, 0.85 * front) * r.uniform(0.80, 1.12, N); lift = 15 + 9 * k + r.normal(0, 4, N)
+    fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0); thin = dict(count=lambda r: int(r.integers(9, 14)), length=(0.5, 1.0), gather=0.2, thick=(3.4, 1.2)); p.t["hair"] = hair.picture(4, 2, 1024, tones, seed, root=0.75, count=lambda r: int(r.integers(26, 44)), length=(0.6, 1.0), gather=lambda r: r.uniform(0.10, 0.40), wave=lambda r: r.uniform(0.0, 0.012), thick=(4.0, 1.1), cells={4: thin, 5: thin, 6: fringe, 7: fringe})
+    cell = np.where(edge > r.random(N), r.integers(4, size=N), 4 + r.integers(2, size=N)); broad = 0.0070 + 0.0050 * k * edge
+    for f, segments in ((k > 0.3, 4), (k <= 0.3, 2)): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.10, 0), curl=(np.degrees(long / 0.085) + lift)[f], segments=segments, twist=0.22, shade=0.70, seed=seed, order=cell[f], clear=True)
+    hair.lashes(p, "hair", (4, 2), (6, 7))
 
 def mound(p, height, seed=5):
     """Lift the skin under thick hair. height: picture of the lift in metres. It keeps its bone weights and face shapes, so it moves with lips and jaw."""
     m = p.m; ids = np.unique(mx.tris(m, "_head")[skin.head_parts(p) == 0].astype(int)); s = height.shape[0]; uv = np.clip((m.verts["uv"][ids] * s).astype(int), 0, s - 1); q = m.verts["pos"].astype(float); n = mx.smooth_normals(m); h = pt.blur(height.astype(np.float32), s / 260)[uv[:, 1], uv[:, 0]]; h = h * (1 + 0.16 * pt.noise3(q[ids], 0.016, 2, seed)); new = q.copy(); new[ids] += n[ids] * h[:, None]
     w = mx.weld(q); cnt = np.bincount(w); new = np.stack([np.bincount(w, new[:, j])[w] / cnt[w] for j in range(3)], 1); mx.move(m, new); m.verts["normal"][ids] = mx.smooth_normals(m)[ids]; p.changed()
 
-def strands(p, tones, area, angle, length=30, seed=14, solid=1.0):
-    """Combed hair painted over the skin inside `area`: a dark ground, then long fine strokes that catch the light. angle: picture of the combing direction in radians."""
+def strands(p, tones, area, angle, length=30, seed=14, solid=1.0, stray=1.0):
+    """Combed hair painted over the skin inside `area`: a dark ground, then long fine strokes that catch the light. angle: picture of the combing direction in radians; stray: how many single hairs stand outside the edge."""
     t = p.t["head"]; s = p.size["head"]; z = s / 2048; ground = pt.ramp(tones, 0.10 + 0.10 * pt.noise(s, 24 * z, seed, 2)) * 0.62; edge = pt.smooth(0.05, 0.9, area)
-    cover, tone = pt.strokes(np.clip(area * 1.05, 0, 1), angle, length * z, 0.85 * z, 5.5 * z * z, seed, 0.16, 0.0, 0.55); fringe, tone2 = pt.strokes(np.clip(pt.blur(area, 3 * z) * 0.9, 0, 1) * (1 - 0.7 * edge), angle, length * 0.55 * z, 0.62 * z, 12 * z * z, seed + 1, 0.22, 0.0, 0.6); drift = 0.18 * pt.noise(s, 40 * z, seed + 2, 3)
+    cover, tone = pt.strokes(np.clip(area * 1.05, 0, 1), angle, length * z, 0.85 * z, 5.5 * z * z, seed, 0.16, 0.0, 0.55); fringe, tone2 = pt.strokes(np.clip(pt.blur(area, 3 * z) * 0.9, 0, 1) * (1 - 0.7 * edge) * stray, angle, length * 0.55 * z, 0.62 * z, 12 * z * z, seed + 1, 0.22, 0.0, 0.6); drift = 0.18 * pt.noise(s, 40 * z, seed + 2, 3)
     middle = lambda c, v: v - float((c * v).sum() / max(c.sum(), 1)); tone, tone2 = middle(cover, tone), middle(fringe, tone2); c = pt.mix(t["color"], ground, pt.smooth(0.25, 0.95, area) * 0.93 * solid); c = pt.mix(c, pt.ramp(tones, 0.34 + tone2 + drift), fringe * 0.9); c = pt.mix(c, pt.ramp(tones, 0.46 + tone * 1.2 + drift), cover * pt.smooth(0.15, 0.7, area)); t["color"] = np.clip(c, 0, 1).astype(np.float32)
     t["normal"] = pt.add_normal(pt.mix(t["normal"], pt.blur(t["normal"], 4 * z), edge), pt.bump((cover * (0.8 + tone) * 1.5 + fringe * 0.7).astype(np.float32), 1.0), np.clip(area * 1.5, 0, 1)); t["skin"] = t["skin"] * (1 - np.maximum(edge, fringe * 0.8)); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.74, np.float32), edge)
 

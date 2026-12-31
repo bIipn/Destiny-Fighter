@@ -31,6 +31,17 @@ def find(p):
     mid = pt.blur(like, s / 400); inner = blob(s, (0.5, 0.33), 0.17, 0.15, 0.25); neck = pt.smooth(0.47, 0.52, y) * face; skin = np.clip(np.maximum(mid, inner * face), 0, 1); skin = np.maximum(skin, neck * pt.smooth(0.2, 0.5, pt.blur(like, s / 60)))
     p.head = {"skin": skin, "hair": (1 - skin) * face, "eyes": (kind == 1).astype(np.float32), "mouth": (kind == 2).astype(np.float32), "other": (kind == 3).astype(np.float32), "face": face.astype(np.float32), "ref": ref}; return p.head
 
+def silver(p):
+    """Grey and white hair is no darker than skin, so find() takes it for skin. What tells it apart is that it has hardly any colour. Corrects the masks: whole hair inside, single hairs along the edge."""
+    s = p.size["head"]; c = p.t["head"]["color"]; warm = (c[..., 0] - c[..., 2]) / np.maximum(pt.luma(c), 0.03); warm = warm / np.median(warm[sum(blob(s, q, 0.035) for q in CHEEKS) > 0.5])
+    off = np.maximum.reduce([blob(s, (0.5, 0.36), 0.205, 0.22, 0.12), *(blob(s, e, 0.046, 0.075, 0.2) for e in EARS)]); broad = pt.blur(pt.smooth(0.94, 0.80, pt.blur(warm, s / 50)) * (1 - off) * (grid(s)[1] < 0.53), s / 60)
+    a = np.maximum(pt.smooth(0.92, 0.62, pt.blur(warm, s / 1500)) * np.clip(broad * 2.2, 0, 1) * (1 - off), pt.smooth(0.55, 0.95, broad)) * p.head["face"]; p.head["hair"] = np.maximum(p.head["hair"], a); p.head["skin"] = p.head["skin"] * (1 - a); p.head["silver"] = a
+
+def whiten(p, tones, seed=12):
+    """Give the hair that silver() found its colours, from the shade between the hairs to the lightest hair."""
+    t = p.t["head"]; s = p.size["head"]; c = t["color"]; L = pt.luma(c); a = p.head["silver"]; broad = pt.blur(L, s / 60); broad = broad / np.median(broad[a > 0.9]) - 1
+    t["color"] = pt.mix(c, np.clip(pt.ramp(tones, 0.42 + 0.95 * (np.clip(L / np.maximum(pt.blur(L, s / 200), 0.01), 0.4, 2.2) - 1) + 0.5 * np.clip(broad, -0.5, 0.5) + 0.14 * pt.noise(s, s / 45, seed, 3)), 0, 1), a)
+
 def delight(p, far=0.6, near=0.3):
     """Even out the broad light and shade that was photographed into the face, so the game's own light can do the work."""
     t = p.t["head"]; c, s = t["color"], p.size["head"]; k = p.head["skin"]; w = (k > 0.6).astype(np.float32) * (1 - blob(s, LIPS, 0.075, 0.035)); L = pt.luma(c); goal = float(np.median(L[w > 0]))
@@ -59,9 +70,9 @@ def teeth(p, rgb=(184, 169, 144)):
     t = p.t["head"]; c = t["color"]; s = p.size["head"]; x, y = grid(s); tooth = p.head["mouth"] * pt.smooth(0.60, 0.76, c[..., 1] / np.maximum(c[..., 0], 0.02)) * (x < 0.15) * (np.abs(y - 0.81) < 0.085); tooth = pt.blur(tooth, s / 2048)
     L = pt.luma(c); relief = np.clip(L / np.maximum(pt.blur_in(L, tooth, s / 170), 0.02), 0.55, 1.25) ** 0.8; back = 1 - 0.35 * pt.smooth(0.015, 0.075, np.abs(y - 0.81)); t["color"] = pt.mix(c, np.clip(np.array(rgb, np.float32) / 255 * (relief * back)[..., None], 0, 1), tooth)
 
-def basic(p, rgb=None, amount=1.0, bare="skin", ivory=(184, 169, 144)):
-    """The usual treatment in one go."""
-    find(p); delight(p); teeth(p, ivory)
+def basic(p, rgb=None, amount=1.0, bare="skin", ivory=(184, 169, 144), grey=False):
+    """The usual treatment in one go. grey: grey or white hair."""
+    find(p); silver(p) if grey else None; delight(p); teeth(p, ivory)
     if rgb is not None: tone(p, rgb, amount)
     if (p.where("skin") > 0.5).any(): hands(p, bare=bare)
     shine(p)
@@ -104,14 +115,14 @@ def scalp(p, rgb, seed=8):
     t = p.t["head"]; s = p.size["head"]; c = t["color"]; h = p.head["hair"]; L = pt.luma(c); k = p.head["skin"]; light, dark = pt.luma(np.median(c[k > 0.9], axis=0)), np.percentile(L[h > 0.9], 20); near = pt.blur(h, s / 200); w = pt.smooth(0.03, 0.35, near) * p.head["face"] * (1 - np.maximum(*(blob(s, e, 0.050, 0.085, 0.15) for e in EARS))); a = np.clip((light * 0.86 - L) / max(light * 0.86 - dark, 0.05), 0, 1)
     soft = np.median(c[k > 0.9], axis=0) * (0.93 + 0.07 * pt.noise(s, 40, seed, 2))[..., None]; fine = np.clip(L / np.maximum(pt.blur(L, s / 170), 0.02), 0.5, 1.8)[..., None]; new = soft * (1 - a)[..., None] + np.array(rgb, np.float32) / 255 * a[..., None] * fine; t["color"] = pt.mix(c, np.clip(new, 0, 1), w); t["skin"] = np.clip(t["skin"] * (1 - w) + (1 - a) * w, 0, 1)
 
-def thick(light):
-    """How well hair of this brightness (0..1) keeps the sky out: dark hair fully, white hair little."""
-    return 1 - 0.8 * float(pt.smooth(0.30, 0.60, light))
+def thick(colours):
+    """How well hair of these colours (0..1) keeps the sky out: dark hair fully, red, blond and white hair little. Red tells it best, because the pigment takes blue and green first."""
+    return 1 - 0.8 * float(pt.smooth(0.35, 0.65, np.median(colours[:, 0]))) if len(colours) else 0.0
 
 def hair_shade(p, amount=0.42):
     """Hair shades itself: where the head picture shows hair instead of skin, less of the sky gets in. Without this painted hair looks veiled in grey."""
-    t = p.t["head"]; s = p.size["head"]; cover = (1 - t.get("skin", np.ones((s, s), np.float32))) * p.head["face"] * (1 - blob(s, (0.5, 0.404), 0.070, 0.035, 0.3)); cover = pt.smooth(0.35, 0.85, pt.blur(cover, s / 300)); on = cover > 0.5
-    light = np.median(pt.luma(t["color"][on][:, :3])) if on.any() else 0.0; return 1 - np.maximum(amount * cover, p.head.get("trimmed", 0)) * thick(light)
+    t = p.t["head"]; s = p.size["head"]; cover = (1 - t.get("skin", np.ones((s, s), np.float32))) * p.head["face"] * (1 - blob(s, (0.5, 0.404), 0.070, 0.035, 0.3)); cover = pt.smooth(0.35, 0.85, pt.blur_in(cover, p.head["face"], s / 300)); on = cover * p.head["face"] > 0.5
+    return 1 - np.maximum(amount * cover, p.head.get("trimmed", 0)) * thick(t["color"][on])
 
 SIDE = [(0.350, 0.225), (0.331, 0.257), (0.317, 0.294), (0.308, 0.317), (0.303, 0.342), (0.297, 0.368), (0.289, 0.388), (0.283, 0.384), (0.283, 0.355), (0.284, 0.335), (0.277, 0.314), (0.262, 0.298), (0.240, 0.286), (0.240, 0.215), (0.300, 0.195)]     # the shaved side of a man's head, from the temple down to the end of the sideburn
 BURN = [(0.272, 0.325), (0.290, 0.300), (0.312, 0.318), (0.310, 0.350), (0.303, 0.380), (0.292, 0.402), (0.278, 0.402), (0.279, 0.360)]          # the thick patch in front of the ear

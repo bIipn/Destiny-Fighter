@@ -65,6 +65,14 @@ class Shade:
         for i in range(rays): z = np.sqrt(1 - (i + .5) / rays); s = np.sqrt(1 - z * z); th = i * 2.39996 + turn; d = (a * (np.cos(th) * s)[:, None] + b * (np.sin(th) * s)[:, None] + n * z).astype(np.float32); t = self.scene.run(o, d, query="DISTANCE"); out += np.clip(np.where(t >= 1e9, reach, t) / reach, 0, 1)
         return out / rays
 
+    def rims(self, p, n, reach=0.014, rays=8, lift=0.003, seed=3):
+        """For hard things: how near the next edge of the own part is, and how near the next other part (1: right there, 0: further than `reach`)."""
+        r = np.random.default_rng(seed); edge, joint = np.zeros(len(p)), np.zeros(len(p)); a = unit(np.cross(n, np.where(np.abs(n[:, 1:2]) < .9, [[0, 1.0, 0]], [[1.0, 0, 0]]))); b = np.cross(n, a); deep = self.scene.run((p - n * .0004).astype(np.float32), (-n).astype(np.float32), query="DISTANCE"); low, high = (p - n * np.minimum(lift, deep * .4)[:, None]).astype(np.float32), (p + n * .002).astype(np.float32); turn = r.random(len(p)) * 6.283
+        for i in range(rays):
+            th = i * 6.2832 / rays + turn; d = (a * np.cos(th)[:, None] + b * np.sin(th)[:, None]).astype(np.float32)
+            for o, side, out in ((low, 1, edge), (high, -1, joint)): h = self.scene.run(o, d, output=True); near = np.clip(1 - h["tfar"] / reach, 0, 1) * ((np.asarray(h["Ng"]) * d).sum(1) * side > 0) * (h["primID"] >= 0); np.maximum(out, near, out)
+        return edge, joint
+
     def thick(self, p, n, most=0.08, rays=6, seed=2):
         """How much stuff is behind the skin: 0 thin as an ear, 1 at least `most`."""
         r = np.random.default_rng(seed); out = np.zeros(len(p))

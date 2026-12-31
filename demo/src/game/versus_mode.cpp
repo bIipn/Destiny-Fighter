@@ -30,7 +30,7 @@ void Game::seat(int i, int roster) {
   const std::string id = kRoster[roster].id; screen_.side[i].cast = roster; auto it = std::find(guests_.begin(), guests_.end(), id); if (it != guests_.end()) guests_.erase(it); guests_.push_back(id);
   for (size_t k = 0; int(guests_.size()) > keep && k < guests_.size();) { const std::string g = guests_[k]; if (g == "boone" || g == "truck" || g == duel_.look[0].id || g == duel_.look[1].id) { k++; continue; } release(g.c_str()); guests_.erase(guests_.begin() + long(k)); }
   // two of the same: the second one a shade cooler, so that nobody loses himself
-  const bool twins = duel_.look[0].id == duel_.look[1].id; duel_.a[0].tint = {1, 1, 1}; duel_.a[1].tint = twins ? vec3{0.72f, 0.86f, 1.10f} : vec3{1, 1, 1};
+  const bool twins = duel_.look[0].id == duel_.look[1].id; duel_.a[0].tint = {1, 1, 1}; duel_.a[1].tint = {twins ? -1.0f : 1.0f, 1, 1};      // two of the same: the second one in other colours
 }
 void Game::pose(int i, bool hello) {
   Actor& a = duel_.a[i]; if (!a.ok()) return; a.pos = place(i); a.yaw = facing(i); a.vel = {}; a.plant = 0; a.hold = false; a.sink = 0; a.bend = {}; a.look = 0.45f; a.watching = nullptr; a.lookAt = EYE + vec3{0, 0.5f, 0}; a.face = duel_.look[i].temper; a.sweat = 0; a.dust = 0.3f; for (int k = 0; k < 2; k++) a.fistK[k] = a.bootK[k] = 0;

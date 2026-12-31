@@ -17,7 +17,7 @@ EARS = {"L ": [61, 62, 63], "R ": [64, 65, 66]}; TAIL = [55, 57]
 
 
 def bones():
-    b = bd.Body(clav=(.078, 1.335, -.005), shoulder=.158, upper=.285, fore=.285, thigh=(.108, 0, 0), leg=.355, calf=.290, neck=(0, .115, .060), head=(0, .055, .085), spine=(.115, .150, .150), hand=1.12, foot=1.95, fingers=.92)
+    b = bd.Body(clav=(.078, 1.335, -.005), shoulder=.168, upper=.285, fore=.285, thigh=(.108, 0, 0), leg=.355, calf=.290, neck=(0, .115, .060), head=(0, .055, .085), spine=(.115, .150, .150), hand=1.12, foot=1.95, fingers=.92)
     F = frame(b); b.face(eye=F(.0365, .024, .034), lip=F(0, -.040, .118), cheek=F(.045, -.015, .050), brow=F(.045, .045, .030), nose=F(-.003, .004, .134))
     for s, x in (("L ", 1), ("R ", -1)): b.loose(EARS[s], ear_line(F, x)[:3], "Head")
     b.loose(TAIL, b["Pelvis"] + np.array([(0, .045, -.105), (0, .060, -.165)]), "Pelvis"); return b
@@ -26,15 +26,16 @@ def bones():
 def frame(b): return heads.Frame(b["Head"] + (0, .050, .010), nod=4, size=1.30)
 
 
-def ear_line(F, s): return np.array([F(s * .025, .058, -.042), F(s * .044, .118, -.060), F(s * .056, .178, -.086), F(s * .058, .238, -.124)]) if s > 0 else np.array([F(-.025, .058, -.042), F(-.052, .114, -.058), F(-.076, .168, -.080), F(-.092, .214, -.112)])
+def ear_line(F, s): return np.array([F(.030, .054, -.044), F(.066, .114, -.056), F(.098, .182, -.076), F(.118, .256, -.106)]) if s > 0 else np.array([F(-.030, .054, -.044), F(-.074, .104, -.054), F(-.124, .138, -.070), F(-.176, .134, -.092)])     # the right one hangs over
 
 
 # ---------------------------------------------------------------- shape
 def sculpt(b):
     f = fd.Field(PARTS); ct = dict(part="coat"); pe = b["Pelvis"]
-    an.trunk(f, b, chest=(.152, .140), waist=(.118, .108), hips=(.138, .122), part="coat", k=.05, neck=.062, hump=.045, pecs=0); f.egg((0, b["Spine2"][1] - .02, .080), (.090, .15, .085), k=.06, bone="Spine2", **ct); f.egg((0, b["Spine"][1] + .02, .035), (.105, .13, .085), k=.06, bone="Spine", **ct)
+    an.trunk(f, b, chest=(.168, .150), waist=(.126, .114), hips=(.138, .122), part="coat", k=.05, neck=.062, hump=.045, pecs=0); f.egg((0, b["Spine2"][1] - .02, .080), (.090, .15, .085), k=.06, bone="Spine2", **ct); f.egg((0, b["Spine"][1] + .02, .035), (.105, .13, .085), k=.06, bone="Spine", **ct)
+    f.egg(pe + (0, .000, -.070), (.105, .100, .070), k=.08, bone="Pelvis", **ct); f.egg(pe + (.075, .085, -.005), (.072, .135, .095), k=.09, turn=(0, 0, 16), bone="Pelvis", both=True, **ct)
     for side in ("L ", "R "):
-        s = 1 if side == "L " else -1; an.arm(f, b, side, upper=.060, fore=.052, wrist=.031, part="coat", shoulder=1.12, dry=.15, k=.028); an.leg(f, b, side, thigh=.122, knee=.056, calf=.058, ankle=.034, part="coat", dry=.10, k=.04, seat=.85); f.egg(b[side + "Thigh"] + (s * .030, -.03, -.035), (.085, .125, .105), k=.05, bone=side + "Thigh", **ct)
+        s = 1 if side == "L " else -1; an.arm(f, b, side, upper=.067, fore=.056, wrist=.032, part="coat", shoulder=1.12, dry=.15, k=.028); an.leg(f, b, side, thigh=.132, knee=.056, calf=.060, ankle=.034, part="coat", dry=.10, k=.04, seat=.30); f.egg(b[side + "Thigh"] + (s * .022, -.075, -.015), (.082, .170, .128), k=.08, bone=side + "Thigh", **ct)
         X = b.R[bd.B[side + "Hand"]]; w = b[side + "Hand"]; x, y, z = X.T; f.cone(w - x * .030, w + x * .020, .0365, .0350, k=.006, flat=(1.0, 1.06), side=y, bone=side + "Forearm", part="tape"); f.slab(w + x * .058 + z * s * .004, (.034, .0205, .050), round=.018, k=.006, turn=np.stack([x, y, z]), bone=side + "Hand", part="tape")
     f.ends = {s: an.hand(f, b, s, thick=.0150, palm=.034, tip=.022, part="coat", dry=0, k=.008) for s in ("L ", "R ")}; f.toes = {s: an.paw(f, b, s, shank=.036, ball=.047, toe=.0175, reach=.088, spread=26, part="coat") for s in ("L ", "R ")}
     f.cone(b["Neck"] + (0, -.06, .02), frame(b)(0, -.010, -.030), .078, .058, k=.05, bone="Neck", **ct); f.cone(pe + (0, .040, -.080), pe + (0, .062, -.165), .034, .026, k=.02, bone=bd.NAMES[TAIL[0]], **ct); f.egg(pe + (0, .068, -.185), (.030, .036, .034), k=.02, bone=bd.NAMES[TAIL[1]], **ct)
@@ -55,7 +56,7 @@ def head(f, b):
     f.egg(F(0, -.0290, .108), (.0115, .0050, .0085), k=.004, turn=T(), bone="Head", part="gum"); f.egg(F(0, -.0435, .102), (.0100, .0045, .0080), k=.004, turn=T(), bone="Head+jaw", part="gum")
     for x, y, z in ((.012, -.012, .131), (.020, -.013, .125), (.026, -.016, .116), (.014, -.021, .130), (.022, -.022, .122), (.028, -.024, .112)): f.egg(F(x, y, z), .0030, k=.004, op=fd.PRESS, amount=-.0014, width=.0045, both=True)                                                                           # where the whiskers grow
     for s, side in ((1, "L "), (-1, "R ")):
-        a = fd.curve(ear_line(F, s), 7); out = F.way(s * .80, .10, .52); up = F.way(0, 1, -.35); wd = np.cross(out, up); wd /= np.linalg.norm(wd); r = np.array([.020, .031, .038, .040, .036, .025, .007]); name = lambda i: bd.NAMES[EARS[side][min(i // 2, 2)]] if i else "Head"  # noqa: E731
+        a = fd.curve(ear_line(F, s), 7); out = F.way(s * .50, .05, .82); up = F.way(0, 1, -.35); wd = np.cross(out, up); wd /= np.linalg.norm(wd); r = np.array([.020, .033, .042, .045, .041, .028, .008]); name = lambda i: bd.NAMES[EARS[side][min(i // 2, 2)]] if i else "Head"  # noqa: E731
         for i in range(6): f.cone(a[i], a[i + 1], r[i], r[i + 1], k=.010, flat=(1, .20), side=wd, bone=name(i), part="coat")
         for i in range(1, 5): f.cone(a[i] + out * .0105, a[i + 1] + out * .0100, r[i] * .74, r[i + 1] * .74, k=.007, flat=(1, .30), side=wd, op=fd.CUT, part="skin")
         f.line([a[0] - wd * .020, a[0] + out * .014, a[0] + wd * .020, a[1] + wd * .030], [.009, .010, .009, .006], k=.014, **ct)
@@ -78,13 +79,16 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-SAND, TICK, WHITE, INK = (.400, .300, .205), (.120, .088, .062), (.700, .655, .580), (.042, .036, .034)
+SAND, TICK, WHITE, INK, GREY = (.365, .280, .195), (.120, .088, .062), (.560, .515, .440), (.042, .036, .034), (.300, .282, .262)
+
+
+def grizzled(p): return step(.05, .50, soft(p, 5, 2, seed=5) + .25 * soft(p, 17, 2, seed=6))          # where age has gone into his coat
 
 
 def markings(b, p, n):
     """The coat of a jackrabbit: sandy and grizzled above, white below, black on the nape, the rump and the ears. Gives how white and how black."""
-    F = frame(b); q = F.seen(p); wob = .5 * soft(p, 12, 3, seed=21); body_ = step(b["Pelvis"][1] - .20, b["Pelvis"][1] - .05, p[:, 1]) * step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); white = step(.10, .70, n[:, 2] + .30 * wob) * step(.135, .070, np.abs(p[:, 0]) + .03 * wob) * body_
-    for s in ("L ", "R "): white = np.maximum(white, step(.15, .75, -n[:, 0] * (1 if s == "L " else -1) + wob * .4) * near(p, b.between(s + "Thigh", s + "Calf", .45), (.16, .26, .2)) * .9)
+    F = frame(b); q = F.seen(p); wob = .5 * soft(p, 12, 3, seed=21); body_ = step(b["Pelvis"][1] - .10, b["Pelvis"][1] + .08, p[:, 1]) * step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); wide = np.interp(p[:, 1], [b["Pelvis"][1] - .05, b["Spine1"][1], b["Neck"][1]], [.060, .095, .075]); white = step(.15, .75, n[:, 2] + .30 * wob) * step(1.35, .55, (np.abs(p[:, 0]) + .035 * wob) / wide) * body_
+    for s in ("L ", "R "): white = np.maximum(white, step(.15, .75, -n[:, 0] * (1 if s == "L " else -1) + wob * .4) * near(p, b.between(s + "Thigh", s + "Calf", .45), (.16, .26, .2)) * .55)
     h = near(q, (0, 0, .03), (.09, .09, .13)); white = np.maximum(white * (1 - h), h * (1.0 * near(q, (0, -.045, .07), (.05, .022, .09)) + .55 * near(q, (.038, .024, .034), (.026, .026, .03)) + .55 * near(q, (-.038, .024, .034), (.026, .026, .03)) + .5 * near(q, (0, -.02, .12), (.035, .018, .03))))
     tail = near(p, b["Pelvis"] + (0, .06, -.16), .085); ears = step(.165, .200, q[:, 1] + .010 * wob * 2); black = np.clip(ears + near(q, (0, .02, -.11), (.045, .10, .05)) * .9 + tail * step(-.3, .3, n[:, 1] + wob) + .75 * near(p, b["Pelvis"] + (0, .12, -.12), (.05, .12, .06)), 0, 1); white = np.maximum(white, tail * step(.3, -.3, n[:, 1] + wob)); return np.clip(white, 0, 1), black
 
@@ -94,7 +98,7 @@ def bald(b, p, n): return np.clip(sum(near(p, b.at(s + "Hand", .10, .018), (.05,
 
 def paint(k):
     p, b = k.p, k.body; coat, skin, gum, tape = (k.M[:, i] for i in range(4)); F = frame(b); q = F.seen(p); mid, fine_ = soft(p, 15, 3, seed=2), soft(p, 90, 2, seed=3); white, black = markings(b, p, k.n)
-    col = np.array(SAND) * (.92 + .30 * k.hair + .28 * k.lock + .22 * mid)[:, None]; tick = step(.15, .75, k.lock + .5 * k.hair + .4 * mid); col = over(col, TICK, tick * .55); col = over(col, np.array((.30, .29, .28)) * (1 + .3 * k.hair)[:, None], step(.1, .6, soft(p, 5, 2, seed=5)) * .45); col = over(col, np.array(WHITE) * (.90 + .20 * k.hair + .16 * k.lock)[:, None], white * .92); col = over(col, np.array(INK) * (1 + .6 * k.hair)[:, None], black * .92)
+    col = np.array(SAND) * (.92 + .30 * k.hair + .28 * k.lock + .22 * mid)[:, None]; tick = step(.15, .75, k.lock + .5 * k.hair + .4 * mid); col = over(col, TICK, tick * .55); col = over(col, np.array(GREY) * (1 + .3 * k.hair)[:, None], grizzled(p) * .60); col = over(col, np.array(WHITE) * (.90 + .20 * k.hair + .16 * k.lock)[:, None], white * .92); col = over(col, np.array(INK) * (1 + .6 * k.hair)[:, None], black * .92); col = over(col, np.array(TICK) * (1 + .5 * k.hair)[:, None], .62 * near(q, (0, .044, .045), (.024, .030, .080)) + .40 * near(q, (.050, .002, .050), (.022, .014, .040)) + .40 * near(q, (-.050, .002, .050), (.022, .014, .040)))
     bare = np.array((.36, .235, .205)) * (1 + .3 * mid + .25 * fine_ - .45 * k.net)[:, None]; inner = np.clip(skin, 0, 1); ear = step(.075, .11, q[:, 1]) * inner; vein = step(.62, .95, noise.ridged(noise.warp(p, 20, .012, 4), 26, 2, .5, 6)); bare = over(bare, np.array((.40, .155, .130)), (.35 + .55 * vein) * ear); nose = near(q, (-.004, .004, .130), (.018, .013, .014)); bare = over(bare, (.115, .080, .078), nose * .85); lid = 1 - step(.0, .4, ear + nose); bare = over(bare, (.115, .078, .068), lid * .7); col = over(col, bare, inner); col = over(col, np.array((.38, .12, .11)) * (1 + .4 * fine_)[:, None], gum)
     pad = bald(b, p, k.n) * coat; col = over(col, np.array((.25, .185, .165)) * (1 + .4 * fine_)[:, None], pad * .8)
     # old scars: hair never grew back over them
@@ -108,7 +112,7 @@ def paint(k):
 
 # ---------------------------------------------------------------- eyes, teeth, claws, antlers
 def pieces(b, f):
-    F = frame(b); out = heads.eyes(b, F, EYE, 2, 56, heads.iris((.20, .085, .022), (.66, .36, .085), ((.18, .10, .06), (.09, .05, .04)), .98, ("round", .52), .3), size=2.6); r = np.random.default_rng(4); ivory = heads.ivory((.70, .60, .40), (.36, .22, .10), (.55, .42, .25), .8); x = F.way(1, 0, 0)
+    F = frame(b); out = heads.eyes(b, F, EYE, 2, 56, heads.iris((.13, .062, .022), (.50, .29, .095), ((.18, .10, .06), (.09, .05, .04)), .98, ("round", .52), .3), size=2.6); r = np.random.default_rng(4); ivory = heads.ivory((.70, .60, .40), (.36, .22, .10), (.55, .42, .25), .8); x = F.way(1, 0, 0)
     up = [pt.tooth(F(s * .0055, -.026, .1120), F(s * .0058, -.0465 if s > 0 else -.0400, .1130), .0145, .0085, x, blunt=.92, rings=5, sides=8, bend=-.12) for s in (1, -1)]; dn = [pt.tooth(F(s * .0048, -.047, .1050), F(s * .0050, -.0305, .1075), .0120, .0080, x, blunt=.9, rings=4, sides=8, bend=.1) for s in (1, -1)]
     out += [pt.Piece("teeth_up", *pt.join(up), "head", "Head", look=ivory, size=1.3), pt.Piece("teeth_low", *pt.join(dn), "head", "Head", jaw=1.0, look=ivory, size=1.3), heads.tongue(F, 0, -.042, .070, .014, 2.6, .40, 4)]; horn = heads.horny((.070, .055, .045), (.30, .245, .19))
     out += [pt.Piece(f"claw{s}{i}", *heads.claw(e - w * .006, w, u, .024 if i else .020, r_ * .52, .7), "head", f"{s}Finger{i}2", look=horn, size=.8) for s in f.ends for i, (e, w, u, r_) in f.ends[s].items()]
@@ -118,27 +122,36 @@ def pieces(b, f):
 
 def antlers(F, r):
     """Eight points once; the front tine on his right is broken off short."""
-    out = []; beam = lambda s: fd.curve([F(s * .021, .058, .006), F(s * .036, .095, -.008), F(s * .078, .140, -.018), F(s * .112, .185, .002), F(s * .112, .222, .042), F(s * .092, .240, .080)], 15) + r.normal(size=(15, 3)) * .0016  # noqa: E731
+    out = []; beam = lambda s: fd.curve([F(s * .021, .058, .006), F(s * .031, .098, -.004), F(s * .058, .150, -.012), F(s * .082, .204, .004), F(s * .080, .244, .036), F(s * .060, .262, .070)], 15) + r.normal(size=(15, 3)) * .0016  # noqa: E731
     for s in (1, -1):
         q = beam(s); rad = np.interp(np.linspace(0, 1, 15), [0, .06, .14, .5, 1], [.0225, .0205, .0165, .0130, .0030]); out.append(pt.tube(q, rad, 9))
         for i, d, long in ((3, (s * .10, .55, .85), .070 if s > 0 else .026), (6, (s * .10, 1, .10), .115), (9, (-s * .05, 1, -.10), .105), (11, (-s * .10, 1, -.15), .062)):
-            w = F.way(*d); w /= np.linalg.norm(w); t = np.linspace(0, 1, 6); bend = F.way(-s * .25, .3, -.2); p = q[i] + np.outer(t, w) * long * F.size + np.outer(t * t, bend) * long * .5; stump = s < 0 and i == 3; out.append(pt.tube(p, np.interp(t, [0, 1], [rad[i] * .80, .0085 if stump else .0014]), 7))
+            w = F.way(*d); w /= np.linalg.norm(w); t = np.linspace(0, 1, 6); bend = F.way(-s * .25, .3, -.2); p = q[i] + np.outer(t, w) * long * F.size + np.outer(t * t, bend) * long * .5; stump = s < 0 and i == 3; out.append(pt.tube(p, np.interp(t, [0, .8, 1], [rad[i] * .80, rad[i] * .70, .0050]) if stump else np.interp(t, [0, 1], [rad[i] * .80, .0014]), 7))
         ring = np.linspace(0, 2 * np.pi, 13); ax = q[1] - q[0]; ax /= np.linalg.norm(ax); u = np.cross(ax, (0, 0, 1.0)); u /= np.linalg.norm(u); v = np.cross(ax, u); out.append(pt.tube(q[0] + ax * .010 + (np.outer(np.cos(ring), u) + np.outer(np.sin(ring), v)) * .0225, .0062 * (1 + .3 * np.sin(ring * 5)), 5, cap=False))      # the burr round its foot
     def look(P, n, a): k = soft(P, 90, 3, seed=3); g = noise.ridged(P * [1, .35, 1], 120, 2, seed=5); tip = step(.60, .95, a[:, 0]); c = noise.mix(np.array((.225, .145, .085)), np.array((.62, .53, .40)), np.clip(tip + .25 * k + .15 * g, 0, 1)[:, None]) * (1 + .3 * g)[:, None]; blood = step(.12, .45, soft(P, 24, 3, seed=8)) * (1 - tip); c = over(c, (.17, .055, .040), blood * .7); return {"colour": np.clip(c, 0, 1), "rough": noise.mix(.62, .38, tip), "bare": np.full(len(P), .1), "height": .0010 * g * (1 - tip) + .0005 * k}  # noqa: E306
     return pt.Piece("antlers", *pt.join(out), "head", "Head", look=look, size=.85)
 
 
 # ---------------------------------------------------------------- the coat
-CELLS = (4, 2); SHORT = dict(count=210, clumps=9, wave=.020, waves=1.0, fray=.65, thick=1.5, early=.7, long=.45, start=.35)
-STYLES = [dict(tones=((.30, .220, .150), (.46, .350, .240)), **SHORT), dict(tones=((.17, .125, .088), (.40, .310, .215)), **SHORT), dict(tones=((.25, .235, .220), (.44, .425, .400)), **SHORT), dict(tones=((.55, .505, .435), (.76, .715, .640)), **SHORT), dict(tones=((.035, .030, .028), (.075, .066, .060)), **SHORT), dict(tones=((.52, .48, .41), (.74, .70, .62)), **{**SHORT, "count": 150, "clumps": 6, "wave": .04}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
+CELLS = (4, 2); SHORT = dict(count=230, clumps=7, wave=.030, waves=1.3, fray=.70, thick=1.35, early=.6, long=.55, start=.45)
+STYLES = [dict(tones=((.285, .214, .146), (.420, .322, .224)), **SHORT), dict(tones=((.200, .150, .104), (.355, .272, .190)), **SHORT), dict(tones=((.235, .212, .190), (.390, .365, .335)), **SHORT), dict(tones=((.440, .400, .335), (.620, .575, .495)), **SHORT), dict(tones=((.035, .030, .028), (.082, .070, .062)), **SHORT), dict(tones=((.400, .362, .300), (.585, .540, .465)), **{**SHORT, "count": 170, "clumps": 5, "wave": .05}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
+
+
+def pelt(b, f, v, t, vn, w, count, long, wide, ruff, seed):
+    """One layer of hair, none of it across his eyes."""
+    F = frame(b); r = np.random.default_rng(seed); i, u, p = fur.scatter(v, t, w, count, seed); at = lambda a: np.einsum("ni,ni->n", a[t[i]], u); n = np.einsum("nij,ni->nj", vn[t[i]], u); n /= np.linalg.norm(n, axis=1, keepdims=True); d = way(b, f, p, np.maximum(f(p)[2], 0)); long, tuft = fur.around(p, d, at(long) * r.uniform(.75, 1.3, len(p)), (b["LEye"], b["REye"]), EYE * 1.3), at(ruff)  # noqa: E731
+    ok = long > .011; p, n, d, long, tuft = p[ok], n[ok], d[ok], long[ok], tuft[ok]; m = len(p); white, black = markings(b, p, n); x = r.normal(size=m) * .10; tone = soft(p, 6, 2, seed=31) + x; q = F.seen(p); dark = .75 * near(q, (0, .044, .045), (.024, .030, .080)) + .5 * near(q, (.050, .002, .050), (.022, .014, .040)) + .5 * near(q, (-.050, .002, .050), (.022, .014, .040))
+    cell = np.where(black + x > .5, 4, np.where(white + x > .5, np.where(tuft > .4, 5, 3), np.where(grizzled(p) + x > .62, 2, np.where(tone - dark < -.02, 1, 0))))
+    P, uv, N = fur.grow(f, p, n, d, long, r.uniform(*wide, m), r.uniform(.05, .18, m), r.uniform(.05, .20, m), cell, CELLS, seed, curl=.14, off=.004 if count > 1000 else .0015); return [dict(p=P, uv=uv, n=N, root=p, shade=(.80, .92, .98, 1), soft=(0, .04, .12, .24) if count > 1000 else (0, 0, .02, .04))]
 
 
 def coat(b, f, v, t, vn):
-    F = frame(b); q = F.seen(v); r = np.random.default_rng(2); M = f(v)[1]; ears = step(.070, .085, q[:, 1]); face = near(q, (0, -.005, .10), (.05, .05, .065)); paws = np.clip(sum(near(v, b.at(s + "Hand", .10), .085) + .8 * near(v, b[s + "Toe0"] + (0, 0, .05), (.07, .05, .09)) for s in ("L ", "R ")), 0, 1); w = M[:, 0] * (1 - .97 * ears) * (1 - .9 * np.clip(face * 1.4, 0, 1)) * (1 - .92 * paws) * step(.02, .06, v[:, 1]) * (1 - bald(b, v, vn)); ruff = near(v, b["Neck"] + (0, -.06, .06), (.13, .12, .12)) + near(v, b["Neck"] + (0, -.02, -.05), (.10, .12, .10)); cheek = near(q, (.045, -.030, .010), (.035, .04, .04)) + near(q, (-.045, -.030, .010), (.035, .04, .04)); scut = near(v, b["Pelvis"] + (0, .065, -.175), .055); hip = sum(near(v, b[s + "Thigh"] + (0, -.06, -.09), (.12, .14, .10)) for s in ("L ", "R ")); w = w * (.55 + .9 * ruff + .8 * cheek + 1.6 * scut + .4 * hip)
-    i, u, p = fur.scatter(v, t, w, 1900, 3); m = len(p); at = lambda a: np.einsum("ni,ni->n", a[t[i]], u); n = np.einsum("nij,ni->nj", vn[t[i]], u); n /= np.linalg.norm(n, axis=1, keepdims=True); own = np.maximum(f(p)[2], 0); d = way(b, f, p, own); long = (.050 + .038 * at(ruff) + .022 * at(cheek) + .030 * at(scut) + .016 * at(hip)) * r.uniform(.75, 1.3, m); white, black = markings(b, p, n); x = r.random(m); cell = np.where(black > .5, 4, np.where(white > .35 + .3 * x, np.where(at(ruff) > .4, 5, 3), np.where(x < .45, 0, np.where(x < .78, 1, 2))))  # noqa: E731
-    P, uv, N = fur.grow(f, p, n, d, long, r.uniform(.026, .042, m), r.uniform(.12, .34, m), r.uniform(.05, .22, m), cell, CELLS, 3, curl=.16); out = [dict(p=P, uv=uv, n=N, root=p, shade=(.80, .92, 1, 1), soft=(0, .04, .12, .24))]
+    F = frame(b); q = F.seen(v); r = np.random.default_rng(2); M = f(v)[1]; ears = step(.070, .085, q[:, 1]); face = np.clip(1.5 * near(q, (0, -.005, .085), (.062, .060, .075)), 0, 1); paws = np.clip(sum(near(v, b.at(s + "Hand", .10), .085) + .8 * near(v, b[s + "Toe0"] + (0, 0, .05), (.07, .05, .09)) for s in ("L ", "R ")), 0, 1); w = M[:, 0] * (1 - .97 * ears) * (1 - .92 * paws) * step(.02, .06, v[:, 1]) * (1 - bald(b, v, vn))
+    ruff = near(v, b["Neck"] + (0, -.06, .06), (.13, .12, .12)) + near(v, b["Neck"] + (0, -.02, -.05), (.10, .12, .10)); cheek = near(q, (.045, -.030, .010), (.035, .04, .04)) + near(q, (-.045, -.030, .010), (.035, .04, .04)); scut = near(v, b["Pelvis"] + (0, .065, -.175), .055); hip = sum(near(v, b[s + "Thigh"] + (0, -.06, -.09), (.12, .14, .10)) for s in ("L ", "R "))
+    out = pelt(b, f, v, t, vn, w * (1 - .93 * face) * (.55 + .9 * ruff + .8 * cheek + 1.6 * scut + .4 * hip), 1950, .080 + .036 * ruff + .010 * cheek + .030 * scut + .024 * hip - .034 * near(q, (0, .0, .02), (.08, .09, .11)), (.026, .040), ruff, 3)
+    mouth = near(q, (0, -.020, .125), (.034, .024, .024)); out += pelt(b, f, v, t, vn, w * step(.25, .7, face) * (1 - np.clip(1.6 * mouth, 0, 1)), 420, np.full(len(v), .031), (.015, .022), ruff, 5)
     # shreds of velvet on the antlers, and whiskers
-    a = np.array([F(s * x, y, z) for s in (1, -1) for x, y, z in ((.050, .108, -.012), (.082, .143, -.016), (.108, .182, .004), (.112, .215, .036))]); k = len(a); P, uv, N = fur.grow(f, a, np.tile([0, 0, 1.0], (k, 1)), np.tile([.2, -1.0, .3], (k, 1)), r.uniform(.05, .11, k), r.uniform(.012, .022, k), np.full(k, .15), np.full(k, .8), np.full(k, 6), CELLS, 8); out.append(dict(p=P, uv=uv, n=N, root=a, shade=(1, 1, 1, 1), soft=(0, .15, .3, .5)))
+    a = np.array([F(s * x, y, z) for s in (1, -1) for x, y, z in ((.040, .118, -.008), (.060, .154, -.012), (.080, .200, .004), (.081, .234, .030))]); k = len(a); P, uv, N = fur.grow(f, a, np.tile([0, 0, 1.0], (k, 1)), np.tile([.2, -1.0, .3], (k, 1)), r.uniform(.05, .11, k), r.uniform(.012, .022, k), np.full(k, .15), np.full(k, .8), np.full(k, 6), CELLS, 8); out.append(dict(p=P, uv=uv, n=N, root=a, shade=(1, 1, 1, 1), soft=(0, .15, .3, .5)))
     s = np.repeat([1, -1], 5); y = np.tile(np.linspace(-.010, -.026, 5), 2); a = np.array([F(s_ * (.026 + .002 * (j % 3)), y_, .116) for j, (s_, y_) in enumerate(zip(s, y))]); d = np.array([F.way(s_ * .9, .18 + (y_ + .018) * 14, -.25) for s_, y_ in zip(s, y)]); P, uv, N = fur.grow(f, a, d / np.linalg.norm(d, axis=1, keepdims=True), d, r.uniform(.10, .16, 10), np.full(10, .030), np.full(10, .5), np.full(10, .06), np.full(10, 7), CELLS, 9); out.append(dict(p=P, uv=uv, n=N, root=a, shade=(1, 1, 1, 1), soft=(0, .02, .05, .1))); return out
 
 

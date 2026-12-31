@@ -84,8 +84,8 @@ def make(p, style, colour, stripe, band, size=1024, **change):
     for side, half in ((1, 0.0), (-1, 0.5)):
         place = lambda us, ds: np.stack([np.broadcast_to(us[None], (len(ds), len(us))), np.broadcast_to(half + 0.5 * v(ds)[:, None], (len(ds), len(us)))], -1); flip = np.array([side, 1, 1.0]); back = side < 0
         top = np.stack([inward(U[2], 0.0040), inward(U[0], 0.0030) - [0, 0.001, 0], *U]); sheets.append(props.surface(top * flip, place(across(SIDE + 1), np.concatenate([[0.020, 0.001], far[:nu]])), closed=False, flip=back))
-        low = np.stack([*L, inward(L[-1], 0.0026) + [0, 0.0015, 0], inward(L[-3], 0.0036)]); sheets.append(props.surface(low * flip, place(across(ROUND + 1), np.concatenate([far[nu - 1:], [far[-1] + 0.003, far[-1] + 0.024]])), closed=True, flip=back))
-    x = props.solid(m, sheets, name); mid = x.verts["pos"]; mid[np.abs(mid[:, 0]) < 1e-5, 0] = 0; x.verts["normal"] = mx.smooth_normals(x); _flat_front(x, len(U) + 2, len(L) + 2); _belt(m, cut); _weigh(m, x, cut); _tuck(p, cut); hide(p, cut); p.add(x, "shorts", None, twoside=True); p.t["shorts"] = cloth(p, cut, far, v, size, colour, stripe, band)
+        low = np.stack([*L, inward(L[-1], 0.0026) + [0, 0.0015, 0], inward(L[-2], 0.0036)]); sheets.append(props.surface(low * flip, place(across(ROUND + 1), np.concatenate([far[nu - 1:], [far[-1] + 0.003, far[-1] + 0.024]])), closed=True, flip=back))
+    x = props.solid(m, sheets, name); mid = x.verts["pos"]; mid[np.abs(mid[:, 0]) < 1e-5, 0] = 0; x.verts["normal"] = mx.smooth_normals(x); _flat_front(x, len(U) + 2, len(L) + 2); _belt(m, cut); _weigh(m, x, cut); _tuck(p, cut); hide(p, cut); _follow(p.m, x, cut); p.add(x, "shorts", None, twoside=True); p.t["shorts"] = cloth(p, cut, far, v, size, colour, stripe, band)
 
 def _flat_front(x, up, low):
     """Points on the edge beside the slit take the direction of the front (or the back), not that of the inner side: so the light sees a flat panel with a thin line in it."""
@@ -117,9 +117,16 @@ def _tuck(p, cut, gap=0.010, depth=0.009):
     m = p.m; hem = cut["hem"]; ids = np.unique(mx.tris(m, "_body").astype(int)); ids = ids[mx.weights(m)[ids][:, [mx.B[b] for b in HIPS]].sum(1) > 0.9]; new = m.verts["pos"].astype(float); x, y = new[ids, 0], new[ids, 1]; under = pt.smooth(hem - 0.030, hem + 0.025, y) * pt.smooth(cut["waist"] - 0.02, cut["waist"] - 0.10, y); n = mx.smooth_normals(m)[ids]
     over = _edge(cut, new[ids], 0.0) - y; under = np.maximum(under * depth, 0.006 * pt.smooth(-0.004, 0.008, over) * pt.smooth(0.10, 0.05, over)); w = gap * pt.smooth(hem - 0.13, hem - 0.01, y) * pt.smooth(hem + 0.14, hem + 0.08, y) * (np.abs(x) < 0.09) * np.exp(-np.abs(x) / gap); new[ids] -= n * under[:, None]; new[ids, 0] += np.where(x < 0, -1, 1) * w; mx.move(m, new); p.changed()
 
+def _follow(m, x, cut):
+    """The skin that stays under the cloth bends exactly like the cloth above it, so it cannot come through, whatever the man does. Round the hem it goes back to its own weights."""
+    ids = np.unique(mx.tris(m, "_body").astype(int)); q = m.verts["pos"][ids].astype(float); own = mx.weights(m); w = pt.smooth(cut["hem"] + 0.004, cut["hem"] + 0.045, q[:, 1]) * pt.smooth(0.0, 0.03, _edge(cut, q, 0.0) - cut["band"] - q[:, 1]) * (own[ids][:, [mx.B[b] for b in HIPS]].sum(1) > 0.9); ids, q, w = ids[w > 0], q[w > 0], w[w > 0][:, None]
+    c = x.verts["pos"].astype(float); d, j = cKDTree(c).query(q, k=16); near = ((np.sign(c[j][..., 0]) * np.sign(q[:, None, 0]) >= 0) + 1e-6) / np.maximum(d, 0.004) ** 2; near /= near.sum(1, keepdims=True); own[ids] = own[ids] * (1 - w) + np.einsum("nk,nkj->nj", near, mx.weights(x)[j]) * w; mx.set_weights(m, own)
+
 def hide(p, cut):
     """Take away the skin of hips and thighs that nobody can ever see, not even from below into the leg of the shorts: what is not there cannot poke through."""
-    m = p.m; T = mx.tris(m, "_body").astype(int); hips = mx.weights(m)[:, [mx.B[b] for b in (*HIPS, "Spine1", "Spine2")]].sum(1); q = m.verts["pos"][T].astype(float); y = q[..., 1]; inner = np.maximum(pt.smooth(0.2, 0.7, -mx.smooth_normals(m)[T][..., 0] * np.sign(q[..., 0])), pt.smooth(0.060, 0.035, np.abs(q[..., 0]))); gone = (y < _edge(cut, q, 0.0) - 0.012).all(1) & (y > cut["hem"] + 0.115 - 0.100 * inner).all(1) & (hips[T].min(1) > 0.6); parts = {s[0]: mx.tris(m, s[0]) for s in m.subs}; parts[p.name + "_body"] = T[~gone]; p.m = mx.with_tris(m, parts); p.sort_islands()
+    m = p.m; T = mx.tris(m, "_body").astype(int); hips = mx.weights(m)[:, [mx.B[b] for b in (*HIPS, "Spine1", "Spine2")]].sum(1); q = m.verts["pos"][T].astype(float); y = q[..., 1]; inner = np.maximum(pt.smooth(0.2, 0.7, -mx.smooth_normals(m)[T][..., 0] * np.sign(q[..., 0])), pt.smooth(0.060, 0.035, np.abs(q[..., 0]))); gone = (y < _edge(cut, q, 0.0) - 0.012).all(1) & (y > cut["hem"] + 0.115 - 0.100 * inner).all(1) & (hips[T].min(1) > 0.6)
+    gone |= (np.abs(q[..., 0]).min(1) < 0.006) & (y.max(1) > cut["hem"]) & (y.max(1) < CROTCH) & (hips[T].min(1) > 0.6)              # skin that joins the two thighs would be torn apart by every step
+    parts = {s[0]: mx.tris(m, s[0]) for s in m.subs}; parts[p.name + "_body"] = T[~gone]; p.m = mx.with_tris(m, parts); p.sort_islands()
 
 
 def light(m):

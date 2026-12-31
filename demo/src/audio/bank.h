@@ -18,6 +18,7 @@ struct Clip {
 struct Sound {
   const char* name = ""; int first = 0, count = 0;             // clips [first, first + count)
   float gain = 1, nearD = 3, farD = 50, vary = 0, wet = 1;     // full volume inside nearD metres, silent past farD; wet is how much of it the lot echoes
+  float late = 0;                                              // seconds it takes people to see what happened and open their mouths
   bool focus = false, loop = false, ring = false;              // ring: comes from several places around the circle at once
   Bus bus = BUS_WORLD; int last = -1;                          // last is the variation played most recently
 };

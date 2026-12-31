@@ -1,5 +1,6 @@
 """Lechuza: upright, folded into her own wings, still as a fence post. Only the head turns, and it turns too far."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -11,12 +12,25 @@ home = Stance(
         "R": Foot(x=-0.12, z=-0.10, yaw=np.radians(-26), knee=(-0.3, 0, 1)),
     },
     back=(2, 0, 0),
-    left=((0.215, -0.150, 0.150), (0.65, -0.55, -1), (-0.75, 0.0, -0.65), (-0.45, -0.88, 0.10)),
-    right=((-0.205, -0.170, 0.140), (-0.65, -0.55, -1), (0.75, 0.0, -0.65), (0.45, -0.88, 0.10)),
+    left=((0.235, -0.105, 0.110), (0.35, -0.75, -1), (-0.95, 0.0, -0.25), (0.02, -0.97, -0.20)),
+    right=((-0.225, -0.120, 0.100), (-0.35, -0.75, -1), (0.95, 0.0, -0.25), (-0.02, -0.97, -0.20)),
     face=(0, 4, 0),
     hands=("relaxed", "relaxed"),
 )
-SPREAD = lambda x, up: ((0.60 * x, up, -0.06), (0.35 * x, -0.35, -0.8), (0.0, -0.2, 1.0), (1.0 * x, 0.35 * up + 0.05, -0.12))  # a wing held out: wrist, elbow, palm, fingers
+way = beast.Way(
+    home,
+    guard=beast.behind(  # both wings drawn across the face like a cloak
+        home,
+        left=((-0.03, 0.02, 0.27), (1.0, -0.35, 0.15), (-0.2, 0.0, -1.0)),
+        right=((0.02, -0.09, 0.31), (-1.0, -0.35, 0.15), (0.2, 0.0, -1.0)),
+        hip=(0.0, 0.93, 0.0),
+        back=(12, 0, 0),
+        face=(0, 12, 0),
+        fingers=("open", "open"),
+    ),
+    rise=0.75,
+    hand="open",
+)
 
 
 def wings(m, w, up=0.10):
@@ -24,12 +38,11 @@ def wings(m, w, up=0.10):
     n, c = chest_space(m)
     up = m.c(up)
     for s, x in (("L", 1), ("R", -1)):
-        out = np.stack([0.60 * x + 0 * up, up, -0.06 + 0 * up], -1)
         far = np.sqrt(np.maximum(0.64**2 - up**2, 0.02)) / 0.64
-        out[:, 0] *= far
+        out = np.stack([0.60 * x * far, up, np.full(m.n, -0.06)], -1)
         turn = lambda v: np.einsum("ni,nij->nj", np.broadcast_to(np.asarray(v, float), (m.n, 3)), c)
         m.reach(s, n + np.einsum("ni,nij->nj", home.a * out, c), w=w, elbow=turn((0.35 * x, -0.45, -0.8)))
-        m.reach(s, m.pos(f"{s} Hand"), w=w, fingers=turn(np.stack([0.9 * x * far, 1.3 * up, -0.15 + 0 * up], -1)), palm=turn((0.0, -0.35, 1.0)))
+        m.reach(s, m.pos(f"{s} Hand"), w=w, fingers=turn(np.stack([0.9 * x * far, 1.3 * up, np.full(m.n, -0.15)], -1)), palm=turn((0.0, -0.35, 1.0)))
     return m
 
 
@@ -75,7 +88,7 @@ def taunt():
     for s, x in (("L", 1), ("R", -1)):
         m.bend(f"{s} Clavicle", tilt=x * (12 * open_ - 8 * beat))
     wings(m, open_, 0.30 - 0.16 * beat)
-    m.look(yaw=k, pitch=4 + 10 * open_, tilt=0.18 * k + 0 * open_)
+    m.look(yaw=k, pitch=4 + 10 * open_, tilt=0.18 * k)
     home.planted(m, L=dict(pitch=12 * open_), R=dict(pitch=20 * open_))
     keys = [(0, "relaxed"), (1.15, "relaxed"), (1.35, "splay"), (1.95, "splay"), (e, "relaxed")]
     return m.hands(keys, keys)
@@ -105,7 +118,6 @@ def sig():
     low = swell(m, (0.12, 1), (off + 0.04, 0))
     fly = m.c([(0, 0), (off, 0.02), (0.36, 0.30), (one, 0.44), (two, 0.44), (0.88, 0.16), (1.06, -0.05), (1.18, 0), (e, 0)])
     lie = m.c([(0, 0), (off, 0), (0.40, 0.55), (one, 1), (two + 0.02, 1), (0.90, 0.25), (1.06, 0), (e, 0)])  # how far she lies back behind her feet
-    fold = swell(m, (0.12, 1), (0.22, 0))
     m.move(0, -0.18 * low + fly, m.c([(0, 0), (0.12, -0.03), (0.30, 0.06), (one, -0.20), (two, -0.22), (0.90, -0.26), (1.06, -0.05), (e, 0)]))
     m.bend("Pelvis", nod=10 * low - 44 * lie).torso(nod=22 * low + 20 * lie, eyes=0.6)
     open_ = m.c([(0, 0), (0.10, 0.85), (0.16, 1), (0.98, 1), (1.24, 0), (e, 0)])

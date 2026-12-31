@@ -14,10 +14,10 @@ def remake(x, r, seconds=None, pitch=None, size=1.0, rough=0.0, air=0.0, bright=
     sp = np.exp(np.log(sp[i] + 1e-16) * (1 - w) + np.log(sp[i + 1] + 1e-16) * w); ap = ap[i] * (1 - w) + ap[i + 1] * w; voiced = (f[i] > 0) & (f[i + 1] > 0); u = np.linspace(0, 1, n)
     if pitch is None or np.isscalar(pitch): line = np.where(voiced, (f[i] * (1 - w[:, 0]) + f[i + 1] * w[:, 0]) * (pitch or 1.0), 0)
     else: line = np.where(voiced | steady, np.interp(u, np.linspace(0, 1, len(pitch)), pitch), 0)
-    if steady: sp = sp / (sp.sum(axis=1, keepdims=True) + 1e-16)
+    if steady: k = np.flatnonzero(voiced); e = np.log(sp.sum(axis=1) + 1e-16); sp = sp / np.exp(np.interp(np.arange(n), k, e[k]) if len(k) else e)[:, None]          # the vowel is held level, and an h or an f stays as weak next to it as it was
     if not np.isscalar(size): k = np.linspace(0, SR / 2, sp.shape[1]); size = np.interp(np.log2(np.maximum(k, 50)), np.log2((200, 5000)), size); sp = warp(sp, 1 / size)
     elif size != 1.0: sp = warp(sp, 1 / size)
-    if bright: k = np.linspace(0, SR / 2, sp.shape[1]); sp = sp * (10 ** (bright * np.log2(np.clip(k, 450, 6000) / 450) / 10))[None]
+    if bright: k = np.linspace(0, SR / 2, sp.shape[1]); sp = sp * 10 ** (bright * np.where(voiced, 1, .3)[:, None] * np.log2(np.clip(k, 450, 6000) / 450)[None] / 10)
     if swell is not None: sp = sp * np.interp(u, [p[0] for p in swell], [p[1] for p in swell])[:, None] ** 2
     shake = signal.lfilter([1], [1, -0.8], r.standard_normal(n)) * 0.6; line = line * np.exp(wild * rough * shake + 0.6 * wild * rough * r.standard_normal(n))
     y = pyworld.synthesize(np.ascontiguousarray(line), np.ascontiguousarray(sp + 1e-14), np.ascontiguousarray(np.clip(ap + 0.12 * rough, 0, 1)), SR, 5.0)
@@ -95,5 +95,5 @@ def hiss(r, seconds, points, lo=700, hi=5200): x = band(np.resize(load(fetch.pat
 
 def rows(module, who, floor, *loud):
     """The seven rows of one creature: grunt, effort, hurt, taunt, win, sig and breath, with how loud each is."""
-    made = {f"{kind}_{who}": (module[f"{kind}_{who}"], count, lufs, dict(floor=floor, whole=kind == "sig")) for (kind, count), lufs in zip((("grunt", 4), ("effort", 4), ("hurt", 5), ("taunt", 3), ("win", 2), ("sig", 1)), loud)}
-    return {**made, f"breath_{who}": (module[f"breath_{who}"], 1, -21, dict(loop=True, quality=3))}
+    made = {f"{kind}_{who}": (module[f"{kind}_{who}"], count, lufs, dict(floor=floor, whole=kind == "sig", rate=32000, quality=3)) for (kind, count), lufs in zip((("grunt", 4), ("effort", 4), ("hurt", 5), ("taunt", 3), ("win", 2), ("sig", 1)), loud)}
+    return {**made, f"breath_{who}": (module[f"breath_{who}"], 1, -21, dict(loop=True, quality=2.5))}

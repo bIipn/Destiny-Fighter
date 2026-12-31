@@ -12,7 +12,7 @@ import noise
 import parts as pt
 from noise import near, over, soft, step
 
-ID = "chupa"; PARTS = ("skin", "gum", "nose"); EYE = .0215; SHUT = 10.0
+ID = "chupa"; PARTS = ("skin", "gum", "nose"); EYE = .0205; SHUT = 10.0
 TAIL = [55, 57, 58, 59, 60]; BELL = [61, 62]
 
 
@@ -39,7 +39,7 @@ def sculpt(b):
     an.ribs(f, b, (.128, .132), top - .060, s1[1] - .030, 9, .0065, .011, .085, front=1.0)
     f.line([(.022, pe[1] + .085, -.070), (.075, pe[1] + .088, -.045), (.106, pe[1] + .058, .012), (.092, pe[1] + .010, .064)], [.012, .015, .016, .010], k=.020, bone="Pelvis", both=True, **sk)                                               # hip bones
     for side in ("L ", "R "):
-        s = 1 if side == "L " else -1; sh = b[side + "UpperArm"]; an.arm(f, b, side, upper=.047, fore=.039, wrist=.0205, dry=.85, k=.020, shoulder=1.10); an.leg(f, b, side, thigh=.080, knee=.036, calf=.042, ankle=.0225, dry=.75, k=.030, seat=.50)
+        s = 1 if side == "L " else -1; sh = b[side + "UpperArm"]; an.arm(f, b, side, upper=.047, fore=.039, wrist=.0205, dry=.85, k=.020, shoulder=1.10); an.leg(f, b, side, thigh=.080, knee=.036, calf=.044, ankle=.0215, dry=.75, k=.030, seat=.50); f.egg(b.between(side + "Thigh", side + "Calf", .30) + (s * .006, 0, -.012), (.046, .165, .092), k=.035, bone=side + "Thigh", **sk); f.egg(b.between(side + "Calf", side + "Foot", .24) + (0, 0, -.020), (.030, .085, .044), k=.025, bone=side + "Calf", **sk)
         f.egg(sh + (s * .004, .030, .004), .022, k=.020, bone=side + "Clavicle", **sk); f.cone(sh + (s * -.02, .034, -.035), (s * .035, top - .075, -.130), .022, .012, k=.024, bone=side + "Clavicle", **sk)                                 # point of the shoulder, shoulder blade
     line = tail_line(b); r = np.interp(np.linspace(0, 1, 16), [0, .15, .6, 1], [.032, .020, .0125, .0065])
     for j in range(5): i = slice(j * 3, j * 3 + 4 if j < 4 else 16); f.line(line[i], r[i], k=.012, bone=bd.NAMES[TAIL[j]] if j else "Pelvis", **sk)
@@ -65,7 +65,7 @@ def head(f, b):
     f.cone(F(0, -.012, .035), F(0, -.018, .172), .043, .0245, k=.022, flat=(.92, .90), side=sd, **sk); f.cone(F(0, .022, .050), F(0, .003, .176), .0190, .0140, k=.018, flat=(1.1, .8), side=sd, **sk); f.egg(F(.026, -.008, .112), (.009, .011, .034), k=.016, turn=T(0, 8, 0), op=fd.CUT, both=True)
     f.egg(F(.030, -.020, .030), (.031, .030, .056), k=.020, turn=T(0, -8, 0), both=True, **sk); f.egg(F(.043, -.040, -.002), (.018, .032, .030), k=.020, turn=T(), both=True, **sk); f.line([F(.050, -.020, -.010), F(.0555, -.017, .024), F(.046, -.014, .054), F(.030, -.010, .080)], [.010, .0110, .0095, .008], k=.028, both=True, **sk)                                                                                                                                     # cheek bones
     for s in (1, -1):
-        e = b["LEye" if s > 0 else "REye"]; f.egg(e + F.way(s * .012, 0, .018), (.030, .023, .024), k=.018, turn=T(0, s * 34, 0), op=fd.CUT); f.line([F(s * .056, .010, .010), F(s * .052, .033, .026), F(s * .034, .043, .048), F(s * .014, .029, .070)], [.007, .0100, .0105, .007], k=.022, **sk); heads.rims(f, F, e, EYE, 2, 34, s, .50, .44, 1.08, 10, duct=.030)
+        e = b["LEye" if s > 0 else "REye"]; f.line([F(s * .056, .010, .010), F(s * .052, .033, .026), F(s * .034, .043, .048), F(s * .014, .029, .070)], [.007, .0100, .0105, .007], k=.022, **sk); heads.rims(f, F, e, EYE, 2, 34, s, .42, .46, 1.10, 13, duct=.030)
     f.egg(F(0, .003, .190), (.0195, .0150, .0150), k=.007, turn=T(-12), bone="Head", part="nose"); f.egg(F(.0092, .0010, .2025), (.0054, .0048, .0095), k=.003, turn=T(-6, 26, 12), op=fd.CUT, both=True); f.line([F(.0120, -.0010, .199), F(.0175, -.0040, .192), F(.0200, -.0035, .183)], [.0028, .0020, .0010], k=.002, op=fd.CUT, both=True); f.stroke([F(0, -.005, .206), F(0, -.019, .200)], .0050, -.0024)
     # the lips stand away from the teeth and never quite close
     f.line([F(-.046, -.038, .045), F(-.036, -.032, .100), F(-.022, -.030, .158), F(0, -.028, .183), F(.022, -.030, .158), F(.036, -.032, .100), F(.046, -.038, .045)], [.0065, .0072, .0066, .0060, .0066, .0072, .0065], k=.011, **sk)
@@ -132,7 +132,7 @@ def quills(b, f):
     r = np.random.default_rng(7); out = {}; crown = f.meet([frame(b)(0, .20, z) for z in (.030, .005, -.020, -.045)], -frame(b).T[:, 1]); nape = np.concatenate([f.spine[2:], crown[::-1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(nape, axis=0), axis=1))]; s /= s[-1]
     def look(P, n, a): k = soft(P, 200, 2); band = step(.35, .5, a[:, 0]) * (1 - step(.62, .75, a[:, 0])); c = noise.mix(np.array((.055, .050, .052)), np.array((.62, .56, .45)), band[:, None] * .85); return {"colour": c * (1 + .3 * k)[:, None], "rough": np.full(len(P), .36), "bare": np.full(len(P), .1)}  # noqa: E306
     for i in range(54):
-        mid = i < 24; t = (i + .5) / 24 if mid else r.random() * .92; at = np.array([np.interp(t, s, nape[:, j]) for j in range(3)]); a, c = (np.array([np.interp(np.clip(t + d, 0, 1), s, nape[:, j]) for j in range(3)]) for d in (-.03, .03)); up = (c - a) / np.linalg.norm(c - a); out_ = np.cross((1.0, 0, 0), up); out_ *= -np.sign(out_[2] - out_[1] * .6); side = 0 if mid else r.choice([-1, 1]) * r.uniform(.016, .040); long = np.interp(t, [0, .25, .62, .85, 1], [.045, .085, .165, .130, .060]) * r.uniform(.82, 1.15) * (1 if mid else r.uniform(.38, .66)); way = out_ - up * r.uniform(.45, .75) + np.array([side * 9 + r.normal() * .10, 0, 0]); way /= np.linalg.norm(way)
+        mid = i < 24; t = (i + .5) / 27.6 if mid else r.random() * .88; at = np.array([np.interp(t, s, nape[:, j]) for j in range(3)]); a, c = (np.array([np.interp(np.clip(t + d, 0, 1), s, nape[:, j]) for j in range(3)]) for d in (-.03, .03)); up = (c - a) / np.linalg.norm(c - a); out_ = np.cross((1.0, 0, 0), up); out_ *= -np.sign(out_[2] - out_[1] * .6); side = 0 if mid else r.choice([-1, 1]) * r.uniform(.016, .040); long = np.interp(t, [0, .25, .62, .85, 1], [.045, .085, .165, .130, .060]) * r.uniform(.82, 1.15) * (1 if mid else r.uniform(.38, .66)); way = out_ - up * r.uniform(.45, .75) + np.array([side * 9 + r.normal() * .10, 0, 0]); way /= np.linalg.norm(way)
         root = at + (side, 0, 0) - out_ * (.003 + 6 * side * side); q = root + np.outer(np.linspace(0, 1, 4), way) * long - np.outer(np.linspace(0, 1, 4) ** 2, up) * long * .22; bone = "Head" if t > .86 else segment(b, at[1]); out.setdefault(bone, []).append(pt.tube(q, np.array([.0046, .0042, .0026, .0005]) * (1 if mid else .72), 5))
     return [pt.Piece(f"quills{n}", *pt.join(x), "head", n, look=look, size=.6) for n, x in out.items()]
 
@@ -165,7 +165,7 @@ def rest(b, v, jaw): return faces.swing(v, step(.1, .9, jaw), frame(b)(0, -.030,
 
 
 def shapes(b, v, now, jaw, tags):
-    F = frame(b); a = faces.Face(F, v, now, tags); a.jaw(step(.1, .9, jaw), F(0, -.030, .004), 30); a.eyes((b["LEye"], b["REye"]), EYE, 2, 34, .52, -.52, -.12)
+    F = frame(b); a = faces.Face(F, v, now, tags); a.jaw(step(.1, .9, jaw), F(0, -.030, .004), 30); a.eyes((b["LEye"], b["REye"]), EYE, 2, 34, .44, -.48, -.14)
     a.pair("BrowDown", ((.034, .040, .058), (.040, .030, .04), (-.004, -.010, .003))); a.pair("BrowOuterUp", ((.052, .034, .038), (.035, .03, .04), (.002, .009, 0))); a.pair("NoseSneer", ((.018, -.010, .150), (.026, .026, .05), (.001, .007, -.003)), ((.024, -.030, .120), (.03, .02, .06), (.003, .007, 0)))
     a.pair("MouthSmile", ((.044, -.040, .060), (.032, .03, .045), (.006, .010, -.006))); a.pair("MouthFrown", ((.044, -.044, .060), (.032, .03, .045), (.002, -.009, -.002))); a.pair("MouthStretch", ((.042, -.044, .070), (.034, .03, .05), (.008, -.003, -.006))); a.pair("CheekSquint", ((.052, -.016, .045), (.032, .022, .035), (0, .006, .001))); a.pair("MouthUpperUp", ((.020, -.028, .165), (.028, .016, .05), (.002, .008, 0))); a.pair("MouthLowerDown", ((.020, -.054, .165), (.028, .016, .05), (.002, -.007, 0))); return a.out
 

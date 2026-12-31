@@ -13,13 +13,21 @@ import os
 import sys
 import time
 import traceback
+from functools import partial
 
 from build import OUT
-from styles import common
+from styles import beast, common
 
 WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
 OWN = {"stance": (True, 30), "walk": (True, 30), "taunt": (False, 30), "win": (False, 30), "sig": (False, 60)}
+
+
+def his_own(who, clip):
+    """The function in his module that makes this clip, if he has one."""
+    make = getattr(FIGHTERS[who], clip, None)
+    return make if getattr(make, "__module__", "") == "styles." + who else None
+
 
 # clip: (is it a loop, pictures a second, how to make it)
 CLIPS = {
@@ -42,7 +50,9 @@ CLIPS = {
     "vs/win_2": (False, 30, common.win_2),
     "vs/win_3": (False, 30, common.win_3),
     "vs/win_4": (False, 30, common.win_4),
-    **{f"{who}/{clip}": (*how, getattr(his, clip)) for who, his in FIGHTERS.items() for clip, how in OWN.items() if hasattr(his, clip)},
+    **{f"{who}/{clip}": (*how, his_own(who, clip)) for who in WHO for clip, how in OWN.items() if his_own(who, clip)},
+    # the creatures throw and take the common blows in their own posture, except where they have something better
+    **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(beast.make, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.MOVES.items() if clip not in his.way.leave},
 }
 
 
