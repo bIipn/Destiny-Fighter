@@ -1,4 +1,4 @@
-"""Poses that more than one clip begins or ends in. Everything is measured from the anchor (see fight.h):
+"""Poses that more than one clip begins or ends in. Everything is measured from the anchor (see src/fight/bout.h):
 +Z runs from Boone to Truck; on the ground it runs from Truck's feet to his head. Boone's left is +X, Truck's left is -X."""
 from functools import cache
 from keypose import bend, from_clip, lying_mount, planted, solve, standing

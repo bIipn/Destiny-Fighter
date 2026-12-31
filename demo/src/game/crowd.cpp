@@ -43,6 +43,6 @@ vec3 Crowd::voiceAt(int side) { for (int k = 0; k < 12 && !fans_.empty(); k++) {
 void Crowd::submit(gfx::Frame& out, vec3 eye, vec3 target) {
   if (hidden) return;
   vec3 d = flat(target - eye); float len = length(d); vec3 u = normalize(d); int key = 100;
-  for (auto& f : fans_) { key++; vec3 q = flat(f.a.pos - eye); float along = dot(q, u), off = length(q - u * along); float want = along < len - 0.3f && along > -0.6f && off < 0.75f + 0.2f * maxf(along, 0) ? 0.0f : 1.0f; if (length(q) < 0.9f) want = 0; f.a.fade = out.cut ? want : f.a.fade + (want - f.a.fade) * 0.16f; f.a.submit(out, key); }
+  for (auto& f : fans_) { key++; vec3 q = flat(f.a.pos - eye); float along = dot(q, u), off = length(q - u * along); float want = along < len - 0.3f && along > -0.6f && off < 0.75f + 0.2f * maxf(along, 0) ? 0.0f : 1.0f; if (length(q) < 0.9f) want = 0; f.a.fade = out.cut || atOnce ? want : f.a.fade + (want - f.a.fade) * 0.16f; f.a.submit(out, key); }
 }
 }  // namespace game

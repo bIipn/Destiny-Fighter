@@ -10,6 +10,7 @@ struct Look {                                                  // who a fighter 
   std::string id = "boone";                                    // his model, and his own folder of clips
   std::string spare = "boone";                                 // whose clips he borrows for what he hasn't got: boone, or truck for the big ones
   float scale = 1; bool heavy = false, versus = false;         // heavy: slow feet, deep breaths. versus: knows the moves in anim/vs too
+  bool vanish = false;                                         // his signature move: he is gone, and then he is behind you
   Face temper = FACE_CALM;                                     // what he looks like when nothing is happening
 };
 
@@ -28,8 +29,8 @@ class Duel {
   float sweatK = 0;
  private:
   struct Arm { vec3 elbow, wrist; };                           // how far it is being held away from where the clip has it
-  struct Side { int state = -1, dir = 0, move = 0, frame = 0; const Clip* loop = nullptr; float loopT = 0, tell = 0, hurt = 0, twist = 0, sink = 0, drop = 0; bool missed = false, tired = false; vec3 aim, head, tug; Spring3 lean; Arm arm[2]; } s_[2];
-  const Clip* pair(int who, const char* c);
+  struct Side { int state = -1, dir = 0, move = 0, frame = 0; const Clip* loop = nullptr; float loopT = 0, tell = 0, hurt = 0, twist = 0, sink = 0, drop = 0, short_ = 9; int hand = 0; bool missed = false, tired = false; vec3 aim, head, tug; Spring3 lean; Arm arm[2]; } s_[2];
+  const Clip* pair(int who, const char* c, const char* fallback = "mount_loop");
   void drive(int who, const fight::Bout& was, const fight::Bout& now, float alpha, float dt);
   void struck(int by, const fight::Event& e, const fight::Bout& f);
   void tussle(const fight::Bout& f, float dt); void keepOff(float dt);

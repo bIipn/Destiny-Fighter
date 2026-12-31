@@ -1,0 +1,19 @@
+# The four fighters of Versus mode. Written by tools/characters/fighters.py. ORM: red occlusion, green roughness, blue bare skin.
+everett_beard albedo=characters/everett_beard.png normal=characters/everett_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+everett_body albedo=characters/everett_body.jpg normal=characters/everett_body_n.jpg orm=characters/everett_body_orm.jpg metal=0 flags=char
+everett_hair albedo=characters/everett_hair.png normal=characters/everett_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+everett_head albedo=characters/everett_head.jpg normal=characters/everett_head_n.jpg orm=characters/everett_head_orm.jpg metal=0 flags=char
+everett_shorts albedo=characters/everett_shorts.jpg normal=characters/everett_shorts_n.jpg orm=characters/everett_shorts_orm.jpg metal=0 flags=char,twoside
+nathan_beard albedo=characters/nathan_beard.png normal=characters/nathan_beard_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+nathan_body albedo=characters/nathan_body.jpg normal=characters/nathan_body_n.jpg orm=characters/nathan_body_orm.jpg metal=0 flags=char
+nathan_hair albedo=characters/nathan_hair.png normal=characters/nathan_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+nathan_head albedo=characters/nathan_head.jpg normal=characters/nathan_head_n.jpg orm=characters/nathan_head_orm.jpg metal=0 flags=char
+nathan_shorts albedo=characters/nathan_shorts.jpg normal=characters/nathan_shorts_n.jpg orm=characters/nathan_shorts_orm.jpg metal=0 flags=char,twoside
+jonathan_body albedo=characters/jonathan_body.jpg normal=characters/jonathan_body_n.jpg orm=characters/jonathan_body_orm.jpg metal=0 flags=char
+jonathan_hair albedo=characters/jonathan_hair.png normal=characters/jonathan_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+jonathan_head albedo=characters/jonathan_head.jpg normal=characters/jonathan_head_n.jpg orm=characters/jonathan_head_orm.jpg metal=0 flags=char
+jonathan_shorts albedo=characters/jonathan_shorts.jpg normal=characters/jonathan_shorts_n.jpg orm=characters/jonathan_shorts_orm.jpg metal=0 flags=char,twoside
+billy_body albedo=characters/billy_body.jpg normal=characters/billy_body_n.jpg orm=characters/billy_body_orm.jpg metal=0 flags=char
+billy_hair albedo=characters/billy_hair.png normal=characters/billy_hair_n.jpg rough=0.6 metal=0 flags=char,alpha,twoside
+billy_head albedo=characters/billy_head.jpg normal=characters/billy_head_n.jpg orm=characters/billy_head_orm.jpg metal=0 flags=char
+billy_shorts albedo=characters/billy_shorts.jpg normal=characters/billy_shorts_n.jpg orm=characters/billy_shorts_orm.jpg metal=0 flags=char,twoside

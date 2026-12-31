@@ -98,6 +98,16 @@ def kick_to(m, side, point, at, before=0.14, after=0.16):
     return m
 
 
+def soften(m, frames=1.2, bones=None, wrap=False, hip=True):
+    """Take the snap out of joints that change direction too suddenly: every turn is averaged with its neighbours in time."""
+    b = [i for i in range(N) if i not in FINGERS_OF["L"] + FINGERS_OF["R"]] if bones is None else list(bones)
+    q = continuous(m.rot[:, b])
+    m.rot[:, b] = qnorm(blur(q, frames, wrap))
+    if hip and 0 in b:
+        m.hip = blur(m.hip, frames, wrap)
+    return m
+
+
 # ---------------------------------------------------------------- feet
 def foot_of(home, side, n):
     return home().feet()[side].pick([0] * n)

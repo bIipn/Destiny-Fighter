@@ -30,10 +30,14 @@ def lookup(src, uv, only):
         far = ((np.einsum("nfk,fkj->nfj", b, A) - uv[a:a + 256, None]) ** 2).sum(-1); f = far.argmin(1); r = np.arange(len(f)); tri[a:a + 256], bary[a:a + 256] = T[f], b[r, f]
     return tri, bary
 
-def give_face(m, sources, skull=None, line=(0.215, 0.275), keep_neck=(1.500, 1.585)):
+def crown(x, y, brow=(0.200, 0.250)):
+    """Which part of the picture belongs to the skull (1) and which to the face (0): everything above the forehead, and behind the temples all the way down, ears and nape included."""
+    side = np.abs(x - 0.5); return np.maximum(pt.smooth(brow[1], brow[0], y), pt.smooth(0.165, 0.205, side + 0.25 * np.clip(0.30 - y, 0, 0.1))).astype(np.float32)
+
+def give_face(m, sources, skull=None, keep_neck=(1.500, 1.585)):
     """Turn the head of `m` into a mix of other heads. sources: list of (avatar name, share); what is left of 1 stays with the head's own face.
-    skull: avatar whose forehead and skull are used above the picture heights `line`, for heads that wore a cap. keep_neck: heights between which the change fades in."""
-    own = pieces(m); ids = np.nonzero(own >= 0)[0]; p = m.verts["pos"].astype(float); uv = m.verts["uv"].astype(float); share = sum(s for _, s in sources); top = pt.smooth(line[1], line[0], uv[:, 1]) * (own == 0) if skull else np.zeros(len(p))
+    skull: avatar whose skull, ears and nape are used, for heads that wore a cap. keep_neck: heights between which the change fades in."""
+    own = pieces(m); ids = np.nonzero(own >= 0)[0]; p = m.verts["pos"].astype(float); uv = m.verts["uv"].astype(float); share = sum(s for _, s in sources); top = crown(uv[:, 0], uv[:, 1]) * (own == 0) if skull else np.zeros(len(p))
     ring = p[mx.open_edge(m, "_head")]; k = mx.smooth(*keep_neck, p[:, 1]) * mx.smooth(0.004, 0.060, cKDTree(ring).query(p)[0]); k[own > 0] = 1; new = np.zeros_like(p); shapes = {n: np.zeros_like(p) for n in m.morphs}
     for name, part_of in [(n, s * (1 - top)) for n, s in sources] + ([(skull, share * top)] if skull else []):
         src = mx.keep(mx.load_avatar(name, bool(m.morphs)), {"_head": "x_head"}); lab = pieces(src); q = src.verts["pos"].astype(float)
@@ -49,12 +53,12 @@ def give_face(m, sources, skull=None, line=(0.215, 0.275), keep_neck=(1.500, 1.5
     for name, d in m.morphs.items(): full = np.zeros_like(p); full[d["vertex"]] = d["dpos"]; m.morphs[name] = mx.sparse(np.stack([np.bincount(w, full[:, j])[w] / n[w, 0] for j in range(3)], 1))
     mx.move(m, q); m.verts["normal"][ids] = mx.smooth_normals(m)[ids]; return m
 
-def face_pictures(own, face, size, skull=None, line=(0.215, 0.265), neck=(0.500, 0.565)):
+def face_pictures(own, face, size, skull=None, neck=(0.500, 0.565)):
     """The head pictures to go with it: the features of `face`, forehead and hair of `skull` if given, and the neck of `own`, all brought to one skin tone."""
     y = (np.arange(size, dtype=np.float32) + 0.5)[:, None] / size * np.ones((1, size), np.float32); x = y.T; load = lambda n: pt.avatar_textures(n, "head", size); a, t = load(own), load(face); low = pt.smooth(*neck, y + 0.35 * np.clip(np.abs(x - 0.5) - 0.12, 0, 1))
     tone = lambda c, where: np.median(c[where], axis=0)
     def lay(t, other, k, where):
         """Put `other` over t where k is 1, after matching their tones inside `where`."""
         gain = tone(t["color"], where) / np.maximum(tone(other["color"], where), 0.02); return {n: np.clip(pt.mix(t[n], other[n] * (gain if n == "color" else 1), k), 0, 1) for n in t if n in other}
-    if skull: t = lay(t, load(skull), pt.smooth(line[1], line[0], y), (np.abs(y - 0.245) < 0.02) & (np.abs(x - 0.5) < 0.03))
+    if skull: t = lay(t, load(skull), crown(x, y), (np.abs(y - 0.245) < 0.02) & (np.abs(x - 0.5) < 0.03))
     return lay(t, a, low, np.minimum(np.hypot(x - 0.385, y - 0.365), np.hypot(x - 0.615, y - 0.365)) < 0.03)

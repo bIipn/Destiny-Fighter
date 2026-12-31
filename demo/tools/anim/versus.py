@@ -24,6 +24,17 @@ CLIPS = {
     "vs/low_kick": (False, 60, common.low_kick),
     "vs/body_kick": (False, 60, common.body_kick),
     "vs/high_kick": (False, 60, common.high_kick),
+    "vs/hit_leg": (False, 60, common.hit_leg),
+    "vs/fall_back": (False, 60, common.fall_back),
+    "vs/fall_front": (False, 60, common.fall_front),
+    "vs/lie_back": (True, 30, common.lie_back),
+    "vs/lie_front": (True, 30, common.lie_front),
+    "vs/rise_back": (False, 60, common.rise_back),
+    "vs/rise_front": (False, 60, common.rise_front),
+    "vs/win_1": (False, 30, common.win_1),
+    "vs/win_2": (False, 30, common.win_2),
+    "vs/win_3": (False, 30, common.win_3),
+    "vs/win_4": (False, 30, common.win_4),
 }
 
 

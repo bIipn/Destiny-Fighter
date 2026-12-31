@@ -26,7 +26,8 @@ const Entry& Game::who(int side) const { return kRoster[screen_.side[side].at]; 
 
 // ---------------------------------------------------------------- people come and go: only so many of them fit in memory
 void Game::seat(int i, int roster) {
-  const std::string id = kRoster[roster].id; duel_.cast(i, lookOf(roster)); screen_.side[i].cast = roster; auto it = std::find(guests_.begin(), guests_.end(), id); if (it != guests_.end()) guests_.erase(it); guests_.push_back(id);
+  if (!duel_.cast(i, lookOf(roster))) { logf("%s has no body here", kRoster[roster].id); roster = rosterIndex(i ? "truck" : "boone"); screen_.side[i].at = roster; duel_.cast(i, lookOf(roster)); }      // somebody always stands there
+  const std::string id = kRoster[roster].id; screen_.side[i].cast = roster; auto it = std::find(guests_.begin(), guests_.end(), id); if (it != guests_.end()) guests_.erase(it); guests_.push_back(id);
   for (size_t k = 0; int(guests_.size()) > keep && k < guests_.size();) { const std::string g = guests_[k]; if (g == "boone" || g == "truck" || g == duel_.look[0].id || g == duel_.look[1].id) { k++; continue; } release(g.c_str()); guests_.erase(guests_.begin() + long(k)); }
   // two of the same: the second one a shade cooler, so that nobody loses himself
   const bool twins = duel_.look[0].id == duel_.look[1].id; duel_.a[0].tint = {1, 1, 1}; duel_.a[1].tint = twins ? vec3{0.72f, 0.86f, 1.10f} : vec3{1, 1, 1};
@@ -55,7 +56,7 @@ void Game::stepSelect(const PadState* pad, const u32* pressed, float dt) {
   // ---- the figures: when a cursor has rested on somebody for a moment, he walks in. His pictures are read while the old one fades out
   for (int i = 0; i < 2; i++) {
     Picker& p = s.side[i]; Actor& a = duel_.a[i]; p.rest += dt; const bool other = p.cast != p.at; if (!other) { p.shown += dt; a.fade = hud_.still ? 1.0f : minf(a.fade + dt * 5, 1); if (a.ok() && a.finished()) a.play(duel_.own(i, "stance"), 0.35f); continue; }
-    p.shown = 0; a.fade = maxf(a.fade - dt * 8, 0); if (p.rest < 0.14f) continue; if (fetch(kRoster[p.at].id) && (a.fade <= 0 || hud_.still)) { seat(i, p.at); duel_.a[i].fade = 0; pose(i, true); }
+    p.shown = 0; a.fade = maxf(a.fade - dt * 8, 0); if (p.rest < 0.14f) continue; if (hud_.still || (fetch(kRoster[p.at].id) && a.fade <= 0)) { seat(i, p.at); duel_.a[i].fade = 0; pose(i, true); }
   }
   // ---- the players
   if (startT_ >= 0) { startT_ += dt; if (startT_ > 0.9f && s.side[0].cast == s.side[0].at && s.side[1].cast == s.side[1].at) go(Mode::FaceOff); if ((pressed[0] | (s.two ? pressed[1] : 0)) & BTN_CIRCLE) { startT_ = -1; s.side[1].ready = false; if (s.two) s.side[0].ready = false; else s.turn = 1; aud::play2d("ui_back"); } return; }
@@ -114,7 +115,7 @@ void Game::stepMatch(const PadState* pad, float dt) {
       match.step(k[0], k[1]); const int n = match.numEv; for (int e = 0; e < n; e++) matchEvent(match.ev[e]); return match.phase != PH_BREAK; });
     duel_.update(matchBefore, match, pace_.alpha, gone, dt);
   }
-  energy_ = match.energy; mood_ = match.mood; idleT_ -= dt; if (idleT_ <= 0 && match.phase == PH_FIGHT) { idleT_ = rng_.range(5, 10); static const char* lot[] = {"cr_01", "cr_02", "cr_03", "cr_04", "cr_06", "cr_11", "cr_12"}; if (!voice_.talking("lonnie")) voice_.say(lot[rng_.i(7)], 2); }
+  energy_ = match.energy; mood_ = match.mood; idleT_ -= dt; if (idleT_ <= 0 && match.phase == PH_FIGHT) { idleT_ = rng_.range(5, 10); const int up = rng_.i(2); if (!voice_.talking("lonnie") && !(rng_.f() < 0.6f && voice_.group((std::string("vs_go_") + who(up).id).c_str(), 0, 2)) && !voice_.group("vs_lot", 0, 2)) voice_.say(rng_.f() < 0.5f ? "cr_12" : "cr_08", 2); }      // somebody hollers his name
   noiseT_ -= dt; if (noiseT_ <= 0) { noiseT_ = rng_.range(5, 13); aud::play("can_open", crowd_.voiceAt(0), 0.6f, rng_.range(0.94f, 1.06f)); }
   if (match.phase == PH_BREAK) {                                 // between rounds: who took it, and on with the next
     over_ += dt; director.setFade(maxf(1 - (over_ - 0.6f) * 2.4f, 0)); if (over_ > 3.4f || (over_ > 1.4f && ((latched_ | latched2_) & BTN_CROSS))) { over_ = 0; match.nextRound(); matchBefore = match; const float sw = duel_.sweatK; duel_.reset(match); duel_.sweatK = sw; pace_.reset(); rig.startFight(duel_, match, true); director.setFade(0); latched_ = latched2_ = 0; roundCall(); }

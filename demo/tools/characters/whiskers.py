@@ -16,6 +16,12 @@ def zone(size, half, soft=0.004):
     """Mask of an outline given for one side: points from the middle at the top, round the outside, back to the middle at the bottom."""
     return pt.region(size, both(half), soft)
 
+def thatch(p, tones, close=0.045, area=None, length=30, seed=19):
+    """Close shaved partings and thin spots: wherever hair stands all round, paint combed hair over the bare scalp. area: extra picture mask that shall be hair too."""
+    s = p.size["head"]; z = 512; h = pt.cv2.resize(np.clip(p.head["hair"], 0, 1).astype(np.float32), (z, z), interpolation=pt.cv2.INTER_AREA); k = pt.cv2.getStructuringElement(pt.cv2.MORPH_ELLIPSE, (int(close * z) | 1,) * 2); m = pt.smooth(0.25, 0.60, pt.blur(h, 2.0)); m = np.pad(m, 40, mode="edge"); m = pt.cv2.morphologyEx(m, pt.cv2.MORPH_CLOSE, k)[40:-40, 40:-40]; full = pt.cv2.resize(pt.blur(m, 2.0), (s, s), interpolation=pt.cv2.INTER_LINEAR); full = full if area is None else np.maximum(full, area)
+    cv = p.canvas("head"); away = cv.pos - np.array([0.006, 1.800, -0.030]); q = cv.pos; ok = cv.on; du = (np.roll(q, -1, 1) - np.roll(q, 1, 1)) * (ok & np.roll(ok, -1, 1) & np.roll(ok, 1, 1))[..., None]; dv = (np.roll(q, -1, 0) - np.roll(q, 1, 0)) * (ok & np.roll(ok, -1, 0) & np.roll(ok, 1, 0))[..., None]; angle = np.arctan2((dv * away).sum(-1), (du * away).sum(-1)).astype(np.float32)
+    bare = np.clip(full * (1 - pt.smooth(0.35, 0.85, pt.blur(p.head["hair"], s / 260))), 0, 1).astype(np.float32); strands(p, tones, bare, angle, length, seed, 0.9); p.head["hair"] = np.maximum(p.head["hair"], full).astype(np.float32); p.head["skin"] = np.minimum(p.head["skin"], 1 - full)
+
 def mound(p, height, seed=5):
     """Lift the skin under thick hair. height: picture of the lift in metres. It keeps its bone weights and face shapes, so it moves with lips and jaw."""
     m = p.m; ids = np.unique(mx.tris(m, "_head")[skin.head_parts(p) == 0].astype(int)); s = height.shape[0]; uv = np.clip((m.verts["uv"][ids] * s).astype(int), 0, s - 1); q = m.verts["pos"].astype(float); n = mx.smooth_normals(m); h = pt.blur(height.astype(np.float32), s / 260)[uv[:, 1], uv[:, 0]]; h = h * (1 + 0.16 * pt.noise3(q[ids], 0.016, 2, seed)); new = q.copy(); new[ids] += n[ids] * h[:, None]

@@ -32,6 +32,7 @@ struct Frame {
 bool init(const Quality& q);
 void setQuality(const Quality& q);
 void setExtras(bool on);                                       // glow, beams, mirrors, motion blur and depth of field: the player can switch them off, whatever the quality
+bool phone();                                                  // drawing with the phone renderer: it takes the small meshes in assets/lite
 bool loadMaterialFile(const char* path, u32 flags = 0);        // before addModel(). flags: MatFlags that all of them get
 int  addModel(const char* path);                               // -1 if it cannot be read
 bool ready(const char* prefix);                                // the pictures of all materials whose names begin like this: starts opening them, puts one a frame on the graphics card, true once addModel() will be quick

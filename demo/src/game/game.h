@@ -25,7 +25,7 @@ class Game {
   bool quit = false; Mode mode = Mode::Title; bool paused = false; bool canQuit = true; std::string speed;      // speed: how fast it runs, in words, for the pause screen
   fight::Fight fight, before; int losses = 0;
   Director director; CameraRig rig; float modeT = 0;
-  void forStills() { hud_.still = true; }
+  void forStills() { hud_.still = crowd_.atOnce = true; }
   void setHour(int h) { world_.hour = h; }                     // tools
   bool botCorner = false;                                      // tools: pick for the player
   int seed = 1; void forceResult(fight::Result r, bool late);  // tools: jump to an ending

@@ -128,6 +128,7 @@ mat4 viewProj(const Camera& c, float asp) { vec3 up{0, 1, 0}; if (c.roll != 0) u
 const Timing& timing() { return gTime; }
 const Mesh& mesh(int m) { return gModels[size_t(m)].mesh; }
 static bool gWantExtras = true;
+bool phone() { return gQ.lite; }
 void setQuality(const Quality& q) { const bool lite = gQ.lite; gQ = q; gQ.lite = lite; gQ.extras = q.extras && gWantExtras; gW = gH = 0; }
 void setExtras(bool on) { gWantExtras = on; gQ.extras = on; }
 bool loadMaterialFile(const char* p, u32 flags) { std::unordered_map<std::string, MaterialDef> d; if (!loadMaterials(p, d)) return false; for (auto& [n, m] : d) { m.flags |= flags; gDefs[n] = m; } return true; }
@@ -199,6 +200,7 @@ void groundMark(float x, float z, float hw, float hl, float turn, vec4 amt, int 
 }
 
 void draw(const Frame& f, int w, int h, GLuint target) {
+  imagesNewFrame();
   if (gQ.lite) { lite::draw(f, w, h, target); return; }
   double t0 = plat::seconds(); gTime = Timing(); ensureSize(w, h); gTime.w = gW; gTime.h = gH; ensureShadows(); gFrame++; bool cut = f.cut || !gHistValid; float asp = float(w) / h; float frame = float(gFrame);
   // ---- camera

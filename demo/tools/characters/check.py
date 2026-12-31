@@ -1,5 +1,7 @@
-"""Check the finished people: frozen skeletons, face shapes, teeth, eyelids, weights, textures, folder size.  Run:  python check.py [folder with characters/ and materials/]"""
+"""Check the finished people: frozen skeletons, face shapes, teeth, eyelids, weights, textures, size.  Run:  python check.py [folder with characters/ and materials/]"""
+import glob
 import os
+import re
 import sys
 
 import numpy as np
@@ -30,12 +32,15 @@ def person(name, root, mats):
             if key in ("albedo", "normal", "orm"): test(os.path.exists(f"{root}/{f}"), f"{name}: missing {f}"); size = Image.open(f"{root}/{f}").size if os.path.exists(f"{root}/{f}") else (0, 0); test(size[0] == size[1] and size[0] & (size[0] - 1) == 0, f"{name}: {f} is {size}")
     print(f"{name}: " + ", ".join(notes))
 
+def materials(path):
+    lines = [l.split() for l in open(path) if l.strip() and not l.startswith("#")]; return {n: dict(x.split("=", 1) for x in kv if "=" in x) for n, *kv in lines}
+
 if __name__ == "__main__":
-    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "../../assets"); mats = {}
-    for l in open(f"{root}/materials/characters.txt"):
-        if l.strip() and not l.startswith("#"): n, *kv = l.split(); mats[n] = dict(x.split("=", 1) for x in kv if "=" in x)
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "../../assets"); mine = f"{root}/materials/characters.txt"; mats = materials(mine)
     for n in CAST:
         if os.path.exists(f"{root}/characters/{n}.dfm"): person(n, root, mats)
         else: test(False, f"{n}: not there")
-    used = {os.path.basename(f) for m in mats.values() for k, f in m.items() if k in ("albedo", "normal", "orm")} | {n + ".dfm" for n in CAST} | {"LICENSE-rocketbox.md"}; there = set(os.listdir(f"{root}/characters")); test(there <= used, f"left over files: {sorted(there - used)[:6]}")
-    size = sum(os.path.getsize(f"{root}/characters/{f}") for f in there) / 1e6; test(size < 55, f"folder is {size:.1f} MB, more than 55"); print(f"{size:.1f} MB in all, " + (f"{len(bad)} problems" if bad else "everything fine")); sys.exit(bool(bad))
+    # Fighters and creatures that somebody else makes share the folder; whoever has a line in another materials file is not ours to judge.
+    others = {n.split("_")[0] for f in glob.glob(f"{root}/materials/*.txt") if not os.path.samefile(f, mine) for n in materials(f)}
+    used = {os.path.basename(f) for m in mats.values() for k, f in m.items() if k in ("albedo", "normal", "orm")} | {n + ".dfm" for n in CAST} | {"LICENSE-rocketbox.md"}; there = {f for f in os.listdir(f"{root}/characters") if re.split("[_.]", f)[0] not in others}; test(there <= used, f"left over files: {sorted(there - used)[:6]}")
+    size = sum(os.path.getsize(f"{root}/characters/{f}") for f in there) / 1e6; test(size < 55, f"the cast is {size:.1f} MB, more than 55"); print(f"{size:.1f} MB in all, " + (f"{len(bad)} problems" if bad else "everything fine")); sys.exit(bool(bad))

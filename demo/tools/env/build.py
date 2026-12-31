@@ -38,7 +38,7 @@ MODELS = {
     "mesquite": far.mesquite,
     "grass": far.grass,
     "tumbleweed": far.tumbleweed,
-    "pumpjack": far.pumpjack,
+    "oil_pump": far.pumpjack,
     "tank_battery": far.tank_battery,
     "flare_stack": far.flare_stack,
     "highway": far.highway,

@@ -104,3 +104,68 @@ ou_07 | lonnie | outro | quiet | That ain't bar fighting, Boone. That's somethin
 ou_08 | boone | outro | tired | It's five hundred dollars.
 ou_09 | lonnie | outro | soft, sure | Today it is.
 ou_late | lonnie | outro | not looking at him | That last elbow was bar fighting, though.
+
+# ---- Versus: Lonnie calls the fights. "Name! Versus! Name!" comes out in one breath, so a name takes a second at most
+vs_name_everett | lonnie | vs_name | hype, to the whole lot | Everett!
+vs_name_nathan | lonnie | vs_name | hype, to the whole lot | Nathan!
+vs_name_jonathan | lonnie | vs_name | hype, to the whole lot | Jonathan!
+vs_name_billy | lonnie | vs_name | hype, to the whole lot | Billy!
+vs_name_boone | lonnie | vs_name | hype, to the whole lot | Boone!
+vs_name_truck | lonnie | vs_name | hype, to the whole lot | Truck!
+vs_name_tizon | lonnie | vs_name | hype, to the whole lot | Tizón!
+vs_name_thicket | lonnie | vs_name | hype, to the whole lot | Big Thicket!
+vs_name_chupa | lonnie | vs_name | hype, to the whole lot | Chupacabra!
+vs_name_sabine | lonnie | vs_name | hype, to the whole lot | Sabine Jack!
+vs_name_lechuza | lonnie | vs_name | hype, to the whole lot | La Lechuza!
+vs_name_jack | lonnie | vs_name | hype, to the whole lot | Jackalope!
+vs_name_pumpjack | lonnie | vs_name | hype, to the whole lot | Pumpjack!
+vs_name_marfa | lonnie | vs_name | hype, to the whole lot | Marfa!
+vs_versus | lonnie | vs_versus | hype, quick | Versus!
+vs_round_1 | lonnie | vs_round | hype | Round one!
+vs_round_2 | lonnie | vs_round | hype | Round two!
+vs_round_3 | lonnie | vs_round | hype | Round three!
+vs_fight_1 | lonnie | vs_fight | hollering | Fight!
+vs_fight_2 | lonnie | vs_fight | hollering | Get after it!
+vs_fight_3 | lonnie | vs_fight | hollering | Go to work!
+vs_fight_4 | lonnie | vs_fight | hollering | Somebody earn my money!
+
+# He counts with the whole lot, one number every 0.6 seconds. Each file has to be shorter than that
+vs_count_1 | lonnie | vs_count | hollering, counting with the crowd | One!
+vs_count_2 | lonnie | vs_count | hollering | Two!
+vs_count_3 | lonnie | vs_count | hollering | Three!
+vs_count_4 | lonnie | vs_count | hollering | Four!
+vs_count_5 | lonnie | vs_count | hollering | Five!
+vs_count_6 | lonnie | vs_count | hollering | Six!
+vs_count_7 | lonnie | vs_count | hollering, less and less sure about his bet | Seven!
+vs_count_8 | lonnie | vs_count | hollering | Eight!
+vs_count_9 | lonnie | vs_count | hollering | Nine!
+vs_count_10 | lonnie | vs_count | hollering | Ten!
+vs_up_1 | lonnie | vs_up | thrilled | Look who's up!
+vs_up_2 | lonnie | vs_up | hollering, to the ones with cash in their hands | That's up! Put your money away!
+vs_up_3 | lonnie | vs_up | amazed | Back from the dead!
+
+vs_combo_1 | lonnie | vs_combo | hollering | Buy two, get one free!
+vs_combo_2 | lonnie | vs_combo | hollering | That's the full plate! With both sides!
+vs_combo_3 | lonnie | vs_combo | hollering | Ring it up! Ring it up!
+vs_combo_4 | lonnie | vs_combo | amazed | Somebody count those!
+vs_sig_1 | lonnie | vs_sig | hollering, scared | Oh, here it comes!
+vs_sig_2 | lonnie | vs_sig | hollering | Cover your drinks!
+vs_sig_3 | lonnie | vs_sig | hollering, walking backwards | Y'all back up! Back up!
+vs_sig_4 | lonnie | vs_sig | hollering | That's the big one!
+vs_break_1 | lonnie | vs_break | hollering | On your feet! This ain't a campout!
+vs_break_2 | lonnie | vs_break | hollering | Stand up! Nobody paid to see a nap!
+vs_break_3 | lonnie | vs_break | hollering | Up! Up! I got bills to pay!
+
+vs_ko_1 | lonnie | vs_ko | hype | Good night! Drive home safe!
+vs_ko_2 | lonnie | vs_ko | hype | Somebody fetch a pillow!
+vs_ko_3 | lonnie | vs_ko | hype | Out cold! And it ain't even cold out here!
+vs_ko_4 | lonnie | vs_ko | hype, holding his hand out | That's it! That's all! Pay up!
+vs_tap_1 | lonnie | vs_tap | hollering, dead serious | That's it! Turn loose! Turn loose!
+vs_tap_2 | lonnie | vs_tap | hollering | Let go! Barn rules! Let go!
+vs_tap_3 | lonnie | vs_tap | hollering | That's quitting time! Let go!
+vs_decision | lonnie | vs_decision | hype | Nobody finished! So Ofelia picks!
+vs_draw | lonnie | vs_draw | hype, delighted | A draw! All bets go to the house! I'm the house!
+vs_wins_1 | lonnie | vs_wins | hype, right after the name | Takes the money!
+vs_wins_2 | lonnie | vs_wins | hype, right after the name | All day long!
+vs_wins_3 | lonnie | vs_wins | hype, then it sinks in | Wins it! And I bet the other way.
+vs_wins_4 | lonnie | vs_wins | hype, then honest | That's your winner! I never doubted it. I doubted it a little.

@@ -52,5 +52,10 @@ def flesh(p, seed=41, rough=1.0, blotch=1.0):
     for k in ("body", "head"):
         cv = p.rest[k]; t = p.t[k]; s = p.size[k]; q = cv.pos; m = bare(p, k); lines = pt.noise3(q, 0.0034, 2, seed + 3); n1, n2, n3 = pt.noise3(q, 0.090, 3, seed), pt.noise3(q, 0.028, 3, seed + 1), pt.noise3(q, 0.0085, 2, seed + 2)
         near = np.full((512, 512), 9.0, np.float32); near[now[k].on] = ring.query(now[k].pos[now[k].on])[0]; near = pt.cv2.resize(near, (s, s), interpolation=pt.cv2.INTER_LINEAR); calm = pt.smooth(0.075 if k == "body" else 0.030, 0.004, near) * m; wide = s / (90 if k == "body" else 45); t["normal"] = pt.mix(t["normal"], pt.blur(t["normal"], wide), calm * 0.92); t["color"] = pt.mix(t["color"], pt.blur_in(t["color"], cv.on.astype(np.float32), wide), calm * 0.85); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.52, np.float32), m if k == "body" else calm)
-        relief(p, k, (lines * 0.13 + n3 * 0.13) * rough + n2 * 0.25, m); red = np.clip(0.5 * n1 + 0.4 * n2, -1, 1) * 0.045 * blotch; c = t["color"] * (1 + m[..., None] * (red[..., None] * np.array([0.35, -0.9, -0.8], np.float32) + (0.020 * n3 + 0.012 * lines + 0.022 * n2)[..., None])); t["color"] = np.clip(c, 0, 1).astype(np.float32)
+        relief(p, k, (lines * 0.012 + n3 * 0.018) * rough + n2 * 0.09, m); red = np.clip(0.5 * n1 + 0.4 * n2, -1, 1) * 0.045 * blotch; c = t["color"] * (1 + m[..., None] * (red[..., None] * np.array([0.35, -0.9, -0.8], np.float32) + (0.020 * n3 + 0.012 * lines + 0.022 * n2)[..., None])); t["color"] = np.clip(c, 0, 1).astype(np.float32)
         t["rough"] = np.clip(t["rough"] + m * (0.05 * n2 - 0.03 * lines + 0.03 * n1), 0.2, 1).astype(np.float32); t["skin"] = np.maximum(t["skin"], m)
+
+def arms(p, hair, hairy, vein):
+    """Forearms and hands close up (see skin.arms); that recipe also roughens all other skin of the picture, so everything above the elbow is put back."""
+    t = p.t["body"]; old = {n: t[n].copy() for n in ("color", "normal", "rough")}; skin.arms(p, hair, hairy, vein); q = p.rest["body"].pos; x = np.abs(q[..., 0]); k = pt.smooth(0.36, 0.46, x)
+    for n, a in old.items(): t[n] = pt.mix(a, t[n], k)

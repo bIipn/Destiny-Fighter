@@ -38,9 +38,9 @@ def choke_out():
     pop = dig.but(*B_.hips(.11, .78, -.34, turn=2, lean=26), *B_.chest(8, 34), *B_.look("truck chin"), *B_.foot("L", .20, -.12, turn=2), *B_.foot("R", -.12, -.56, turn=-24, kind=.4), *T_.hand("R", .30, .92, .30, palm=(-.8, -.4, -.3), fingers=(-.2, .1, -1), w=1.1), *T_.elbow("R", .46, 1.02, .52, w=.5), *T_.chest(16, 32), *T_.head(-4, 14), *T_.hand("L", -.24, 1.16, .36, palm=(.6, -.5, -.3), fingers=(.2, .2, -1)), drop=("truck R armpit", "truck R forearm", "truck R elbow", "truck L elbow"), hands={"truck R": "open", "truck L": "open"}, loose=1.6)
     load = pop.but(*B_.hips(.07, .78, -.29, turn=-3, lean=20), *B_.chest(4, 26), *B_.touch("L palm", "truck R pec", .8, slip=.03), *B_.touch("R palm", "truck L pec", .8, slip=.03), *T_.hips(-.08, .87, .82, turn=10, lean=17), *T_.chest(6, 20), *T_.head(-4, 12), *T_.hand("R", .40, 1.10, .44), *T_.hand("L", -.38, 1.20, .52), hands={"boone L": "flat", "boone R": "flat"}, loose=1.6, base=pop.like(E, "boone arms"))      # palms on the chest, elbows in
     shove = load.but(*B_.hips(.03, .80, -.16, turn=-8, lean=22), *B_.chest(0, 24), *B_.foot("L", .14, .10, turn=-4), *T_.hips(-.01, .90, .98, turn=-6, lean=-4), *T_.chest(-6, -8), *T_.head(-4, 6), *T_.foot("R", .22, 1.34, turn=-34, kind=.3), *T_.hand("R", .40, 1.30, .74, palm=(-.4, -.4, -.7), fingers=(.2, .8, -.4)), *T_.hand("L", -.42, 1.28, .80, palm=(.4, -.4, -.7), fingers=(-.2, .8, -.4)))
-    c.key(0, C).key(11, dig).key(20, pop).key(27, load).key(34, shove, (1.5, .5)).key(54, E)
-    c.via(23, "boone R arm", *B_.hand("R", .06, 1.02, .24), *B_.elbow("R", -.24, .92, .02))      # the hand comes back to his own chest first
-    return c.event("step", 38).event("step", 47).thud("truck", 34, (-5, 0, 0)).breathe("boone", .6, 1.5)
+    c.key(0, C).key(10, dig).key(18, pop).key(29, load).key(36, shove, (1.5, .5)).key(54, E)
+    c.via(23, "boone R arm", *B_.hand("R", .04, 1.06, .24), *B_.elbow("R", -.20, .96, .06))      # the hand comes back to his own chest first
+    return c.event("step", 38).event("step", 47).thud("truck", 36, (-5, 0, 0)).breathe("boone", .6, 1.5)
 
 
 @move

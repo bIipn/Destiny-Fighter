@@ -164,9 +164,10 @@ def arms(p, hair=(60, 44, 36), hairy=0.35, vein=1.0, seed=31):
     t["normal"] = pt.add_normal(t["normal"], pt.bump(h.astype(np.float32), 1.0), k); c = t["color"] * (1 + k * (0.028 * n3 + 0.008 * pit))[..., None]; c = pt.mix(c, c * np.array([0.90, 0.95, 1.02], np.float32), lump * 0.6 * k); t["color"] = np.clip(pt.mix(c, np.array(hair, np.float32) / 255 * tone_[..., None], hairs * hairy * k), 0, 1); t["rough"] = np.clip(t["rough"] + k * (-0.05 * pit + 0.05 * n3), 0.2, 1)
 
 def clean(p, area, amount=0.95):
-    """Wash dirt off the face inside `area` (picture 0..1): broad colour comes from the clean skin around, blotches go, pores stay. Brows, eyes and lips are left alone."""
+    """Wash dirt off the face inside `area` (picture 0..1): the colour comes from the clean skin around, blotches go, light and shade as fine as pores stay. Brows, eyes and lips are left alone."""
     t = p.t["head"]; s = p.size["head"]; c = t["color"]; k = p.head["skin"]; off = np.clip(pt.blur(brow_area(s), s / 160) * 2.5, 0, 1) + sum(blob(s, (x, 0.287), 0.045, 0.026, 0.4) for x in (0.428, 0.572)) + blob(s, LIPS, 0.07, 0.035, 0.4); m = area * (1 - np.clip(off, 0, 1)) * p.head["face"]
-    own = pt.blur_in(c, np.maximum(m, k), s / 420); L = pt.luma(own); ok = ((L > np.percentile(L[m > 0.6], 55)) * np.maximum(m, k)).astype(np.float32); base = pt.blur_in(c, ok, s / 11); t["color"] = pt.mix(c, np.clip(np.clip(c / np.maximum(own, 0.02), 0.88, 1.10) * base, 0, 1), m * amount); k[:] = np.maximum(k, m); p.head["hair"] = p.head["hair"] * (1 - m); t["skin"] = np.maximum(t["skin"], m)
+    on = np.maximum(m, k); L = pt.luma(pt.blur_in(c, on, s / 420)); ok = ((L > np.percentile(L[m > 0.6], 55)) * on).astype(np.float32); base = pt.blur_in(c, ok, s / 11); fine = pt.luma(c) / np.maximum(pt.luma(pt.blur_in(c, on, s / 1000)), 0.02)
+    t["color"] = pt.mix(c, np.clip(np.clip(fine, 0.90, 1.08)[..., None] * base, 0, 1), m * amount); k[:] = np.maximum(k, m); p.head["hair"] = p.head["hair"] * (1 - m); t["skin"] = np.maximum(t["skin"], m)
 
 def rehair(p, tones, zone, solid=None, seed=12, thin=0.86):
     """Recolour photographed hair (beard, brows, nape) inside `zone`: every texel is part skin, part hair. tones: hair colours from dark to light (0-255).
@@ -187,10 +188,10 @@ def hat_line(p, y=0.205, amount=0.10):
     """The pale strip of forehead that a hat or cap has kept out of the sun."""
     t = p.t["head"]; s = p.size["head"]; k = pt.smooth(y + 0.012, y - 0.012, grid(s)[1] + 0.006 * pt.noise(s, s / 30, 5, 2)) * p.head["skin"] * (np.abs(grid(s)[0] - 0.5) < 0.2) * amount; t["color"] = np.clip(t["color"] * (1 + k[..., None] * np.array([0.8, 1.25, 1.5], np.float32)), 0, 1)
 
-def freckles(p, amount=0.35, rgb=(150, 82, 52), seed=14, body=True, top=0.0):
-    """A scatter of small soft spots over nose, cheeks, forehead and forearms. top: height on the head picture from which they fade out upward, for people in hats."""
+def freckles(p, amount=0.35, rgb=(150, 82, 52), seed=14, body=True):
+    """A scatter of small soft spots over nose, cheeks, forehead and forearms."""
     for part, k in (("head", p.head["skin"]), ("body", p.t["body"]["skin"])) if body else (("head", p.head["skin"]),):
-        t = p.t[part]; s = p.size[part]; z = s / 2048; where = np.clip(0.35 + pt.noise(s, 90 * z, seed, 3), 0.05, 1) * k * (pt.smooth(top - 0.06, top, grid(s)[1]) if part == "head" and top else 1); a = np.zeros((s, s), np.float32)
+        t = p.t[part]; s = p.size[part]; z = s / 2048; where = np.clip(0.35 + pt.noise(s, 90 * z, seed, 3), 0.05, 1) * k; a = np.zeros((s, s), np.float32)
         for size, per in ((1.6, 260), (2.6, 900), (3.8, 3800)): b, _ = pt.strokes(where, 0.0, 1.6 * z, size * z, per * z * z, seed + int(size * 10), 3.0, 0.0, 0.0); a = np.maximum(a, pt.blur(b, 1.1 * z) * (0.6 + 0.1 * size))
         t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * (0.9 + 0.2 * pt.luma(t["color"]) / max(float(np.median(pt.luma(t["color"])[k > 0.8])), 0.05))[..., None], np.clip(a, 0, 1) * k * amount)
 

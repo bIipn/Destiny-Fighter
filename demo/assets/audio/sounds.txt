@@ -90,3 +90,10 @@ title_theme      music/title_theme.ogg  gain=0.80 loop vary=0 bus=music
 win_theme        music/win_theme.ogg  gain=0.85 vary=0 bus=music
 payday           music/payday.ogg  gain=0.80 vary=0 bus=music
 failed           music/failed.ogg  gain=0.80 vary=0 bus=music
+
+# ---- Versus: the blows
+kick_leg         sfx/kick_leg_1.ogg sfx/kick_leg_2.ogg sfx/kick_leg_3.ogg sfx/kick_leg_4.ogg sfx/kick_leg_5.ogg sfx/kick_leg_6.ogg  gain=1.20 near=4 far=70 vary=0.06 bus=fight
+kick_body        sfx/kick_body_1.ogg sfx/kick_body_2.ogg sfx/kick_body_3.ogg sfx/kick_body_4.ogg sfx/kick_body_5.ogg  gain=1.20 near=4 far=70 vary=0.06 bus=fight
+kick_head        sfx/kick_head_1.ogg sfx/kick_head_2.ogg sfx/kick_head_3.ogg sfx/kick_head_4.ogg sfx/kick_head_5.ogg  gain=1.25 near=4 far=100 vary=0.05 bus=fight
+knee             sfx/knee_1.ogg sfx/knee_2.ogg sfx/knee_3.ogg sfx/knee_4.ogg sfx/knee_5.ogg  gain=1.20 near=3 far=60 vary=0.06 bus=fight
+slam             sfx/slam_1.ogg sfx/slam_2.ogg sfx/slam_3.ogg sfx/slam_4.ogg  gain=1.10 near=6 far=130 vary=0.04 bus=fight

@@ -15,7 +15,8 @@ class Crowd {
   void submit(gfx::Frame& f, vec3 eye, vec3 target);
   vec3 voiceAt(int side);                                      // somebody to put a shout on
   int size() const { return int(fans_.size()); }
-  bool hidden = false; float still = 0;                        // still: 1 holds everyone's breath (Strother's moment, the tap)
+  bool hidden = false, atOnce = false; float still = 0;      // atOnce: whoever is in the way is gone in the same picture (tools)
+                         // still: 1 holds everyone's breath (Strother's moment, the tap)
  private:
   struct Fan { Actor a; int side = 0, seat = 0; bool woman = false; float next = 0, hot = 0, joy = 0; };
   void choose(Fan& f, float heat);

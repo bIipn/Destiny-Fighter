@@ -25,7 +25,7 @@ mesh creosote_2 creosote_2.dfm
 mesh mesquite mesquite.dfm
 mesh grass grass.dfm
 mesh tumbleweed tumbleweed.dfm
-mesh pumpjack pumpjack.dfm
+mesh oil_pump oil_pump.dfm
 mesh tank_battery tank_battery.dfm
 mesh flare_stack flare_stack.dfm
 mesh highway highway.dfm
@@ -593,8 +593,8 @@ put horizon 0 0 0 0
 put tower_lamps 113.703 0 456.039 0
 put far_car 6.005 0.1 201.655 168
 put far_car 86.038 0.1 -173.912 168
-put pumpjack -103.978 0 -14.613 330
-put pumpjack -127.135 0 -141.198 40
+put oil_pump -103.978 0 -14.613 330
+put oil_pump -127.135 0 -141.198 40
 put tank_battery -116.924 0 26.994 83
 put flare_stack 259.808 0 -150 20
 flare 259.808 27 -150

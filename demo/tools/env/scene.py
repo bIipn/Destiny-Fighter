@@ -454,7 +454,7 @@ def beyond():
     put("far_car", base - along * 196 + spot(a, 1.8), a + 90, 0.10)  # coming, seen from the front
     put("far_car", base + along * 188 + spot(a, 2.0), a + 90, 0.10)  # going, seen from behind
     for az, r, turn in horizon.PUMPS:
-        put("pumpjack", spot(az, r), turn, 0)
+        put("oil_pump", spot(az, r), turn, 0)
     put("tank_battery", spot(*horizon.TANKS), horizon.TANKS[0] + 160, 0)
     put("flare_stack", spot(*FLARE), 20, 0)
     f = spot(*FLARE)

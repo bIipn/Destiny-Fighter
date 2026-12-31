@@ -131,4 +131,15 @@ def wrap(m, name, build, strength=1.0, rounds=14):
         c = (sure * on)[:, None]; top, low = gap * c, c
         for _ in range(max(2, 40 >> (r // 2))): top, low = 0.5 * top + 0.5 * (A @ top), 0.5 * low + 0.5 * (A @ low)
         x = x + top / np.maximum(low, 0.02) * (0.8 if r else 0.9)
-    x = start + (x - start) * k; new = m.verts["pos"].astype(float); new[ids] = x[weld[ids]]; mx.move(m, new); return m
+    x = start + (x - start) * k; x = unfold(x, W, A, (k[:, 0] > 0.5) & (x[:, 1] > 1.05)); new = m.verts["pos"].astype(float); new[ids] = x[weld[ids]]; mx.move(m, new); return m
+
+def unfold(x, W, A, where, rounds=60, sharp=0.45):
+    """Where the skin ended up folded over itself (deep in the armpits), relax it until every crease is open. W: triangles, A: averages the neighbours of each point."""
+    e = np.concatenate([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]); face = np.tile(np.arange(len(W)), 3); key = np.sort(e, 1); o = np.lexsort((key[:, 1], key[:, 0])); same = (key[o][1:] == key[o][:-1]).all(1); a, b = face[o][:-1][same], face[o][1:][same]; ends = key[o][:-1][same]
+    for _ in range(rounds):
+        q = x[W]; n = mx.unit(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); bad = (np.sum(n[a] * n[b], 1) < sharp) & where[ends].all(1)
+        if not bad.any(): break
+        hot = np.zeros(len(x)); hot[ends[bad].ravel()] = 1
+        for _ in range(3): hot = np.maximum(hot, (A @ hot) * 1.6)
+        hot = np.minimum(hot, 1) * where; x = x + (A @ x - x) * hot[:, None] * 0.6
+    return x

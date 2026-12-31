@@ -43,7 +43,7 @@ Plan planFor(const std::string& n) {
   if (is("env/seed_shells")) return {{1200}, 0};
   if (is("env/fence")) return {{420}, 0};
   if (is("env/pole_span")) return {{240}, 0};
-  if (is("env/tank_battery") || is("env/propane") || is("env/power_pole") || is("env/pumpjack")) return {{420}, 0};
+  if (is("env/tank_battery") || is("env/propane") || is("env/power_pole") || is("env/oil_pump")) return {{420}, 0};
   if (is("env/phone") || is("env/bills") || is("env/ice_bag")) return {{700}, 0};
   return {{700}, 160};
 }

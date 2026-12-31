@@ -6,7 +6,7 @@ and lying still a second and a fifth after the blow.
 """
 
 import sys
-from knocks import drop
+from knocks import drop, shaken
 from physics import store
 
 
@@ -31,7 +31,23 @@ def fall_front():
     return drop("boone", going(0.05, 0.16, 0.22), (-16, 0, 8), (0, 0, 62), (0.06, -0.1, 0.06), length=0.12, seconds=1.9)
 
 
-FALLS = {"vs_fall_back": fall_back, "vs_fall_front": fall_front}
+def hit_leg():
+    """Kicked on the outside of his front thigh: that side of him drops, his shoulders go the way the kick came from, and his arms
+    come out to catch him. He is still upright, more or less."""
+    e = 0.62
+    hips = {
+        "x": [(0, 0), (0.12, -0.07), (0.30, -0.05), (e, 0)],
+        "y": [(0, 0), (0.07, -0.05), (0.18, -0.17), (0.34, -0.10), (e, 0)],
+        "z": [(0, 0), (0.18, -0.05), (0.36, -0.06), (e, 0)],
+        "tilt": [(0, 0), (0.12, -13), (0.26, -9), (0.45, 3), (e, 0)],
+        "turn": [(0, 0), (0.12, -16), (0.30, -10), (e, 0)],
+        "nod": [(0, 0), (0.18, 12), (0.36, 7), (e, 0)],
+    }
+    blows = [("chest", 0.0, 0.08, (15, 0, 8), (0.05, 0.05, 0))]
+    return shaken("boone", e, blows, hips, soft=0.30, neck=0.35, arms=[(0, 1), (0.03, 0.12), (0.22, 0.10), (0.42, 0.9), (e, 1.1)], back=0.6)
+
+
+FALLS = {"vs_fall_back": fall_back, "vs_fall_front": fall_front, "vs_hit_leg": hit_leg}
 
 if __name__ == "__main__":
     for name, make in FALLS.items():

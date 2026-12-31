@@ -17,7 +17,7 @@ KINDS = ["skin", "sleeves", "torso", "legs", "shoes"]
 class Person:
     def __init__(self, name, body, head=None, faces=False, size=1024, head_size=None, hair=True):
         """body, head: avatar names. The head keeps its hair cards unless hair is False; hard hats and tools stay behind."""
-        self.name, self.size = name, {"body": size, "head": head_size or size, "hair": size // 2}; n = name; head = head or body; self.t = {}; self.extra = {}; self._canvas = {}
+        self.name, self.size = name, {"body": size, "head": head_size or size, "hair": size // 2}; n = name; head = head or body; self.t = {}; self.extra = {}; self.lit = []; self._canvas = {}
         self.tag = name + "_f" * (name.startswith("crowd") and body.startswith("Female"))     # start of the material names: women in the crowd are crowdNN_f, so the game gives them women's moves
         src = mx.load_avatar(body, faces); rest = {"_head": n + "_head", **({"_opacity": n + "_hair"} if hair else {})}
         if head == body: self.m = mx.keep(src, {"_body": n + "_body", **rest})
@@ -113,11 +113,17 @@ class Person:
         if tex is not None: self.t[part] = tex
         if material or part not in ("body", "head", "hair"): self.extra[part] = material
 
+    def keep_light(self, box, least=200):
+        """Points of the head inside this box of its picture (left, top, right, bottom) get no baked shade darker than `least`. For the last row of skin under a hat: its darkness would smear down over a whole row of triangles."""
+        ids = np.unique(mx.tris(self.m, "_head").astype(int)); u, v = self.m.verts["uv"][ids].T; self.lit.append((ids[(u > box[0]) & (v > box[1]) & (u < box[2]) & (v < box[3])], least))
+
     def finish(self, shape=None, scale=1.0, frozen=None, quality=(88, 92, 85, 1)):
         """Stretch to size, bake shade, write the mesh, the pictures and the material lines. quality: colour, normals, surface picture, and how much smaller the surface picture is."""
         m = self.m; os.makedirs(OUT, exist_ok=True)
         if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m); skin.lids(self)
-        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m); faces.light_mouth(m, self.inside_mouth()); faces.turn_normals(m); faces.light_lids(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
+        mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m)
+        for ids, least in self.lit: m.verts["color"][ids, 0] = np.maximum(m.verts["color"][ids, 0], least)
+        faces.light_mouth(m, self.inside_mouth()); faces.turn_normals(m); faces.light_lids(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
         for k in ("body", "head"): self.pictures(k, quality)
         if "hair" in self.t: self.cutout("hair", self.t["hair"])
         for k, mat in self.extra.items():

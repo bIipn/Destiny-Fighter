@@ -12,7 +12,7 @@ export CHAR_WORK=${CHAR_WORK:-$here/../../assets_raw/characters} DFPACK=${DFPACK
 mkdir -p "$CHAR_WORK/src"
 
 # 1. The avatars that the recipes mention, and no others.
-for a in $(grep -ohE '(Female|Male)_Adult_[0-9]+|(Construction|Delivery|Gardener|Wood)_(Female|Male)_[0-9]+' "$here"/*.py | sort -u); do
+for a in $(grep -ohE '(Female|Male)_Adult_[0-9]+|(Construction|Delivery|Gardener|Sports|Wood)_(Female|Male)_[0-9]+' "$here"/*.py | sort -u); do
   case $a in *_Adult_*) d=Assets/Avatars/Adults/$a ;; *) d=Assets/Avatars/Professions/$a ;; esac
   [ -d "$CHAR_WORK/src/$d" ] && continue
   echo "fetching $a"; rm -rf "$CHAR_WORK/part"; mkdir -p "$CHAR_WORK/part" "$(dirname "$CHAR_WORK/src/$d")"
