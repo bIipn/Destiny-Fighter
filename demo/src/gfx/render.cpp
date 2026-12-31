@@ -218,7 +218,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   if (np) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, gBones); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, BONE_W, np * 2, GL_RGBA, GL_FLOAT, gBoneData.data()); }
   // ---- shadows
   placeSun(f.sky, f.cam.at); const bool day = gSun.on; int nl = int(f.lights.size()) < MAX_LIGHTS ? int(f.lights.size()) : MAX_LIGHTS; u64 hash = u64(nl); auto mix = [&](float v) { u32 b; memcpy(&b, &v, 4); hash = hash * 1099511628211ull ^ b; };
-  if (day) { hash = 77; for (float v : {gSun.dir.x, gSun.dir.y, gSun.dir.z, gSun.at[0].x, gSun.at[0].z}) mix(v); } else for (int i = 0; i < nl; i++) { const Light& l = f.lights[size_t(i)]; if (l.width < 0) continue; for (float v : {l.pos.x, l.pos.y, l.pos.z, l.dir.x, l.dir.y, l.dir.z}) mix(v); } if (hash != gLightHash) { gLightHash = hash; gStaticDirty = true; }
+  if (day) { hash = 77; for (float v : {gSun.dir.x, gSun.dir.y, gSun.dir.z, gSun.at[0].x, gSun.at[0].z}) mix(v); } else for (int i = 0; i < nl; i++) { const Light& l = f.lights[size_t(i)]; if (l.width < 0 || !l.shadow) continue; for (float v : {l.pos.x, l.pos.y, l.pos.z, l.dir.x, l.dir.y, l.dir.z}) mix(v); } if (hash != gLightHash) { gLightHash = hash; gStaticDirty = true; }
   int sw = gShTile * SHADOW_COLS, sh = gShTile / 2 * SHADOW_ROWS; glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glViewport(0, 0, sw, sh); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.5f, 2.0f);
   if (gStaticDirty) {
     gStaticDirty = false; glBindFramebuffer(GL_FRAMEBUFFER, gStaticFbo); glClear(GL_DEPTH_BUFFER_BIT); sShProp.use(); setLights(sShProp, f.lights);

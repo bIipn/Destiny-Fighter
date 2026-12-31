@@ -25,39 +25,54 @@ bool readFile(const char* path, std::vector<char>& out) {
 
 // ---- Ogg Vorbis to 16-bit samples
 
-struct Decoder { std::vector<char> file, work = std::vector<char>(1 << 20); };
+// One recording on its way from its file to samples, in as many pieces as one likes: a game that already runs does not stumble over it.
+struct Decoder {
+  std::vector<char> file, work = std::vector<char>(1 << 20); stb_vorbis* v = nullptr; i16* memory = nullptr; u32 total = 0, got = 0; int ch = 1; float rate = RATE;
+  ~Decoder() { drop(); }
+  void drop() { if (v) stb_vorbis_close(v); free(memory); v = nullptr; memory = nullptr; total = got = 0; }
 
-static bool decode(const char* path, bool loop, Decoder& d, Clip& c) {
-  if (!readFile(path, d.file)) return false;
-  int error = 0; stb_vorbis* v = nullptr;
-  for (;;) {                                                    // our own work memory, so decoding needs hardly any stack
-    stb_vorbis_alloc mem{d.work.data(), int(d.work.size())};
-    v = stb_vorbis_open_memory(reinterpret_cast<const u8*>(d.file.data()), int(d.file.size()), &error, &mem);
-    if (v || error != VORBIS_outofmem || d.work.size() > (64u << 20)) break;
-    d.work.resize(d.work.size() * 2);
+  bool open(const char* path) {
+    drop(); if (!readFile(path, file)) return false;
+    int error = 0;
+    for (;;) {                                                  // our own work memory, so decoding needs hardly any stack
+      stb_vorbis_alloc mem{work.data(), int(work.size())};
+      v = stb_vorbis_open_memory(reinterpret_cast<const u8*>(file.data()), int(file.size()), &error, &mem);
+      if (v || error != VORBIS_outofmem || work.size() > (64u << 20)) break;
+      work.resize(work.size() * 2);
+    }
+    if (!v) { note("sound: cannot decode %s (error %d)", path, error); return false; }
+    stb_vorbis_info info = stb_vorbis_get_info(v); ch = info.channels > 1 ? 2 : 1; rate = float(info.sample_rate);
+    total = stb_vorbis_stream_length_in_samples(v); if (total >= 8) memory = static_cast<i16*>(calloc(size_t(total) + 4, sizeof(i16) * size_t(ch)));
+    if (!memory) drop();
+    return memory != nullptr;
   }
-  if (!v) { note("sound: cannot decode %s (error %d)", path, error); return false; }
-  stb_vorbis_info info = stb_vorbis_get_info(v);
-  u32 total = stb_vorbis_stream_length_in_samples(v); int ch = info.channels > 1 ? 2 : 1;
-  i16* m = static_cast<i16*>(calloc(size_t(total) + 4, sizeof(i16) * size_t(ch)));
-  if (!m || total < 8) { free(m); stb_vorbis_close(v); return false; }
-  i16* pcm = m + ch; u32 got = 0;
-  while (got < total) {
-    int n = stb_vorbis_get_samples_short_interleaved(v, ch, pcm + size_t(got) * ch, int((total - got) * ch));
-    if (n <= 0) break;
-    got += u32(n);
+
+  bool more(u32 frames) {                                       // false once it has reached the end
+    i16* pcm = memory + ch; const u32 to = frames < total - got ? got + frames : total;
+    while (got < to) {
+      int n = stb_vorbis_get_samples_short_interleaved(v, ch, pcm + size_t(got) * ch, int((to - got) * ch));
+      if (n <= 0) return false;
+      got += u32(n);
+    }
+    return got < total;
   }
-  stb_vorbis_close(v);
-  if (loop && got > 64) {                                       // blend the last moments into the first, so the seam cannot click
-    u32 blend = u32(0.03f * float(info.sample_rate)); if (blend > got / 4) blend = got / 4;
-    u32 keep = got - blend;
-    for (u32 i = 0; i < blend * u32(ch); i++) { float t = (float(i / u32(ch)) + 0.5f) / float(blend); pcm[i] = i16(lrintf(float(pcm[keep * u32(ch) + i]) * (1 - t) + float(pcm[i]) * t)); }
-    got = keep;
-    for (int k = 0; k < ch; k++) { pcm[k - ch] = pcm[(got - 1) * u32(ch) + u32(k)]; pcm[got * u32(ch) + u32(k)] = pcm[k]; pcm[(got + 1) * u32(ch) + u32(k)] = pcm[ch + k]; }
-  } else for (int k = 0; k < 2 * ch; k++) if (got * u32(ch) + u32(k) < (total + 3) * u32(ch)) pcm[got * u32(ch) + u32(k)] = 0;
-  c.memory = m; c.pcm = pcm; c.frames = got; c.channels = ch; c.rate = float(info.sample_rate);
-  return true;
-}
+
+  Clip close(bool loop) {
+    i16* pcm = memory + ch;
+    if (loop && got > 64) {                                     // blend the last moments into the first, so the seam cannot click
+      u32 blend = u32(0.03f * rate); if (blend > got / 4) blend = got / 4;
+      u32 keep = got - blend;
+      for (u32 i = 0; i < blend * u32(ch); i++) { float t = (float(i / u32(ch)) + 0.5f) / float(blend); pcm[i] = i16(lrintf(float(pcm[keep * u32(ch) + i]) * (1 - t) + float(pcm[i]) * t)); }
+      got = keep;
+      for (int k = 0; k < ch; k++) { pcm[k - ch] = pcm[(got - 1) * u32(ch) + u32(k)]; pcm[got * u32(ch) + u32(k)] = pcm[k]; pcm[(got + 1) * u32(ch) + u32(k)] = pcm[ch + k]; }
+    } else for (int k = 0; k < 2 * ch; k++) if (got * u32(ch) + u32(k) < (total + 3) * u32(ch)) pcm[got * u32(ch) + u32(k)] = 0;
+    Clip c; c.memory = memory; c.pcm = pcm; c.frames = got; c.channels = ch; c.rate = rate; memory = nullptr; drop(); return c;
+  }
+};
+
+static bool decode(const char* path, bool loop, Decoder& d, Clip& c) { if (!d.open(path)) return false; while (d.more(1u << 30)) {} c = d.close(loop); return true; }
+
+Bank::Bank() = default; Bank::~Bank() = default; Bank::Bank(Bank&&) = default; Bank& Bank::operator=(Bank&&) = default;
 
 // ---- Names to numbers
 
@@ -87,10 +102,16 @@ static Bus busOf(const char* s) {
   return BUS_WORLD;
 }
 
-bool Bank::readSounds(const char* folder) {
+// Says which files were not there, but not all two hundred when a page has only fetched the first half.
+void Bank::missed(size_t from, const char* what) {
+  for (size_t i = from; i < gaps.size() && i < from + 6; i++) note("sound: no file %s", gaps[i].path.c_str());
+  if (gaps.size() > from) note("sound: %d %s missing", int(gaps.size() - from), what);
+}
+
+bool Bank::readSounds(const char* folder, Decoder& d) {
   char path[640]; snprintf(path, sizeof path, "%ssounds.txt", folder);
   if (!readFile(path, soundText)) { note("sound: %s is missing", path); return false; }
-  soundText.push_back(0); char* at = soundText.data(); Decoder d; int missing = 0;
+  soundText.push_back(0); char* at = soundText.data();
   while (char* row = nextRow(at)) {
     row = trim(row); if (!*row || *row == '#') continue;
     Sound s; std::vector<const char*> files; char* save = nullptr;
@@ -104,11 +125,11 @@ bool Bank::readSounds(const char* folder) {
       else note("sound: %s has an option I don't know: %s", s.name, w);
     }
     s.first = int(clips.size());
-    for (const char* f : files) { Clip c; snprintf(path, sizeof path, "%s%s", folder, f); if (decode(path, s.loop, d, c)) { clips.push_back(c); s.count++; } else { missing++; note("sound: no file %s for %s", f, s.name); } }
+    for (const char* f : files) { Clip c; snprintf(path, sizeof path, "%s%s", folder, f); if (!decode(path, s.loop, d, c)) gaps.push_back({int(clips.size()), -1, s.loop, path}); clips.push_back(c); s.count++; }
     sounds.push_back(s);
   }
   buildHash(soundHash, int(sounds.size()), [&](int i) { return sounds[size_t(i)].name; });
-  if (missing) note("sound: %d files missing", missing);
+  missed(0, "files");
   return !sounds.empty();
 }
 
@@ -116,10 +137,10 @@ bool Bank::readSounds(const char* folder) {
 static const char* const kLoud[] = {"holler", "hype", "scream", "rowdy", "jeer", "arguing", "desperate", "furious", "laughing", "thrilled", "betrayed", "everybody", "joy", "heartbroken", "amazed"};
 
 // id | speaker | group | how to say it | text. The fourth part is for whoever records the line; the game skips it.
-bool Bank::readLines(const char* folder) {
+bool Bank::readLines(const char* folder, Decoder& d) {
   char path[640]; snprintf(path, sizeof path, "%svoice.txt", folder);
   if (!readFile(path, voiceText)) { note("sound: %s is missing", path); return false; }
-  voiceText.push_back(0); char* at = voiceText.data(); Decoder d; int silent = 0;
+  voiceText.push_back(0); char* at = voiceText.data(); const size_t before = gaps.size();
   while (char* row = nextRow(at)) {
     row = trim(row); if (!*row || *row == '#') continue;
     char* part[5] = {}; int n = 0; part[n++] = row;
@@ -129,21 +150,35 @@ bool Bank::readLines(const char* folder) {
     Spoken s; s.line = {part[0], part[1], part[2], part[n - 1], 0};
     if (n == 5) for (const char* w : kLoud) s.loud |= strstr(part[3], w) != nullptr;
     Clip c; snprintf(path, sizeof path, "%svoice/%s.ogg", folder, part[0]);
-    if (decode(path, false, d, c)) { s.clip = int(clips.size()); clips.push_back(c); s.line.seconds = c.seconds(); }
-    else { int letters = int(strlen(s.line.text)); s.line.seconds = 0.5f + 0.062f * float(letters); silent++; }     // about how long it takes to say
+    if (decode(path, false, d, c)) { s.clip = int(clips.size()); s.line.seconds = c.seconds(); }
+    else { int letters = int(strlen(s.line.text)); s.line.seconds = 0.5f + 0.062f * float(letters); gaps.push_back({int(clips.size()), int(lines.size()), false, path}); }     // about how long it takes to say
+    clips.push_back(c);
     snprintf(path, sizeof path, "%svisemes/%s.txt", folder, part[0]);
     s.firstKey = int(mouth.size()); readMouth(path, mouth); s.keys = int(mouth.size()) - s.firstKey;
     lines.push_back(s);
   }
   buildHash(lineHash, int(lines.size()), [&](int i) { return lines[size_t(i)].line.id; });
-  if (silent) note("sound: %d of %d lines have no recording yet", silent, int(lines.size()));
+  missed(before, "lines have no recording yet, they are");
   return !lines.empty();
 }
 
 bool Bank::load(const char* root) {
   clear(); char folder[512]; size_t n = root ? strlen(root) : 0;
   snprintf(folder, sizeof folder, "%s%saudio/", n ? root : "", n && root[n - 1] != '/' ? "/" : "");
-  bool a = readSounds(folder), b = readLines(folder); return a && b;
+  Decoder d; bool a = readSounds(folder, d), b = readLines(folder, d); next = gaps.size(); return a && b;
+}
+bool Bank::fill(u32 frames) {
+  if (!open) {
+    if (next >= gaps.size()) return false;
+    if (!late) late = std::make_unique<Decoder>();
+    if (!(open = late->open(gaps[next].path.c_str()))) next++;
+    return true;
+  }
+  if (late->more(frames)) return true;
+  const Gap g = gaps[next]; gaps.erase(gaps.begin() + long(next)); open = false; const Clip c = late->close(g.loop); clips[size_t(g.clip)] = c;
+  if (g.line >= 0) { Spoken& s = lines[size_t(g.line)]; s.line.seconds = c.seconds(); s.clip = g.clip; }
+  if (gaps.empty()) late.reset();
+  return true;
 }
 void Bank::clear() { for (Clip& c : clips) free(c.memory); *this = Bank(); }
 }

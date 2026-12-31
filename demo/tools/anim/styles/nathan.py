@@ -1,5 +1,6 @@
 """Nathan, long and loose: the hands hang low, the hips lead, and everything above them arrives a little late."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -15,6 +16,26 @@ home = Stance(
     right=((-0.10, -0.27, 0.25), (-0.75, -0.8, -0.3), (0.75, 0.0, -0.6)),
     face=(0, 0, 3),
     hands=("loose", "loose"),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # one long arm across him, the other glove at his cheek
+        home,
+        left=((-0.02, -0.12, 0.25), (0.8, -0.7, 0.0), (-0.3, 0.0, -1.0)),
+        right=((-0.09, 0.05, 0.20), (-0.5, -1.0, 0.2), (0.7, -0.2, -0.6)),
+        hip=(0.0, 0.925, 0.0),
+        back=(16, 10, 0),
+        face=(0, 12, 0),
+        fingers=("fist", "fist"),
+    ),
+    rise=0.75,
+    kick=0.85,
+    knock=0.25,
+    follow=0.6,
+    lag=0.03,
+    slow=4.0,
+    load=1.1,
+    clear=True,
 )
 LATE = [B[f"{s} {b}"] for s in "LR" for b in ("UpperArm", "Forearm", "Hand")]
 
@@ -74,25 +95,34 @@ def taunt():
 
 
 def win():
-    """Two long arms in the air, and the rest of him hopping after them."""
+    """Two hops with both arms in the air, and then he dances like the tube man outside a car lot: the wave starts in his knees and
+    comes out of his fingers. Then the longest arms in the county, as wide as they go."""
     e = 4.0
     m = home(e)
     up = m.c([(0, 0), (0.45, 1), (e, 1)])
-    hops = [(0.55, 0.95), (1.05, 1.45), (1.55, 1.95)]
+    hops = [(0.55, 0.93), (1.03, 1.41)]
     air = sum(np.sin(np.pi * np.clip((m.t - a) / (b - a), 0, 1)) for a, b in hops)
-    squat = sum(np.exp(-(((m.t - t) / 0.07) ** 2)) for t in (0.50, 1.0, 1.5, 2.0))
-    sway = m.c([(0, 0), (2.2, 0), (2.55, 1), (3.0, -1), (3.4, 0.35), (e, 0.25)])
-    m.move(0.04 * sway, 0.11 * air - 0.07 * squat + 0.02 * up, 0).torso(nod=-10 * up + 6 * squat, tilt=-9 * sway, eyes=0.5)
+    squat = sum(np.exp(-(((m.t - t) / 0.07) ** 2)) for t in (0.50, 0.98, 1.46))
+    dance = bump(m, 1.45, 1.72, 3.00, 3.30)
+    wide = m.c([(0, 0), (3.02, 0), (3.36, 1.06), (3.55, 1), (e, 1)])
+    a = 2 * np.pi * (m.t - 1.45) / 0.78
+    wave = lambda late: dance * np.sin(a - late)  # one swing, and the further up his body, the later it comes
+    m.move(0.085 * wave(0.0), 0.11 * air - 0.07 * squat + 0.02 * up - dance * (0.05 + 0.03 * np.cos(2 * a)), 0)
+    m.bend("Pelvis", tilt=-9 * wave(0.3), turn=9 * wave(0.1))
+    m.torso(nod=-10 * up + 6 * squat + 7 * wave(1.6) - 5 * wide, tilt=21 * wave(0.8), eyes=0.4)
     flap = np.concatenate([np.zeros(6), air])[: m.n]
     l, r = home.row("L"), home.row("R")
-    arm(m, "L", [(0, *l), (0.40, (0.42, 0.30, 0.20), (0.9, -0.5, -0.2), (-0.6, 0.0, 0.8)), (0.7, (0.36, 0.52, 0.06), (0.9, 0.0, -0.3), (-0.6, 0.0, 0.8)), (e, (0.36, 0.52, 0.06), (0.9, 0.0, -0.3), (-0.6, 0.0, 0.8))],
-        carry=np.stack([0.10 * flap - 0.10 * sway, -0.14 * flap, 0 * flap], -1))
-    arm(m, "R", [(0, *r), (0.45, (-0.42, 0.30, 0.20), (-0.9, -0.5, -0.2), (0.6, 0.0, 0.8)), (0.75, (-0.36, 0.54, 0.06), (-0.9, 0.0, -0.3), (0.6, 0.0, 0.8)), (e, (-0.36, 0.54, 0.06), (-0.9, 0.0, -0.3), (0.6, 0.0, 0.8))],
-        carry=np.stack([-0.10 * flap - 0.10 * sway, -0.14 * flap, 0 * flap], -1))
-    m.look(yaw=20 * sway, pitch=-12 * up, tilt=6 * sway, w=0.85)
+    left, right = np.sin(a - 1.7), np.sin(a - 2.3)
+    for s, x, start, swing, falls in (("L", 1, l, left, np.clip(left, 0, 1)), ("R", -1, r, right, np.clip(-right, 0, 1))):
+        row = lambda t, w, b, p: (t, (w[0] * x, *w[1:]), (b[0] * x, *b[1:]), (p[0] * x, *p[1:]))
+        high, out = ((0.36, 0.53, 0.06), (0.9, 0.0, -0.3), (-0.6, 0.0, 0.8)), ((0.72, 0.13, 0.06), (0.3, -0.9, -0.4), (0.0, 0.5, 0.9))
+        arm(m, s, [(0, *start), row(0.42, (0.42, 0.30, 0.20), (0.9, -0.5, -0.2), (-0.6, 0.0, 0.8)), row(0.72, *high), row(3.02, *high), row(3.36, *out), row(e, *out)],
+            carry=np.stack([0.10 * x * flap + dance * (0.20 * swing + 0.12 * x * falls), -0.14 * flap - 0.42 * dance * falls, 0.10 * dance * np.sin(2 * a - x)], -1))
+    m.late(LATE, 0.05 * dance)
+    m.look(yaw=16 * wave(1.4), pitch=-12 * up - 6 * wide, tilt=-10 * wave(1.2), w=0.85)
     lift = 0.085 * air
-    home.planted(m, L=dict(lift=lift, pitch=30 * air, yaw=6 * up, z=-0.12 * up), R=dict(lift=lift * 0.9, pitch=34 * air, z=0.12 * up, yaw=24 * up))
-    return m.hands([(0, "loose"), (0.4, "splay"), (e, "splay")], [(0, "loose"), (0.4, "splay"), (2.1, "splay"), (2.4, "fist"), (e, "fist")])
+    home.planted(m, L=dict(lift=lift, pitch=30 * air + 12 * dance * np.clip(np.sin(a), 0, 1), yaw=6 * up, z=-0.12 * up, x=0.05 * up), R=dict(lift=lift * 0.9, pitch=34 * air + 12 * dance * np.clip(-np.sin(a), 0, 1), z=0.12 * up, yaw=24 * up, x=-0.04 * up))
+    return m.hands([(0, "loose"), (0.4, "splay"), (e, "splay")], [(0, "loose"), (0.4, "splay"), (e, "splay")])
 
 
 def sig():

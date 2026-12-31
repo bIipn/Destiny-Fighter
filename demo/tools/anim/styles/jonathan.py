@@ -1,5 +1,6 @@
 """Jonathan, the pressure boxer: chin down behind a tight guard, head always circling, always leaning on the front foot."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -14,6 +15,23 @@ home = Stance(
     left=((0.215, 0.045, 0.125), (0.50, -0.80, 0.35), (-0.85, -0.45, -0.30)),
     right=((-0.005, 0.030, 0.185), (-0.35, -0.75, 0.60), (0.35, -0.70, -0.62)),
     face=(0, 15, 0),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # both gloves on his forehead, elbows in, and still coming
+        home,
+        left=((0.10, 0.09, 0.18), (0.35, -1.0, 0.25), (-0.7, 0.0, -0.7)),
+        right=((-0.05, 0.085, 0.19), (-0.35, -1.0, 0.25), (0.7, 0.0, -0.7)),
+        hip=(0.005, 0.86, 0.04),
+        back=(26, 5, 0),
+        face=(0, 20, 0),
+    ),
+    rise=0.8,
+    kick=0.9,
+    knock=0.25,
+    follow=0.6,
+    load=0.8,
+    clear=True,
 )
 
 
@@ -44,50 +62,58 @@ def walk():
     return close(gait(m, n, 1.75, f, duty=0.60, lift=0.045, heel=8, toe=5).hands("fist", "fist"))
 
 
-def taunt():
-    """First the moustache, thumb and finger, out to the very tip. Then the gloves together, twice. Shall we?"""
-    e = 2.6
-    m = home(e)
-    up = m.c([(0, 0), (0.40, 1), (1.30, 1), (1.65, 0.3), (2.1, 0.2), (e, 0)])
-    m.move(0, 0.045 * up, -0.02 * up).torso(nod=-15 * up, turn=6 * up, eyes=0.4)
-    knock = swell(m, (1.55, 0), (1.68, 1), (1.80, 0.2), (1.94, 1), (2.1, 0.2))
-    m.look(yaw=0, pitch=15 - 17 * up + 6 * swell(m, (1.5, 0), (1.72, 1), (1.98, 0.6), (2.2, 0)), tilt=-7 * swell(m, (0.5, 0.6), (1.1, 1), (1.4, 0)))
+def twirl(m, slide, w):
+    """Thumb and finger along the moustache, out to the very tip (slide: metres from the middle of the lip), elbow up."""
     P, Q = m.world()
     k = B["Head"]
-    lip = lambda x, y, z: P[:, k] + sum(m._face(Q, k, a) * (v if np.ndim(v) else np.full(m.n, v))[:, None] for a, v in zip(np.eye(3), (x, y, z)))
-    slide = m.c([(0, -0.02), (0.50, -0.01), (0.95, 0.075), (e, 0.075)])
-    n, c = chest_space(m)
+    lip = P[:, k] + sum(m._face(Q, k, a) * (np.broadcast_to(v, m.n))[:, None] for a, v in zip(np.eye(3), (-0.045 - slide * 0.9, -0.055 + 0.25 * np.clip(slide, 0, 1), 0.205)))
+    return m.reach("R", lip, w=w, elbow=(-1, -0.45, 0.35), fingers=(0.62, 0.50, -0.30), palm=(0.35, -0.2, -0.95))
+
+
+def taunt():
+    """He stands up tall, one fist on his hip, and twirls the moustache out to the very tip. The hand flies open: after you. Then
+    both fists together like a door, and the chin goes down again."""
+    e = 2.6
+    m = home(e)
+    up = m.c([(0, 0), (0.32, 1), (1.45, 1), (1.72, 0.25), (2.0, 0.15), (e, 0)])
+    show, bang = swell(m, (0.98, 0), (1.20, 1), (1.42, 0.9), (1.60, 0)), swell(m, (1.60, 0), (1.76, 1), (1.90, 0.7), (2.15, 0))
+    m.move(0, 0.060 * up - 0.03 * bang, -0.03 * up + 0.04 * bang).torso(nod=-21 * up + 7 * bang - 4 * show, turn=8 * up - 16 * show, tilt=4 * show, eyes=0.5)
+    m.look(yaw=0, pitch=15 - 19 * up + 5 * bang, tilt=-9 * swell(m, (0.45, 0.6), (0.95, 1), (1.3, 0)))
     l, r = home.row("L"), home.row("R")
-    arm(m, "R", [(0, *r), (0.35, (-0.05, -0.05, 0.30), (-0.8, -0.8, 0.2), (0.3, -0.2, -0.9)), (1.35, (-0.05, -0.05, 0.34), (-0.8, -0.8, 0.2), (0.3, -0.2, -0.9)), (1.55, (-0.07, -0.10, 0.36), (-0.9, -0.6, 0), (0.6, -0.7, -0.3)), (2.1, (-0.07, -0.10, 0.36), (-0.9, -0.6, 0), (0.6, -0.7, -0.3)), (e, *r)],
-        carry=np.stack([0.045 * knock, 0 * knock, 0 * knock], -1))
-    m.reach("R", lip(-0.045 - slide * 0.9, -0.055 + 0.25 * np.clip(slide, 0, 1), 0.205), w=bump(m, 0.25, 0.48, 1.05, 1.40), elbow=(-0.8, -1, 0.35), fingers=(0.55, 0.62, -0.30), palm=(0.35, -0.2, -0.95))
-    arm(m, "L", [(0, *l), (0.45, (0.24, -0.20, 0.24), (0.7, -0.8, 0), (-0.8, -0.3, -0.5)), (1.25, (0.24, -0.20, 0.24), (0.7, -0.8, 0), (-0.8, -0.3, -0.5)), (1.55, (0.10, -0.10, 0.36), (0.9, -0.6, 0), (-0.6, -0.7, -0.3)), (2.1, (0.10, -0.10, 0.36), (0.9, -0.6, 0), (-0.6, -0.7, -0.3)), (e, *l)],
-        carry=np.stack([-0.045 * knock, 0 * knock, 0 * knock], -1))
+    hip = ((0.235, -0.43, 0.05), (1.0, 0.0, -0.6), (-0.2, -0.7, -0.7))
+    apart, shut = (0.44, -0.06, 0.26), (0.050, -0.10, 0.37)
+    arm(m, "R", [(0, *r), (0.32, (-0.09, -0.02, 0.30), (-1, -0.4, 0.2), (0.3, -0.2, -0.9)), (0.98, (-0.10, 0.00, 0.32), (-1, -0.4, 0.2), (0.3, -0.2, -0.9)), (1.20, (-0.52, 0.10, 0.30), (-0.8, -0.7, -0.2), (-0.2, 0.9, 0.4)),
+                 (1.42, (-0.54, 0.04, 0.30), (-0.8, -0.7, -0.2), (-0.2, 0.9, 0.4)), (1.62, (-apart[0], *apart[1:]), (-1, -0.2, -0.2), (0.8, 0, -0.6)), (1.76, (-shut[0], *shut[1:]), (-1, -0.4, 0), (0.6, -0.7, -0.3)), (1.92, (-shut[0] - 0.02, *shut[1:]), (-1, -0.4, 0), (0.6, -0.7, -0.3)), (2.30, *r), (e, *r)])
+    twirl(m, m.c([(0, -0.02), (0.45, -0.01), (0.95, 0.080), (e, 0.080)]), bump(m, 0.20, 0.40, 0.93, 1.10))
+    arm(m, "L", [(0, *l), (0.34, *hip), (1.42, *hip), (1.62, apart, (1, -0.2, -0.2), (-0.8, 0, -0.6)), (1.76, shut, (1, -0.4, 0), (-0.6, -0.7, -0.3)), (1.92, (shut[0] + 0.02, *shut[1:]), (1, -0.4, 0), (-0.6, -0.7, -0.3)), (2.30, *l), (e, *l)])
     home.planted(m)
-    return m.hands("fist", [(0, "fist"), (0.40, "pinch"), (1.1, "pinch"), (1.4, "fist")])
+    return m.hands("fist", [(0, "fist"), (0.32, "pinch"), (0.95, "pinch"), (1.12, "open"), (1.45, "open"), (1.65, "fist")])
 
 
 def win():
-    """A kiss on the glove, and up it goes, to whoever is watching from there. Then that hand on his heart, twice, and the other one
-    high, the way they do it when it is official."""
+    """A kiss on the glove, and up it goes, to whoever is watching from there. Then the left hand high, the way they do it when it
+    is official, a fist on his heart, and while everybody claps: the moustache, once, out to the tip."""
     e = 4.2
     m = home(e)
-    tall = m.c([(0, 0), (0.5, 0.7), (1.2, 1), (e, 1)])
-    sky = m.c([(0, 0), (0.85, 0), (1.28, 1), (2.0, 1), (2.4, 0), (e, 0)])
-    proud = m.c([(0, 0), (2.05, 0), (2.60, 1), (e, 1)])
-    knock = pulse(m, 2.78, 0.10, 0.0, 0.16) + pulse(m, 3.12, 0.10, 0.0, 0.16)
-    show = proud * np.sin(2 * np.pi * np.clip(m.t - 2.5, 0, 1.7) / 1.7)  # once to that side of the circle, once to the other
+    tall = m.c([(0, 0), (0.45, 0.7), (1.0, 1), (e, 1)])
+    sky = m.c([(0, 0), (0.75, 0), (1.10, 1), (1.62, 1), (1.95, 0), (e, 0)])
+    proud = m.c([(0, 0), (1.65, 0), (2.15, 1), (e, 1)])
+    knock = pulse(m, 2.38, 0.10, 0.0, 0.16)
+    twist = bump(m, 2.85, 3.10, 3.72, 3.95)
+    show = proud * np.sin(2 * np.pi * np.clip(m.t - 2.2, 0, 2.0) / 2.0)  # once to that side of the circle, once to the other
     m.move(0.025 * show, 0.075 * tall - 0.010 * knock, -0.07 * tall).bend("Pelvis", turn=20 * tall + 7 * show).torso(nod=-22 * tall - 6 * sky - 3 * proud, tilt=-6 * proud, turn=6 * tall + 12 * show, eyes=0.3)
     m.bend("L Clavicle", tilt=-12 * proud)
-    m.look(yaw=20 * show, pitch=15 - 12 * tall - 34 * sky - 6 * proud, tilt=0)
+    m.look(yaw=20 * show, pitch=15 - 12 * tall - 34 * sky - 8 * proud, tilt=-8 * twist)
     l, r = home.row("L"), home.row("R")
-    heart = ((0.045, -0.13, 0.235), (-0.9, -0.5, 0.1), (0.25, 0.0, -1))
-    arm(m, "R", [(0, *r), (0.45, (-0.05, 0.00, 0.23), (-0.8, -0.8, 0.2), (0.4, 0.1, -0.9)), (0.85, (-0.02, 0.055, 0.20), (-0.9, -0.6, 0.3), (0.4, 0.1, -0.9)), (1.28, (-0.12, 0.50, 0.26), (-0.8, -0.3, 0.5), (0.3, 0, -1)),
-                 (2.0, (-0.12, 0.52, 0.24), (-0.8, -0.3, 0.5), (0.3, 0, -1)), (2.30, (-0.16, 0.16, 0.36), (-0.9, -0.5, 0.3), (0.4, -0.1, -0.9)), (2.62, *heart), (e, *heart)], carry=np.stack([0 * knock, 0.01 * knock, 0.10 * knock], -1))
+    heart, away = ((0.045, -0.13, 0.235), (-0.9, -0.5, 0.1), (0.25, 0.0, -1)), ((-0.30, -0.05, 0.36), (-1, -0.5, 0.0), (0.2, 0.6, 0.6))
+    arm(m, "R", [(0, *r), (0.40, (-0.05, 0.00, 0.23), (-0.8, -0.8, 0.2), (0.4, 0.1, -0.9)), (0.75, (-0.02, 0.055, 0.20), (-0.9, -0.6, 0.3), (0.4, 0.1, -0.9)), (1.10, (-0.12, 0.50, 0.26), (-0.8, -0.3, 0.5), (0.3, 0, -1)),
+                 (1.62, (-0.12, 0.52, 0.24), (-0.8, -0.3, 0.5), (0.3, 0, -1)), (1.90, (-0.16, 0.16, 0.36), (-0.9, -0.5, 0.3), (0.4, -0.1, -0.9)), (2.20, *heart), (2.72, *heart), (3.0, (-0.08, -0.02, 0.31), (-1, -0.4, 0.2), (0.3, -0.2, -0.9)), (3.70, (-0.10, 0.0, 0.32), (-1, -0.4, 0.2), (0.3, -0.2, -0.9)),
+                 (3.98, *away), (e, *away)], carry=np.stack([0 * knock, 0.01 * knock, 0.10 * knock], -1))
+    twirl(m, m.c([(0, -0.02), (3.10, -0.01), (3.70, 0.080), (e, 0.080)]), twist)
     hang, high = ((0.13, -0.26, 0.19), (0.9, -0.5, -0.1), (-0.8, 0, -0.6)), ((0.34, 0.35, 0.09), (1, -0.1, 0.1), (-0.5, 0, -0.9))
-    arm(m, "L", [(0, *l), (0.6, *hang), (2.05, *hang), (2.32, (0.36, 0.02, 0.24), (0.9, -0.5, -0.1), (-0.6, 0, -0.8)), (2.62, *high), (e, *high)], carry=np.stack([0 * show, 0.015 * show, 0 * show], -1))
+    arm(m, "L", [(0, *l), (0.5, *hang), (1.62, *hang), (1.90, (0.36, 0.02, 0.24), (0.9, -0.5, -0.1), (-0.6, 0, -0.8)), (2.18, *high), (e, *high)], carry=np.stack([0 * show, 0.015 * show, 0 * show], -1))
     footwork(m, home, 0.0, R=[(0.35, 0.70, -0.14, -0.10, -30, 4, 0.04)], L=[(0.55, 0.90, 0.12, 0.10, 4, 2, 0.04)])
-    return m.hands("fist", [(0, "fist"), (0.95, "fist"), (1.2, "point"), (2.0, "point"), (2.3, "fist")])
+    return m.hands("fist", [(0, "fist"), (0.80, "fist"), (1.02, "point"), (1.62, "point"), (1.95, "fist"), (2.75, "fist"), (2.95, "pinch"), (3.72, "pinch"), (3.92, "open")])
 
 
 def sig():

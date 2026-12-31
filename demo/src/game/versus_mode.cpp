@@ -102,7 +102,8 @@ void Game::breaths(bool on) {
 }
 
 Keys Game::keysOf(int i, const PadState& pad, u32 pressed) {
-  Keys k; k.move = rig.toWorld(stickOf(pad)); k.guard = pad.buttons & BTN_R2; k.low = pad.buttons & BTN_L2; static const struct { u32 b, k; } map[] = {{BTN_SQUARE, KEY_LEFT}, {BTN_TRIANGLE, KEY_RIGHT}, {BTN_R1, KEY_KICK}, {BTN_CROSS, KEY_SHOOT}, {BTN_CIRCLE, KEY_SLIP}, {BTN_L1, KEY_SIGNATURE}}; for (auto& m : map) if (pressed & m.b) k.press |= m.k;
+  Keys k; k.move = rig.toWorld(stickOf(pad)); k.guard = pad.buttons & BTN_R2; k.low = pad.buttons & BTN_L2 || (pad.touch && pad.ly < -0.55f && fabsf(pad.lx) < 0.65f);      // a phone has no button for it: the stick pulled down
+  static const struct { u32 b, k; } map[] = {{BTN_SQUARE, KEY_LEFT}, {BTN_TRIANGLE, KEY_RIGHT}, {BTN_R1, KEY_KICK}, {BTN_CROSS, KEY_SHOOT}, {BTN_CIRCLE, KEY_SLIP}, {BTN_L1, KEY_SIGNATURE}}; for (auto& m : map) if (pressed & m.b) k.press |= m.k;
   const vec2 r{pad.rx, pad.ry}; const float l = length(r); if (l < 0.35f) flick_[i] = false; else if (l > 0.60f && !flick_[i]) { flick_[i] = true; const vec3 w = rig.toWorld(r), right = cross(yawDir(match.f[i].yaw), {0, 1, 0}); const float s = dot(w, right); k.press |= fabsf(s) < 0.45f * l ? KEY_SLIP : s > 0 ? KEY_SLIP_RIGHT : KEY_SLIP_LEFT; if (fabsf(s) < 0.45f * l) k.move = {}; }
   return k;
 }
@@ -195,6 +196,7 @@ void Game::stepResult(const PadState* pad, const u32* pressed, float dt) {
 // ---------------------------------------------------------------- how it all sounds and feels
 void Game::versusAir(float dt) {
   const bool on = mode == Mode::Match; aud::focus(0); aud::crowd(mode == Mode::Select ? 0.18f : energy_, on ? mood_ : 0); aud::listener(rig.cam.eye, normalize(rig.cam.at - rig.cam.eye), {0, 1, 0}); for (int h : hIdle_) aud::gain(h, 0.4f, 1.5f); aud::gain(hMusic_, 0, 0.8f); aud::gain(hBreath_, 0, 0.3f); aud::gain(hTruck_, 0, 0.3f);
+  if (!hTheme_) hTheme_ = aud::loop("versus_theme", {}, 0, false);      // on a web page it may arrive after the menu; until then the title's music goes on
   const float theme = mode == Mode::Select ? 0.70f : mode == Mode::Result ? 0.35f : 0; aud::gain(hTheme_ ? hTheme_ : hTitle_, theme, 0.8f); if (hTheme_) aud::gain(hTitle_, 0, 0.8f); float most = 0;
   for (int i = 0; i < 2; i++) {
     hurtOf_[i] = maxf(hurtOf_[i] - dt * 1.1f, 0); const bool sore = on && match.phase == PH_FIGHT; lowOf_[i] += ((sore ? smoothstepf(0.34f, 0.10f, match.hp[i]) : 0) - lowOf_[i]) * damp(sore ? 3.0f : 6.0f, dt); most = maxf(most, lowOf_[i]);

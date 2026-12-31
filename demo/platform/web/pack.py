@@ -16,9 +16,11 @@ KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag"
 FRIENDS, BEASTS = ("everett", "nathan", "jonathan", "billy"), ("tizon", "thicket", "chupa", "sabine", "lechuza", "jack", "pumpjack", "marfa")
 
 
-def turn(name):
-    """0: needed for the menu and the story. The fighters of Versus come after that, while the game already runs: 1 the people, 2 the creatures."""
+def turn(name, sounds):
+    """0: needed for the menu and the story. The fighters of Versus come after that, while the game already runs: 1 the people and the sounds of Versus, 2 the creatures."""
     parts = name.split("/")
+    if name in sounds:
+        return 1
     if parts[0] == "anim" and len(parts) > 2:
         who = parts[1]
     elif parts[0] in ("characters", "lite"):
@@ -52,7 +54,9 @@ def main():
     names = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if os.path.splitext(f)[1] in KEEP
                    and os.path.relpath(d, root).split(os.sep)[0] != "private"      # names that are nobody else's business stay at home
                    and not (f.endswith(".dfm") and os.path.exists(os.path.join(root, "lite", f[:-1] + "l"))))
-    names.sort(key=lambda n: (turn(n), n))
+    listed = os.path.join(root, "audio/versus_only.txt")          # the recordings nobody hears before Versus
+    sounds = {row.strip() for row in open(listed, encoding="utf8") if row.strip() and row[0] != "#"} if os.path.exists(listed) else set()
+    names.sort(key=lambda n: (turn(n, sounds), n))
     with ThreadPoolExecutor(2) as pool:
         data = list(pool.map(lambda n: small(os.path.join(root, n)), names))
     packs, files, buf, squeezed, now = [], [], bytearray(), 0, 0
@@ -69,9 +73,9 @@ def main():
 
     for n, d in zip(names, data):
         guess = len(d) if n.endswith((".jpg", ".png", ".ogg")) else int(len(d) * 0.62)
-        if squeezed + guess > PACK or turn(n) != now:
+        if squeezed + guess > PACK or turn(n, sounds) != now:
             close()
-            now = turn(n)
+            now = turn(n, sounds)
         files.append([n, len(packs), len(buf), len(d)])
         buf += d
         squeezed += guess

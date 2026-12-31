@@ -43,9 +43,10 @@ static int start(const Clip* clip, Cmd c, int spoken, float ownGain = 1, float o
 }
 
 static const Clip* pickClip(Sound& s) {                             // a variation, but not the one we just heard
-  if (s.count <= 0) return nullptr;
-  int k = gRng.i(s.count); if (k == s.last && s.count > 1) k = (k + 1 + gRng.i(s.count - 1)) % s.count;
-  s.last = k; return &bank().clips[size_t(s.first + k)];
+  const Clip* c = &bank().clips[size_t(s.first)]; int have = 0; for (int i = 0; i < s.count; i++) have += c[i].pcm && i != s.last;
+  if (!have) return s.last >= 0 && s.last < s.count && c[s.last].pcm ? c + s.last : nullptr;      // the only one there is, or none yet
+  int k = gRng.i(have); for (int i = 0; i < s.count; i++) if (c[i].pcm && i != s.last && k-- == 0) { s.last = i; return c + i; }
+  return nullptr;
 }
 
 static int startSound(Sound& s, vec3 pos, float g, float p, bool world, bool loop, float delay = 0) {
@@ -161,7 +162,7 @@ static void lonePeople(float dt) {
 bool init(const char* assetRoot) {
   shutdown(); bool ok = bank().load(assetRoot);
   static const char* const beds[BEDS] = {"crowd_murmur", "crowd_excited", "crowd_roar"}; const Clip* clips[BEDS] = {}; float gains[BEDS] = {};
-  for (int b = 0; b < BEDS; b++) { int i = bank().findSound(beds[b]); if (i >= 0 && bank().sounds[size_t(i)].count) { clips[b] = &bank().clips[size_t(bank().sounds[size_t(i)].first)]; gains[b] = bank().sounds[size_t(i)].gain; } }
+  for (int b = 0; b < BEDS; b++) { int i = bank().findSound(beds[b]); if (i >= 0 && bank().sounds[size_t(i)].count && bank().clips[size_t(bank().sounds[size_t(i)].first)].pcm) { clips[b] = &bank().clips[size_t(bank().sounds[size_t(i)].first)]; gains[b] = bank().sounds[size_t(i)].gain; } }
   mixer().setBeds(clips, gains); gReady.store(true, std::memory_order_release); return ok;
 }
 
@@ -184,5 +185,7 @@ void update(float dt) {
   u32 now = gMixes.load(std::memory_order_relaxed); idle = now == seen ? idle + dt : 0; seen = now;
   if (idle > 0.5f && !gMixing.exchange(true)) { mixer().pass(int(dt * RATE)); gMixing.store(false); }
   if (!gPaused) lonePeople(dt);
+  bank().fill(RATE * 2 / 5);                                         // recordings that came in late, a little of them with every picture
 }
+void moreFiles() { if (gReady) bank().look(); }
 }

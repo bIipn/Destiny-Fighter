@@ -1,5 +1,6 @@
 """Everett, the power wrestler: low, square and heavy, hands open and ready to grab, always about to go through somebody."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -15,6 +16,24 @@ home = Stance(
     right=((-0.22, -0.24, 0.40), (-0.75, -0.75, -0.35), (0.75, -0.65, 0.1), (0.25, 0.05, 1)),
     face=(0, 5, 0),
     hands=("cup", "cup"),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # two thick forearms and a forehead
+        home,
+        left=((0.13, 0.00, 0.23), (0.5, -1.0, 0.1), (-0.8, -0.2, -0.6)),
+        right=((-0.10, -0.01, 0.24), (-0.5, -1.0, 0.1), (0.8, -0.2, -0.6)),
+        hip=(0, 0.80, -0.04),
+        back=(22, 2, 0),
+        face=(0, 18, 0),
+        fingers=("fist", "fist"),
+    ),
+    rise=0.7,
+    kick=0.8,
+    knock=0.25,
+    follow=0.8,
+    load=1.2,
+    clear=True,
 )
 
 
@@ -90,7 +109,7 @@ def win():
     for s, x in (("L", 1), ("R", -1)):
         m.bend(f"{s} Clavicle", tilt=-(6 * pump + 14 * crab) * x)
     flex, tight = ((0.42, 0.17, 0.02), (1.0, 0.0, -0.1), (-0.9, 0, -0.4)), ((0.33, 0.16, 0.02), (1.0, 0.1, -0.1), (-0.8, 0, -0.6))
-    front = ((0.10, -0.40, 0.33), (1.0, 0.25, -0.1), (-0.3, -0.2, -1))
+    front = ((0.09, -0.28, 0.37), (1.0, 0.45, -0.1), (-0.3, -0.2, -1))
     both(m, [(0.28, (0.50, -0.12, 0.16), (0.9, -0.5, -0.4), (-0.6, 0, -0.8)), (0.55, *flex), (0.80, *tight), (1.00, *flex), (1.18, *tight), (1.45, *flex), (1.95, *flex), (2.12, *tight), (2.32, *flex),
              (2.50, *tight), (2.72, (0.46, 0.20, 0.10), (1, 0, 0), (-0.8, 0, -0.6)), (3.08, *front), (e, *front)])
     m.look(yaw=0.9 * way, pitch=-3 - 6 * pump + 6 * crab, w=0.9)

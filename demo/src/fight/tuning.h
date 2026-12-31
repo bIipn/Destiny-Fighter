@@ -107,6 +107,7 @@ constexpr float SAVED_FRESH = 0.23f, SAVED_SPENT = 0.05f;                   // a
 constexpr float HEAVY = 0.5f;                         // lying on him when he bucks, a miss costs only this much of it
 constexpr float BASE_ELBOW = 0.055f, BASE_CAUGHT = 0.07f;                   // throwing an elbow; throwing one while he bucks
 constexpr float BASE_SITTING = 0.04f, BASE_RESTING = 0.26f;                 // balance won back per second
+constexpr int REST_FOR = 36;                          // who lies down on him stays there for this long at least
 constexpr float ELBOW_PAIN = 0.10f, ELBOW_HEAD = 0.016f;                    // a clean one
 constexpr int ELBOW_AIM = 44;                         // frames between elbows for a clean one: posture up, pick the gap, drop it. Faster than that he covers up
 constexpr float FLURRY = 0.58f;                       // and one thrown as fast as he can does only this much of it

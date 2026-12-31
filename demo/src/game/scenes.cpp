@@ -99,10 +99,10 @@ void Game::payoff() {   // later: the lot is nearly empty
   if (late) director.act([&] { L.look = 0; }).say("ou_late", 0.5f);
   // Strother never got out. The tinted window comes down an inch and goes back up, and the pickup leaves without hurrying.
   hTruck2_ = aud::loop("engine_idle", world_.truckPoint({0, 0.8f, 2.0f}), 0.0f); vec3 door = world_.truckPoint({-0.98f, 1.40f, 0.42f}), eye = world_.truckPoint({-2.60f, 1.30f, 1.95f}), tail = world_.truckPoint({0, 0.95f, -3.4f}), pile = flat(M("strother")) + vec3{0, 0.03f, 0}, away = normalize(flat(world_.truckPoint({0, 0, 1}) - world_.truckPoint({0, 0, 0}))), left = cross({0, 1, 0}, away);
-  director.act([this, door] { if (hTruck2_) aud::gain(hTruck2_, 0.8f, 0.6f); world_.work(world_.truckPoint({-3.4f, 2.7f, 4.2f}), door, 13.0f); }).cut(fixed(eye, door, 30, normalize(door - eye) * 0.05f, {}, 0.007f)).wait(late ? 0.5f : 1.0f);
+  director.act([this, door] { if (hTruck2_) aud::gain(hTruck2_, 0.8f, 0.6f); world_.work(world_.truckPoint({-3.4f, 2.7f, 4.2f}), door, 38.0f); }).cut(fixed(eye, door, 30, normalize(door - eye) * 0.05f, {}, 0.007f)).wait(late ? 0.5f : 1.0f);
   if (!late) director.act([this] { aud::play2d("window_down", 0.9f); winTo_ = 1; }).wait(2.3f).act([this] { aud::play2d("window_up", 0.9f); winTo_ = 0; }).wait(1.1f);
   vec3 low = pile - away * 2.05f + left * 0.42f + vec3{0, 0.24f, 0};
-  director.cut([=](gfx::Camera& c, float t) { float k = smooth01(sat((t - 0.7f) / 1.3f)); c.eye = low; c.at = lerp(pile + vec3{0, 0.36f, 0}, tail + away * 2.0f + vec3{0, -0.18f, 0}, 0.45f + 0.35f * k); c.fov = 33 * DEG; c.focus = lerpf(length(pile - low), length(tail - low) + 1.0f, k); c.aperture = 0.010f; }).wait(0.9f)
+  director.cut([=](gfx::Camera& c, float t) { float k = smooth01(sat((t - 0.7f) / 1.3f)); c.eye = low; c.at = lerp(pile + vec3{0, 0.10f, 0}, tail + away * 2.0f + vec3{0, -0.18f, 0}, 0.8f * k); c.fov = 33 * DEG; c.focus = lerpf(length(pile - low), length(tail - low) + 1.0f, k); c.aperture = 0.010f; }).wait(0.9f)
     .act([this] { rollT_ = 0; aud::play("engine_leave", world_.truckPoint({0, 0.8f, 0}), 1); aud::play("tire_gravel", world_.truckPoint({0, 0, -2}), 0.8f); }).wait(4.2f).fade(0, 1.6f).act([this] { go(Mode::Card); });
 }
 

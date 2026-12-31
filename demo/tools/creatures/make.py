@@ -50,7 +50,7 @@ def main():
         """The strips, and the picture they carry."""
         gs = c.coat(b, f, v, t, vn)
         for g in gs: g["open"] = .25 + .75 * shade.open(g["root"], g["n"][:, 0, 0], .25, 32, .004)
-        size = min(a.size, 1024); col, nrm = fur.locks(size, c.CELLS, c.STYLES); path = os.path.join(a.out, "characters", c.ID + "_hair"); bk.save(path + ".png", col); bk.save(path + "_n.jpg", nrm * .5 + .5, 78); say("coat:", sum(len(g["p"]) for g in gs), "strips"); return gs
+        size = min(a.size, 1024); col, nrm = fur.locks(size, c.CELLS, c.STYLES); path = os.path.join(a.out, "characters", c.ID + "_hair"); bk.save(path + ".png", col); bk.save(path + "_n.jpg", nrm * .5 + .5, 78); [bk.save(path + "_glow.jpg", c.lit(col), 88)] if hasattr(c, "lit") else None; say("coat:", sum(len(g["p"]) for g in gs), "strips"); return gs
     model.write(c, model.assemble(c, b, f, v, t, pieces, sheets, stage(3, "coat", coat) if hasattr(c, "coat") else None), a.out, say)
 
 

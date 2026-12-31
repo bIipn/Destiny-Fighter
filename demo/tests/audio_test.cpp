@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
+#include <string>
 #include <vector>
 #include "audio/audio.h"
 
@@ -156,5 +158,16 @@ int main(int argc, char** argv) {
   int h = aud::say("in_03", {}, 1, false); check(aud::playing(h), "a line plays"); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); check(!aud::playing(h), "and ends even if nobody ever calls mix()");
   h = aud::say("in_03", {}, 1, false); aud::pause(true); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); bool waits = aud::playing(h); aud::pause(false); for (int i = 0; i < 60 * 8; i++) aud::update(1.0f / 60); check(waits && !aud::playing(h), "though not while it is paused");
   aud::shutdown(); check(!aud::playing(h) && aud::play("step", {}) == 0, "after shutdown everything is quiet"); aud::mix(buffer, CHUNK, nullptr); check(buffer[0] == 0 && buffer[1023] == 0, "and mix() gives silence");
+
+  // A web page brings most recordings of Versus while the game already runs. Here everything comes late: first only the tables are there.
+  namespace fs = std::filesystem; std::error_code no; const fs::path real = fs::absolute(env ? env : "assets") / "audio", page = fs::absolute("audio_test_late") / "audio"; static const char* const folders[] = {"sfx", "music", "voice"};
+  fs::create_directories(page, no); for (const char* d : folders) fs::remove(page / d, no);      // links of an earlier run
+  for (const char* t : {"sounds.txt", "voice.txt"}) fs::copy_file(real / t, page / t, fs::copy_options::overwrite_existing, no);
+  if (!fs::exists(page / "visemes")) fs::create_directory_symlink(real / "visemes", page / "visemes", no);
+  check(aud::init((page.parent_path().string() + "/").c_str()), "the tables are enough to start"); const float guess = aud::line("in_13")->seconds; check(!aud::play("punch_heavy", {}) && !aud::loop("title_theme", {}), "nothing plays before its file is there"); check(aud::playing(aud::say("in_13", {})), "but a line still takes its time");
+  for (const char* d : folders) fs::create_directory_symlink(real / d, page / d, no);
+  double longest = 0; int steps = 0, idle = 0; for (aud::moreFiles(); idle < 120 && steps < 60 * 240; steps++) { const double t = worked(); aud::update(1.0f / 60); const double ms = worked() - t; longest = std::max(longest, ms); idle = ms < 0.03 ? idle + 1 : 0; if (steps % 4 == 0) aud::mix(buffer, CHUNK, nullptr); }
+  check(aud::play("punch_heavy", {}) && aud::loop("title_theme", {}), "and afterwards it does, all of it in this many pictures", steps); check(longest < 25, "with no picture held up longer than, ms", longest); check(fabsf(aud::line("in_13")->seconds - guess) > 1e-4f, "a line learns its true length", aud::line("in_13")->seconds); aud::shutdown();
+
   printf(gFailed ? "%d checks failed\n" : "all good\n", gFailed); return gFailed ? 1 : 0;
 }

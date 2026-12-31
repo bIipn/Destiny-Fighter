@@ -200,7 +200,7 @@ win_marfa        sfx/win_marfa_1.ogg sfx/win_marfa_2.ogg  gain=1.00 near=6 far=1
 sig_marfa        sfx/sig_marfa.ogg  gain=1.00 near=5 far=70 vary=0.02 bus=body
 
 # ---- Versus: the lot
-crowd_down       sfx/crowd_down_1.ogg sfx/crowd_down_2.ogg sfx/crowd_down_3.ogg  gain=0.62 near=7 far=100 ring vary=0.03 bus=crowd
+crowd_down       sfx/crowd_down_1.ogg sfx/crowd_down_2.ogg sfx/crowd_down_3.ogg  gain=0.62 near=7 far=100 ring late=0.2 vary=0.03 bus=crowd
 crowd_count      sfx/crowd_count_1.ogg sfx/crowd_count_2.ogg sfx/crowd_count_3.ogg sfx/crowd_count_4.ogg sfx/crowd_count_5.ogg  gain=0.70 near=7 far=90 ring vary=0.02 bus=crowd
 
 # ---- Versus: the screen and the music

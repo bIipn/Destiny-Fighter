@@ -1,5 +1,7 @@
 // The sound bank: everything sounds.txt and voice.txt describe, decoded into memory and ready to play.
 #pragma once
+#include <memory>
+#include <string>
 #include <vector>
 #include "audio/audio.h"
 
@@ -8,7 +10,7 @@ constexpr int RATE = 48000;
 
 enum Bus : u8 { BUS_FIGHT, BUS_BODY, BUS_CROWD, BUS_VOICE, BUS_WORLD, BUS_MUSIC, BUS_UI, BUS_COUNT };
 
-// One decoded recording. pcm[-1] and the two frames past the end can be read safely, so the mixer never has to check.
+// One decoded recording; pcm is null while its file is not there. pcm[-1] and the two frames past the end can be read safely, so the mixer never has to check.
 struct Clip {
   i16* memory = nullptr; const i16* pcm = nullptr;
   u32 frames = 0; int channels = 1; float rate = RATE;
@@ -26,16 +28,22 @@ struct Sound {
 struct MouthKey { float t; u8 shape; float weight; };          // from t until the next key, the mouth makes this shape
 struct Spoken { Line line; int clip = -1; int firstKey = 0, keys = 0; bool loud = false; };
 
+struct Decoder;
 struct Bank {
   std::vector<Clip> clips; std::vector<Sound> sounds; std::vector<Spoken> lines; std::vector<MouthKey> mouth;
+  Bank(); ~Bank(); Bank(Bank&&); Bank& operator=(Bank&&);
   bool load(const char* assetRoot);
   void clear();
+  void look() { next = 0; }                                    // files have come in since: look for the missing ones again
+  bool fill(u32 frames);                                       // takes in so much of one of them; false when there is nothing to do. The clips never move, so whatever plays plays on
   int findSound(const char* name) const;                       // -1 if there is no such sound
   int findLine(const char* id) const;
 
  private:
+  struct Gap { int clip, line; bool loop; std::string path; };   // a recording that was not there; line: whose it is, or -1
+  std::vector<Gap> gaps; size_t next = 0; bool open = false; std::unique_ptr<Decoder> late;
   std::vector<i32> soundHash, lineHash; std::vector<char> soundText, voiceText;
-  bool readSounds(const char* folder); bool readLines(const char* folder);
+  bool readSounds(const char* folder, Decoder& d); bool readLines(const char* folder, Decoder& d); void missed(size_t from, const char* what);
 };
 
 void note(const char* format, ...) __attribute__((format(printf, 1, 2)));   // to the game's log if there is one, else stderr

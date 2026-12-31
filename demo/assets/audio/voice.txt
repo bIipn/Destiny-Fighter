@@ -190,7 +190,7 @@ vs_go_nathan_2 | frachand | vs_go_nathan | hollering, glass in his hand | Last c
 vs_go_jonathan_1 | frachand2 | vs_go_jonathan | hollering | Go downstairs, Jonathan! Downstairs!
 vs_go_jonathan_2 | righand | vs_go_jonathan | hollering | Jonathan! Send him the bill!
 vs_go_billy_1 | woman1 | vs_go_billy | thrilled | Billy! Make him miss, Billy!
-vs_go_billy_2 | frachand | vs_go_billy | laughing | He can't find you, Billy! Nobody can!
+vs_go_billy_2 | frachand | vs_go_billy | laughing | He's swinging at yesterday, Billy!
 vs_go_boone_1 | righand | vs_go_boone | hollering | Come on, Boone! Go to work!
 vs_go_boone_2 | righand2 | vs_go_boone | hollering | Get under him, Boone! Get under him!
 vs_go_truck_1 | frachand | vs_go_truck | hollering | Truck! Deliver the mail, Truck!

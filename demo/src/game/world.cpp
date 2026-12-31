@@ -12,7 +12,8 @@ void World::set(bool l) {
     bool his = own && (&p == own || n == "strother_window" || (n.compare(0, 5, "plate") == 0 && length(p.pos - own->pos) < 4.0f)); (his ? truck_ : st).push_back(g);
   }
   int i = 0; for (auto& t : s.trucks) {
-    i++; if (left(i) || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l) p.glow = 0; st.push_back(p);
+    i++; if (left(i) || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l && !lamps_.empty()) p.glow = 0; st.push_back(p);      // the first one left behind still has its lights on
+   
     vec3 h = s.meshes[size_t(t.mesh)].lamp; quat q = yawQuat(t.yaw); Lamp L; L.l.pos = t.pos + rotate(q, {0, h.y, h.z}); L.l.dir = normalize(rotate(q, {0, -0.02f, 1})); L.l.gap = fabsf(h.x) * 2; L.l.color = t.lamp == LAMP_LED ? vec3{0.84f, 0.93f, 1.13f} : t.lamp == LAMP_WHITE ? vec3{1.0f, 0.96f, 0.88f} : vec3{1.0f, 0.79f, 0.54f}; L.base = t.power * 26 * (l ? 0.0f : 1.0f); L.seed = r.range(0, 100); lamps_.push_back(L);
   }
   spot_ = gfx::Light(); spotK_ = 0; aim_ = Spring3(); if (!l && s.trucks.size() > 10) { const SceneTruck& t = s.trucks[10]; spot_.pos = t.pos + rotate(yawQuat(t.yaw), {0.52f, 2.20f, 0.35f}); spot_.color = {0.93f, 0.97f, 1.08f}; spot_.width = -0.120f; spot_.gap = 0; }      // on the roof of the lifted one, across from the icehouse

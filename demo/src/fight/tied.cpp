@@ -168,6 +168,7 @@ void Fight::onTop(const Input& in) {
     const int dir = rng.i(2) ? 1 : -1; bucks++; leaned = 0; heavy = resting;
     spend(TRUCK, BUCK_COST); tie(P_BUCK, F_BUCK, dir); emit(E_BUCK, TRUCK, lerpf(0.6f, 1, strength(TRUCK)), dir, MV_NONE, anchor); return;
   }
+  if (resting && n < REST_FOR) { if (held) heldFor = 0; return; }      // whatever he asks for: when he has lain there for a moment
   if (pressed(PRESS_JAB)) { elbow(-1); return; }
   if (pressed(PRESS_RIGHT)) { elbow(1); return; }
   if (b.state == P_ELBOW) { tie(P_MOUNT, 0); return; }

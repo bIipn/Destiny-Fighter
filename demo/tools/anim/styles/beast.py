@@ -7,6 +7,7 @@ from dfio import Clip
 from styles.kit import *
 
 BLOWS = {"jab": "L", "right": "R", "hook": "L", "overhand": "R", "upper": "R", "body_l": "L", "body_r": "R"}  # the hand that lands
+WIND = {"right": 0.85, "hook": 1.0, "body_r": 0.5, "body_l": 0.4, "overhand": 0.3, "upper": 0.3}  # which blows he swings himself up for: never the jab, that is how you tell them apart
 KICKS = ("low_kick", "body_kick", "high_kick")
 KNOCKS = ("hit_l", "hit_r", "hit_f", "hit_heavy_l", "hit_heavy_r", "stagger", "hit_body", "hit_leg", "shoved")
 SLIPS = ("slip_l", "slip_r", "slip_b")
@@ -33,11 +34,13 @@ class Way:
     1), kick: the same for a kick, knock: when he is hit. follow: how much his loose arms are thrown about, lag: how many seconds
     they come after him. hand: what his fingers do when he hits. aside: how many degrees a long face turns away from his own fist,
     so that it passes beside the other man and not through him. heavy: he is knocked about like Truck, not like Boone. slow:
-    over how many pictures the throw of a loose arm is drawn out. leave: moves he does like everybody else."""
+    over how many pictures the throw of a loose arm is drawn out. load: how far he winds up for a big blow, and how far it carries
+    him past the hit. clear: his arms are kept out of his own body even when he punches (a fist that flies past a big jaw would be
+    pushed aside by it, so not for those). leave: moves he does like everybody else."""
 
-    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, slow=2.5, leave=()):
+    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, slow=2.5, load=0.0, clear=False, leave=()):
         self.home, self.guard, self.rise, self.kick, self.knock, self.follow, self.lag = home, guard, rise, kick, knock, follow, lag
-        self.hand, self.aside, self.heavy, self.slow, self.leave = hand, aside, heavy, slow, leave
+        self.hand, self.aside, self.heavy, self.slow, self.load, self.clear, self.leave = hand, aside, heavy, slow, load, clear, leave
 
     def common(self, clip, who=None):
         """The move everybody else makes, on his bones (or on who's), and the moments that matter in it."""
@@ -75,6 +78,11 @@ def blow(way, clip):
     m = home(e)
     m.borrow(take, 1.0, TRUNK)
     m.mix(take, way.rise * m.c([(0, 0), (0.35 * hit, 0.3), (0.9 * hit, 1), (hit + 0.05, 1), (hit + 0.6 * (e - hit), 0.3), (e, 0)]), HIPS + BACK)
+    x, load = 1 if side == "R" else -1, way.load * WIND.get(clip, 0)
+    back, on = swell(m, (0.45 * hit, 1), (hit, 0)), swell(m, (0.7 * hit, 0), (hit, 0.7), (hit + 0.07, 1), (hit + 0.5 * (e - hit), 0.2))
+    wind, through = load * back, load * on
+    m.move(0, -0.045 * wind - 0.02 * through, -0.035 * wind + 0.04 * through)  # down and back into the rear leg, then all of it into the blow
+    m.bend("Pelvis", turn=x * (-10 * wind + 9 * through)).torso(turn=x * (-18 * wind + 16 * through), nod=5 * through, eyes=0.85)
     stepping(m, home, take)
     for s in "LR":
         thrown(m, home, take, s, 0.3)
@@ -83,6 +91,13 @@ def blow(way, clip):
     above = path[i, hand, 1] - way.common(clip, "boone")[0].world()[0][i, hand, 1]
     at = m.c([(0, 0), (0.5 * hit, 0.5), (0.95 * hit, 1), (hit + 0.04, 1), (hit + 0.6 * (e - hit), 0.3), (e, 0)])
     m.mix(take, at, ARM[side][1:]).reach(side, path[:, hand] - [0, above, 0], w=at)
+    if load:  # the fist goes back first, elbow out behind him, but never so near his shoulder that the elbow whips round
+        root = m.pos(f"{side} UpperArm")
+        away = m.pos(f"{side} Hand") + load * home.a * np.array([-0.13 * x, -0.07, -0.21]) - root
+        far = np.linalg.norm(away, axis=-1, keepdims=True)
+        m.reach(side, root + away / far * (far**4 + (0.27 * home.a) ** 4) ** 0.25, w=back, elbow=(-0.8 * x, -0.75, -0.3))
+        P, Q = m.world()  # and the elbow comes round in one sweep
+        m.reach(side, P[:, hand], elbow=unit(blur(m._points(P, Q, ARM[side][1], hand), 3.0)))
     past = way.aside * at * (1 if side == "R" else -1)
     m.bend("Neck", turn=0.4 * past).bend("Head", turn=0.6 * past)
     own = home.fingers["LR".index(side)]
@@ -151,7 +166,7 @@ def make(way, clip):
         return tired(way.home)
     if clip in BLOWS or clip in KICKS:
         m = soften((blow if clip in BLOWS else kick)(way, clip), 0.9)
-        m.touching = clip in BLOWS  # a fist that flies past a big jaw must not be pushed aside
+        m.touching = clip in BLOWS and not way.clear
     elif clip == "guard_hit":
         m = knock(way, clip, way.guard, 0.0)
     else:

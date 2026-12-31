@@ -7,6 +7,7 @@ bool init(const char* assetRoot);                   // reads audio/sounds.txt an
 void shutdown();
 void mix(float* stereo, int frames, void* user);    // give this to plat::startAudio(). Tools call it directly to render to a file
 void update(float dt);                              // once a frame, from the game
+void moreFiles();                                   // some of the recordings have only just arrived (a web page that is still loading): take them in, a little with every update
 
 void listener(vec3 pos, vec3 forward, vec3 up);
 int  play(const char* sound, vec3 pos, float gain = 1, float pitch = 1);     // one-shot in the world; picks one of the sound's variations. Returns a handle or 0

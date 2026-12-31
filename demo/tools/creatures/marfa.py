@@ -1,4 +1,4 @@
-"""Marfa: five lights have drifted over the desert for a hundred years, and people have watched them from the road. One dry winter they found the skin that a very big snake had left behind, stretched it over sticks of ocotillo like paper over a lantern, and moved in. Tall, thin, in tatters; you can see through it; and two of the lights have burnt themselves holes to look out."""
+"""Marfa: five lights have drifted over the desert for a hundred years, and people have watched them from the road. One dry winter they settled in what the wind had blown against a fence: work shirts, a tarp, a faded bandana, tumbleweed, a few yards of barbed wire. It wound itself round them and stood up. Nobody is in there. It has no face, only tears, every one torn another way, and what looks out of them is light."""
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -10,212 +10,298 @@ import feathers as fe
 import field as fd
 import fur
 import heads
-import hide
 import noise
 import parts as pt
-from noise import over, soft, step
+import weigh
+from noise import mix, over, soft, step
 
-ID = "marfa"; PARTS = ("paper", "inside")
-LIGHTS = (("eye_l", [62, 63], "Head", (1.0, .84, .56), .0115), ("eye_r", [64, 65], "Head", (1.0, .78, .42), .0140), ("throat", [60, 61], "Neck", (.55, 1.0, .80), .0150), ("chest", [55, 57], "Spine2", (1.0, .76, .40), .0290), ("belly", [58, 59], "Spine1", (1.0, .40, .17), .0225))      # name, bones, what it hangs in, colour, size
-EYES = ((.0265, .040, .0140), (-.0255, .053, .0080)); HOLES = ((.0165, .0195, -20), (.0205, .0250, 14))      # where the two lights look out, and how big their holes are
-KNOT = [66, 67, 68, 69]          # the end of the skin that hangs from the back of the head
+ID = "marfa"; PARTS = ("cloth", "inside"); WARM, RED, COLD = (1.0, .60, .22), (1.0, .30, .07), (.62, .86, 1.0)
+LIGHTS = (("head", [62, 63], "Head", COLD, .0220), ("crown", [64, 65], "Head", (.86, .95, .90), .0105), ("throat", [60, 61], "Neck", (1.0, .84, .60), .0140), ("chest", [55, 57], "Spine2", WARM, .0350), ("belly", [58, 59], "Spine1", RED, .0240))      # name, bones, what it hangs in, colour, size
+END = [66, 67, 68, 69]          # a long loose end of cloth that streams from the back of the head
+WIND = np.array([-.34, .30, -.89])          # she carries her own wind: everything loose on her lifts and streams this way
 
 
 def bones():
     b = bd.Body(clav=(.050, 1.430, -.014), shoulder=.122, upper=.330, fore=.360, thigh=(.070, 0, 0), leg=.440, calf=.425, neck=(0, .150, .050), head=(0, .050, .050), spine=(.110, .145, .145), hand=1.20, foot=1.20, fingers=1.42)
     F = frame(b); b.face(eye=F(.0275, .045, .044), lip=F(0, -.052, .050), cheek=F(.044, -.012, .036), brow=F(.032, .080, .046), nose=F(0, .010, .056))
     for (name, two, home, _, _), p in zip(LIGHTS, places(b)): b.loose(two, [p + (0, {"chest": .062, "belly": .055}.get(name, .034), 0), p], home)
-    b.loose(KNOT, knot(b)[:4], "Head"); return b
+    b.loose(END, end(b)[:4], "Head"); return b
 
 
 def frame(b): return heads.Frame(b["Head"] + (0, .058, .012), nod=5, size=1.16)
 
 
-def knot(b): F = frame(b); return np.array([F(.005, .056, -.103), F(.012, .018, -.122), F(.018, -.038, -.132), F(.016, -.100, -.134), F(.008, -.166, -.134)])
+def end(b): F = frame(b); return np.array([F(-.010, .070, -.062), F(-.026, .092, -.118), F(-.046, .108, -.178), F(-.070, .112, -.240), F(-.096, .104, -.300)])
 
 
-def places(b): F = frame(b); return np.array([F(*EYES[0]), F(*EYES[1]), b["Neck"] + (.004, .004, .010), b["Spine2"] + (.012, -.045, .012), b["Spine1"] + (-.010, -.040, .008)])
+def places(b): F = frame(b); return np.array([F(.004, .026, -.002), F(-.016, .094, -.030), b["Neck"] + (.004, .004, .010), b["Spine2"] + (.010, -.032, .012), b["Spine1"] + (-.010, -.034, .008)])
 
 
 # ---------------------------------------------------------------- shape
-def sticks(f, b):
-    """The frame of the lantern: hoops, and canes that run up through them. The skin sags between them."""
-    pe, sp, s1, s2, ne = (b[n] for n in ("Pelvis", "Spine", "Spine1", "Spine2", "Neck")); g = np.random.default_rng(8); hoops = []
-    for c, w, d, tilt, lean in ((pe - (0, .052, -.004), .074, .058, 4, 2), (pe + (0, .012, 0), .092, .068, -3, 3), (sp - (0, .012, 0), .070, .055, 5, -3), (sp + (0, .058, .002), .053, .046, 8, 4), (s1 - (0, .018, 0), .058, .053, 3, -5), (s1 + (0, .040, 0), .078, .067, 11, 3), (s1 + (0, .100, .002), .099, .083, 7, -4), (s2 + (0, .012, .002), .114, .092, 12, 2), (s2 + (0, .068, 0), .112, .085, 6, -3), (s2 + (0, .112, .002), .084, .066, 10, 3), (ne - (0, .018, .004), .049, .046, 12, 0), (ne + (0, .045, .012), .033, .033, 16, 3)):
-        t = np.linspace(0, 2 * np.pi, 19)[:-1]; x, z = w * np.sin(t), d * np.cos(t); y = -z * np.sin(np.radians(tilt)) + x * np.sin(np.radians(lean)) + .004 * np.sin(2 * t + g.uniform(0, 6)); hoops.append(np.asarray(c) + np.stack([x, y, z], 1))
-    names = ["Pelvis", "Pelvis", "Spine", "Spine", "Spine1", "Spine1", "Spine1", "Spine2", "Spine2", "Spine2", "Neck", "Neck"]
-    for h, n in zip(hoops, names): h = np.concatenate([h, h[:1]]); f.line(h, .0062, k=.022, bone=n, part="paper"); f.canes.append((h, .0062))
-    for i, turn in enumerate((2, 5, 8, 10, 13, 16)):          # canes through the hoops; they do not quite follow them
-        p = np.array([h[(turn + (j // 4) * (1 if i % 2 else 0)) % 18] for j, h in enumerate(hoops)]); q, r = cover.branch(p, .0062, .0048, 30 + i, 24, .012, .3); f.line(q, r, k=.018, bone="Spine1", part="paper"); f.canes.append((q, .0056))
+HEAD = (((.002, .036, -.008), (.055, .072, .060), -12, ""), ((-.022, .068, -.046), (.045, .043, .046), 18, ""), ((.030, .064, -.022), (.034, .038, .044), -20, ""), ((.010, -.030, .004), (.039, .040, .043), 10, "+jaw"))          # lumps of a bundle: middle, half sizes, lean, what moves it
+RIPS = ((-64, .098, 50, -.012, .036), (22, -.030, 74, -.056, .013), (-92, .034, -50, -.044, .017), (132, .092, 214, .010, .030), (70, .100, 112, .036, .019), (-6, .112, 40, .078, .011))          # tears in the head: from one angle (0 in front, + to its left) and height to another, and how wide they gape
+TEARS = ((-58, .066, 36, -.050, .040, "Spine2"), (-26, -.088, 50, -.150, .024, "Spine1"), (-92, -.016, -46, -.108, .021, "Spine2"), (30, .056, 74, .012, .015, "Spine2"), (-44, -.196, 34, -.172, .019, "Spine1"), (6, -.352, 56, -.392, .015, "Pelvis"), (138, .060, 216, -.034, .032, "Spine2"), (158, -.092, 228, -.146, .021, "Spine1"), (82, .012, 122, -.074, .021, "Spine2"), (-134, .036, -100, -.070, .018, "Spine2"), (164, -.206, 206, -.240, .014, "Spine"))          # the same in the body; heights from the chest bone
+BANDS = ((-160, .092, 196, -.004, .027), (-196, -.050, 176, -.070, .020), (-170, -.156, 200, -.236, .026), (-184, -.268, 180, -.312, .036))          # strips of cloth wound over it
+
+
+def trail(a0, h0, a1, h1, n, seed, wave=.10): t = np.linspace(0, 1, n); return t, a0 + (a1 - a0) * t, h0 + (h1 - h0) * t + abs(h1 - h0 + .04) * wave * soft(np.stack([t * 3.1, 0 * t + seed * 1.7, 0 * t], 1), 1, 2, seed=seed)
+
+
+def rip(f, p, n, gape, bone, seed):
+    """An uneven tear along a line on the skin: it ends in points, and its edges curl out."""
+    t = np.linspace(0, 1, len(p)); w = gape / 2 * np.sin(np.pi * np.clip(t, .015, .985)) ** .75 * (1 + .42 * soft(np.stack([t * 6, 0 * t + seed, 0 * t], 1), 1, 2, seed=seed)); e = np.gradient(p, axis=0); s = np.cross(n, e); s /= np.linalg.norm(s, axis=1, keepdims=True) + 1e-9
+    for q in (1, -1): f.line(p + s * (w * 1.10)[:, None] * q + n * (.0010 + .0030 * np.abs(np.sin(t * 5 + seed + q)))[:, None], .0014 + .0014 * np.sin(np.pi * t), k=.007, bone=bone, part="cloth")
+    f.rips.append((p, n, s, w, bone))
 
 
 def sculpt(b):
-    f = fd.Field(PARTS); f.canes = []; pa = dict(part="paper"); pe, sp, s1, s2, ne, he = (b[n] for n in ("Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head")); wide = dict(flat=(1, .80), side=(1, 0, 0), **pa)
-    f.cone(pe - (0, .05, 0), pe + (0, .01, 0), .064, .084, k=.02, bone="Pelvis", **wide); f.cone(pe + (0, .01, 0), sp + (0, .05, 0), .084, .046, k=.02, bone="Spine", **wide); f.cone(sp + (0, .05, 0), s1 + (0, .04, 0), .046, .070, k=.02, bone="Spine", **wide); f.cone(s1 + (0, .04, 0), s2 + (0, .01, 0), .070, .106, k=.02, bone="Spine1", **wide); f.cone(s2 + (0, .01, 0), s2 + (0, .075, .002), .106, .094, k=.02, bone="Spine2", **wide); f.cone(s2 + (0, .075, .002), ne, .092, .036, k=.02, bone="Spine2", **wide); f.cone(ne, he + (0, .03, .004), .0265, .0280, k=.02, bone="Neck", **pa)
-    sticks(f, b)
+    f = fd.Field(PARTS); f.canes, f.rips = [], []; pa = dict(part="cloth"); pe, sp, s1, s2, ne, he = (b[n] for n in ("Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head")); wide = dict(flat=(1, .80), side=(1, 0, 0), **pa); F = frame(b); T = F.turn
+    f.cone(pe - (0, .05, 0), pe + (0, .01, 0), .066, .086, k=.02, bone="Pelvis", **wide); f.cone(pe + (0, .01, 0), sp + (0, .05, 0), .086, .050, k=.02, bone="Spine", **wide); f.cone(sp + (0, .05, 0), s1 + (0, .04, 0), .050, .073, k=.02, bone="Spine", **wide); f.cone(s1 + (0, .04, 0), s2 + (0, .01, 0), .073, .109, k=.02, bone="Spine1", **wide); f.cone(s2 + (0, .01, 0), s2 + (0, .075, .002), .109, .096, k=.02, bone="Spine2", **wide); f.cone(s2 + (0, .075, .002), ne, .094, .036, k=.02, bone="Spine2", **wide); f.cone(ne, he + (0, .03, .004), .0275, .0290, k=.02, bone="Neck", **pa)
     for side in ("L ", "R "): limbs(f, b, side)
-    f.ends = {s: an.hand(f, b, s, thick=.0076, palm=.0155, tip=.034, part="paper", dry=.7, knuckle=1.42, k=.005) for s in ("L ", "R ")}; f.toes = {s: an.foot(f, b, s, wide=.030, high=.028, toes=(1, .70, 1.05), toe=.0105, reach=.096, part="paper", dry=.4, splay=1.60, heel=.9) for s in ("L ", "R ")}; head(f, b)
-    # hollow, and torn open here and there between the hoops
-    cut = dict(op=fd.CUT, part="inside", k=.006); f.cone(pe - (0, .02, 0), sp + (0, .05, 0), .056, .038, bone="Spine", flat=(1, .74), side=(1, 0, 0), **cut); f.cone(sp + (0, .05, 0), s1 + (0, .04, 0), .038, .062, bone="Spine", flat=(1, .76), side=(1, 0, 0), **cut); f.cone(s1 + (0, .04, 0), s2 + (0, .01, 0), .062, .098, bone="Spine1", flat=(1, .76), side=(1, 0, 0), **cut); f.cone(s2 + (0, .01, 0), s2 + (0, .07, .002), .098, .084, bone="Spine2", flat=(1, .76), side=(1, 0, 0), **cut); f.cone(s2 + (0, .07, .002), ne - (0, .012, 0), .076, .0290, bone="Neck", flat=(1, .8), side=(1, 0, 0), **cut); f.cone(ne - (0, .012, 0), ne + (0, .045, .012), .0250, .0190, bone="Neck", **cut)
-    g = np.random.default_rng(12); f.tears = []
-    for c, w, h, m, bone in ((s2 + (.026, -.030, .080), .058, .034, 8, "Spine2"), (s1 + (.012, .066, .070), .042, .026, 7, "Spine1"), (s2 + (-.052, .036, .070), .026, .016, 5, "Spine2"), (s1 + (-.018, .008, .055), .026, .017, 6, "Spine1"), (s2 + (-.030, -.034, -.082), .046, .022, 7, "Spine2"), (s2 + (.045, .036, -.070), .026, .019, 5, "Spine2"), (s1 + (.020, .066, -.066), .030, .020, 5, "Spine1"), (s2 + (.100, -.032, .000), .024, .019, 5, "Spine2"), (s2 + (-.104, -.030, .010), .018, .024, 5, "Spine2"), (ne + (.006, .010, .036), .010, .013, 4, "Neck"), (sp + (.040, .010, .034), .015, .022, 4, "Spine"), (pe + (-.045, -.020, .050), .024, .020, 5, "Pelvis")):
-        out = np.array([c[0] * .7, 0, c[2] - .005]); out /= np.linalg.norm(out); T = fd.along((0, 0, 0), out, (0, 1, 0)); f.tears.append((np.asarray(c, float), T, w, h)); f.egg(c, (.036, h, w), k=.003, turn=T, op=fd.CUT, part="inside", bone=bone)
-        for a in np.linspace(0, 6.283, m, endpoint=False) + g.uniform(-.3, .3, m): f.egg(c + T[1] * np.sin(a) * h * .95 + T[2] * np.cos(a) * w * .95, (.034, g.uniform(.006, .013), g.uniform(.008, .020)), k=.003, turn=T, op=fd.CUT, part="inside", bone=bone)
-    f.net = cKDTree(np.concatenate([np.column_stack([np.interp(np.linspace(0, 1, 160), np.linspace(0, 1, len(p)), p[:, i]) for i in range(3)]) for p, _ in f.canes])); f.body = b; return f
+    f.ends = {s: an.hand(f, b, s, thick=.0076, palm=.0155, tip=.034, part="cloth", dry=.7, knuckle=1.42, k=.005) for s in ("L ", "R ")}; f.toes = {s: an.foot(f, b, s, wide=.030, high=.028, toes=(1, .70, 1.05), toe=.0105, reach=.096, part="cloth", dry=.4, splay=1.60, heel=.9) for s in ("L ", "R ")}
+    for c, r, lean, jaw in HEAD: f.egg(F(*c), r, k=.022, turn=T(0, 0, lean), bone="Head" + jaw, **pa)
+    t = np.linspace(0, 1, 26)          # a scarf wound twice round the neck, thicker where it is tied
+    for i, (h, out, r) in enumerate(((.004, .010, .0125), (.026, .006, .0105), (.043, .002, .0085))): a = t * 6.283 + i * 2; f.line(ne + (0, h, .004 + h * .25) + np.stack([np.sin(a) * (.036 + out), .010 * np.sin(a + i * 1.9) + .004 * np.sin(3 * a), np.cos(a) * (.034 + out)], 1), r * (1 + .28 * np.sin(a * 1.0 + i) + .12 * np.sin(4 * a)), k=.006, bone="Neck", **pa)
+    f.freeze(); jobs = []
+    for i, (a0, h0, a1, h1, w, bone) in enumerate(TEARS): _, a, h = trail(a0, h0, a1, h1, 22, i); p = f.round(s2[1] + h, a, axis=(0, 0)); jobs.append((p, np.stack([np.sin(np.radians(a)), 0 * a, np.cos(np.radians(a))], 1), w, bone, i))
+    for i, (a0, h0, a1, h1, w) in enumerate(RIPS): _, a, h = trail(a0, h0, a1, h1, 18, 20 + i); jobs.append((*on_head(f, F, a, h), w, "Head" if i != 1 else "Head+jaw", 20 + i))
+    f.wraps = [wrap(f, s2[1], *q, seed=40 + i) for i, q in enumerate(BANDS)] + [wrap_head(f, F, *q, seed=60 + i) for i, q in enumerate(((-170, .104, 150, .072, .020), (-150, -.026, 170, .012, .022), (-190, -.066, 170, -.046, .018)))]
+    for q in jobs: rip(f, *q)
+    cut = dict(op=fd.CUT, part="inside", k=.006); f.cone(pe - (0, .02, 0), sp + (0, .05, 0), .060, .043, bone="Spine", flat=(1, .76), side=(1, 0, 0), **cut); f.cone(sp + (0, .05, 0), s1 + (0, .04, 0), .043, .066, bone="Spine", flat=(1, .77), side=(1, 0, 0), **cut); f.cone(s1 + (0, .04, 0), s2 + (0, .01, 0), .066, .102, bone="Spine1", flat=(1, .77), side=(1, 0, 0), **cut); f.cone(s2 + (0, .01, 0), s2 + (0, .07, .002), .102, .087, bone="Spine2", flat=(1, .77), side=(1, 0, 0), **cut); f.cone(s2 + (0, .07, .002), ne - (0, .012, 0), .078, .0270, bone="Neck", flat=(1, .8), side=(1, 0, 0), **cut); f.cone(ne - (0, .012, 0), ne + (0, .045, .012), .0230, .0200, bone="Neck", **cut)
+    for c, r, lean, _ in HEAD: f.egg(F(*c), np.array(r) - .0070, k=.010, turn=T(0, 0, lean), op=fd.CUT, part="inside", bone="Head")
+    for p, n, s, w, bone in f.rips: f.line(p, w, k=.0022, op=fd.CUT, part="inside", bone=bone)
+    f.net = cKDTree(np.concatenate([np.column_stack([np.interp(np.linspace(0, 1, 160), np.linspace(0, 1, len(p)), p[:, i]) for i in range(3)]) for p, _ in f.canes])); q = [np.column_stack([np.interp(np.linspace(0, 1, 90), np.linspace(0, 1, len(p)), x) for x in (*p.T, w)]) for p, _, _, w, _ in f.rips]; f.torn = np.concatenate(q); f.near_rip = cKDTree(f.torn[:, :3]); f.body = b; return f
+
+
+def on_head(f, F, a, h, gap=0.0):
+    """Places on the head by angle and height, and the way out of the skin there."""
+    a = np.radians(np.asarray(a, float)); h = np.asarray(h, float); out = np.stack([F.way(np.sin(x), 0, np.cos(x)) for x in a]); mid = np.stack([F(-.006 * (y > .05), y, -.010) for y in h]); return f.meet(mid, out, .14, leave=True) + out * gap, out
+
+
+def grid(turns, heights, wide, seed, put):
+    """A strip of cloth laid round something: rows along it, four points across, its edges uneven, a little slack."""
+    t = np.linspace(0, 1, len(turns)); k = np.stack([t * 9, 0 * t + seed, 0 * t], 1); up, low = 1 + .30 * soft(k, 1, 2, seed=seed), 1 + .30 * soft(k + 9, 1, 2, seed=seed); shrink = np.minimum(1, .35 + 5 * np.minimum(t, 1 - t)); rows = []
+    for u, r in ((-1, low), (-.36, 1), (.36, 1), (1, up)): rows.append(put(turns, heights + u * r * wide / 2 * shrink, .0034 + .0016 * (1 - u * u) + .0022 * np.abs(soft(k * 1.7 + u * 3, 1, 2, seed=seed + 1))))
+    return np.stack(rows, 1)
+
+
+def wrap(f, y0, a0, h0, a1, h1, wide, seed): _, a, h = trail(a0, h0, a1, h1, 34, seed, .5); return grid(a, y0 + h, wide, seed, lambda x, y, g: f.round(y, x, g[:, None], axis=(0, 0)))
+
+
+def wrap_head(f, F, a0, h0, a1, h1, wide, seed): _, a, h = trail(a0, h0, a1, h1, 24, seed, .3); return grid(a, h, wide, seed, lambda x, y, g: on_head(f, F, x, np.clip(y, -.068, .122), g[:, None])[0])
 
 
 def limbs(f, b, side):
-    """Two or three canes and the skin that has shrunk round them; knots of root fibre at the joints."""
-    s = 1 if side == "L " else -1; sh, el, wr, hi, kn, an_ = (b[side + n] for n in ("UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot")); pa = dict(part="paper"); sd = 5 if s > 0 else 25; f.cone((s * .045, b["Spine2"][1] + .030, 0), sh, .040, .026, k=.025, bone=side + "Clavicle", **pa); f.egg(sh, (.030, .029, .029), k=.018, bone=side + "UpperArm", **pa); f.cone(b["Pelvis"] - (0, .02, 0), hi - (0, .01, 0), .058, .046, k=.025, bone="Pelvis", **pa)
-    for a, c, bone, ra, rm, rc, knob, off in ((sh, el, "UpperArm", .0225, .0125, .0145, .0225, .0185), (el, wr, "Forearm", .0170, .0110, .0095, .0160, .0165), (hi, kn, "Thigh", .0400, .0225, .0190, .0280, .0300), (kn, an_, "Calf", .0215, .0140, .0120, .0200, .0205)):
+    """Two or three sticks and the cloth wound round them, tied off at the joints."""
+    s = 1 if side == "L " else -1; sh, el, wr, hi, kn, an_ = (b[side + n] for n in ("UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot")); pa = dict(part="cloth"); sd = 5 if s > 0 else 25; f.cone((s * .045, b["Spine2"][1] + .030, 0), sh, .040, .026, k=.025, bone=side + "Clavicle", **pa); f.egg(sh, (.030, .029, .029), k=.018, bone=side + "UpperArm", **pa); f.cone(b["Pelvis"] - (0, .02, 0), hi - (0, .01, 0), .058, .046, k=.025, bone="Pelvis", **pa)
+    for a, c, bone, ra, rm, rc, knob, off in ((sh, el, "UpperArm", .0235, .0150, .0155, .0215, .0175), (el, wr, "Forearm", .0185, .0135, .0105, .0165, .0155), (hi, kn, "Thigh", .0410, .0250, .0200, .0265, .0285), (kn, an_, "Calf", .0225, .0160, .0130, .0205, .0195)):
         m = a * .45 + c * .55; name = side + bone; f.cone(a, m, ra, rm, k=.014, bone=name, **pa); f.cone(m, c, rm, rc, k=.014, bone=name, **pa); f.egg(c, knob, k=.012, bone=name, **pa); X, Y, Z = fd.along(a, c, (0, 0, 1)); L = np.linalg.norm(c - a)
         for j, turn in enumerate((20, 150, 265) if bone == "Thigh" else (15, 190)):
-            t = np.linspace(0, 1, 7); th = np.radians(turn * s + 40 * (t - .5) * s); wide = off * np.interp(t, [0, .3, .7, 1], [1.05, 1.15, .95, .70]); p = a + X * (L * t)[:, None] + Y * (np.cos(th) * wide)[:, None] + Z * (np.sin(th) * wide)[:, None]; q, r = cover.branch(p, .0072 if bone != "Thigh" else .0090, .0060, sd, 14, .010, .35); f.line(q, r, k=.016, bone=name, **pa); f.canes.append((q, .007)); sd += 3
-    for at, way, r, name in ((el, wr - el, .0205, "Forearm"), (kn, an_ - kn, .0265, "Calf"), (wr, wr - el, .0150, "Hand"), (an_, an_ - kn, .0200, "Foot")):          # wound with fibre
-        X, Y, Z = fd.along((0, 0, 0), way, (0, 0, 1)); t = np.linspace(0, 1, 30); th = t * 6.283 * 3.2; q = at + X * ((t - .5) * r * 1.9)[:, None] + (Y * np.cos(th)[:, None] + Z * np.sin(th)[:, None]) * (r * (1.02 + .05 * np.sin(5 * th)))[:, None]; f.line(q, .0030, k=.003, bone=side + name, **pa); f.canes.append((q, .003))
-
-
-FACE = ((.078, -.016, .050, .058, .062), (.014, -.002, .0465, .068, .0555), (-.055, .008, .0385, .036, .0410))          # skull, face, jaw: height, how far forward, half width, height and depth
-
-
-def deep(x, y): return max(c + d * np.sqrt(max(1 - (x / w) ** 2 - ((y - h) / t) ** 2, 0)) for h, c, w, t, d in FACE)          # how far forward the face is
-
-
-def head(f, b):
-    """A lantern: thin ribs run from the knot over the skull, and the skin sags between them. One crooked stick over its left eye is the only thing about it that can frown."""
-    F = frame(b); T = F.turn; pa = dict(bone="Head", part="paper"); jw = dict(bone="Head+jaw", part="paper"); D = lambda x, y, z=0.0: F(x, y, deep(x, y) + z); H, C, wide, tall, deep_ = FACE[0]; S = lambda x, z: F(x, H - .0025 + tall * np.sqrt(max(1 - (x / wide) ** 2 - ((z - C) / deep_) ** 2, 0)), z)  # noqa: E731
-    for (h, c, w, t, d), kw in zip(FACE, (pa, pa, jw)): f.egg(F(0, h, c), (w, t, d), k=.020, turn=T(), **kw)
-    tie = np.array([F(0, .072, -.066), F(.002, .066, -.084), F(.005, .056, -.103)]); f.line(tie, [.026, .0125, .0130], k=.012, **pa); t = np.linspace(0, 6.283 * 3, 26); X, Y, Z = fd.along((0, 0, 0), tie[2] - tie[1], (1, 0, 0)); q = tie[1] + X * (.0024 * t / 3 - .004)[:, None] + (Y * np.cos(t)[:, None] + Z * np.sin(t)[:, None]) * .0140; f.line(q, .0026, k=.003, **pa); f.canes.append((q, .0026))
-    for a in np.linspace(0, 6.283, 12)[:-1]:          # folds that run into the knot
-        r = np.array([.019, .027, .037, .047]) * (1 + .15 * np.sin(a * 5)); p = f.meet(np.array([F(np.cos(a) * x + .002 * np.sin(x * 200), .068 + np.sin(a) * x, -.150) for x in r]), F.way(0, 0, 1), .16); f.line(np.vstack([tie[1] + (p[0] - tie[1]) * .45, p]), [.0040, .0044, .0032, .0022, .0010], k=.007, **pa)
-    poke = [([D(.004, .060, .003), D(.019, .069, .004), D(.036, .084, .003), F(.052, .097, .004), F(.066, .114, -.018)], .0056, .0038, pa), ([D(-.025, .008, .001), D(-.037, .002, .002), F(-.048, -.008, .008), F(-.057, -.022, -.016)], .0042, .0034, pa)]          # two broken sticks have come through the skin
-    ribs = [([S(.000, .030), D(-.004, .100), D(-.002, .076), D(.002, .046), D(.000, .018), D(-.001, .000)], .0038, .0056, pa), ([S(.007, -.060), S(.015, -.030), S(.019, .004), S(.021, .024), D(.021, .104), D(.014, .086)], .0046, .0032, pa), ([S(-.007, -.060), S(-.018, -.030), S(-.025, .002), S(-.029, .018), D(-.037, .100), F(-.0485, .076, .006), F(-.0480, .044, .002)], .0046, .0036, pa)]
-    ribs += [([S(s * .030, -.046), F(s * .0485, .088, -.016), F(s * .046, .030, -.004), F(s * .040, -.030, -.012), F(s * .024, -.068, -.030)], .0042, .0040, pa) for s in (1, -1)] + [([F(.044, .010, .004), F(.041, -.040, .000), F(.027, -.076, .022), D(0, -.082), F(-.027, -.078, .022), F(-.041, -.040, .000), F(-.044, .010, .004)], .0045, .0045, jw)]
-
-    def lay(q, r):
-        """Onto the skin from outside, and a third of its thickness into it."""
-        p = F.seen(q); m = np.stack([0 * p[:, 0], np.clip(p[:, 1], -.045, .072), 0 * p[:, 0] - .010], 1); o = p - m; o /= np.linalg.norm(o, axis=1, keepdims=True); d = np.array([F.way(*-x) for x in o]); return f.meet(np.array([F(*x) for x in m + o * .105]), d, .125) + d * (np.asarray(r) * .35)[:, None]
-    for i, (p, r0, r1, kw) in enumerate(poke + ribs): q, r = cover.branch(p, r0, r1, 90 + i, 16, .012, .3); q = q if i < len(poke) else lay(q, r); f.line(q, r, k=.010, **kw); f.canes.append((q, r0))
-    f.egg(D(0, .001, -.001), (.0062, .0085, .0050), k=.008, turn=T(), **pa)
-
-    def on(x, y, out=0.0): x, y = np.broadcast_arrays(np.asarray(x, float), y); return f.meet(np.array([F(a, b_, .10) for a, b_ in zip(x.ravel(), y.ravel())]), F.way(0, 0, -1), .14) + F.way(0, 0, 1) * np.broadcast_to(out, x.shape).reshape(-1, 1)
-    g = np.random.default_rng(4); burns, line = [], smile(); up, low = on(line[:, 0], line[:, 1] + .0050 + .0012 * np.sin(line[:, 0] * 300), .0008), on(line[:, 0], line[:, 1] - .0058 + .0010 * np.sin(line[:, 0] * 260 + 1), .0004); mouth = on(line[:, 0], line[:, 1])
-    for (x, y, _), (w, h, lean) in zip(EYES, HOLES):          # burnt from inside: not round, and the edge curls out
-        L = np.radians(lean); t = np.linspace(0, 6.283, 25); wave = 1 + .10 * np.sin(2 * t + g.uniform(0, 6)) + .08 * np.sin(5 * t + g.uniform(0, 6)); u, v = np.cos(t) * w * wave * 1.05, np.sin(t) * h * wave * 1.05; X, Y = x + u * np.cos(L) - v * np.sin(L), y + u * np.sin(L) + v * np.cos(L); burns.append((on(X, Y, .0006 + .0014 * np.abs(np.sin(1.5 * t + x * 90))), on(x, y)[0], T(0, np.degrees(np.arctan2(x, .062)), lean), (w, h), [(on(x + np.cos(q) * w * .86, y + np.sin(q) * h * .86)[0], np.degrees(q)) for q in g.uniform(0, 6.283, 4)]))
-    for ring, *_ in burns: f.line(ring, .0021, k=.006, **pa)
-    f.line(up, .0021, k=.006, **pa); f.line(low, .0023, k=.006, **jw); cut = dict(op=fd.CUT, part="inside", bone="Head")
-    for (h, c, w, t, d), th in zip(FACE, (.0065, .0065, .0070)): f.egg(F(0, h, c), (w - th, t - th, d - th), k=.010, turn=T(), **cut)
-    for _, c, turn, (w, h), nicks in burns:
-        f.egg(c, (w, h, .021), k=.0025, turn=turn, **cut)
-        for q, a in nicks: f.egg(q, (.0048, .0040, .016), k=.002, turn=T(0, 0, a), **cut)
-    for c, w in zip(mouth, np.interp(np.arange(len(line)), [0, 2, 6, 9, 12], [.0014, .0032, .0040, .0036, .0014])): f.egg(c, (.0060, w * g.uniform(.8, 1.2), .022), k=.002, turn=T(), **cut)
-    f.mouth = mouth
-
-
-def smile(): x = np.linspace(-.027, .039, 13); return np.stack([x, -.042 + .10 * x + 5.0 * np.clip(x, -1, .012) ** 2 * (x < 0) + 26.0 * np.clip(x - .012, 0, 1) ** 2 - .0012 * np.sin(x * 190)], 1)          # a long tear, up into its left cheek
+            t = np.linspace(0, 1, 7); th = np.radians(turn * s + 40 * (t - .5) * s); wide = off * np.interp(t, [0, .3, .7, 1], [1.05, 1.15, .95, .70]); p = a + X * (L * t)[:, None] + Y * (np.cos(th) * wide)[:, None] + Z * (np.sin(th) * wide)[:, None]; q, r = cover.branch(p, .0072 if bone != "Thigh" else .0090, .0060, sd, 14, .010, .35); f.line(q, r, k=.020, bone=name, **pa); f.canes.append((q, .007)); sd += 3
+    for at, way, r, name in ((el, wr - el, .0205, "Forearm"), (kn, an_ - kn, .0265, "Calf"), (wr, wr - el, .0150, "Hand"), (an_, an_ - kn, .0200, "Foot")):          # tied off with twine
+        X, Y, Z = fd.along((0, 0, 0), way, (0, 0, 1)); t = np.linspace(0, 1, 30); th = t * 6.283 * 3.2; q = at + X * ((t - .5) * r * 1.6)[:, None] + (Y * np.cos(th)[:, None] + Z * np.sin(th)[:, None]) * (r * (1.02 + .05 * np.sin(5 * th)))[:, None]; f.line(q, .0030, k=.003, bone=side + name, **pa); f.canes.append((q, .003))
 
 
 # ---------------------------------------------------------------- surface
-def scales(f, p, own):
-    """The net of the old skin: broad plates in front, small diamonds everywhere else. Height, line, number."""
-    q = f.local(p, own); wide = hide.scales(p[:, [1, 0, 2]] * [1, .5, .5], .0155, .030, 4, .4, .25); k = p * 1.0; small = hide.scales(np.stack([k[:, 1] + k[:, 0] * .8 + k[:, 2] * .8, k[:, 1] - k[:, 0] * .8 - k[:, 2] * .8, q[:, 0] * 0], 1), .0098, .0098, 7, .3, .30); return wide, small
+FABRICS = np.array([(.560, .500, .400), (.470, .400, .290), (.345, .385, .420), (.520, .300, .235), (.600, .560, .480)])          # cotton, tarp, work shirt, bandana, sheet: all of them years in the sun
+SHARE = np.array([.34, .58, .74, .84, 1.0])
+
+
+def wound(f, p, own):
+    """How the cloth is wound at p: how high it lies (0 to 1, each turn over the next), how near to the edge of a turn, which strip it is, the way along it."""
+    b = f.body; name = np.array([(n or "Pelvis").split("+")[0] for n in f.bone])[own]; q = np.empty_like(p); pitch, starts, off = np.full(len(p), .120), np.full(len(p), 5.0), np.zeros(len(p)); y = p[:, 1]; q[:, 0], q[:, 1], q[:, 2] = y, p[:, 2], p[:, 0]
+    for i, n in enumerate(np.unique(name)):
+        k = name == n
+        if n == "Head": F = frame(b); s = F.seen(p[k]); q[k] = s[:, [1, 2, 0]] * F.size; pitch[k] = .080; starts[k] = 4; off[k] = 5
+        elif n == "Neck": pitch[k] = .020; starts[k] = 2; off[k] = 9
+        elif n[:2] in ("L ", "R ") and "Clavicle" not in n:
+            j = bd.B[n]; q[k] = (p[k] - b.P[j]) @ b.R[j]; small = any(x in n for x in ("Finger", "Toe")); pitch[k] = .015 if small else .030 if "Hand" in n or "Foot" in n else .105; starts[k] = 1 if small else 2 if "Hand" in n or "Foot" in n else 4; off[k] = 13 + 7.3 * i
+    a = np.arctan2(q[:, 2], q[:, 1]) / 6.28319; u = q[:, 0] / pitch + a * starts + .85 * soft(p, 9, 2, seed=31) + .12 * soft(p, 60, 2, seed=32); i = np.floor(u); r = u - i; num = np.modf(np.abs(np.sin((i + off * 3.7) * 12.9898) * 43758.5453))[0]; way = np.stack([-starts * pitch / .4, np.cos(a * 6.283), np.sin(a * 6.283)], 1); return 1 - r, np.minimum(r, 1 - r) * pitch, num, q, a, way
 
 
 def relief(f, p, M, own, fine):
-    b = f.body; inner = M[:, 1]; d = f.net.query(p)[0]; cane = np.exp(-(d / .0085) ** 2); sag = step(.008, .030, d); pull = soft(p * [1, .35, 1], 46, 3, seed=5); wrinkle = noise.ridged(p * [.5, 1.6, .5], 60, 2, seed=8); front = front_of(b, p); wide, small = scales(f, p, own); line = wide[1] * front + small[1] * (1 - front); lift = wide[0] * front + small[0] * (1 - front); h = (1 - inner) * (.0016 * pull * sag - .0010 * wrinkle * sag * (.4 + .6 * soft(p, 11, 2, seed=2)) + .0003 * (lift - .5)) + inner * .0007 * pull
-    if fine: h = h - (1 - inner) * .00022 * line + .00016 * soft(p, 260, 2, seed=6) - (1 - inner) * .00022 * cane * noise.ridged(p * [1, .2, 1], 260, 2, seed=9)
-    return h, dict(cane=cane, sag=sag, pull=pull, line=line, ids=wide[2] * front + small[2] * (1 - front), inner=inner, wrinkle=wrinkle)
-
-
-def front_of(b, p): z = p[:, 2] - np.interp(p[:, 1], [b["Pelvis"][1], b["Neck"][1], b["Head"][1]], [b["Pelvis"][2], b["Neck"][2], b["Head"][2]]); return step(.010, .040, z) * step(.115, .070, np.abs(p[:, 0])) * step(b["Pelvis"][1] - .07, b["Pelvis"][1], p[:, 1]) * step(b["Head"][1] + .01, b["Neck"][1] + .02, p[:, 1])
-
-
-def burnt(f, p):
-    """How near an edge of a hole is: 1 at the edge, going out over a finger's width."""
-    F = frame(f.body); q = F.seen(p); out = np.zeros(len(p)); wave = 1 + .35 * soft(p, 120, 2, seed=14)
-    for (x, y, _), (w, h, lean) in zip(EYES, HOLES): L = np.radians(lean); u, v = q[:, 0] - x, q[:, 1] - y; a, c = u * np.cos(L) + v * np.sin(L), v * np.cos(L) - u * np.sin(L); e = np.sqrt((a / w) ** 2 + (c / h) ** 2); out = np.maximum(out, step(1.75, 1.0, e * wave) * (q[:, 2] > .0))
-    line = smile(); y = np.interp(q[:, 0], *line.T); out = np.maximum(out, step(.019, .004, np.abs(q[:, 1] - y) * wave) * step(.050, .034, np.abs(q[:, 0] - .002)) * (q[:, 2] > .01) * .8)
-    for c, T, w, h in f.tears: k = (p - c) @ T.T; e = np.sqrt((k[:, 1] / h) ** 2 + (k[:, 2] / w) ** 2); out = np.maximum(out, step(1.55, 1.0, e * wave) * (np.abs(k[:, 0]) < .05) * .65)
-    return out
+    inner = M[:, 1]; high, edge, num, q, a, _ = wound(f, p, own); cane = np.exp(-(f.net.query(p)[0] / .0085) ** 2); pull = soft(np.stack([q[:, 0] * 1.6, q[:, 1] * .7, q[:, 2] * .7], 1), 46, 3, seed=5); crease = noise.ridged(np.stack([q[:, 0] * 2.2, q[:, 1] * .55, q[:, 2] * .55], 1), 48, 2, seed=8); d, i = f.near_rip.query(p); e = d / np.maximum(f.torn[i, 3], .003)
+    h = (1 - inner) * (.0046 * (high - .5) + .0018 * pull + .0011 * (crease - .4) + .0022 * soft(p, 11, 2, seed=2)) + inner * .0012 * pull
+    if fine: h = h - (1 - inner) * .0012 * step(.0022, 0, edge) + .00020 * soft(p, 300, 2, seed=6) + (1 - inner) * .00022 * np.sin(q[:, 0] * 2600)
+    return h, dict(cane=cane, pull=pull, crease=crease, edge=edge, num=num, high=high, inner=inner, rip=e, along=q[:, 0])
 
 
 def shine(b, p, n, inside):
-    """What the five lights throw on the skin at p: from outside it glows through, inside the side that looks at the light is bright."""
+    """What the five lights throw on the cloth at p: the inside sees them, the outside gets what comes through."""
     out = np.zeros((len(p), 3))
-    for (name, _, _, c, r), at in zip(LIGHTS, places(b)): d = at - p; l = np.linalg.norm(d, axis=1) + 1e-6; look = np.clip((n * d).sum(1) / l, 0, 1); fall = (r / .024) ** 1.4 / (1 + (l / .052) ** 2.3); out += np.array(c) * (fall * np.where(inside > .5, .20 + .80 * look, 1.0))[:, None]
+    for (_, _, _, c, r), at in zip(LIGHTS, places(b)): d = at - p; l = np.linalg.norm(d, axis=1) + 1e-6; look = np.clip((n * d).sum(1) / l, 0, 1); fall = (r / .026) ** 1.5 / (1 + (l / .058) ** 2.4); out += np.array(c) * (fall * np.where(inside > .5, .30 + .70 * look, 1.0))[:, None]
     return out
 
 
+def lamp(x): return np.clip(x, 0, 1) ** (1 / 2.2)          # light as a picture stores it
+
+
+def fabric(num): return FABRICS[np.searchsorted(SHARE, np.clip(num, 0, .999))]
+
+
+def twigs_shadow(p): return step(.70, .93, np.maximum(noise.ridged(p * [1, .55, 1], 17, 2, seed=44), noise.ridged(p * [.6, 1, .9], 27, 2, seed=45) - .06))          # the tumbleweed inside, as a lampshade shows it
+
+
 def paint(k):
-    p, b, f = k.p, k.body, k.field; mid, fine = soft(p, 24, 3, seed=21), soft(p, 170, 2, seed=22); inner, cane, line = k.inner, k.cane * (1 - k.inner), k.line * (1 - k.inner); char = burnt(f, p); thin = np.clip(1 - 1.1 * cane, 0, 1); old = step(-.3, .7, soft(p, 7, 3, seed=23) + .4 * mid)
-    c = np.array((.330, .235, .140)) * (1 + .18 * mid + .10 * fine + .26 * (k.ids - .5))[:, None]; c = over(c, (.170, .100, .052), old * .60); c = over(c, (.520, .440, .310), step(.25, .85, k.pull) * .40); c = over(c, (.080, .048, .026), line * .60); c = over(c, (.070, .044, .027), step(.35, .95, cane + .25 * mid) * .85); worn = step(.80, .97, cane + .22 * soft(p, 60, 2, seed=26)); c = over(c, (.150, .120, .092), worn * .8); c = over(c, (.070, .045, .028), step(.60, .20, k.ao) * .55)
-    c = noise.mix(c, np.array((.210, .140, .078)) * (1 + .3 * mid)[:, None], inner[:, None]); c = over(c, (.120, .062, .030), step(.05, .55, char)); c = over(c, (.014, .011, .010), step(.45, .90, char + .15 * fine))
-    lit = shine(b, p, k.n, inner); through = (.35 + .65 * thin) * (1 - .55 * line) * (.78 + .30 * k.ids) * (1 - .35 * old) * (1 + .25 * k.pull); glow = lit * ((1 - inner) * through * .95 + inner * (.80 * (1 - .75 * k.cane)))[:, None] * np.array([1.0, .80, .55]); ember = np.exp(-((char - .72) / .10) ** 2) * step(-.1, .5, soft(p, 90, 2, seed=30)) * .10; glow = glow * (1 - step(.45, .9, char))[:, None] + ember[:, None] * np.array([1.0, .28, .06]); glow = glow / (1 + glow.max(1, keepdims=True) * .45)
-    dust = np.clip(step(.35, .95, k.N[:, 1] + .3 * mid), 0, 1) * (1 - inner) * .45; c = over(c, (.400, .330, .240), dust); rough = np.clip(.62 + .12 * fine + .15 * old - .10 * thin + .2 * dust, .3, 1); return {"colour": np.clip(c, .004, 1), "rough": rough, "bare": np.clip(.55 * thin * (1 - inner) + .0, 0, 1), "glow": np.clip(glow, 0, 1)}
+    p, b = k.p, k.body; mid, fine = soft(p, 24, 3, seed=21), soft(p, 170, 2, seed=22); inner = k.inner; old = step(-.4, .8, soft(p, 7, 3, seed=23) + .4 * mid); seam = step(.0030, .0004, k.edge) * (1 - inner)
+    c = fabric(k.num) * (1 + .13 * mid + .09 * fine + .10 * k.pull)[:, None]; c = over(c, (.250, .190, .125), old * .55); c = over(c, (.640, .590, .500), step(.45, .95, k.crease) * .22); c = over(c, (.095, .070, .048), seam * .85); c = over(c, (.120, .088, .060), step(.72, .30, k.ao) * .70); stain = step(.42, .60, soft(p, 15, 3, seed=27)); c = over(c, (.155, .098, .060), stain * .50)
+    c = mix(c, np.array((.300, .190, .100)) * (1 + .3 * mid)[:, None], inner[:, None]); singe = step(2.3, 1.05, k.rip + .35 * mid) * (1 - inner); c = over(c, (.055, .038, .028), singe * .80)
+    # light: the inside is lit, the cloth lets some of it through, and it leaks out between the turns, along the arms and legs too
+    lit = shine(b, p, k.n, inner); web = twigs_shadow(p); through = (.052 + .070 * step(-.2, .8, k.pull)) * (1 - .80 * web) * (.45 + .55 * k.high) * (1 - .45 * old); spill = np.exp(-np.maximum(k.rip - 1, 0) * 1.7) * .22; leak = step(.0026, .0006, k.edge) * step(.05, .45, soft(p, 19, 2, seed=48) + .10) * .55
+    glow = lit * (inner * (.62 * (1 - .45 * web)) + (1 - inner) * (through + spill + leak * .5))[:, None]; far = limb_glow(b, p) * (leak * (1 - inner))[:, None]; glow = glow + far
+    dust = np.clip(step(.35, .95, k.N[:, 1] + .3 * mid), 0, 1) * (1 - inner) * .40; c = over(c, (.480, .410, .310), dust); rough = np.clip(.80 + .10 * fine + .1 * dust, .3, 1); return {"colour": np.clip(c, .004, 1), "rough": rough, "bare": np.zeros(len(p)), "glow": lamp(glow / (1 + .30 * glow.max(1, keepdims=True)))}
 
 
-# ---------------------------------------------------------------- the lights, and what hangs from it
+def limb_glow(b, p):
+    """The lights reach out along the arms and legs too, weaker towards the hands and feet."""
+    out = np.zeros((len(p), 3))
+    for s in ("L ", "R "):
+        for chain, c in ((("UpperArm", "Forearm", "Hand", "Finger2"), WARM), (("Thigh", "Calf", "Foot"), RED)):
+            j = [b[s + n] for n in chain]; run = 0.0; total = sum(np.linalg.norm(y - x) for x, y in zip(j, j[1:]))
+            for x, y in zip(j, j[1:]): e = y - x; L = np.linalg.norm(e); t = np.clip((p - x) @ e / L ** 2, 0, 1); d = np.linalg.norm(p - x - e * t[:, None], axis=1); w = step(.062, .034, d) * (1 - (run + t * L) / total) ** 1.3; out = np.maximum(out, np.array(c) * (w * .60)[:, None]); run += L
+    return out
+
+
+# ---------------------------------------------------------------- the lights, and what else is tangled up in it
+def bark(P, n, a): k = soft(P, 180, 2, seed=2); return {"colour": np.array((.230, .165, .100)) * (1 + .4 * k)[:, None], "rough": np.full(len(P), .8), "bare": np.zeros(len(P))}
+
+
+def rust(P, n, a): k = soft(P, 260, 2, seed=5); return {"colour": over(np.tile([.170, .160, .150], (len(P), 1)), (.250, .110, .050), step(-.3, .3, k)), "rough": np.full(len(P), .55), "bare": np.zeros(len(P))}
+
+
+def twig(p, way, long, r, seed):
+    """A dry branch with a few forks."""
+    g = np.random.default_rng(seed); way = way / np.linalg.norm(way); q, w = cover.branch([p, p + way * long * .5 + g.normal(size=3) * long * .07, p + way * long + g.normal(size=3) * long * .16], r, r * .35, seed, 8, .22); out = [pt.tube(q, w, 4)]
+    for i in (2, 4, 5): d = q[i + 1] - q[i]; d = d / np.linalg.norm(d) + g.normal(size=3) * .62; d /= np.linalg.norm(d); l = long * g.uniform(.28, .46); out.append(pt.tube(np.stack([q[i], q[i] + d * l * .5 + g.normal(size=3) * l * .08, q[i] + d * l + g.normal(size=3) * l * .16]), [w[i] * .75, w[i] * .55, w[i] * .25], 3))
+    v, f, a = pt.join(out); return v, f, a[:, :3]
+
+
+def bramble(c, size, n, seed, way, turn, thick, least=-.1):
+    """Half a tumbleweed: thin branches bent round an uneven ball, with forks that stand out. way: the side it lies on; least: how far round it reaches."""
+    g = np.random.default_rng(seed); way = np.asarray(way, float) / np.linalg.norm(way); out = []
+    while len(out) < n:
+        x = g.normal(size=3); x /= np.linalg.norm(x); y = np.cross(x, g.normal(size=3)); y /= np.linalg.norm(y); a = np.linspace(0, np.radians(g.uniform(80, 170)), 9); d = x * np.cos(a)[:, None] + y * np.sin(a)[:, None]
+        if (d @ way).mean() < least + .25 or (d @ way).min() < least - .45: continue
+        d = d * (g.uniform(.80, 1.08) + .14 * soft(d * 1.7 + seed + len(out), 1, 2, seed=seed))[:, None]; q = c + (d * size) @ turn; V = [pt.tube(q, thick * g.uniform(.7, 1.2) * np.linspace(1, .42, 9), 4)]
+        for i in (2, 4, 6, 7): e = q[i + 1] - q[i]; L = np.linalg.norm(e); e = e / L + .75 * (q[i] - c) / np.linalg.norm(q[i] - c) + g.normal(size=3) * .55; e *= L * g.uniform(1.2, 2.4) / np.linalg.norm(e); V.append(pt.tube(np.stack([q[i], q[i] + e * .5 + g.normal(size=3) * L * .12, q[i] + e + g.normal(size=3) * L * .22]), thick * np.array([.55, .42, .18]), 3))
+        v, f, a = pt.join(V); out.append((v, f, a[:, :3]))
+    return out
+
+
 def pieces(b, f):
-    F = frame(b); out = []; r = np.random.default_rng(6)
-    for (name, two, _, c, size), at in zip(LIGHTS, places(b)):
-        def fire(P, n, a, c=np.array(c), at=at, r=size): k = soft((P - at) / r, 1.6, 3, seed=5); core = np.clip(.80 + .35 * k, 0, 1)[:, None]; return {"colour": np.clip(c * .6, 0, 1) * np.ones((len(P), 1)), "rough": np.full(len(P), .5), "bare": np.full(len(P), .1), "glow": np.clip(noise.mix(c * .85, np.array((1.0, .97, .90)), core * .75), 0, 1)}
-        out.append(pt.Piece(name, *pt.ball(at, size, 9, 14), "head", bd.NAMES[two[1]], look=fire, size=.9, tag="light"))
-    line = smile(); hair = lambda P, n, a: {"colour": np.tile([.40, .31, .20], (len(P), 1)) * (1 + .3 * soft(P, 300, 2, seed=2))[:, None], "rough": np.full(len(P), .7), "bare": np.full(len(P), .1)}; V, J = [], []  # noqa: E731
-    for x in np.sort(r.uniform(-.027, .031, 8)): e = x + r.normal() * .0025; t = np.linspace(0, 1, 5); m = np.array([np.interp(x, line[:, 0], f.mouth[:, i]) for i in range(3)]); q = np.array([m + F.way((e - x) * a, .0066 - .0142 * a, .0012 - .0022 * np.sin(a * 3.1)) for a in t]); v = pt.tube(q, r.uniform(.0006, .0011), 4, cap=False); V.append(v); J.append(np.repeat(t, 4))
-    out.append(pt.Piece("threads", *pt.join(V), "head", "Head", jaw=np.concatenate(J), look=hair, size=1.6))          # fibres across the tear: they stretch when it opens
-    k = knot(b); t = np.linspace(0, 4, 17); q = np.stack([np.interp(t, np.arange(5), k[:, i]) for i in range(3)], 1); W = np.zeros((17, 81)); j = np.minimum(t.astype(int), 3); W[np.arange(17), np.array(KNOT)[j]] = 1; v, tri, a = pt.tube(q, np.interp(t, [0, .5, 3, 4], [.0125, .0105, .0075, .0030]) * (1 + .14 * np.sin(t * 9)), 7)          # the end of the skin, twisted into a rope
-    rope = lambda P, n, a: {"colour": over(np.array((.300, .215, .125)) * (1 + .3 * soft(P, 130, 2, seed=8))[:, None], (.090, .055, .030), step(.1, .8, np.sin(a[:, 2] * 420 + a[:, 1] * 6.283 * 2))), "rough": np.full(len(P), .75), "bare": np.full(len(P), .1)}; out.append(pt.Piece("rope", v, tri, a, "body", W[np.minimum((a[:, 0] * 16 + .5).astype(int), 16)], look=rope, size=.7))  # noqa: E731
-    tip = lambda P, n, a: {"colour": noise.mix(np.array((.16, .11, .07)), np.array((.035, .028, .024)), step(.1, .5, a[:, 0])[:, None]), "rough": noise.mix(.6, .35, step(.1, .5, a[:, 0])), "bare": np.full(len(P), .1)}  # noqa: E731
-    return out + [pt.Piece(f"claw{s}{i}", *heads.claw(e - w * .006, w, u, .032, r_ * .80, .25), "body", f"{s}Finger{i}2", look=tip, size=.8) for s in f.ends for i, (e, w, u, r_) in f.ends[s].items()]
+    F = frame(b); out = []; r = np.random.default_rng(6); s2 = b["Spine2"]; held = lambda v: weigh.carried(f, v)  # noqa: E731
+    for (name, two, _, c, size), at in zip(LIGHTS, places(b)):          # not balls: small fires that never hold still
+        def fire(P, n, a, c=np.array(c), at=at, r=size): k = soft((P - at) / r, 1.4, 3, seed=5); core = np.clip(.62 + .55 * k, 0, 1)[:, None]; return {"colour": np.clip(c * .5, 0, 1) * np.ones((len(P), 1)), "rough": np.full(len(P), .9), "bare": np.zeros(len(P)), "glow": lamp(mix(c * .55, np.array((1.0, .96, .88)), core))}
+        v, t, a = pt.ball(at, size, 9, 14, stretch=(1, 1.35, 1)); v = at + (v - at) * (1 + .42 * soft((v - at) / size + 3 * size * 100, 1.15, 2, seed=9))[:, None]; out.append(pt.Piece(name, v, t, a, "head", bd.NAMES[two[1]], look=fire, size=.7, tag="light"))
+
+    def twigs(P, n, a): o = bark(P, n, a); o["glow"] = lamp(shine(b, P, n, np.ones(len(P))) * .16); return o          # the light catches them from inside
+
+    def cloth(num, seed):
+        def look(P, n, a):
+            u = np.abs(a[:, 0] - .5) * 2; k = soft(P, 30, 3, seed=seed); weave = np.sin(P[:, 1] * 2400) * np.sin((P[:, 0] + P[:, 2]) * 2400); c = fabric(np.full(len(P), num)) * (1 + .16 * k + .06 * weave)[:, None]; c = over(c, (.240, .180, .120), step(-.1, .7, soft(P, 9, 3, seed=seed + 1)) * .5); c = over(c, (.090, .066, .046), step(.80, 1.0, u + .12 * k) * .8)
+            return {"colour": np.clip(c, .004, 1), "rough": np.full(len(P), .86), "bare": np.zeros(len(P)), "height": .0006 * k + .0004 * soft(P * [1, 3, 1], 90, 2, seed=3), "glow": lamp(shine(b, P, n, np.zeros(len(P))) * ((.050 + .050 * k) * (1 - .8 * twigs_shadow(P)))[:, None])}
+        return look
+    for i, (g, num) in enumerate(zip(f.wraps, (.10, .66, .50, .20, .95, .80, .40))): v, t, a = pt.sheet(g); out.append(pt.Piece(f"wrap{i}", v, t, a, "body" if i < len(BANDS) else "head", held(v), look=cloth(num, 70 + i), size=.8))
+    V = []          # tumbleweed: some of it inside, across the tears, some sticking out
+    for i, (a0, h0, a1, h1) in enumerate(((-70, .02, 40, .06), (-60, -.06, 58, .01), (-40, .08, 20, -.10), (30, .07, 8, -.17), (-30, -.02, 62, -.12), (-8, -.16, 44, -.08), (-50, -.21, 40, -.15), (120, .07, 230, -.04), (150, -.12, 215, .02), (70, .04, 128, -.09), (-140, .05, -92, -.09))): _, a, h = trail(a0, h0, a1, h1, 9, 80 + i, .6); n = np.stack([np.sin(np.radians(a)), 0 * a, np.cos(np.radians(a))], 1); q = f.round(s2[1] + h, a, axis=(0, 0), far=.3) - n * r.uniform(.012, .020); V.append(pt.tube(q, np.linspace(.0040, .0022, 9) * r.uniform(.8, 1.25), 4))
+    for i, (a, h, up, long) in enumerate(((-48, .072, .8, .15), (40, .070, 1.1, .12), (62, -.03, .2, .11), (-84, -.06, .1, .10), (150, .075, .9, .19), (195, .080, 1.2, .16), (228, .03, .5, .15), (120, -.02, .1, .12), (172, -.10, .2, .12), (-120, -.28, -.1, .11), (100, -.29, .1, .10))): n = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))]); p = f.round(np.array([s2[1] + h]), np.array([a]), axis=(0, 0))[0]; V.append(twig(p - n * .012, n + (0, up, 0) + WIND * .5, long, .0042, 100 + i))
+    V += bramble(s2 + (.030, .058, -.062), (.150, .135, .105), 26, 21, (.25, .45, -1), np.eye(3), .0036) + bramble(b["Pelvis"] + (-.030, .050, -.030), (.125, .080, .100), 11, 22, (-.7, .1, -.8), np.eye(3), .0032)
+    v, t, a = pt.join(V); out.append(pt.Piece("twigs", v, t, a, "body", held(v), look=twigs, size=.45)); V = bramble(F(-.004, .040, -.026), (.092, .098, .100), 24, 23, F.way(0, .35, -1), F.T, .0028, -.25)
+    for i, (a, y, up, long) in enumerate(((-30, .108, 1.6, .085), (60, .100, 1.1, .070), (150, .098, .9, .105), (205, .070, .7, .120), (170, .030, .3, .090), (-100, .070, .6, .070))): p, n = on_head(f, F, [a], [y]); V.append(twig(p[0] - n[0] * .010, n[0] + (0, up, 0) + WIND * .7, long, .0032, 130 + i))
+    for a0, h0, a1, h1 in ((-50, .036, 30, .072), (-20, .092, 6, .004), (20, .060, 44, -.004), (10, -.052, 60, -.022)): _, a, h = trail(a0, h0, a1, h1, 7, int(a0) + 150, .5); q, n = on_head(f, F, a, h); V.append(pt.tube(q - n * .0085, np.linspace(.0026, .0014, 7), 4))
+    v, t, a = pt.join(V); out.append(pt.Piece("sprigs", v, t, a, "head", "Head", look=twigs, size=.45)); V = []
+    for i, (a0, h0, a1, h1) in enumerate(((-170, .030, 200, -.036), (-190, -.250, 175, -.262), (-60, .098, 150, .040))):          # barbed wire
+        _, a, h = trail(a0, h0, a1, h1, 44, 160 + i, .5); n = np.stack([np.sin(np.radians(a)), 0 * a, np.cos(np.radians(a))], 1); q = f.round(s2[1] + h, a, .0085, axis=(0, 0)); V.append(pt.tube(q, .0017, 3))
+        for j in range(3, 42, 6): x = np.cross(n[j], q[j + 1] - q[j - 1]); x /= np.linalg.norm(x); V += [pt.tube(np.stack([q[j] - w * .012, q[j], q[j] + w * .012]), [.0004, .0016, .0004], 3, cap=False) for w in (x * .9 + n[j] * .5, x * .5 - n[j] * .3 + (0, .5, 0))]
+    v, t, a = pt.join(V); out.append(pt.Piece("wire", v, t, a, "body", held(v), look=rust, size=.4)); V, J = [], []
+    for k, (p, n, s, w, bone) in enumerate(f.rips):          # threads that still hold the tears together
+        for x in r.uniform(.12, .88, 9 if k in (0, len(TEARS)) else 3): i = min(int(x * len(p)), len(p) - 1); m, e = p[i] + n[i] * .0012, s[i] * w[i] * 1.12; o = np.gradient(p, axis=0)[i] * r.normal() * .9; V.append(pt.tube(np.stack([m - e - o, m - n[i] * .0025 * r.random(), m + e + o]), r.uniform(.0006, .0011), 3, cap=False)); J.append(held(V[-1][0]))
+    thread = lambda P, n, a: {"colour": np.tile([.20, .15, .10], (len(P), 1)), "rough": np.full(len(P), .9), "bare": np.zeros(len(P))}  # noqa: E731
+    out.append(pt.Piece("threads", *pt.join(V), "body", np.concatenate(J), look=thread, size=.5)); tip = lambda P, n, a: {"colour": mix(np.array((.20, .15, .10)), np.array((.060, .044, .034)), step(.1, .6, a[:, 0])[:, None]), "rough": np.full(len(P), .7), "bare": np.zeros(len(P))}  # noqa: E731
+    return out + [pt.Piece(f"claw{s}{i}", *heads.claw(e - w * .006, w, u, .032, r_ * .72, .25), "body", f"{s}Finger{i}2", look=tip, size=.6) for s in f.ends for i, (e, w, u, r_) in f.ends[s].items()]
 
 
-def shed(C, A, Z, r, over_):
-    """A piece of cast-off skin: a net of scales, thin enough to see through in the middle of each, torn at its end and its sides."""
-    H, W = A.shape; y, x = np.mgrid[0:H, 0:W]; u, v = (x.ravel() + .5) / W - .5, (y.ravel() + .5) / H; k = r.integers(1, 99); s = np.full(len(u), k * 7.7); bend = .8 * soft(np.stack([u * 2, v * 3, s], 1), 1, 2, seed=k); X, Y = u * 11 + bend, v * 25; gap, ids = noise.cells(np.stack([X + Y, X - Y, s], 1) * .72, 1, k, .26)[1:3]; line = 1 - step(.07, .17, gap); fold = soft(np.stack([u * 7, v * 1.3, s], 1), 1, 3, seed=k + 2); blot = soft(np.stack([u * 3, v * 4, s], 1), 1, 3, seed=k + 3)
-    side = .47 - np.abs(u) - .16 * np.abs(soft(np.stack([v * 9, u * 0 + np.sign(u), s], 1), 1, 3, seed=k + 4)) * (.25 + v); end = .985 - v - .30 * np.abs(soft(np.stack([u * 5, u * 0, s], 1), 1, 3, seed=k + 5)); tear = step(.62, .70, soft(np.stack([u * 7, v * 5, s], 1), 1, 2, seed=k + 6) + .25 * v); clear = np.clip(.40 + .10 * blot + .25 * step(.30, 0, v) + .20 * (ids - .5) + .12 * fold, .0, 1) * (ids > .06); a = np.maximum(clear, line * 1.0) * step(0, .012, side) * step(0, .010, end) * (1 - tear)
-    c = np.array((.400, .310, .200)) * (1 + .22 * blot + .22 * fold + .16 * (ids - .5))[:, None]; c = over(c, (.170, .110, .062), line * .65); c = over(c, (.110, .066, .036), step(.05, .0, np.minimum(side, end)) * .7); C[:] = np.clip(c, 0, 1).reshape(H, W, 3); A[:] = a.reshape(H, W); Z[:] = np.clip(.5 + .22 * fold + .10 * line, 0, 1).reshape(H, W)
+# ---------------------------------------------------------------- what hangs from it: torn cloth, tumbleweed, and the light that has got out
+def torn(tone, holes=.66):
+    def draw(C, A, Z, r, over_):
+        """A strip of worn cloth: threads both ways, folds, holes, and an end that is all threads."""
+        H, W = A.shape; y, x = np.mgrid[0:H, 0:W]; u, v = (x.ravel() + .5) / W - .5, (y.ravel() + .5) / H; s = np.full(len(u), r.integers(1, 99) * 7.7); q = lambda a, b_: np.stack([u * a, v * b_, s], 1)  # noqa: E731
+        fold, blot = soft(q(7, 1.6), 1, 3, seed=2), soft(q(3, 4), 1, 3, seed=3); side = .46 - np.abs(u) - .17 * np.abs(soft(np.stack([v * 8, np.sign(u), s], 1), 1, 3, seed=4)) * (.35 + v); fray = .30 * np.abs(soft(q(4, 0), 1, 2, seed=5)) + .22 * np.modf(np.abs(np.sin(np.floor(u * 64) * 12.9898 + s) * 43758.5))[0] * np.abs(soft(q(9, 0), 1, 2, seed=7)); end_ = .985 - v - fray; hole = step(holes, holes + .07, soft(q(6, 5), 1, 2, seed=6) + .26 * v)
+        a = step(0, .012, side) * step(0, .008, end_) * (1 - hole); weave = np.sin(u * W * .9) * .5 + np.sin(v * H * .9) * .5; c = np.array(tone) * (1 + .20 * blot + .30 * fold + .07 * weave)[:, None]; c = over(c, (.200, .150, .100), step(-.1, .8, blot + .4 * v) * .55); c = over(c, (.110, .080, .055), step(.05, .0, np.minimum(side, end_)) * .6); C[:] = np.clip(c, 0, 1).reshape(H, W, 3); A[:] = a.reshape(H, W); Z[:] = np.clip(.5 + .28 * fold, 0, 1).reshape(H, W)
+    return draw
 
 
-CELLS = (4, 2); STYLES = [dict(tones=((.27, .20, .12), (.38, .30, .20)), draw=shed) for _ in range(8)]
+def tangle(count, thick):
+    def draw(C, A, Z, r, over_):
+        """Tumbleweed: thin branches that fork and curl back into each other."""
+        import cv2
+        H, W = A.shape; grow = [(np.array([W * r.uniform(.30, .70), 2.0]), r.uniform(-.5, .5), H * r.uniform(.6, .95), thick * over_) for _ in range(count)]
+        while grow:
+            p, a, long, w = grow.pop(); n = max(int(long / 12), 2); bend = r.normal() * .06; k = r.uniform(.7, 1.25)
+            for i in range(n):
+                q = p + np.array([np.sin(a), np.cos(a)]) * 12; bend = .82 * bend + r.normal() * .035; a += bend - .10 * (q[0] / W - .5)
+                if not (4 < q[0] < W - 4 and 0 <= q[1] < H - 4): break
+                t = max(1, int(round(w * (1 - .55 * i / n)))); c = (np.array([.300, .215, .130]) * k * (1 + .12 * r.normal())).clip(0, 1); e, g = tuple(int(x * 8) for x in p), tuple(int(x * 8) for x in q); cv2.line(C, e, g, c.tolist(), t, cv2.LINE_AA, 3); cv2.line(A, e, g, 1.0, t, cv2.LINE_AA, 3); cv2.line(Z, e, g, float(np.clip(.3 + .5 * k * .6, 0, 1)), t, cv2.LINE_AA, 3); p = q
+                if w > .55 * over_ and r.random() < .20: grow.append((p, a + r.choice([-1, 1]) * r.uniform(.4, 1.0), long * (1 - i / n) * r.uniform(.5, .9), w * .66))
+    return draw
+
+
+def motes(C, A, Z, r, over_):
+    """What drifts away from it: a few crumbs of light."""
+    import cv2
+    H, W = A.shape; C[:] = (.9, .8, .6)
+    for _ in range(11): p = (int(r.uniform(.12, .88) * W), int(r.uniform(.08, .92) * H)); s = r.uniform(2.6, 6.5) * over_ * .8; cv2.ellipse(A, p, (int(s), int(s * r.uniform(.6, 1.5))), r.uniform(0, 180), 0, 360, 1.0, -1, cv2.LINE_AA)
+    Z[:] = .5
+
+
+CELLS = (4, 3); CLOTH, LIT, TANGLE, MOTES = (0, 1, 2, 3), (4, 5, 6), (8, 9, 10), 7
+STYLES = [dict(tones=((.4, .3, .2),) * 2, draw=d) for d in (torn((.53, .47, .37)), torn((.45, .38, .27)), torn((.33, .37, .41)), torn((.50, .29, .23)), torn((.56, .50, .40), .60), torn((.52, .44, .32), .58), torn((.50, .46, .40), .62), motes, tangle(5, 2.1), tangle(7, 1.7), tangle(4, 2.6), tangle(6, 1.5))]
+
+
+def lit(col):
+    """Which of these glow, and where: the cloth next to the lights, from its root down, and the crumbs."""
+    H, W = col.shape[0] // CELLS[1], col.shape[1] // CELLS[0]; out = np.zeros(col.shape[:2] + (3,), np.float32); y, x = np.mgrid[0:H, 0:W]; v = (y + .5) / H; p = np.stack([x.ravel() / W * 3, y.ravel() / H * 4, 0 * x.ravel()], 1)
+    for c, tint, much in ((4, WARM, .42), (5, WARM, .30), (6, COLD, .34), (7, (1.0, .74, .42), .90)): k = 1.0 if c == 7 else (1 - v) ** 1.7 * (.55 + .45 * soft(p + c * 7, 1.5, 3, seed=c).reshape(H, W)) * (1 - .75 * step(.55, .85, noise.ridged(p + c * 3, 1.6, 2, seed=c + 5)).reshape(H, W)); out[c // CELLS[0] * H:(c // CELLS[0] + 1) * H, c % CELLS[0] * W:(c % CELLS[0] + 1) * W] = lamp(np.array(tint) * np.broadcast_to(np.asarray(k)[..., None] * much, (H, W, 1)))
+    return out
 
 
 def coat(b, f, v, t, vn):
-    """Tatters: under the arms, over the shoulders and the hips, at the knees, and the long end that hangs from the back of the head."""
-    r = np.random.default_rng(5); out = []; soft_ = (0, .10, .26, .46)
-    def hang(p, n, long, wide, fall, flow=(0, -1.0, 0), lift=.12, light=(.8, .95, 1, 1)): m = len(p); P, uv, N = fur.grow(f, p, n, np.broadcast_to(np.asarray(flow, float), p.shape) + r.normal(size=p.shape) * .10, long, wide, np.full(m, lift), np.full(m, fall), r.integers(0, 8, m), CELLS, int(r.integers(99)), curl=.10, off=.006, thick_end=1.05, twist=.22, calm=.35); out.append(dict(p=P, uv=uv, n=N, root=p, shade=light, soft=soft_))
+    r = np.random.default_rng(5); out = []; s2, F = b["Spine2"], frame(b); loose = (0, .16, .42, .78)
+    def hang(p, n, long, wide, cells, flow, fall=.5, lift=.16, up=WIND, light=(.8, .95, 1, 1), curl=.14, twist=.30): m = len(p); P, uv, N = fur.grow(f, p, n, np.broadcast_to(np.asarray(flow, float), p.shape) + r.normal(size=p.shape) * .16, long, wide, np.full(m, lift), np.full(m, fall), r.choice(cells, m), CELLS, int(r.integers(99)), curl=curl, off=.006, thick_end=1.05, up=up, twist=twist, calm=.30); out.append(dict(p=P, uv=uv, n=N, root=p, shade=light, soft=loose))
+    ring = lambda y, m, a0, a1: (lambda a: (f.round(s2[1] + y + r.normal(size=m) * .010, a, axis=(0, 0)), np.stack([np.sin(np.radians(a)), 0 * a, np.cos(np.radians(a))], 1)))(np.linspace(a0, a1, m, endpoint=a1 - a0 < 360) + r.uniform(-8, 8, m))  # noqa: E731
+    down = np.array([-.20, -.80, -.56])
+    for y, m, turn, long, wide, cells, flow, up, fall in ((.085, 13, (60, 300), (.18, .36), (.060, .095), CLOTH, WIND + (0, -.5, 0), WIND, .55), (.030, 9, (80, 280), (.14, .30), (.055, .085), CLOTH + LIT, WIND + (0, -.6, 0), WIND, .5), (-.050, 8, (-170, 190), (.07, .17), (.040, .065), LIT, down, WIND, .4), (-.150, 7, (-160, 200), (.06, .15), (.038, .060), LIT, down, WIND, .4), (-.310, 17, (-180, 180), (.16, .36), (.060, .095), CLOTH, down, down, .4), (-.350, 9, (-170, 190), (.20, .40), (.055, .085), CLOTH, down, down, .4), (.140, 9, (40, 320), (.09, .22), (.036, .060), CLOTH, WIND, WIND, .7)): p, n = ring(y, m, *turn); hang(p - n * .003, n, r.uniform(*long, m), r.uniform(*wide, m), cells, flow, fall, up=up)
+    for y, m, turn, long, wide in ((.092, 9, (30, 330), (.07, .17), (.050, .085)), (.020, 10, (50, 310), (.06, .15), (.050, .080)), (-.105, 7, (-150, 150), (.05, .11), (.045, .070)), (-.300, 9, (-170, 170), (.06, .14), (.055, .085))): p, n = ring(y, m, *turn); hang(p - n * .006, n, r.uniform(*long, m), r.uniform(*wide, m) * 1.25, TANGLE, n * .4 + WIND, .25, lift=.62, twist=.9, curl=.3)
     for side in ("L ", "R "):
-        for a, c, m, long, wide in ((side + "UpperArm", side + "Forearm", 13, (.10, .21), (.050, .075)), (side + "Forearm", side + "Hand", 13, (.07, .19), (.040, .066)), (side + "Thigh", side + "Calf", 9, (.09, .20), (.050, .080)), (side + "Calf", side + "Foot", 6, (.05, .12), (.040, .060))):
-            e = b[c] - b[a]; q = b[a] + e * np.sort(r.uniform(.04, .96, m))[:, None]; x = e / np.linalg.norm(e); d = np.array([0, -.9, -.45]) + r.normal(size=(m, 3)) * .22 if "Arm" in a or "arm" in a else np.array([0, -.1, -.6]) + r.normal(size=(m, 3)) * .8; d -= x * (d @ x)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True); hang(f.meet(q, d, .12, leave=True) - d * .002, d, r.uniform(*long, m), r.uniform(*wide, m), .55)
-    for y, m, turn, long, wide in ((b["Spine2"][1] + .085, 15, (70, 290), (.16, .32), (.065, .095)), (b["Spine2"][1] + .02, 9, (95, 265), (.12, .26), (.060, .090)), (b["Pelvis"][1] + .010, 17, (-180, 180), (.14, .30), (.060, .095)), (b["Spine"][1] + .02, 6, (-150, 150), (.07, .14), (.045, .060)), (b["Neck"][1] - .005, 7, (-150, 150), (.05, .11), (.040, .055))): a = np.linspace(*turn, m, endpoint=turn[1] != 180) + r.uniform(-7, 7, m); p = f.round(np.full(m, y) + r.normal(size=m) * .010, a, axis=(0, b["Spine2"][2] if y > 1.2 else 0)); n = np.stack([np.sin(np.radians(a)), 0 * a, np.cos(np.radians(a))], 1); hang(p - n * .003, n, r.uniform(*long, m), r.uniform(*wide, m), .45)
-    k = knot(b); w = np.gradient(k, axis=0); w /= np.linalg.norm(w, axis=1, keepdims=True)          # the end of the skin: rings of tatters, each over the next one
-    for i in range(3, -1, -1):
-        X, Y, Z = fd.along((0, 0, 0), w[i], (1, 0, 0)); a = np.arange(5) * 1.2566 + i * .6; o = Y * np.cos(a)[:, None] + Z * np.sin(a)[:, None]; p = k[i] + o * (.009 + .003 * i) - w[i] * .012; P, uv, N = fe.row(p, w[i] + o * (.10 + .05 * i) + r.normal(size=(5, 3)) * .05, o, r.uniform(.095, .120, 5) + (.05 if i == 3 else 0), np.full(5, .034 + .006 * i), o * .06, r.integers(0, 8, 5), CELLS, narrow=.7); out.append(dict(p=P, uv=uv, n=N, root=p, bone=(bd.NAMES[KNOT[i]], bd.NAMES[KNOT[min(i + 1, 3)]]), shade=(.8, .95, 1, 1), soft=(0, .02, .05, .10)))
+        for a, c, m, long, wide in ((side + "UpperArm", side + "Forearm", 10, (.11, .25), (.045, .070)), (side + "Forearm", side + "Hand", 10, (.08, .22), (.036, .060)), (side + "Thigh", side + "Calf", 7, (.10, .22), (.050, .075)), (side + "Calf", side + "Foot", 6, (.06, .16), (.036, .060))):
+            arm = "rm" in c or "rm" in a; e = b[c] - b[a]; q = b[a] + e * np.sort(r.uniform(.04, .96, m))[:, None]; x = e / np.linalg.norm(e); d = np.array([0, -.75, -.60]) + r.normal(size=(m, 3)) * .30 if arm else np.array([-.1, 0, -.7]) + r.normal(size=(m, 3)) * .7; d -= x * (d @ x)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True); hang(f.meet(q, d, .12, leave=True) - d * .002, d, r.uniform(*long, m), r.uniform(*wide, m), CLOTH, d + WIND * .6 + (0, -.4, 0), .45, up=WIND + (0, -.55, 0))
+            m = 3; q = b[a] + e * r.uniform(.0, .55, m)[:, None]; d = np.cross(x, r.normal(size=(m, 3))); d /= np.linalg.norm(d, axis=1, keepdims=True); hang(f.meet(q, d, .12, leave=True) - d * .004, d, r.uniform(.05, .10, m), r.uniform(.045, .070, m), TANGLE, d * .4 + WIND, .2, lift=.6, twist=.9)
+    for a, y, m, long, wide, cells, lift, fall in ((np.linspace(70, 290, 9), .100, 9, (.10, .24), (.034, .056), CLOTH, .25, .75), (np.linspace(-150, 190, 8), .040, 8, (.06, .15), (.028, .046), LIT[2:] + CLOTH[:2], .20, .75), (np.linspace(90, 270, 7), -.030, 7, (.10, .20), (.034, .052), CLOTH, .25, .75), (np.linspace(-170, 170, 12), .112, 12, (.06, .13), (.060, .095), TANGLE, .75, .3), (np.linspace(80, 280, 9), .050, 9, (.07, .15), (.060, .095), TANGLE, .6, .3)): p, n = on_head(f, F, a + r.uniform(-9, 9, m), np.full(m, y) + r.normal(size=m) * .008); hang(p - n * .004, n, r.uniform(*long, m), r.uniform(*wide, m), cells, WIND + (0, .25, 0), fall, lift=lift, twist=.3 if cells is not TANGLE else .9)
+    k = end(b); w = np.gradient(k, axis=0); w /= np.linalg.norm(w, axis=1, keepdims=True)          # the long end that streams from the back of the head
+    for i in range(4): m = 3; X, Y, Z = fd.along((0, 0, 0), w[i], (1, 0, 0)); o = np.array([Y * np.cos(a) + Z * np.sin(a) for a in np.radians([80, 100, 95]) + r.normal(size=m) * .5]); p = k[i] + Y * np.linspace(-.014, .014, m)[:, None] + o * .003; P, uv, N = fe.row(p, w[i] + r.normal(size=(m, 3)) * .10, o, r.uniform(.10, .17, m) + (.07 if i == 3 else 0), r.uniform(.036, .054, m), o * .05, r.choice(CLOTH, m), CELLS, narrow=.9); out.append(dict(p=P, uv=uv, n=N, root=p, bone=(bd.NAMES[END[i]], bd.NAMES[END[min(i + 1, 3)]]), shade=(.8, .95, 1, 1), soft=(0, .02, .05, .10)))
+    for (name, two, *_), at, m, far in zip(LIGHTS, places(b), (4, 3, 2, 6, 3), (.085, .080, .060, .150, .100)):          # crumbs of light that have got out; they float along with the light they came from
+        d = r.normal(size=(m, 3)) + (0, .5, -.2); d /= np.linalg.norm(d, axis=1, keepdims=True); p = at + d * far * r.uniform(.9, 1.25, m)[:, None]; P, uv, N = fe.row(p, r.normal(size=(m, 3)) + (0, 1, 0), r.normal(size=(m, 3)), r.uniform(.10, .17, m), r.uniform(.07, .11, m), r.normal(size=(m, 3)) * .1, np.full(m, MOTES), CELLS, narrow=1.0); out.append(dict(p=P, uv=uv, n=N, root=p, bone=bd.NAMES[two[1]], shade=(1, 1, 1, 1), soft=(.2, .3, .4, .5)))
     return out
 
 
 # ---------------------------------------------------------------- how it moves
-def below(q):
-    """1 under the tear, 0 above it; beyond its ends the skin still holds together and gives way slowly."""
-    line = smile(); side = np.maximum(np.maximum(line[0, 0] - q[:, 0], q[:, 0] - line[-1, 0]), 0); w = .0022 + .6 * side + .35 * np.maximum(.020 - q[:, 2], 0); return step(-w, w, np.interp(q[:, 0], *line.T) - q[:, 1])
-
-
 def shapes(b, v, now, jaw, tags):
-    F = frame(b); a = faces.Face(F, v, now, tags); a.jaw(np.where(tags == "skin", step(.10, .90, jaw) * below(F.seen(v)), jaw), F(0, -.030, -.026), 25)
-    for i, ((x, y, _), (w, h, _)) in enumerate(zip(EYES, HOLES)):          # the holes close like mouths
-        top, low = (F(x, y + h * 1.12, .046), np.array([.026, .021, .034]) * F.size, F.way(0, -h * 1.02, .001)), (F(x, y - h * 1.12, .046), np.array([.026, .019, .034]) * F.size, F.way(0, h * .85, .001)); d = faces.push(v, [top, low], a.skin); a._put("EyeBlink", i, d); a._put("EyeSquint", i, d * .55); a._put("EyeWide", i, d * -.30)
-    a.pair("BrowDown", ((.012, .070, .052), (.022, .016, .04), (-.001, -.012, .002)), ((.066, .096, .000), (.030, .024, .05), (0, .010, 0))); a.pair("BrowOuterUp", ((.052, .092, .016), (.034, .024, .05), (.002, .014, 0))); a.pair("NoseSneer", ((.010, -.002, .056), (.016, .018, .03), (.002, .006, .001))); a.pair("CheekSquint", ((.034, .008, .036), (.022, .020, .04), (0, .006, .002)))
-    a.one("AK_03_BrowInnerUp", ((0, .070, .052), (.024, .018, .04), (0, .011, .001)))
-    a.pair("MouthSmile", ((.033, -.034, .036), (.022, .022, .04), (.004, .012, 0))); a.pair("MouthFrown", ((.031, -.036, .036), (.022, .022, .04), (.001, -.011, 0))); a.pair("MouthStretch", ((.034, -.038, .034), (.024, .024, .04), (.008, -.001, -.004))); a.pair("MouthUpperUp", ((.014, -.032, .044), (.018, .012, .03), (0, .006, .001))); a.pair("MouthLowerDown", ((.014, -.050, .040), (.018, .012, .03), (0, -.006, 0))); return a.out
+    """It has no eyes and no mouth, but it answers all the same: its tears narrow, gape and slant."""
+    F = frame(b); a = faces.Face(F, v, now, tags); q = F.seen(v); line = np.interp(np.degrees(np.arctan2(q[:, 0], q[:, 2] + .010)), [-90, 14, 66, 100], [-.036, -.020, -.058, -.030]); a.jaw(step(.002, -.010, q[:, 1] - line) * step(-.050, .010, q[:, 2]) * np.clip(np.where(tags == "skin", 1, jaw), 0, 1) * (np.linalg.norm(q - [0, -.04, .0], axis=1) < .085), F(0, -.022, -.040), 21)
+    for i, (x, y) in enumerate(((.022, .032), (-.022, .062))):          # the long tear closes, one half at a time
+        d = faces.push(v, [(F(x, y + .013, .046), np.array([.030, .020, .040]) * F.size, F.way(.002, -.0085, .001)), (F(x, y - .013, .046), np.array([.030, .020, .040]) * F.size, F.way(-.002, .0080, .001))], a.skin); a._put("EyeBlink", i, d); a._put("EyeSquint", i, d * .55); a._put("EyeWide", i, d * -.45)
+    a.pair("BrowDown", ((.016, .074, .046), (.034, .024, .05), (-.002, -.010, .004))); a.pair("BrowOuterUp", ((.040, .080, .020), (.034, .028, .05), (.004, .012, 0))); a.pair("NoseSneer", ((.014, .000, .050), (.026, .024, .04), (.003, .008, .003))); a.pair("CheekSquint", ((.034, .008, .036), (.024, .022, .04), (0, .006, .002))); a.one("AK_03_BrowInnerUp", ((0, .080, .046), (.028, .022, .04), (0, .010, .002)))
+    a.pair("MouthSmile", ((.034, -.034, .032), (.026, .026, .04), (.005, .012, .002))); a.pair("MouthFrown", ((.031, -.036, .032), (.026, .026, .04), (.001, -.010, 0))); a.pair("MouthStretch", ((.034, -.038, .030), (.026, .026, .04), (.008, -.001, -.004))); a.pair("MouthUpperUp", ((.016, -.022, .044), (.024, .016, .03), (0, .007, .002))); a.pair("MouthLowerDown", ((.016, -.050, .040), (.024, .016, .03), (0, -.007, 0))); return a.out
 
 
 def care(b, v):
-    q = frame(b).seen(v); w = .7 + 3.0 * np.exp(-(np.linalg.norm((q - [0, .02, .02]) / [.075, .12, .075], axis=1)) ** 4) + 1.4 * np.exp(-(np.linalg.norm((v - b["Spine2"] - [0, -.04, .02]) / [.15, .17, .13], axis=1)) ** 4)
-    for s in ("L ", "R "): w += 1.6 * np.exp(-(np.linalg.norm(v - b.at(s + "Hand", .10), axis=1) / .15) ** 4)
+    q = frame(b).seen(v); w = .7 + 2.6 * np.exp(-(np.linalg.norm((q - [0, .02, .0]) / [.080, .13, .085], axis=1)) ** 4) + 1.8 * np.exp(-(np.linalg.norm((v - b["Spine2"] - [0, -.05, .0]) / [.15, .19, .14], axis=1)) ** 4)
+    for s in ("L ", "R "): w += 1.3 * np.exp(-(np.linalg.norm(v - b.at(s + "Hand", .10), axis=1) / .15) ** 4)
     return w
 
 
 def sheets(b, c, bone): return np.where(np.char.startswith(bone.astype(str), "Head"), "head", "body")
 
 
-MATERIAL = {"body": "glowk=9 metal=0 flags=char,twoside", "head": "glowk=9 metal=0 flags=char,twoside"}; HAIR = "rough=0.7 metal=0 flags=char,alpha,twoside"; CRUMBS = .002; BIND = {"soft": .012, "rounds": 3, "much": .5}; PATCHES = {"body": 120, "head": 50}
-RIG = "# the five lights float: hardly any weight, slow to follow; the end of the skin hangs from the head\n" + "".join(f"chain {n} {p} {q} stiff=0.12 damp=0.10 heavy={-0.05 if i < 2 else 0.05} reach={24 if i < 2 else 45}\n" for i, (n, (p, q), *_) in enumerate(LIGHTS)) + "chain knot " + " ".join(map(str, KNOT)) + " stiff=0.10 damp=0.35 heavy=0.7 reach=55\n"
+GLOW = 34; MATERIAL = {"body": f"glowk={GLOW} metal=0 flags=char,twoside", "head": f"glowk={GLOW} metal=0 flags=char,twoside"}; HAIR = f"glowk={GLOW} rough=0.85 metal=0 flags=char,alpha,twoside"; CRUMBS = .002; BIND = {"soft": .012, "rounds": 3, "much": .5}; PATCHES = {"body": 120, "head": 50}
+RIG = "# the five lights float: hardly any weight, slow to follow; the long end of cloth streams from the head as if there were wind\n" + "".join(f"chain {n} {p} {q} stiff=0.12 damp=0.10 heavy={-0.05 if i < 2 else 0.05} reach={24 if i < 2 else 45}\n" for i, (n, (p, q), *_) in enumerate(LIGHTS)) + "chain end " + " ".join(map(str, END)) + " stiff=0.10 damp=0.30 heavy=0.10 reach=50\n"

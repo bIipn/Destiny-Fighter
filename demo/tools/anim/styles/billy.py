@@ -1,5 +1,6 @@
 """Billy, the counter-puncher: up on his toes, hands high, never in the same place twice."""
 
+from styles import beast
 from styles.kit import *
 
 home = Stance(
@@ -14,6 +15,23 @@ home = Stance(
     left=((0.265, 0.050, 0.155), (0.62, -0.75, 0.25), (-0.85, -0.45, -0.30)),
     right=((-0.010, 0.030, 0.205), (-0.40, -0.75, 0.55), (0.35, -0.70, -0.62)),
     face=(0, 9, 0),
+)
+way = beast.Way(
+    home,
+    guard=beast.behind(  # small behind his gloves, chin behind the shoulder
+        home,
+        left=((0.12, 0.05, 0.21), (0.4, -1.0, 0.1), (-0.8, 0.0, -0.6)),
+        right=((-0.04, 0.06, 0.18), (-0.4, -1.0, 0.1), (0.8, 0.0, -0.6)),
+        hip=(0.0, 0.90, -0.03),
+        back=(18, 12, 0),
+        face=(0, 14, 0),
+    ),
+    rise=0.8,
+    kick=0.95,
+    knock=0.2,
+    follow=0.8,
+    load=0.8,
+    clear=True,
 )
 
 
@@ -50,23 +68,29 @@ def walk():
 
 
 def taunt():
-    """Four punches at nothing, too fast to count, a slip, and a glove that says: come on, then."""
+    """Four punches at nothing, too fast to count. Then he stops, looks at the watch he does not wear, taps it, taps his foot, and
+    turns up both palms: where were you?"""
     e = 2.6
     m = home(e)
     b = 2 * np.pi * m.t / 0.325
-    air, down = np.clip(np.sin(b), 0, 1) ** 0.8, np.clip(-np.sin(b), 0, 1)
-    slip = swell(m, (1.05, 0), (1.25, 1), (1.48, 0))
-    turn = swell(m, (0.22, 0), (0.32, -18), (0.44, 24), (0.56, -18), (0.70, 26), (0.90, 0))
-    m.move(0.12 * slip, 0.026 * air - 0.024 * down - 0.15 * slip, 0.03).bend("Pelvis", turn=0.4 * turn).torso(turn=0.6 * turn, nod=6 * slip, tilt=-14 * slip, eyes=0.7)
+    lively = m.c([(0, 1), (0.62, 1), (0.82, 0), (2.2, 0), (e, 0.6)])
+    air, down = lively * np.clip(np.sin(b), 0, 1) ** 0.8, lively * np.clip(-np.sin(b), 0, 1)
+    turn = swell(m, (0.10, 0), (0.20, -18), (0.32, 24), (0.44, -18), (0.58, 26), (0.78, 0))
+    watch, shrug = bump(m, 0.72, 0.96, 1.62, 1.80), bump(m, 1.66, 1.84, 2.12, 2.36)
+    tap = watch * sum(np.exp(-(((m.t - t) / 0.045) ** 2)) for t in (1.12, 1.32, 1.52))
+    m.move(-0.03 * watch, 0.026 * air - 0.024 * down + 0.020 * (watch + shrug), 0.03 * lively - 0.05 * watch - 0.03 * shrug).bend("Pelvis", turn=0.4 * turn + 10 * watch).torso(turn=0.6 * turn + 6 * watch, nod=-8 * watch - 13 * shrug, tilt=5 * watch, eyes=0.7)
+    for s, x in (("L", 1), ("R", -1)):
+        m.bend(f"{s} Clavicle", tilt=-13 * x * shrug)
+    row = lambda t, w, b, p: (t, tuple(home.a * np.array(w)), b, p)
     l, r = home.row("L"), home.row("R")
-    out_l, out_r = (home.a * np.array((0.10, 0.05, 0.60)), (0.8, -0.8, 0), (-0.3, -0.9, 0)), (home.a * np.array((0.04, 0.05, 0.60)), (-0.8, -0.8, 0), (0.3, -0.9, 0))
-    arm(m, "L", [(0, *l), (0.22, *l), (0.31, *out_l), (0.42, *l), (0.50, *l), (0.58, *out_l), (0.72, *l), (1.5, *l), (1.72, (0.20, -0.10, 0.46), (0.7, -1, 0), (-0.2, 1, 0.1)), (1.85, (0.20, -0.02, 0.36), (0.7, -1, 0), (-0.2, 0.2, -1)),
-                 (1.98, (0.20, -0.10, 0.46), (0.7, -1, 0), (-0.2, 1, 0.1)), (2.11, (0.20, -0.02, 0.36), (0.7, -1, 0), (-0.2, 0.2, -1)), (2.24, (0.20, -0.10, 0.44), (0.7, -1, 0), (-0.2, 1, 0.1)), (e, *l)])
-    arm(m, "R", [(0, *r), (0.34, *r), (0.45, *out_r), (0.56, *r), (0.60, *r), (0.70, *out_r), (0.88, *r), (1.5, *r), (1.8, (-0.16, -0.30, 0.22), (-0.8, -0.6, -0.3), (0.8, 0, -0.5)), (2.25, (-0.16, -0.30, 0.22), (-0.8, -0.6, -0.3), (0.8, 0, -0.5)), (e, *r)])
-    m.look(yaw=0, pitch=7 - 8 * bump(m, 1.5, 1.75, 2.1, 2.4), tilt=8 * bump(m, 1.5, 1.75, 2.1, 2.4))
-    w = 1 - 0.8 * slip
-    home.planted(m, L=dict(lift=0.022 * air * w, pitch=8 * air - 14 * down), R=dict(lift=0.022 * air * w, pitch=8 * air - 14 * down))
-    return m.hands([(0, "fist"), (1.5, "fist"), (1.7, "open"), (1.85, "half"), (1.98, "open"), (2.11, "half"), (2.24, "open"), (e, "fist")], "fist")
+    out_l, out_r = ((0.10, 0.05, 0.60), (0.8, -0.8, 0), (-0.3, -0.9, 0)), ((0.04, 0.05, 0.60), (-0.8, -0.8, 0), (0.3, -0.9, 0))
+    wrist, finger = ((0.00, -0.235, 0.33), (1.0, -0.25, 0.1), (-0.1, -0.7, -0.7)), ((-0.14, -0.055, 0.32), (-1.0, 0.0, 0.0), (0.2, -0.8, -0.3))
+    palm_l, palm_r = ((0.44, -0.14, 0.30), (0.4, -1, -0.3), (0.1, 1, 0.0)), ((-0.44, -0.14, 0.30), (-0.4, -1, -0.3), (-0.1, 1, 0.0))
+    arm(m, "L", [(0, *l), (0.10, *l), row(0.19, *out_l), (0.30, *l), (0.38, *l), row(0.46, *out_l), (0.60, *l), (0.72, *l), row(0.98, *wrist), row(1.64, *wrist), row(1.86, *palm_l), row(2.12, *palm_l), (2.42, *l), (e, *l)])
+    arm(m, "R", [(0, *r), (0.22, *r), row(0.33, *out_r), (0.44, *r), (0.48, *r), row(0.58, *out_r), (0.72, *r), row(1.00, *finger), row(1.60, *finger), row(1.86, *palm_r), row(2.12, *palm_r), (2.42, *r), (e, *r)], carry=np.stack([0.030 * tap, -0.062 * tap, 0 * tap], -1))
+    m.look(yaw=0, pitch=7 + 24 * watch * m.c([(0, 1), (1.40, 1), (1.58, 0), (e, 0)]) - 12 * shrug, tilt=-10 * shrug + 6 * watch)
+    home.planted(m, L=dict(lift=0.022 * air, pitch=8 * air - 14 * down - (20 + 16 * (watch - tap)) * watch), R=dict(lift=0.022 * air, pitch=8 * air - 14 * down))
+    return m.hands([(0, "fist"), (1.64, "fist"), (1.84, "open"), (2.12, "open"), (2.35, "fist")], [(0, "fist"), (0.72, "fist"), (0.95, "point"), (1.62, "point"), (1.84, "open"), (2.12, "open"), (2.35, "fist")])
 
 
 def win():
@@ -114,7 +138,7 @@ def sig():
     l, r = home.row("L"), home.row("R")
     row = lambda t, w, b, p: (t, k * np.array(w), b, p)
     arm(m, "L", [(0, *l), row(0.12, (0.20, 0.00, 0.20), (0.6, -0.8, 0.2), (-0.8, -0.3, -0.5)), row(0.28, (0.34, -0.26, 0.14), (0.9, -0.5, -0.6), (-0.7, 0.4, 0)), row(one, (0.10, -0.12, 0.56), (0.95, -0.3, -0.3), (-0.4, 0.3, -0.8)),
-                 row(0.50, (0.22, 0.02, 0.24), (0.7, -0.8, 0), (-0.8, -0.3, -0.5)), row(0.65, (0.34, -0.46, 0.10), (0.7, -0.4, -0.8), (-0.4, 0.8, 0.2)), row(0.70, (0.26, -0.24, 0.42), (0.7, -0.9, -0.4), (-0.2, 0.7, -0.7)),
+                 row(0.50, (0.22, 0.02, 0.24), (0.7, -0.8, 0), (-0.8, -0.3, -0.5)), row(0.625, (0.34, -0.44, 0.12), (0.7, -0.4, -0.8), (-0.4, 0.8, 0.2)), row(0.69, (0.23, -0.15, 0.47), (0.7, -0.9, -0.4), (-0.2, 0.7, -0.7)),
                  row(three, (0.10, 0.22, 0.56), (0.6, -1, 0.1), (-0.1, 0.1, -1)), row(0.82, (0.06, 0.56, 0.28), (0.7, -0.6, 0.5), (-0.2, 0, -1)), row(0.95, (0.12, 0.50, 0.20), (0.7, -0.6, 0.5), (-0.4, 0, -1)), (e, *l)])
     arm(m, "R", [(0, *r), row(0.34, (0.00, 0.02, 0.20), (-0.5, -0.8, 0.3), (0.4, -0.6, -0.6)), row(0.455, (-0.19, -0.23, 0.22), (-0.6, -0.8, -0.4), (0.4, 0.8, 0)), row(two, (0.02, 0.06, 0.55), (-0.5, -1, 0.0), (0.1, 0.3, -1)),
                  row(0.60, (0.02, 0.16, 0.44), (-0.5, -1, 0.2), (0.2, 0.2, -1)), row(0.70, (-0.04, 0.02, 0.22), (-0.5, -0.8, 0.4), (0.4, -0.6, -0.6)), (e, *r)])
