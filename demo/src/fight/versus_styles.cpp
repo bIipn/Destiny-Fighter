@@ -92,10 +92,10 @@ extern const int kNumStyles = int(sizeof kStyles / sizeof *kStyles);
 // Some styles are awkward for others. This takes the worst off it, so that every fight between two of them is worth playing: how much more, in thousandths,
 // of the blows of the one in front arrives in the bar of the one who stands in that place of the row, in the order of kStyles (and as much less the other way round).
 static constexpr short EDGE[][14] = {
-  /* everett  */ {  0, -25,   3,  -3, -23,  12,  13,  -3, -16,  18, -14,  16,  24,  -2},
-  /* nathan   */ { 25,   0,   6,  23,   0, -25,  -3,  24,  13, -22, -11, -25,  15, -22},
-  /* jonathan */ { -3,  -6,   0,  -2,   8, -27,   5,   2,  -5,  -9,  31,  15, -21,  12},
-  /* billy    */ {  3, -23,   2,   0,  -4,  17,  29,  13, -39,  18, -23,  11,  13, -15},
+  /* everett  */ {  0,   3,   8, -19, -23,  12,  13,  -3, -16,  18, -14,  16,  24,  -2},
+  /* nathan   */ { -3,   0, -28, -21,   0, -25,  -3,  24,  13, -22, -11, -25,  15, -22},
+  /* jonathan */ { -8,  28,   0,  -8,   8, -27,   5,   2,  -5,  -9,  31,  15, -21,  12},
+  /* billy    */ { 19,  21,   8,   0,  -4,  17,  29,  13, -39,  18, -23,  11,  13, -15},
   /* boone    */ { 23,  -0,  -8,   4,   0,  12,  21,   8,  -1,   4, -29, -22,   3, -15},
   /* truck    */ {-12,  25,  27, -17, -12,   0, -10, -31,  26, -24,   5,  16,   4,   4},
   /* tizon    */ {-13,   3,  -5, -29, -21,  10,   0,  -2,  12,  -3,  20,   5,  12,  10},

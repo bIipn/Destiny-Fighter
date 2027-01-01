@@ -72,7 +72,7 @@ dds=$out/picture_to_dds; [[ $dds -nt $here/tools/picture_to_dds.cpp ]] || { "$cl
 for n in pic0 pic1; do [[ $out/$n.dds -nt $here/art/$n.jpg && $out/$n.dds -nt $dds ]] || "$dds" "$here/art/$n.jpg" "$out/$n.dds"; cp "$out/$n.dds" "$stage/sce_sys/"; done
 cp -rL "$demo/assets" "$stage/assets"; find "$stage/assets" -name '.*' -type f -delete
 # whoever is still being worked on (assets/workshop.txt) stays at home: without his model he is not on the fighter screen
-grep -v '^#' "$stage/assets/workshop.txt" 2>/dev/null | while read -r who; do [ -z "$who" ] || find "$stage/assets" -type f \( -name "$who.*" -o -name "${who}_*" -o -name "*_$who.*" -o -name "*_${who}_*" -o -path "*/anim/$who/*" \) -delete; done
+{ grep -v '^#' "$stage/assets/workshop.txt" 2>/dev/null || true; } | while read -r who; do [ -z "$who" ] || find "$stage/assets" -type f \( -name "$who.*" -o -name "${who}_*" -o -name "*_$who.*" -o -name "*_${who}_*" -o -path "*/anim/$who/*" \) -delete; done
 # The app checks this list when it starts, because copying over a network often leaves files out.
 (cd "$stage" && find assets -type f ! -name files.list -printf '%s %p\n' | LC_ALL=C sort -k2 > "$out/files.list" && mv "$out/files.list" assets/files.list)
 # Everyone's licences travel with the program.
