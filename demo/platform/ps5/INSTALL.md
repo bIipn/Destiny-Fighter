@@ -1,6 +1,6 @@
 # Headlights on your PS5
 
-You need your PS5 with nexHEN, kstuff and ShadowMountPlus, a computer, and the file **Headlights-PS5.zip**. Inside it is a folder named **PPSA99280** (about 150 MB): that is the game. Never rename that folder or anything in it.
+You need your PS5 with nexHEN, kstuff and ShadowMountPlus, a computer, and the file **Headlights-PS5.zip**. Inside it is a folder named **PPSA99280** (about 250 MB): that is the game. Never rename that folder or anything in it.
 
 ## Before you start
 
@@ -30,7 +30,7 @@ Want it on the console itself? The start message of ShadowMountPlus shows an add
 2. On the PS5, look up its address: *Settings > Network > Connection Status > View Connection Status*, the line **IPv4 Address**.
 3. On the computer, install [FileZilla](https://filezilla-project.org) (free). Fill in **Host**: that address, **Port**: `2121`, leave name and password empty, and press *Quickconnect*. nexHEN answers there by itself.
 4. In the menu choose *Transfer > Transfer type > Binary*. This matters: otherwise the console refuses some of the files.
-5. On the right side open `/data/homebrew` (make that folder if it is missing) and drag **PPSA99280** into it. It is about 1000 files, so give it a few minutes, until *Queued files* is empty. *Failed transfers* must be empty too.
+5. On the right side open `/data/homebrew` (make that folder if it is missing) and drag **PPSA99280** into it. It is about 2200 files, so give it ten minutes or so, until *Queued files* is empty. *Failed transfers* must be empty too.
 6. Wait up to a minute for **Installed: Headlights**.
 
 ## What you should see
