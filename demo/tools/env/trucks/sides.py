@@ -1,4 +1,4 @@
-"""What catches the light along a truck's flanks: drip rails, mouldings, marker lamps, the fuel door. And a cab with its lamp on."""
+"""What catches the light along a truck's flanks: drip rails, mouldings, marker lamps, the fuel door."""
 
 from kit import *
 from trucks.atlas import TAIL_AMBER, TAIL_RED
@@ -62,8 +62,3 @@ def sides(b):
         moulding(b, *strip)
     markers(b)
     fuel_door(b)
-
-
-def lit_glass(b, material):
-    """A skin just outside the windows, with a picture of the inside of a cab whose roof lamp is on."""
-    return [(material, Geo(g.p + 0.004 * g.n, g.n, g.t, g.uv)) for g in b.m.parts[b.s.glass]]

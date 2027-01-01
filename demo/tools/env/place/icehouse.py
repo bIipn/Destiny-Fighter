@@ -12,6 +12,7 @@ DOOR_H = 2.75
 BACK_DOOR = (-6.35, -5.40, 2.1)  # left, right, height
 SIGN_X, SIGN_Y, SIGN_W, SIGN_H = -0.55, 5.05, 6.4, 1.25
 WALL = 0.2  # how thick the walls are
+ROOF = 0.75  # how far the roof hangs over in front
 
 # Neon on the wall: words, letter height, x, y, width of the board behind them, colour
 WORDS = [
@@ -22,6 +23,16 @@ WORDS = [
 ]
 FLAME = (3.62, 5.12)  # the neon flame at the end of the roof sign: x, y of its middle
 NEON = [(x, y, 0.35, colour) for _, _, x, y, _, colour in WORDS] + [(*FLAME, 0.60, "neon_amber")]  # one small light each
+
+
+def eaves(depth):
+    """How high the walls go up to the sheet of the roof, so far behind the front wall. It climbs toward the back."""
+    return H + 0.09 + 0.52 * (ROOF + depth) / (ROOF + D + 0.2)
+
+
+def side_wall(x, n, rows, face):
+    """A wall along the depth of the house, up to the slope of the roof."""
+    return grid(lambda a, b: np.stack([np.full(np.shape(a), x), b * eaves(a), -a], -1), np.linspace(0, D, n), np.linspace(0, 1, rows), (face, 0, 0))
 
 
 def walls(m):
@@ -40,28 +51,23 @@ def walls(m):
 
     for i in range(len(edges) - 1):
         top = openings[i // 2][2] if i % 2 else 0
-        m.add("block", slab(edges[i], edges[i + 1], top, H))
+        m.add("block", slab(edges[i], edges[i + 1], top, eaves(0)))
     for x0, x1, top in openings:  # the thickness of the wall, and a steel lintel
         for x, side in ((x0, 1), (x1, -1)):
             m.add("block", grid(lambda a, b, x=x: np.stack([np.full(np.shape(a), x), b, -a], -1), [0, WALL], np.linspace(0, top, 6), (side, 0, 0)))
         m.add("block", grid(lambda a, b, t=top: np.stack([a, np.full(np.shape(a), t), -b], -1), [x0, x1], [0, WALL], (0, -1, 0)))
         m.add("steel", box(x1 - x0 + 0.3, 0.14, 0.02, 0.004).at((x0 + x1) / 2, top + 0.07, 0.006))
     for side in (1, -1):
-        m.add(
-            "block",
-            grid(
-                lambda a, b, s=side: np.stack([np.full(np.shape(a), s * W / 2), b, -a], -1), np.linspace(0, D, 13), np.linspace(0, H, 8), (side, 0, 0)
-            ),
-        )
+        m.add("block", side_wall(side * W / 2, 13, 8, side))
     m.add(
         "block",
-        grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), -D)], -1), np.linspace(-W / 2, W / 2, 16), np.linspace(0, H + 0.4, 7), (0, 0, -1)),
+        grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), -D)], -1), np.linspace(-W / 2, W / 2, 16), np.linspace(0, eaves(D), 7), (0, 0, -1)),
     )
 
 
 def roof(m):
     """Corrugated sheet laid on purlins, hanging over the wall."""
-    over, waves = 0.75, int(W / 0.076) + 14
+    over, waves = ROOF, int(W / 0.076) + 14
     i = np.arange(4 * waves + 1)
     section = np.stack([(0.5 - i / (4 * waves)) * (W + 0.8), 0.011 * np.sin(i * np.pi / 2)], -1)[::-1]
     sheet = sweep(section, [np.array([0, H + 0.10, over]), np.array([0, H + 0.62, -D - 0.2])], closed_section=False, soft=100)
@@ -131,9 +137,27 @@ def neon_words(m):
     m.add("neon_amber", neon.shape(points, 0.0135).at(6.35, 3.08, 0.056))
 
 
+ROUND = {"beer_red": 0.97, "beer_blue": 0.97, "clock": 0.87}  # how much of its square the round picture fills
+
+
+def button(width, fills, uv):
+    """A round tin sign, pressed into a shallow dome with its rim turned back to the wall."""
+    f = np.array([0, 0.35, 0.65, 0.88, 1, 1])
+    out = width / 2 * np.array([0.13, 0.118, 0.085, 0.045, 0.02, -0.02])
+    a = np.arange(28) * 2 * np.pi / 28
+    F, A = np.meshgrid(f * fills, a, indexing="ij")
+    p = np.stack([F * np.sin(A) * width / 2, F * np.cos(A) * width / 2, np.broadcast_to(out[:, None], F.shape)], -1).reshape(-1, 3)
+    mid, half = (np.array(uv[:2]) + uv[2:]) / 2, (np.array(uv[2:]) - uv[:2]) / 2
+    g = oriented(p, p + (0, 0, width), quads(6, 28, False, True))
+    g = soft_normals(g.p, g.t, 50)
+    g.uv = mid + g.p[:, :2] / (width / 2) * (1, -1) * half
+    return g
+
+
 def picture(m, name, width, x, y, z, turn=0.0):
     w, h = sign_size(name)
-    m.add("signs", card(width, width * h / w, sign(name)).turned("y", turn).at(x, y, z))
+    g = button(width, ROUND[name], sign(name)) if name in ROUND else card(width, width * h / w, sign(name))
+    m.add("signs", g.turned("y", turn).at(x, y, z))
 
 
 def bottle_row(m, x0, x1, y, z, rng, step=0.105, full=0.85, material="bottles"):
@@ -152,20 +176,14 @@ def room(m):
     """What the open doors show: a bar with lit beer coolers, bottles, stools, a pool table under its lamp, strip lights."""
     back, rng = -D + WALL, np.random.default_rng(3)
     m.add("concrete", grid(lambda a, b: np.stack([a, 0 * a + 0.03, b], -1), np.linspace(-W / 2, W / 2, 9), np.linspace(-D, 0.02, 6), (0, 1, 0)))
-    m.add("concrete", box(W + 0.6, 0.10, 1.3, 0.02).at(0, -0.02, 0.63))  # the apron outside
+    m.add("concrete", box(W + 0.6, 0.10, 1.3, 0.02).at(0, -0.024, 0.63))  # the apron outside, and its top in many pieces: the phone lights corners only
+    m.add("concrete", grid(lambda a, b: np.stack([a, 0 * a + 0.03, b], -1), np.linspace(-W / 2 - 0.28, W / 2 + 0.28, 27), np.linspace(0.02, 1.265, 4), (0, 1, 0)))
     m.add(
-        "block", grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), back)], -1), np.linspace(-W / 2, W / 2, 16), np.linspace(0, H, 7), (0, 0, 1))
+        "block",
+        grid(lambda a, b: np.stack([a, b, np.full(np.shape(a), back)], -1), np.linspace(-W / 2, W / 2, 16), np.linspace(0, eaves(-back), 7), (0, 0, 1)),
     )
     for side in (1, -1):
-        m.add(
-            "block",
-            grid(
-                lambda a, b, s=side: np.stack([np.full(np.shape(a), s * (W / 2 - WALL)), b, -a], -1),
-                np.linspace(0, D, 9),
-                np.linspace(0, H, 7),
-                (-side, 0, 0),
-            ),
-        )
+        m.add("block", side_wall(side * (W / 2 - WALL), 9, 7, -side))
     for x in (-5.2, -2.75, 1.55, 5.0):  # strip lights
         m.add("tube_white", *[rod((x - 0.6, H - 0.42, z), (x + 0.6, H - 0.42, z), 0.022, 7) for z in (-2.2, -5.4)])
         m.add("steel", *[box(1.30, 0.05, 0.16, 0.008).at(x, H - 0.37, z) for z in (-2.2, -5.4)])
@@ -237,7 +255,7 @@ def outside(m):
     m.add("steel", tube(curve([(x, 2.55, 0.0), (x, 2.55, 0.20), (x, 2.40, 0.20)], 0.06, 3), 0.012, 6))
     picture(m, "no_parking", 0.44, -4.87, 1.85, 0.012)
     picture(m, "beer_blue", 0.62, -0.60, 2.02, 0.012)
-    picture(m, "beer_red", 0.55, 3.35, 1.90, 0.012)
+    picture(m, "beer_red", 0.40, 3.33, 1.95, 0.012)
     picture(m, "beer_banner", 0.98, -0.60, 1.42, 0.012)
     for s in (-1, 1):  # roof ladder
         m.add("steel", rod((7.05 + s * 0.21, 0.35, 0.16), (7.05 + s * 0.21, H + 0.95, 0.16), 0.016, 7))

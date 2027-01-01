@@ -120,8 +120,8 @@ def single_cards(m, name="_hair", over="_head", melt=0.6):
 
 
 # ---------------------------------------------------------------- one head on another body
-def open_edge(m, name):
-    """The largest open edge of a part, as an ordered ring of point numbers."""
+def open_edge(m, name, top=False):
+    """The largest open edge of a part, as an ordered ring of point numbers. top: the highest one instead, which is the neck even where a blouse is open at the hem."""
     t = tris(m, name).astype(int); w = weld(m.verts["pos"]); T = w[t]; e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); key = np.sort(e, 1); u, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
     e = e[cnt[inv.ravel()] == 1]; nxt = {}
     for a, b in e: nxt.setdefault(a, []).append(b)
@@ -134,6 +134,7 @@ def open_edge(m, name):
     size = lambda r: np.linalg.norm(np.ptp(m.verts["pos"][[first[x] for x in r]], axis=0))
     first = {}
     for i in np.unique(t): first.setdefault(w[i], i)
+    if top: rings = [r for r in rings if len(r) > 11]; size = lambda r: m.verts["pos"][[first[x] for x in r], 1].mean()
     return np.array([first[x] for x in max(rings, key=size)])
 
 def around(ring_pos, points):

@@ -1,5 +1,6 @@
 """Everything beyond the trucks: poles and wires, fence, brush, the highway, and the oilfield on the horizon."""
 
+import dfio
 from kit import *
 from place.atlas import LEAVES, sign, sign_size
 from place.props import paint
@@ -89,6 +90,26 @@ def leaf_card(kind, size, rng):
     return g.bent(lambda p: np.stack([p[:, 0], p[:, 1], p[:, 2] + bend * p[:, 1] ** 2 / size], -1))
 
 
+def crown(m, up=1.3, dark=0.6):
+    """After build(): light falls on a bush as on something round. Left alone, every leaf card is lit like a board that leans some way or
+    other, and by day most of them turn away from the sun: a black bush. So the leaves look outward from the middle and a little up, and
+    only the inside is dark."""
+    mesh = m.mesh
+    for material, first, count in mesh.subs:
+        if material == "plants":
+            q = np.unique(mesh.indices[first : first + count])
+            q = q[mesh.verts["uv"][q, 0] < max(x1 for _, _, x1, _ in LEAVES.values())]  # not the stems: their bark is the strip on the right
+            p = mesh.verts["pos"][q].astype(float)
+            out = p - [p[:, 0].mean(), np.percentile(p[:, 1], 25), p[:, 2].mean()]
+            far = np.linalg.norm(out, axis=1)
+            look = out / np.maximum(far, 1e-6)[:, None] + [0, up, 0]
+            mesh.verts["normal"][q] = look / np.maximum(np.linalg.norm(look, axis=1), 1e-6)[:, None]
+            k = np.clip((far / np.percentile(far, 92) - 0.2) / 0.7, 0, 1)
+            mesh.verts["color"][q, 0] = np.round(255 * (dark + (1 - dark) * k * k * (3 - 2 * k)))
+    dfio.fix_tangents(mesh)
+    return m
+
+
 def creosote(name, seed=1, h=1.35):
     """Thin grey stems fanning out of one root, small dark leaves at the ends."""
     m = Model(name)
@@ -107,7 +128,7 @@ def creosote(name, seed=1, h=1.35):
                 "plants",
                 leaf_card("creosote", rng.uniform(0.26, 0.40), rng).turned("x", rng.uniform(-40, 55)).turned("y", rng.uniform(0, 360)).at(*q),
             )
-    return m.build({}, rays=24, reach=0.7, ground=0.5, tint=lambda p, n, mat: np.ones(len(p)))
+    return crown(m.build({}, rays=24, reach=0.7, ground=0.5, tint=lambda p, n, mat: np.ones(len(p))))
 
 
 def mesquite(name, seed=3):
@@ -136,7 +157,7 @@ def mesquite(name, seed=3):
 
     for a in (0.3, 2.3, 4.4):
         grow(np.array([0.10 * np.sin(a), -0.05, 0.10 * np.cos(a)]), unit(np.array([np.sin(a) * 0.65, 1.0, np.cos(a) * 0.65])), 1.55, 0.085, 0)
-    return m.build({}, rays=16, reach=1.2, ground=0.4, tint=lambda p, n, mat: np.ones(len(p)))
+    return crown(m.build({}, rays=16, reach=1.2, ground=0.4, tint=lambda p, n, mat: np.ones(len(p))))
 
 
 def grass(name, seed=5):
@@ -152,7 +173,7 @@ def grass(name, seed=5):
             .turned("y", rng.uniform(0, 360))
             .at(r * np.sin(a), -0.01, r * np.cos(a)),
         )
-    return m.build({}, rays=16, reach=0.3, ground=0.7, tint=lambda p, n, mat: np.ones(len(p)))
+    return crown(m.build({}, rays=16, reach=0.3, ground=0.7, tint=lambda p, n, mat: np.ones(len(p))), up=2.0, dark=0.6)
 
 
 def tumbleweed(name, seed=8, r=0.38):
@@ -185,34 +206,54 @@ def tumbleweed(name, seed=8, r=0.38):
 
 
 # ---------------------------------------------------------------- the oilfield, far off
+# The pump's moving parts, seen from the side as (height, length along Z): what the beam rocks on, the shaft of the crank, the crank's pin, and
+# where the arms hang on the beam, measured from what it rocks on. src/game/world.cpp works the linkage with the same numbers.
+PIVOT, SHAFT, PIN, TAIL = (5.85, 0.35), (1.65, -2.55), (0.0, -0.46), (-0.30, -3.05)
+
+
 def pumpjack(name):
-    """The nodding donkey, seen against the sky. It faces +Z; 7.5 m tall."""
+    """The nodding donkey, seen against the sky. It faces +Z; 7.5 m tall. Its beam, its arms and its crank are models of their own."""
     m = Model(name)
     S = "iron"
     for s in (1, -1):
         m.add(S, box(0.25, 0.35, 8.2, 0.02).at(s * 0.75, 0.32, 0))
         m.add(S, rod((s * 0.95, 0.5, 1.6), (s * 0.18, 5.6, 0.5), 0.10, 6), rod((s * 0.95, 0.5, -0.9), (s * 0.18, 5.6, 0.3), 0.08, 6))
-        m.add(
-            S,
-            plate([(-0.35, -0.35), (0.35, -0.55), (0.55, 0.9), (-0.15, 1.1)], 0.16, 0.02).turned("y", 90).scaled(1, 1.2, 1.2).at(s * 0.70, 1.9, -2.3),
-        )
-        m.add(S, rod((s * 0.52, 1.6, -2.4), (s * 0.45, 5.15, -2.7), 0.055, 5))
     for y in np.arange(1.0, 5.2, 0.5):
         w = lerp(0.95, 0.18, (y - 0.5) / 5.1)
         m.add(S, rod((w, y, lerp(1.6, 0.5, (y - 0.5) / 5.1)), (-w, y, lerp(1.6, 0.5, (y - 0.5) / 5.1)), 0.025, 4))
-    beam = [box(0.32, 0.55, 6.6, 0.02)]
-    a = np.linspace(-0.62, 0.62, 9)
-    head = [(3.15 + 0.95 * np.cos(q), 1.62 * np.sin(q) - 0.35) for q in a] + [(3.1, 0.6), (3.1, -0.75)]
-    beam.append(plate(head, 0.34, 0.02).turned("y", -90))
-    m.add(S, *[g.turned("x", 9).at(0, 5.85, 0.35) for g in beam])
     m.add(
         S,
-        rod((0.12, 0.8, 4.35), (0.12, 4.9, 4.45), 0.012, 4),
-        rod((-0.12, 0.8, 4.35), (-0.12, 4.9, 4.45), 0.012, 4),
+        rod((0.12, 0.8, 4.35), (0.12, 5.6, 4.45), 0.012, 4),
+        rod((-0.12, 0.8, 4.35), (-0.12, 5.6, 4.45), 0.012, 4),
         lathe([(0.0, 0.0), (0.16, 0.0), (0.16, 0.5), (0.09, 0.55), (0.09, 1.1), (0.0, 1.1)], 8).at(0, 0, 4.35),
     )
     m.add(S, box(1.1, 1.0, 1.5, 0.05).at(0, 1.1, -3.2), box(1.9, 0.10, 3.0, 0.02).at(0, 0.5, -2.6))
     return silhouettes(m, rays=16, reach=2.0)
+
+
+def pump_beam(name):
+    """The beam with its horse's head, level, origin where it rocks."""
+    m = Model(name)
+    a = np.linspace(-0.62, 0.62, 9)
+    head = [(3.15 + 0.95 * np.cos(q), 1.62 * np.sin(q) - 0.35) for q in a] + [(3.1, 0.6), (3.1, -0.75)]
+    m.add("iron", box(0.32, 0.55, 6.6, 0.02), plate(head, 0.34, 0.02).turned("y", -90))
+    return silhouettes(m, rays=0)
+
+
+def pump_arms(name):
+    """The two arms from the beam down to the crank's pins, origin at their upper end."""
+    m = Model(name)
+    low = SHAFT[0] + PIN[0] - PIVOT[0] - TAIL[0], SHAFT[1] + PIN[1] - PIVOT[1] - TAIL[1]
+    m.add("iron", box(1.05, 0.14, 0.16, 0), *[rod((s * 0.46, 0, 0), (s * 0.56, *low), 0.06, 5) for s in (1, -1)])
+    return silhouettes(m, rays=0)
+
+
+def pump_crank(name):
+    """The two cranks with their weights, origin on the shaft, the pins toward -Z."""
+    m = Model(name)
+    weight = [(0.25, -0.16), (0.55, -0.50), (1.15, -0.52), (1.32, -0.25), (1.32, 0.25), (1.15, 0.52), (0.55, 0.50), (0.25, 0.16), (-0.62, 0.15), (-0.62, -0.15)]
+    m.add("iron", *[plate(weight, 0.18, 0.02).turned("y", 90).at(s * 0.68, 0, 0) for s in (1, -1)], rod((-0.7, 0, 0), (0.7, 0, 0), 0.10, 7))
+    return silhouettes(m, rays=0)
 
 
 def tank_battery(name):

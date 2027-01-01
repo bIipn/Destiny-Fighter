@@ -35,7 +35,8 @@ float hides = 0, ducks = 0;                // how much he stays behind his hands
 float storm = 0; int rush = 0;             // how much he has been throwing in the last second; for how long he has been walking in
 
 const Glance& past(int age) const { return seen[(now - age + 128) & 63]; }
+float poker() const { return smoothstepf(6.0f, 8.5f, habit[STRAIGHT]) * (1 - green); }       // how sure he is by now that the other man only ever stands out there and pokes: 0 to 1. A beginner doesn't notice
 void look(const Versus& v); void learn(const Versus& v); void forget(); void press(u32 keys, int in = 0, vec3 stick = {}, bool low = false); void throwIt(const Versus& v, Move m, int in = 0);
-void expected(const Versus& v, float* odds) const; int pick(const Versus& v, const float* odds); void act(const Versus& v, int answer, int in); void guess(const Versus& v); void notice(const Versus& v); void against(const Versus& v, const Signature& s, int in);
+void expected(const Versus& v, float* odds) const; int pick(const Versus& v, const float* odds, bool blind); void act(const Versus& v, int answer, int in); void guess(const Versus& v); void notice(const Versus& v); void against(const Versus& v, const Signature& s, int in);
 float from(const Versus& v, Move m) const; void wait(const Versus& v); Move fancy(const Versus& v, bool open); int planFor(const Versus& v, Move m); void lead(const Versus& v); void follow(const Versus& v); void stepOut(const Versus& v); void walk(const Versus& v, Keys& k);
 void tied(const Versus& v, Keys& k); void clinched(const Versus& v, Keys& k); void onTop(const Versus& v, Keys& k); void underneath(const Versus& v, Keys& k); void hammer(Keys& k, u32 key);

@@ -14,7 +14,7 @@ struct Cmd {
   bool loop = false, world = true, focus = false; Bus bus = BUS_WORLD; int slot = 0; u32 id = 0;
   const Clip* clip = nullptr;                                   // START with no clip is a silence that lasts `time`
   vec3 pos, fwd, right; float gain = 1, pitch = 1, time = 0, nearD = 1, farD = 1, wet = 1;
-  float from = 0, rise = 0, life = 0, fall = 0;                 // seconds: where in the recording to begin, how long to swell in, when to start leaving (0 = never), how long that takes
+  float from = 0, rise = 0, life = 0, fall = 0;                 // seconds: where in the recording to begin, how long to swell in, when to start leaving (0 = never; with STOP: at once), how long that takes
 };
 
 // A wide band-pass, 300 to 4000 Hz: the range where words live. 1 in the middle, so x - middle(x) is x with a broad hole in it.

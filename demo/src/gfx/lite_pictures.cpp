@@ -1,4 +1,5 @@
 #include "gfx/lite_parts.h"
+#include <algorithm>
 #include "platform/platform.h"
 
 namespace gfx::lite {
@@ -6,16 +7,17 @@ namespace {
 void fit(Image& im, int w, int h) {                             // halve while that is possible, then the nearest size
   while (im.w >= w * 2 && im.h >= h * 2) halve(im);
   if (im.w == w && im.h == h) return;
-  Image o; o.w = w; o.h = h; o.px.resize(size_t(w) * size_t(h) * 4);
-  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-    float fx = (float(x) + 0.5f) * float(im.w) / float(w) - 0.5f, fy = (float(y) + 0.5f) * float(im.h) / float(h) - 0.5f; int x0 = int(floorf(fx)), y0 = int(floorf(fy)); float u = fx - float(x0), v = fy - float(y0);
-    auto at = [&](int a, int b) { return &im.px[(size_t((b + im.h) % im.h) * size_t(im.w) + size_t((a + im.w) % im.w)) * 4]; }; const u8 *a = at(x0, y0), *b = at(x0 + 1, y0), *c = at(x0, y0 + 1), *d = at(x0 + 1, y0 + 1);
-    for (int k = 0; k < 4; k++) o.px[(size_t(y) * size_t(w) + size_t(x)) * 4 + size_t(k)] = u8(lerpf(lerpf(a[k], b[k], u), lerpf(c[k], d[k], u), v) + 0.5f);
-  }
+  struct Step { size_t a, b; int k; }; auto steps = [](int from, int to, size_t wide) { std::vector<Step> s(static_cast<size_t>(to)); for (int i = 0; i < to; i++) { float f = (float(i) + 0.5f) * float(from) / float(to) - 0.5f; int a = int(floorf(f)); s[size_t(i)] = {size_t((a + from) % from) * wide, size_t((a + 1) % from) * wide, int((f - float(a)) * 256 + 0.5f)}; } return s; };      // which two pixels, and how much of the second in 256ths
+  const auto X = steps(im.w, w, 4), Y = steps(im.h, h, size_t(im.w) * 4); Image o; o.w = w; o.h = h; o.px.resize(size_t(w) * size_t(h) * 4); u8* to = o.px.data(); const u8* from = im.px.data();
+  for (auto& y : Y) for (auto& x : X) { const u8 *a = from + y.a + x.a, *b = from + y.a + x.b, *c = from + y.b + x.a, *d = from + y.b + x.b; for (int k = 0; k < 4; k++) *to++ = u8(((a[k] * (256 - x.k) + b[k] * x.k) * (256 - y.k) + (c[k] * (256 - x.k) + d[k] * x.k) * y.k + 32768) >> 16); }
   im = std::move(o);
 }
 Image plain(int w, int h, u8 r, u8 g, u8 b, u8 a) { Image im; im.w = w; im.h = h; im.px.resize(size_t(w) * size_t(h) * 4); for (size_t i = 0; i < im.px.size(); i += 4) { im.px[i] = r; im.px[i + 1] = g; im.px[i + 2] = b; im.px[i + 3] = a; } return im; }
-bool read(const std::string& path, Image& im, int w, int h) { if (path.empty()) return false; if (!loadImage((std::string(plat::assetRoot()) + path).c_str(), im)) { logf("picture missing: %s", path.c_str()); return false; } fit(im, w, h); return true; }
+bool read(const std::string& path, Image& im, int size) { if (path.empty()) return false;
+#ifdef LITE_STATS
+  logf("picture %d %s", size, path.c_str());      // for tools/phone: platform/web/pack.py ships no picture larger than this
+#endif
+  if (!loadImage((std::string(plat::assetRoot()) + path).c_str(), im)) { logf("picture missing: %s", path.c_str()); im = Image(); return false; } return true; }
 u8 byte(float x) { return u8(clampf(x, 0, 255) + 0.5f); }
 }  // namespace
 
@@ -26,16 +28,18 @@ MaterialDef findMaterial(const Defs& defs, const std::string& name) {
 
 Pictures readPictures(const MaterialDef& d, Use use, int size, int rs) {
   Pictures p; Image nrm, orm, small; bool cut = d.flags & MAT_ALPHA, head = d.name.find("head") != std::string::npos;
-  if (!read(d.albedo, p.color, size, size)) p.color = plain(size, size, 255, 255, 255, 255);
-  if (!read(d.normal, nrm, rs, rs)) nrm = plain(rs, rs, 128, 128, 255, 255);
-  if (!read(d.orm, orm, size, size)) { u8 b = use == USE_PERSON ? (head ? 255 : 0) : 255; orm = plain(size, size, 255, 255, b, 255); }
+  const bool have[3] = {read(d.albedo, p.color, size), read(d.normal, nrm, rs), read(d.orm, orm, size)}; if (use == USE_PERSON) { const int most = std::max({4, p.color.w, nrm.w, orm.w}); size = std::min(size, most); rs = std::min(rs, most); }      // no memory for more than there is to see
+  if (have[0]) fit(p.color, size, size); else p.color = plain(size, size, 255, 255, 255, 255);
+  if (have[1]) fit(nrm, rs, rs); else nrm = plain(rs, rs, 128, 128, 255, 255);
+  if (have[2]) fit(orm, size, size); else orm = plain(size, size, 255, 255, use == USE_PERSON && !head ? 0 : 255, 255);
   small = orm; fit(small, rs, rs); p.relief = std::move(nrm);
+  u8 rough[256], metal[256]; float crease[256]; for (int i = 0; i < 256; i++) { rough[i] = byte(float(i) * d.rough); metal[i] = byte(float(i) * d.metal); crease[i] = sqrtf(0.45f + 0.55f * float(i) / 255.0f); }
   for (size_t i = 0; i < p.color.px.size(); i += 4) {
     u8* c = &p.color.px[i]; const u8* o = &orm.px[i];
     if (!cut) c[3] = use == USE_PERSON ? o[2] : 255;
-    if (use == USE_WORLD) { float k = sqrtf(0.45f + 0.55f * float(o[0]) / 255.0f); for (int j = 0; j < 3; j++) c[j] = byte(float(c[j]) * k); }                       // its own creases, painted in
+    if (use == USE_WORLD) { float k = crease[o[0]]; for (int j = 0; j < 3; j++) c[j] = u8(float(c[j]) * k + 0.5f); }                       // its own creases, painted in
   }
-  for (size_t i = 0; i < p.relief.px.size(); i += 4) { u8* c = &p.relief.px[i]; const u8* o = &small.px[i]; c[2] = byte(float(o[1]) * d.rough); c[3] = use == USE_WORLD ? byte(float(o[2]) * d.metal) : o[0]; }
+  for (size_t i = 0; i < p.relief.px.size(); i += 4) { u8* c = &p.relief.px[i]; const u8* o = &small.px[i]; c[2] = rough[o[1]]; c[3] = use == USE_WORLD ? metal[o[2]] : o[0]; }
   if (use == USE_WORLD && d.bump != 1) for (size_t i = 0; i < p.relief.px.size(); i += 4) for (size_t j = 0; j < 2; j++) p.relief.px[i + j] = byte((float(p.relief.px[i + j]) - 128.0f) * d.bump + 128.0f);
   return p;
 }

@@ -191,6 +191,38 @@ static int warning(int style, int other, u32 seed) {
   return last;
 }
 
+// The two who throw a man over their heads, from everywhere in the ring and in every direction: does he come down in front of the lot, not on its feet?
+struct Throws { int thrown = 0; float landed = 0, lies = 0, swing = 0, step = 0; };                             // how many; and the worst of all: how far out he lands, how far out his feet lie, radians per second, metres per frame
+static Throws throwsFrom(int style, u32 seed) {
+  Throws t;
+  for (float x = -4.5f; x <= 4.51f; x += 0.5f) for (float z = -4.5f; z <= 4.51f; z += 0.5f) for (int turn = 0; turn < 16; turn++) {
+    const vec3 at = {x, 0, z}, dir = yawDir(float(turn) * PI / 8); if (length(at) > CIRCLE || length(at + dir * 1.1f) > CIRCLE) continue;
+    Card c; const int who = turn & 1; c.style[who] = style; c.style[1 - who] = turn % kNumStyles; c.seed = seed + u32(turn); Versus v; v.begin(c); v.f[who].pos = at; v.f[1 - who].pos = at + dir * 1.1f; v.f[who].yaw = yawOf(dir); v.f[1 - who].yaw = wrapPi(yawOf(dir) + PI); v.heat[who] = 1;
+    bool down = false;
+    for (int i = 0; i < 200; i++) {
+      Keys k[2]; if (i == 1) k[who].press = KEY_SIGNATURE;
+      const Versus was = v; v.step(k[0], k[1]); if (v.f[who].state != P_SIGNATURE || was.f[who].state != P_SIGNATURE) { if (down) break; continue; }
+      t.swing = maxf(t.swing, fabsf(wrapPi(v.anchorYaw - was.anchorYaw)) * HZ); for (int m = 0; m < 2; m++) t.step = maxf(t.step, length(v.f[m].pos - was.f[m].pos));
+      for (int e = 0; e < v.numEv; e++) if (v.ev[e].type == E_LAND) { down = true; t.thrown++; t.landed = maxf(t.landed, length(flat(v.ev[e].pos))); t.lies = maxf(t.lies, length(flat(v.ev[e].pos) + yawDir(v.anchorYaw) * 0.6f)); }
+    }
+  }
+  return t;
+}
+
+// A hail of blows, as fast as the buttons allow. From the moment the first one lands the other man does one thing and nothing else: how many more land before it helps him?
+struct Thing { u32 key; bool at, low; };                                         // a button, with the stick at him, or to the body
+static int hail(int style, int other, const Thing (&what)[3], bool handsUp, u32 seed) {
+  Card c; c.style[0] = style; c.style[1] = other; c.seed = seed; Versus v; v.begin(c); int landed = -1, thrown = 0;
+  for (int i = 0; i < 1100 && v.ending == END_NONE && v.f[1].state != S_DOWN; i++) {
+    Keys k, l; const vec3 to = normalize(flat(v.f[1].pos - v.f[0].pos)); const Thing& t = what[thrown % 3]; if (v.gap() > 1.05f) k.move = to;
+    if (v.gap() < 1.4f && i % 2 == 0) { k.press = t.key; k.low = t.low; k.move = t.at ? to : vec3{}; }
+    if (landed >= 0 && handsUp) l.guard = true; else if (landed >= 0 && i % 5 == 0) l.press = i % 2 ? KEY_LEFT : KEY_RIGHT;
+    v.step(k, l);
+    for (int e = 0; e < v.numEv; e++) { const Event& x = v.ev[e]; thrown += x.type == E_SWING && x.who == 0; landed += x.type == E_HIT && x.who == 0; if (landed >= 0 && (x.type == E_BLOCK || (x.type == E_HIT && x.who == 1))) return landed; }
+  }
+  return landed;
+}
+
 struct Count { int fights = 0, ending[7] = {}; long steps = 0; double real = 0; int states[STATE_COUNT] = {}, events[(E_OVER + 1)] = {}, moves[MOVE_COUNT] = {}; Worst worst; double quiet = 0; };
 
 static void fightOne(const Card& c, float one, float two, bool careful, Count& t) {                     // skill below 0: a fumbler
@@ -251,6 +283,15 @@ int main(int argc, char** argv) {
     }
     printf("\n"); if (ways < 1) { failures++; printf("NOBODY CAN STOP %s\n", s.name); }
   }
+  for (int a = 0; a < kNumStyles; a++) if (kStyles[a].sig.grabs && kStyles[a].sig.sting != STING_SHOT) {
+    const Throws t = throwsFrom(a, 1); const bool good = t.thrown > 1000 && t.lies < CIRCLE && t.swing < 2.3f && t.step < 0.105f; failures += !good;
+    printf("%-10s %-14s thrown %d times from everywhere: lands at most %.2f m from the middle, lies out to %.2f m; turns %.2f a second, moves %.3f m a frame%s\n", kStyles[a].id, kStyles[a].sig.name, t.thrown, double(t.landed), double(t.lies), double(t.swing), double(t.step), good ? "" : " (AMONG THE FRONT ROW, OR A JUMP)");
+  }
+  // Nobody is nailed down by a hail of blows.
+  static const Thing HAIL[][3] = {{{KEY_LEFT, false, false}, {KEY_LEFT, false, false}, {KEY_LEFT, false, false}}, {{KEY_LEFT, false, false}, {KEY_RIGHT, false, false}, {KEY_LEFT, false, false}}, {{KEY_LEFT, true, false}, {KEY_LEFT, true, false}, {KEY_LEFT, true, false}},
+                                  {{KEY_LEFT, false, true}, {KEY_RIGHT, false, true}, {KEY_LEFT, false, true}}, {{KEY_LEFT, false, true}, {KEY_LEFT, true, false}, {KEY_RIGHT, false, false}}, {{KEY_RIGHT, true, false}, {KEY_RIGHT, true, false}, {KEY_RIGHT, true, false}}};
+  int out[2] = {}; for (int a = 0; a < kNumStyles; a++) for (int b = 0; b < kNumStyles; b++) for (const auto& what : HAIL) for (int up = 0; up < 2; up++) { const int more = hail(a, b, what, up, u32(a * 14 + b + 1)); out[up] = more > out[up] ? more : out[up]; }
+  const bool free = out[1] <= 4 && out[0] <= 10; failures += !free; printf("%-10s hands up, and at most %d more land before he has them on his arms; hitting back, at most %d before his own lands%s\n", "a hail", out[1], out[0], free ? "" : " (NAILED DOWN)");
   printf("%d fights, %ld steps checked. %s\n", fair.fights + wild.fights, fair.steps + wild.steps, failures ? "SOMETHING IS WRONG" : "all good");
   return failures ? 1 : 0;
 }

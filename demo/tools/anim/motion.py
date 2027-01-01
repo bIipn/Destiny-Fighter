@@ -215,6 +215,24 @@ class Foot:
         return f
 
 
+def _smooth_way(q, trust, stiff, wrap=False):
+    """Turns that keep to q where trust is near 1 and go smoothly from one good frame to the next where it is near 0."""
+    n = len(q)
+    q, last = q.copy(), None
+    for i in np.argsort(-trust, kind="stable")[:1].tolist() + list(range(n)):  # all on the same side, led by the good frames
+        if last is not None and np.dot(q[i], last) < 0:
+            q[i] = -q[i]
+        if last is None or trust[i] > 0.5:
+            last = q[i]
+    k = 3 if wrap else 1  # a loop is solved three times over, and the middle one is taken
+    w = np.tile(200 * trust**2 + 0.001 * stiff, k)
+    D = np.zeros((k * n - 2, k * n))
+    i = np.arange(k * n - 2)
+    D[i, i], D[i, i + 1], D[i, i + 2] = 1, -2, 1
+    out = np.linalg.solve(stiff * D.T @ D + np.diag(w), w[:, None] * np.tile(q, (k, 1)))
+    return qnorm(out[n : 2 * n] if wrap else out)
+
+
 # ---------------------------------------------------------------- the motion itself
 class Motion:
     """A clip being edited: hip (n,3 metres), rot (n,53,4 local turns), root (n,3: x, z, yaw of the ground track) and events
@@ -914,6 +932,56 @@ class Motion:
             self.set_world(Q)
 
     # ---- out
+    def _spin(self, q, wrap=False):
+        """How fast a bone turns at every frame, in degrees a second."""
+        s = np.degrees(2 * np.arccos(np.clip(np.abs(np.sum(q * np.roll(q, 1, 0), -1)), 0, 1))) * self.fps
+        if not wrap:
+            s[0] = 0
+        return np.maximum(s, np.r_[s[1:], s[:1]])
+
+    def calm_wrists(self, twist=90.0, bend=100.0, arm=0.5, fast=700.0, wrap=False):
+        """A wrist is no screw and no hinge: a hand is never turned further than twist degrees about the length of its forearm, nor
+        bent further than bend degrees, both seen from the rest pose. Where a pose leads far outside that, mostly because it goes the
+        long way round, the hand takes the smoothest way from the last good frame to the next one, and starts earlier and ends
+        later until it turns no faster than fast degrees a second. The forearm gives up to 30 degrees of the turn that is missing,
+        as a real one does."""
+        n = self.n
+        for s in "LR":
+            f, h = B[f"{s} Forearm"], B[f"{s} Hand"]
+            q = qmul(self.rot[:, h], np.broadcast_to(qinv(self.rig.rest[h]), (n, 4)))
+            q = np.where(q[:, 3:] < 0, -q, q)
+            t = 2 * np.arctan2(q[:, 0], q[:, 3]) / DEG  # the turn, -180 to 180, and what is left of it: the bend
+            turn = axis_angle(np.broadcast_to(X, (n, 3)), t * DEG)
+            b = 2 * np.arccos(np.clip(np.hypot(q[:, 0], q[:, 3]), 0, 1)) / DEG
+            far = np.maximum(np.abs(t) - twist, b - bend)
+            whirl = self._spin(q, wrap) > 1.6 * fast
+            for at, name in self.events:
+                if name == "hit":  # a fist may turn over as quickly as it likes when it lands
+                    whirl[np.abs(np.arange(n) / self.fps - at) < 0.15] = False
+            if far.max() <= 0 and not whirl.any():
+                continue
+            kept = np.clip(t, -twist, twist)
+            one = np.broadcast_to([0, 0, 0, 1.0], (n, 4))
+            held = qmul(slerp(one, qmul(q, qinv(turn)), np.minimum(1, bend / np.maximum(b, 1))), axis_angle(np.broadcast_to(X, (n, 3)), kept * DEG))
+            trust = np.where(far <= 0, 1.0, np.exp(-far / 6))
+            near = np.minimum(1, blur((far > 8).astype(float), 0.10 * self.fps, wrap) * 6)  # around such a place, no whirling either
+            trust *= 1 - near * (1 - np.minimum(1, 500 / np.maximum(self._spin(held, wrap), 1)) ** 2)
+            around_it = blur(((far > 0) | whirl).astype(float), 0.25 * self.fps, wrap) > 1e-3
+            good = held
+            for wider in range(1, 9):
+                held = _smooth_way(good, trust, 2.0 * (self.fps / 60) ** 4, wrap)
+                quick = (self._spin(held, wrap) > fast) & around_it
+                if not quick.any():
+                    break
+                trust *= 1 - np.minimum(1, blur(quick.astype(float), 0.025 * wider * self.fps, wrap) * 4)
+                if not wrap:  # a clip begins and ends where its neighbours do
+                    trust[0] = trust[-1] = 1.0
+            give = blur(np.clip(arm * (t - kept), -30, 30) * trust ** 0.25, 2 * self.fps / 60, wrap)
+            x = axis_angle(np.broadcast_to(X, (n, 3)), give * DEG)
+            self.rot[:, h] = qnorm(qmul(held, np.broadcast_to(self.rig.rest[h], (n, 4))))
+            self.rot[:, f] = qnorm(qmul(self.rot[:, f], x))
+        return self
+
     def save(self, path, fps=None, loop=False):
         m = self if fps in (None, self.fps) else self.cut(0, self.seconds, fps)
         c = Clip(m.n, m.fps)

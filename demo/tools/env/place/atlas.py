@@ -34,6 +34,9 @@ PIECES = {
     "case_back": (1408, 1280, 1536, 1552),
     "felt": (1536, 1280, 1792, 1536),
     "dumpster": (640, 1616, 1664, 2048),
+    "cooler_red": (0, 1616, 640, 1832),  # its long side, then an end
+    "cooler_blue": (0, 1832, 640, 2048),
+    "cooler_lid": (1664, 1616, 2048, 1840),
 }
 
 
@@ -61,10 +64,13 @@ SIGNS = {
     "clock": (1536, 1104, 1792, 1360),
     "gas_meter": (1792, 1104, 1920, 1232),
     "high_voltage": (1920, 1104, 2048, 1232),
-    "ice_head": (0, 1680, 1024, 1926),
+    "ice_head": (0, 1616, 1024, 1862),
     "post": (1856, 784, 2048, 1104),
-    **{"plate_%d" % i: (1152 + i % 3 * 256, 1376 + i // 3 * 128, 1408 + i % 3 * 256, 1504 + i // 3 * 128) for i in range(12)},
 }
+# One number plate for every vehicle, 256 x 128 each: a block of twelve, and eleven more where the sheet had room.
+CORNERS = [(1152 + i % 3 * 256, 1376 + i // 3 * 128) for i in range(12)]
+CORNERS += [(512, 1488), (768, 1488), (1152, 1904), (1408, 1904), (1664, 1904), (896, 1040), (1792, 1240), (0, 1880), (256, 1880), (512, 1880), (768, 1880)]
+SIGNS.update({"plate_%d" % i: (x, y, x + 256, y + 128) for i, (x, y) in enumerate(CORNERS)})
 
 
 def sign(name, pad=1.5):

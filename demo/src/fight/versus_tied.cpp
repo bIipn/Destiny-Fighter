@@ -9,14 +9,14 @@ namespace fight {
 void Versus::tie(State s, int frames, int dir, int from) {
   const bool fresh = !together(f[0].state); const vec3 were[2] = {f[0].pos, f[1].pos}; const float faced[2] = {f[0].yaw, f[1].yaw};
   for (int i = 0; i < 2; i++) { enter(i, s, frames, dir); f[i].frame = from; f[i].vel = {}; f[i].guard = false; if (fresh) { man[i].asked.press = 0; man[i].sprawl = man[i].handsUp = man[i].taken = man[i].links = man[i].shy = 0; man[i].knock = {}; combo[i] = -1; comboAt[i] = 0; } }
-  if (fresh) { anchorVel = {}; if (const float r = length(anchor); r > ROOM) anchor *= ROOM / r; }
+  if (fresh) { anchorVel = {}; swing = 0; if (const float r = length(anchor); r > ROOM) anchor *= ROOM / r; }
   for (int i = 0; i < 2; i++) { carry[i] = {}; twist[i] = 0; }
   place();
   for (int i = 0; i < 2; i++) { carry[i] = were[i] - f[i].pos; f[i].pos = were[i]; twist[i] = wrapPi(faced[i] - f[i].yaw); f[i].yaw = faced[i]; }       // nobody jumps: whatever is left between them and the clip melts away
 }
 
 void Versus::untie() {
-  place();
+  place(); if (f[0].state == P_CLINCH_OUT) man[0].apart = man[1].apart = CLINCH_AGAIN;
   for (int i = 0; i < 2; i++) { enter(i, S_IDLE); f[i].vel = {}; f[i].guard = false; f[i].balance = maxf(f[i].balance, 0.6f); man[i].asked.press = 0; man[i].sharp = man[i].open = 0; }
   choke = peel = 0; squeezed = maxf(0, girth(0) + girth(1) - gap());
   if (freed >= 0) { man[freed].sharp = BROKE_FREE; man[1 - freed].open = LEFT_STANDING; freed = -1; }
@@ -206,10 +206,22 @@ void Versus::gone(int who) {
   anchor = h.pos - to * GRAB_DIST; tie(P_SIGNATURE, s.length); f[who].move = MV_SIGNATURE;
 }
 
+// Whoever has another man up turns toward the middle until there is room for him to come down `ahead` of them, and stands still again by the time he lets go. 0: he has let go.
+void Versus::turnIn(float ahead) {
+  float off = 0; const float r = length(anchor), room = ROOM - CLEAR;
+  if (ahead > 0 && r > 0.01f) {
+    const float out = wrapPi(anchorYaw - yawOf(anchor)), least = acosf(clampf((room * room - r * r - ahead * ahead) / (2 * r * ahead), -1, 1));       // how far he looks away from "straight out", and how far he has to
+    if (fabsf(out) < least) off = (out < 0 ? -1.0f : 1.0f) * (least - fabsf(out));
+  }
+  swing += (clampf(off * 8, -SWINGS, SWINGS) - swing) * damp(12, DT); anchorYaw = wrapPi(anchorYaw + swing * DT);
+}
+
 void Versus::hayBale() {
-  const int b = top, t = 1 - top, n = f[b].frame; const Signature& s = style[b]->sig; const bool away = s.sting == STING_PUSH; if (away) drift(-0.3f, THROWN_AWAY + 0.6f, 1.2f); else drift(HAY_BALE - GETUP_DIST, HAY_BALE + GETUP_DIST, 1.2f);
+  const int b = top, t = 1 - top, n = f[b].frame; const Signature& s = style[b]->sig; const bool away = s.sting == STING_PUSH, up = n < s.hit[1] - (away ? 24 : 8);
+  turnIn(!up ? 0 : away ? THROWN_AWAY + LIES : HAY_BALE + GETUP_DIST);
+  if (up) drift(-0.3f, 0.3f, 0.5f); else if (away) drift(-0.3f, THROWN_AWAY + LIES, 1.2f); else drift(HAY_BALE - GETUP_DIST, HAY_BALE + GETUP_DIST, 1.2f);
   if (n == s.hit[1]) {
-    const float hurt = s.damage * style[b]->power * hurts(b); tally[b].takedowns++; hurtHim(t, minf(hurt, maxf(0, hp[t] - 0.01f))); spend(t, SLAM_WINDS); score(b, SCORE_TAKEDOWN); freeze = FREEZE_DOWN;
+    const float hurt = s.damage * style[b]->power * hurts(b); tally[b].shots++; tally[b].takedowns++; hurtHim(t, minf(hurt, maxf(0, hp[t] - 0.01f))); spend(t, SLAM_WINDS); score(b, SCORE_TAKEDOWN); freeze = FREEZE_DOWN;
     emit(E_LAND, t, 1, 0, MV_SIGNATURE, anchor + yawDir(anchorYaw) * (away ? THROWN_AWAY : HAY_BALE));
   }
   if (n < s.length) return;

@@ -22,7 +22,7 @@ step_heavy       sfx/step_heavy_1.ogg sfx/step_heavy_2.ogg sfx/step_heavy_3.ogg 
 step_wet         sfx/step_wet_1.ogg sfx/step_wet_2.ogg sfx/step_wet_3.ogg sfx/step_wet_4.ogg sfx/step_wet_5.ogg sfx/step_wet_6.ogg  gain=0.95 near=2 far=24 vary=0.08 bus=body
 scuff            sfx/scuff_1.ogg sfx/scuff_2.ogg sfx/scuff_3.ogg sfx/scuff_4.ogg sfx/scuff_5.ogg sfx/scuff_6.ogg  gain=0.71 near=2 far=20 vary=0.09 bus=body
 cloth            sfx/cloth_1.ogg sfx/cloth_2.ogg sfx/cloth_3.ogg sfx/cloth_4.ogg sfx/cloth_5.ogg sfx/cloth_6.ogg  gain=0.62 near=1.5 far=12 vary=0.12 bus=body
-grab             sfx/grab_1.ogg sfx/grab_2.ogg sfx/grab_3.ogg sfx/grab_4.ogg sfx/grab_5.ogg  gain=0.98 near=2 far=25 vary=0.07 bus=fight
+grab             sfx/grab_1.ogg sfx/grab_2.ogg sfx/grab_3.ogg sfx/grab_4.ogg sfx/grab_5.ogg  gain=1.35 near=2 far=25 vary=0.07 bus=fight
 shove            sfx/shove_1.ogg sfx/shove_2.ogg sfx/shove_3.ogg  gain=0.88 near=3 far=45 vary=0.05 bus=fight
 bodyfall         sfx/bodyfall_1.ogg sfx/bodyfall_2.ogg sfx/bodyfall_3.ogg sfx/bodyfall_4.ogg  gain=0.90 near=3.5 far=70 vary=0.05 bus=fight
 bodyfall_heavy   sfx/bodyfall_heavy_1.ogg sfx/bodyfall_heavy_2.ogg sfx/bodyfall_heavy_3.ogg  gain=0.91 near=5 far=110 vary=0.04 bus=fight
@@ -90,7 +90,7 @@ read_out         sfx/read_out.ogg  gain=0.80 focus bus=ui vary=0
 
 # ---- Music
 conjunto_phone   music/conjunto_phone.ogg  gain=0.60 near=2.5 far=40 loop vary=0 bus=music
-title_theme      music/title_theme.ogg  gain=0.80 loop vary=0 bus=music
+title_theme      music/title_theme.ogg  gain=1.13 loop vary=0 bus=music
 win_theme        music/win_theme.ogg  gain=0.85 vary=0 bus=music
 payday           music/payday.ogg  gain=0.80 vary=0 bus=music
 failed           music/failed.ogg  gain=0.80 vary=0 bus=music
@@ -204,7 +204,7 @@ crowd_down       sfx/crowd_down_1.ogg sfx/crowd_down_2.ogg sfx/crowd_down_3.ogg 
 crowd_count      sfx/crowd_count_1.ogg sfx/crowd_count_2.ogg sfx/crowd_count_3.ogg sfx/crowd_count_4.ogg sfx/crowd_count_5.ogg  gain=0.70 near=7 far=90 ring vary=0.02 bus=crowd
 
 # ---- Versus: the screen and the music
-versus_theme     music/versus_theme.ogg  gain=0.80 loop vary=0 bus=music
+versus_theme     music/versus_theme.ogg  gain=1.13 loop vary=0 bus=music
 versus_sting     music/versus_sting.ogg  gain=0.95 vary=0 bus=music
 versus_win       music/versus_win.ogg  gain=1.3 vary=0 bus=music
 heat_ready       sfx/heat_ready_1.ogg sfx/heat_ready_2.ogg  gain=0.75 vary=0.01 bus=ui

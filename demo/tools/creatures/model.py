@@ -55,9 +55,9 @@ def write(c, m, out, say):
     if getattr(c, "RIG", ""): _put(path[:-3] + "rig", c.RIG)
     mats = os.path.join(out, "materials/creatures.txt"); old = open(mats).read().splitlines() if os.path.exists(mats) else ["# The beasts of Versus mode. Written by tools/creatures/make.py. ORM: red occlusion, green roughness, blue bare skin."]; lines = [x for x in old if not x.startswith(c.ID + "_")]
     for s, _, _ in m.subs:
-        n = s[len(c.ID) + 1:]; has = lambda end: os.path.exists(os.path.join(out, f"characters/{s}{end}")); glow = f" emissive=characters/{s}_glow.jpg" if has("_glow.jpg") else ""
+        n = s[len(c.ID) + 1:]; kind, name = s, getattr(c, "PICTURES", {}).get(n, n); s = f"{c.ID}_{name}"; has = lambda end: os.path.exists(os.path.join(out, f"characters/{s}{end}")); glow = f" emissive=characters/{s}_glow.jpg" if has("_glow.jpg") else ""
         if n == "hair": lines.append(f"{s} albedo=characters/{s}.png normal=characters/{s}_n.jpg{glow} {c.HAIR}")
-        else: lines.append(f"{s} albedo=characters/{s}.jpg normal=characters/{s}_n.jpg orm=characters/{s}_orm.jpg{glow} {getattr(c, 'MATERIAL', {}).get(n, 'metal=0 flags=char')}")
+        else: lines.append(f"{kind} albedo=characters/{s}.jpg normal=characters/{s}_n.jpg orm=characters/{s}_orm.jpg{glow} {getattr(c, 'MATERIAL', {}).get(name, 'metal=0 flags=char')}")          # PICTURES: a piece that uses the pictures of another one
     _put(mats, "\n".join(lines) + "\n"); say(path, len(m.verts), "points", len(m.indices) // 3, "triangles", [x[0] for x in m.subs], len(m.morphs), "shapes")
 
 

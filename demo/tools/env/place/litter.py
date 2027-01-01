@@ -83,8 +83,10 @@ def cup_lying(crushed):
     cup = lathe([(0.030, 0.0), (0.046, 0.115), (0.0485, 0.117), (0.0485, 0.121), (0.0455, 0.121), (0.029, 0.004), (0, 0.004)], 14, 35)
     base = lathe([(0.0, 0.0), (0.030, 0.0)], 14, 35).inside_out()
     dent = lambda p: np.stack([p[:, 0] * (1 + 0.25 * crushed), p[:, 1], p[:, 2] * (1 - crushed * smooth(0.0, 0.10, p[:, 1]))], -1)
-    lay = lambda g: g.bent(dent).turned("x", 90 - 8 * (1 - crushed)).at(0, 0.047 * (1 - crushed) + 0.004, -0.06)
-    return small(paint(lay(cup), "cup"), paint(lay(base), "cup"), dust=0.30)
+    tilt = np.degrees(np.arctan2(0.0485 * (1 - crushed) - 0.030, 0.121))  # it rests on its rim and on the edge of its foot
+    lay = lambda g: g.bent(dent).turned("x", 90 - tilt)
+    down = lay(cup).p[:, 1].min()
+    return small(*[paint(lay(g).at(0, -down, -0.06), "cup") for g in (cup, base)], dust=0.30)
 
 
 def snuff_tin(colour):

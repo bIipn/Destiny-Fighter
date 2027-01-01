@@ -7,7 +7,7 @@
 #include "gfx/gl.h"
 
 struct Shader {
-  GLuint id = 0; std::string name;
+  GLuint id = 0; std::string name; static bool later;                                           // later: only start the compiler. What it has to say is asked at the first use, and a phone reads its pictures meanwhile
   bool load(const char* name, const char* defines = "", const char* vert = nullptr);            // shaders/<name>.frag with <vert or name>.vert; "#include" works
   bool source(const char* name, const std::string& vs, const std::string& fs, const char* defines = "");
   void use() const { glUseProgram(id); }
@@ -22,6 +22,7 @@ struct Shader {
   void m4a(const char* n, const mat4* m, int c) { glUniformMatrix4fv(loc(n), c, GL_FALSE, m->m); }
   void tex(const char* n, int unit, GLuint t, GLenum target = GL_TEXTURE_2D) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(target, t); glUniform1i(loc(n), unit); }
  private:
+  GLuint part[2] = {0, 0}; void ask();                                                         // the two halves of a program nobody has asked about yet
   std::vector<std::pair<std::string, GLint>> locs;
 };
 

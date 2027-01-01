@@ -59,6 +59,23 @@ WET = [
     ((13.1, 14.5), 0.34, 0.6, 180),
 ]
 
+# Where the game lets water stand after rain: (x, z), size, how deep. These are the numbers of makePuddles in src/gfx/render.cpp:
+# if they change there, change them here too, or tracks will lie on top of the water.
+PUDDLES = [
+    ((1.9, 1.5), 1.35, 0.62),
+    ((-2.2, 0.7), 1.15, 0.60),
+    ((0.3, -2.4), 1.45, 0.62),
+    ((-1.0, 3.1), 1.30, 0.58),
+    ((3.9, -1.6), 1.20, 0.56),
+    ((-4.4, -2.3), 1.70, 0.60),
+    ((4.6, 3.6), 1.90, 0.60),
+    ((-3.4, 5.6), 1.80, 0.58),
+    ((0.8, 6.6), 1.60, 0.55),
+    ((-6.8, 1.8), 2.00, 0.58),
+    ((7.2, 0.4), 1.90, 0.58),
+    ((1.6, -6.4), 2.10, 0.60),
+]
+
 
 # ---------------------------------------------------------------- how high the ground is
 def _noise(x, z, size, seed):
@@ -257,6 +274,55 @@ def _tone(x, z):
     return total
 
 
+def low(x, z):
+    """How low the ground lies in the game's own map of its puddles, 0 to 1."""
+
+    def h(a, b):
+        n = ((a * 127 + b * 7919 + 5) * 374761393 + 668265263) & 0xFFFFFFFF
+        n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+        return ((n ^ (n >> 16)) & 0xFFFFFF) / 16777215.0
+
+    def bumps(x, z):
+        i, j = np.floor(x).astype(np.int64), np.floor(z).astype(np.int64)
+        u, v = smooth(0, 1, x - i), smooth(0, 1, z - j)
+        return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), v)
+
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    wx = x + (bumps(x * 0.9 + 40, z * 0.9) - 0.5) * 1.5
+    wz = z + (bumps(x * 0.9, z * 0.9 + 70) - 0.5) * 1.5
+    f = 0.50 * bumps(wx * 0.38 + 11, wz * 0.38 + 3) + 0.30 * bumps(wx * 0.85 + 7, wz * 0.85 + 19) + 0.20 * bumps(wx * 2.1, wz * 2.1 + 31)
+    f = 0.16 + 0.62 * f
+    for (px, pz), size, deep in PUDDLES:
+        f = f + (deep - 0.22) * np.exp(-((wx - px) ** 2 * 1.35 + (wz - pz) ** 2 * 0.8) / size**2)
+    return np.clip(f, 0, 1)
+
+
+def dry(x, z):
+    """False in the water and on the dark damp ground right beside it. The game fills everything lower than about 0.72."""
+    return low(x, z) + 0.05 * noise(x, z, 0.12, 77) < 0.61
+
+
+def ashore(q, parts=4):
+    """The part of a strip that lies on dry land. q: a grid of points on the ground, each x, z and its place in the picture.
+    Where the shore runs through a cell the cell is cut into small ones first, so that the end of the strip comes out ragged."""
+    at = np.arange(q.shape[0] * q.shape[1]).reshape(q.shape[:2])
+    cells = np.stack([at[:-1, :-1], at[:-1, 1:], at[1:, :-1], at[1:, 1:]], -1).reshape(-1, 4)
+    flat = q.reshape(-1, 4)
+    land = dry(flat[:, 0], flat[:, 1])[cells]
+    whole = cells[land.all(1)]
+    points, t = [flat], [whole[:, [0, 1, 3]], whole[:, [0, 3, 2]]]
+    if parts:
+        s = np.linspace(0, 1, parts + 1)[:, None]
+        for c in cells[land.any(1) & ~land.all(1)]:
+            near, far = lerp(flat[c[0]], flat[c[1]], s), lerp(flat[c[2]], flat[c[3]], s)
+            bits, u = ashore(lerp(near, far, s[:, None]), 0)
+            t.append(u + sum(map(len, points)))
+            points.append(bits)
+    t = np.concatenate(t)
+    used, t = np.unique(t, return_inverse=True)
+    return np.concatenate(points)[used], t.reshape(-1, 3)
+
+
 def footprints():
     """Every boot print: (middle, which way the toes point in degrees, left or right foot, which of the four pictures)."""
     rng = np.random.default_rng(61)
@@ -291,17 +357,19 @@ def tracks(name):
         u, v = 0.5 + 0.25 * (k % 2), 0.5 * (k // 2)
         uv = np.array([(u + a, v + b) for b in (0, 0.25, 0.5) for a in (0, 0.25)])
         x, z = q.T
+        if not dry(x, z).all():
+            continue
         m.add("tracks", oriented(np.stack([x, above(x, z) + 0.0007, z], -1), normal(x, z), quads(3, 2), uv))
     across = np.linspace(-0.18, 0.18, 5)
     for k in range(len(PASSES)):
         for side, (p, c) in enumerate(pass_lines(k)):
             p, c = p[::2], c[::2]
             q = p[:, None] + across[None, :, None] * c[:, None]
-            x, z = q[..., 0].ravel(), q[..., 1].ravel()
-            v = np.stack([x, above(x, z), z], -1)
-            along = np.repeat(np.arange(len(p)) * 0.20 / 0.80 + 0.37 * k + 0.5 * side, 5)
-            uv = np.stack([np.tile(np.linspace(0, 0.5, 5), len(p)), along], -1)
-            m.add("tracks", oriented(v, normal(x, z), quads(len(p), 5), uv))
+            along = np.arange(len(p)) * 0.20 / 0.80 + 0.37 * k + 0.5 * side
+            uv = np.stack(np.broadcast_arrays(np.linspace(0, 0.5, 5)[None], along[:, None]), -1)
+            q, f = ashore(np.concatenate([q, uv], -1))
+            x, z = q[:, 0], q[:, 1]
+            m.add("tracks", oriented(np.stack([x, above(x, z), z], -1), normal(x, z), f, q[:, 2:]))
     return m.build({}, rays=0, tint=lambda p, n, mat: 1 - _tone(p[:, 0], p[:, 2]))
 
 

@@ -285,16 +285,14 @@ class Body:
                 cols=[c * k for c in s.hood_cols for k in (-1, 1)],
             ),
         )
-        w = s.hood_half + 0.03  # a dark liner under the seams
-        m.add(
-            "truck_trim",
-            grid(
-                lambda a, q: np.stack([a, self.crown(a, q) - 0.045, q], -1),
-                np.linspace(-w, w, 7),
-                np.linspace(s.cowl - 0.05, s.nose - 0.10 - s.bow, 6),
-                (0, 1, 0),
-            ),
-        )
+        # A dark liner under the seams. Its edges turn up against the fenders, so that nothing shines through from below.
+        edges = np.vectorize(self._hood_edge)
+
+        def liner(a, q):
+            x = np.clip(a, -1, 1) * (edges(q) + 0.025) + np.where(np.abs(a) > 1, 0.020 * np.sign(a), 0)
+            return np.stack([x, self.crown(x, q) - np.where(np.abs(a) > 1, 0.004, 0.045), q], -1)
+
+        m.add("truck_trim", grid(liner, [-2, -1, -0.6, -0.2, 0.2, 0.6, 1, 2], np.linspace(s.cowl - 0.05, s.nose - 0.10 - s.bow, 6), (0, 1, 0)))
 
     def _hood_edge(self, z):
         """Half width of the hood at a true place along the truck."""
@@ -326,16 +324,18 @@ class Body:
         o = rounded([(0, s.rocker), (L + 0.09, s.rocker), (L + 0.09, s.roof_edge - 0.012), (0, s.roof_edge - 0.012)])
         m.add(
             P,
-            panel(
-                o,
-                self.corner,
-                (1, 0, -0.6),
-                step=0.16,
-                r=0.005,
-                depth=0.02,
-                gap=SEAM,
-                cols=[L - 0.0864 + k * 0.0288 for k in range(4)],
-                rows=[s.belt - 0.05 + 0.04 * k for k in range(4)],
+            lined(
+                panel(
+                    o,
+                    self.corner,
+                    (1, 0, -0.6),
+                    step=0.16,
+                    r=0.005,
+                    depth=0.02,
+                    gap=SEAM,
+                    cols=[L - 0.0864 + k * 0.0288 for k in range(4)],
+                    rows=[s.belt - 0.05 + 0.04 * k for k in range(4)],
+                )
             ),
             both=True,
         )
@@ -355,15 +355,17 @@ class Body:
         top = np.stack([xt, self.roof(xt, np.full(len(xt), s.roof_r))[:, 1] - 0.018], -1)
         m.add(
             P,
-            panel(
-                np.vstack([side, top, (side * (-1, 1))[::-1]]),
-                self.back,
-                (0, 0, -1),
-                holes=[hole],
-                step=0.2,
-                r=0.004,
-                depth=0.03,
-                rows=[s.roof_edge - 0.045, s.roof_edge - 0.015],
+            lined(
+                panel(
+                    np.vstack([side, top, (side * (-1, 1))[::-1]]),
+                    self.back,
+                    (0, 0, -1),
+                    holes=[hole],
+                    step=0.2,
+                    r=0.004,
+                    depth=0.03,
+                    rows=[s.roof_edge - 0.045, s.roof_edge - 0.015],
+                )
             ),
         )
         m.add("truck_trim", self._seal(hole, self.back, (0, 0, -1), 0.012))
@@ -394,7 +396,7 @@ class Body:
         k = lambda a, b: W(a, b / L)
         outer = rounded([(-g, 0), (g, 0), (g, L), (-g, L)])
         hole = rounded([(-g + e, e * 0.6, 0.06), (g - e, e * 0.6, 0.06), (g - e * 1.15, L - e, 0.07), (-g + e * 1.15, L - e, 0.07)])
-        m.add(P, panel(outer, k, (0, 0.5, 1), holes=[hole], step=0.17, r=0.012, depth=0.045))
+        m.add(P, lined(panel(outer, k, (0, 0.5, 1), holes=[hole], step=0.17, r=0.012, depth=0.045)))
         G = lambda a, b: self.windshield(a, b / L, -0.004)
         m.add("truck_trim", self._seal(hole, k, (0, 0.5, 1), 0.017))
         inner = inset_points(hole, 0.19)
@@ -440,7 +442,7 @@ class Body:
         )
         hole = rounded(fi + [(zr + e + 0.01, top - e, 0.05), (zr + e + 0.01, s.belt + 0.012, 0.02)])
         g = lambda a, b: self.glasshouse(a, b, 0.0)
-        m.add("truck_paint", panel(o, g, (1, 0.2, 0), holes=[hole], step=0.18, r=0.007, depth=0.035), both=True)
+        m.add("truck_paint", lined(panel(o, g, (1, 0.2, 0), holes=[hole], step=0.18, r=0.007, depth=0.035)), both=True)
         m.add("truck_trim", self._seal(hole, g, (1, 0.2, 0), 0.010), both=True)
         q = lambda a, b: self.glasshouse(a, b, -0.014)
         v, f = fill(hole, (), inset_points(hole, 0.2))

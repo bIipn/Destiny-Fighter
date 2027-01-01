@@ -8,6 +8,7 @@ where the icehouse stands.
 
 from kit import *
 from place import icehouse
+from place.props import paint
 
 ROAD = 46.0  # how far off the highway passes, behind the icehouse
 PUMPS = [(262.0, 105.0, 330), (222.0, 190.0, 40)]  # azimuth, distance, turn
@@ -17,7 +18,8 @@ RIM = 0.55  # how much of a pool of light is bright enough to be worth drawing
 D, L = "far_dark", "far_lights"
 SWATCHES = ["sodium", "mercury", "white", "white_dim", "red", "amber_dim", "head", "black"]  # the top half of env/lamps.jpg, 4 across
 POOL_WARM, POOL_COOL, FLAME, WINDOW = (0, 0.5, 0.25, 0.75), (0.25, 0.5, 0.5, 0.75), (0.5, 0.5, 0.75, 1.0), (0.75, 0.5, 1.0, 0.75)
-TOWER = (14.0, 470.0, 96.0)  # the radio mast: azimuth, distance, height
+EDGE = 460.0  # how far off the hills stand. Farther out, the haze of the day turns them paler than the sky
+TOWER = (14.0, 440.0, 90.0)  # the radio mast: azimuth, distance, height
 YARD_LAMPS = [  # single lamps on poles in the lots and lease roads round about: azimuth, distance, height, colour
     (186.0, 58.0, 9.6, "sodium"),
     (233.0, 74.0, 9.2, "mercury"),
@@ -32,10 +34,11 @@ def swatch(g, name):
     return g.mapped_flat((i % 4 + 0.5) / 4, (i // 4 + 0.5) / 4)
 
 
-def lamp(x, y, z, size, colour):
-    """A lit ball with few sides."""
+def lamp(x, y, z, size, colour, near=False):
+    """A lit ball with few sides. near: rounder, for the ones that are more than a dot."""
     r = size * GLARE / 2
-    return swatch(lathe([(0, -r), (r * 0.87, -r / 2), (r * 0.87, r / 2), (0, r)], 6, 60).at(x, y, z), colour)
+    half = [(0, -1), (0.5, -0.87), (0.87, -0.5), (1, 0), (0.87, 0.5), (0.5, 0.87), (0, 1)] if near else [(0, -1), (0.87, -0.5), (0.87, 0.5), (0, 1)]
+    return swatch(lathe([(r * a, r * b) for a, b in half], 14 if near else 6, 60).at(x, y, z), colour)
 
 
 def pool(w, h, colour):
@@ -77,14 +80,16 @@ def lattice(y0, y1, w0, w1, levels, leg, brace):
 
 
 MESAS = [  # azimuth of the middle, half its width in degrees, height, width of the loose slope at each end in degrees
-    (186, 12, 44, 5),
-    (216, 5, 26, 3),
-    (240, 15, 56, 5),
-    (253, 6, 68, 3),
-    (300, 13, 36, 5),
-    (336, 5, 22, 3),
-    (354, 9, 40, 5),
-    (27, 7, 30, 4),
+    (184, 9, 25, 8),
+    (199, 4, 17, 6),
+    (222, 5, 14, 6),
+    (239, 7, 22, 9),
+    (255, 5, 30, 7),
+    (296, 9, 19, 8),
+    (311, 4, 24, 6),
+    (336, 5, 14, 5),
+    (354, 8, 26, 8),
+    (27, 6, 19, 7),
 ]
 
 
@@ -96,19 +101,26 @@ def waves(az, counts, seed):
 def mesas():
     """Low flat-topped hills in the west and the south, with a mile of nothing in between: a band of cliff, and below it what fell off."""
     az = np.arange(0, 360, 0.6)
-    top = 4.0 + 0.9 * waves(az, (3, 5, 8), 1.3)
+    top = 3.1 + 0.7 * waves(az, (3, 5, 8), 1.3)
     for mid, half, high, slope in MESAS:
         out = np.abs((az - mid + 180) % 360 - 180) - half + 0.45 * waves(az, (17, 31, 53), mid)  # degrees beyond the rim
-        fallen = 0.64 * np.clip(1 - (out - 0.4) / slope, 0, 1) ** 1.5
-        flat = high * (1 + 0.035 * waves(az, (7, 13, 29), mid) - 0.10 * (waves(az, (4, 9, 11), mid + 1) > 0.35))  # here and there a step lower
-        top = np.maximum(top, flat * np.where(out < 0, 1, np.maximum(fallen, 1 - 0.9 * out)))
+        fallen = 0.60 * np.clip(1 - (out - 0.6) / slope, 0, 1) ** 1.4
+        flat = high * (1 + 0.05 * waves(az, (7, 13, 29, 67), mid) - 0.13 * smooth(0.25, 0.45, waves(az, (9, 21, 34), mid + 1)))  # here and there a step lower
+        top = np.maximum(top, flat * np.where(out < 0, 1, np.maximum(fallen, 1 - 0.55 * out)))
     gully = waves(az, (61, 97, 143), 0.7)
     rows = []
     for y, back, cut in ((-0.10, 1.25, 0.05), (0.18, 0.95, 0.12), (0.40, 0.55, 0.10), (0.62, 0.22, 0.05), (0.96, 0.04, 0.07), (1.0, -0.25, 0.0)):
-        r = 600 - top * (back + cut * gully)
+        r = EDGE - top * (back + cut * gully)
         rows.append(np.stack([r * np.sin(np.radians(az)), top * y, r * np.cos(np.radians(az))], -1))
     g = soft_normals(np.concatenate(rows), oriented_quads(rows), 60)
     return g.mapped(np.stack([g.p[:, 0], g.p[:, 2] + 0.7 * g.p[:, 1]], -1) / 24)
+
+
+def in_shadow(p, n, shade):
+    """The hills are painted dark, the cliff darker than the slope below it, or the haze of the day would swallow them."""
+    az, r = np.degrees(np.arctan2(p[:, 0], p[:, 2])), np.hypot(p[:, 0], p[:, 2])
+    streaks = waves(az, (61, 97, 143), 0.7) + 0.7 * waves(az, (211, 293), 1.9)
+    return np.where(r > EDGE * 0.7, np.clip(lerp(0.34, 0.66, smooth(0.45, 0.85, n[:, 1])) - 0.05 * streaks, 0.15, 0.9), shade)
 
 
 def oriented_quads(rows):
@@ -132,9 +144,9 @@ def road(z):
     return a + np.degrees(np.arctan2(z, ROAD)), np.hypot(z, ROAD)
 
 
-def rig(tall=46.0):
+def rig(tall=46.0, levels=9):
     """A drilling rig: the mast with its string of lights, the floor under floodlights, the sheds at its feet."""
-    dark = [lattice(8, tall, 6.4, 2.6, 9, 0.22, 0.10), box(3.2, 1.3, 3.2, 0.05).at(0, tall + 0.6, 0), box(13, 0.8, 11, 0.05).at(0, 8.0, 0)]
+    dark = [lattice(8, tall, 6.4, 2.6, levels, 0.22, 0.10), box(3.2, 1.3, 3.2, 0.05).at(0, tall + 0.6, 0), box(13, 0.8, 11, 0.05).at(0, 8.0, 0)]
     for x in (-5.8, 5.8):
         for z in (-4.8, 4.8):
             dark.append(rod((x, 0, z), (x, 8, z), 0.35, 4))
@@ -203,12 +215,12 @@ def plant():
 
 
 def far_flare():
-    """Another gas flare, too far off to light anything."""
+    """Another gas flare, too far off to light anything. Tall, so that its flame never seems to sit on the roof of a pickup."""
     flame = lathe([(0.25, 0), (0.95, 1.4), (1.15, 2.6), (0.8, 4.2), (0.3, 5.6), (0, 6.3)], 8, 70)
     u0, v0, u1, v1 = FLAME
     flame.uv = np.stack([0 * flame.p[:, 0] + (u0 + u1) / 2, lerp(v1 - 0.02, v0 + 0.02, flame.p[:, 1] / 6.3)], -1)
-    bent = flame.bent(lambda p: p + np.stack([0.09 * np.clip(p[:, 1], 0, None) ** 1.6, 0 * p[:, 1], 0 * p[:, 1]], -1)).at(0, 20.2, 0)
-    return [rod((0, 0, 0), (0, 20, 0), 0.28, 5), box(6, 2.6, 3, 0).at(7, 1.3, 0)], [bent, lamp(6, 3.4, 2, 0.8, "sodium")]
+    bent = flame.bent(lambda p: p + np.stack([0.09 * np.clip(p[:, 1], 0, None) ** 1.6, 0 * p[:, 1], 0 * p[:, 1]], -1)).at(0, 38.2, 0)
+    return [rod((0, 0, 0), (0, 38, 0), 0.28, 5), box(6, 2.6, 3, 0).at(7, 1.3, 0)], [bent, lamp(6, 3.4, 2, 0.8, "sodium")]
 
 
 def town(rng):
@@ -240,13 +252,14 @@ def town(rng):
 def yard_lamp(h, colour, size):
     """A lamp on a pole and the light it throws on the ground, which from here is only a thin bright line."""
     dark = [rod((0, -0.8, 0), (0, h, 0), 0.10, 6), rod((0, h - 0.1, 0), (0, h + 0.15, 1.1), 0.04, 4)]
+    dark.append(lathe([(0.62 * size, 0.30 * size), (0.50 * size, 0.75 * size), (0.10, 1.05 * size), (0, 1.05 * size)], 10, 50).at(0, h + 0.05, 1.15))  # its hood
     ground = pool(15, 15, POOL_COOL if colour == "mercury" else POOL_WARM).turned("x", -90).at(0, 0.42, 1.0)
-    return dark, [lamp(0, h + 0.05, 1.15, size, colour), ground]
+    return dark, [lamp(0, h + 0.05, 1.15, size, colour, near=True), ground]
 
 
 def phone_mast(h=58.0):
     """A thin mast with a ring of aerials at the top."""
-    dark = [lattice(0, h, 1.7, 0.7, 14, 0.09, 0.045), box(4, 2.6, 3, 0).at(4, 1.3, 0)]
+    dark = [lattice(0, h, 1.7, 0.7, 8, 0.10, 0.06), box(4, 2.6, 3, 0).at(4, 1.3, 0)]
     for a in range(0, 360, 60):
         dark.append(box(0.32, 2.2, 0.16, 0).at(0, h - 2.5, 1.5).turned("y", a))
     return dark, [lamp(0, h + 0.8, 0, 0.75, "red"), lamp(4, 3.2, 1.6, 0.5, "white_dim")]
@@ -258,18 +271,15 @@ def road_lamp():
     return [pole], [lamp(0, 10.25, 2.9, 0.50, "sodium")]
 
 
-def build(name):
-    m = Model(name)
-    rng = np.random.default_rng(17)
-    m.add("dirt", mesas())
-    m.add(D, brush(rng))
+def out_there(rng):
+    """Everything that stands out there: what of it is dark, and its lamps."""
     places = [
         (rig(), 204.0, 236.0, 20),
-        (rig(38.0), 349.0, 520.0, -35),
+        (rig(32.0, 6), 349.0, 425.0, -35),
         (farm(), 41.0, 232.0, -12),
         (plant(), 146.0, 345.0, 18),
-        (far_flare(), 240.0, 560.0, 0),
-        (town(rng), 323.0, 575.0, 0),
+        (far_flare(), 250.0, 410.0, 0),
+        (town(rng), 323.0, 440.0, 0),
         (phone_mast(), 306.0, 330.0, 10),
     ]
     places += [(yard_lamp(h, colour, 0.0045 * r), a, r, 40 * (i % 3 - 1)) for i, (a, r, h, colour) in enumerate(YARD_LAMPS)]
@@ -277,12 +287,25 @@ def build(name):
     (a0, r0, _), (a1, r1, _), (a2, r2) = *PUMPS, TANKS
     places += [(yard_lamp(6.4, "mercury", 0.40), a0 + 2.6, r0 - 3, 0), (yard_lamp(6.4, "sodium", 0.52), a1 - 1.8, r1 - 3, 0)]
     places += [(yard_lamp(8.0, "sodium", 0.42), a2 - 4.4, r2 - 4, 0), (yard_lamp(8.6, "white_dim", 0.42), a2 + 3.0, r2 + 3, 0)]
-    for (dark, lit), az, r, turn in places:
-        m.add(D, *[toward(g, az, r, turn) for g in dark])
-        m.add(L, *[toward(g, az, r, turn) for g in lit])
+    return [[toward(g, az, r, turn) for (dark, lit), az, r, turn in places for g in (dark, lit)[k]] for k in (0, 1)]
+
+
+def build(name):
+    """The hills, the brush, and the outlines of what people have put up there."""
+    m = Model(name)
+    rng = np.random.default_rng(17)
+    m.add("dirt", mesas())
+    m.add(D, brush(rng), *out_there(rng)[0])
     az, r, h = TOWER
-    m.add(D, toward(lattice(0, h, 1.5, 1.1, 24, 0.16, 0.07), az, r), toward(box(5, 3, 4, 0).at(6, 1.5, 0), az, r))
+    m.add(D, toward(lattice(0, h, 1.5, 1.1, 12, 0.16, 0.08), az, r), toward(box(5, 3, 4, 0).at(6, 1.5, 0), az, r))
     m.parts[D] = [outline(join(m.parts[D]))]
+    return m.build({}, rays=0, shade=in_shadow)
+
+
+def lamps(name):
+    """All the lamps of it and the light they throw: by themselves, for by day they are out."""
+    m = Model(name)
+    m.add(L, *out_there(np.random.default_rng(17))[1])
     return m.build({}, rays=0)
 
 
@@ -303,11 +326,13 @@ def tower_lamps(name):
 
 
 def car(name):
-    """A car out on the highway, seen from hundreds of metres: two white lamps in front, two red ones behind. Nose toward +Z."""
+    """A car out on the highway, seen from a hundred metres: two white lamps in front, two red ones behind. Nose toward +Z."""
     m = Model(name)
-    body = [box(1.8, 0.75, 4.6, 0).at(0, 0.72, 0), box(1.5, 0.6, 2.4, 0).at(0, 1.35, -0.3)]
-    m.add(L, *[swatch(g, "black") for g in body])
+    side = lambda p, w: plate(p, w, 0.04).turned("y", -90)  # an outline seen from the side, (along, up)
+    low = side([(-2.55, 0.42), (2.45, 0.42), (2.52, 0.72), (2.40, 0.98), (1.15, 1.10), (-2.50, 1.12), (-2.60, 0.80)], 1.86)
+    cab = side([(1.10, 1.06), (0.35, 1.66), (-1.35, 1.70), (-2.15, 1.10)], 1.56)
+    m.add("props", paint(low, "white"), paint(side([(-0.25, 1.655), (-1.28, 1.685), (-1.28, 1.72), (-0.25, 1.69)], 1.44), "white"))
+    m.add(L, *[swatch(g, "black") for g in [cab] + [rod((x - 0.11, 0.36, z), (x + 0.11, 0.36, z), 0.36, 9) for x in (-0.83, 0.83) for z in (-1.60, 1.55)]])
     for s in (1, -1):
         m.add(L, lamp(s * 0.70, 0.72, 2.33, 0.34, "head"), lamp(s * 0.74, 0.82, -2.33, 0.26, "red"))
-    m.add(L, pool(3.4, 7.0, POOL_WARM).turned("x", -90).at(0, 0.02, 6.6))
     return m.build({}, rays=0)

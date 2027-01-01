@@ -54,6 +54,8 @@ crunch  sfx/crunch_1.ogg sfx/crunch_2.ogg  gain=1.45 near=4 far=60 vary=0.03 foc
 | `late` | Seconds before it starts. People need a moment to see what happened |
 | `bus` | Which fader it belongs to: fight, body, crowd, voice, world, music or ui |
 
+The loudness of the whole game is one number, `kOut` in `src/audio/mixer.cpp`. It is 1 on a phone and on a computer, and a half on the console: games for a television are mixed to an average of about -24 LUFS, and with a half the story and Versus both come to about -21. Nothing ever goes over -1 dB.
+
 ## Making the sounds again
 
 Only needed if you want to change how something is made.
@@ -87,10 +89,12 @@ python versus_things.py                              fire, iron and lights
 python versus_crowd.py                               the lot when somebody goes down
 python versus_music.py                               the fighter screen, the face-off, the winner, two short signals
 python versus_lines.py                               Lonnie calls the fights, the lot hollers names (an hour or two)
-python versus_only.py                                last: writes down which files only Versus needs, and how big they are
+python versus_only.py                                last: writes down which files the page may fetch while the game already runs
 ```
 
 Add names to make only some of them: `python fight.py crunch punch_heavy`, `python voices.py lonnie`, `python voices.py in_16`.
+
+Some story lines keep an early performance that no newer one has beaten. For those only the tone was mended: `python finish.py <folder with the earlier files> 1 in_02 co_jab_1`. The number says how far to go, from 0 to 1. Their mouth movements stay as they are.
 
 `python listen.py file.ogg` tells you what a trained listener takes a sound for, which is handy when your own ears are tired.
 
@@ -106,7 +110,7 @@ Add names to make only some of them: `python fight.py crunch punch_heavy`, `pyth
 | `fit_voices.py` | Turns your recordings into finished lines |
 | `versus_clips.py` `versus_voices.py` | For Versus: its recordings with their licences, and the tools that turn an animal or a machine into somebody |
 | `versus_blows.py` `versus_men.py` `versus_beasts.py` `versus_things.py` `versus_crowd.py` `versus_music.py` `versus_lines.py` | The sounds of Versus themselves |
-| `versus_only.py` | Writes `assets/audio/versus_only.txt`, the files a phone can fetch after the first picture |
+| `versus_only.py` | Writes `assets/audio/versus_only.txt`, the files a phone can fetch after the first picture: all of Versus, and what the story plays once the fight is over |
 | `listen.py` | Two trained listeners that judge the results |
 
 To hear it all mixed the way the game does it, build and run the sound test. It plays a made-up 40 seconds of fight into a file and checks for clicks, clipping and slowness:

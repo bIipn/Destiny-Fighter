@@ -10,6 +10,7 @@ marfa_head albedo=characters/marfa_head.jpg normal=characters/marfa_head_n.jpg o
 marfa_hair albedo=characters/marfa_hair.png normal=characters/marfa_hair_n.jpg emissive=characters/marfa_hair_glow.jpg glowk=20 rough=0.85 metal=0 flags=char,alpha,twoside
 tizon_body albedo=characters/tizon_body.jpg normal=characters/tizon_body_n.jpg orm=characters/tizon_body_orm.jpg emissive=characters/tizon_body_glow.jpg glowk=7 metal=0 flags=char
 tizon_head albedo=characters/tizon_head.jpg normal=characters/tizon_head_n.jpg orm=characters/tizon_head_orm.jpg emissive=characters/tizon_head_glow.jpg glowk=5 metal=0 flags=char
+tizon_browhorn_head albedo=characters/tizon_head.jpg normal=characters/tizon_head_n.jpg orm=characters/tizon_head_orm.jpg emissive=characters/tizon_head_glow.jpg glowk=5 metal=0 flags=char
 tizon_gear albedo=characters/tizon_gear.jpg normal=characters/tizon_gear_n.jpg orm=characters/tizon_gear_orm.jpg emissive=characters/tizon_gear_glow.jpg glowk=5 metal=0.25 flags=char,twoside
 jack_body albedo=characters/jack_body.jpg normal=characters/jack_body_n.jpg orm=characters/jack_body_orm.jpg metal=0 flags=char
 jack_head albedo=characters/jack_head.jpg normal=characters/jack_head_n.jpg orm=characters/jack_head_orm.jpg metal=0 flags=char,twoside

@@ -39,10 +39,14 @@ MODELS = {
     "grass": far.grass,
     "tumbleweed": far.tumbleweed,
     "oil_pump": far.pumpjack,
+    "pump_beam": far.pump_beam,
+    "pump_arms": far.pump_arms,
+    "pump_crank": far.pump_crank,
     "tank_battery": far.tank_battery,
     "flare_stack": far.flare_stack,
     "highway": far.highway,
     "horizon": horizon.build,
+    "horizon_lamps": horizon.lamps,
     "tower_lamps": horizon.tower_lamps,
     "far_car": horizon.car,
     **{"pebble_%d" % i: (lambda n, i=i, q=q: ground.rock(n, *q, 100 + i, split=False)) for i, q in enumerate(ground.PEBBLES, 1)},
@@ -50,7 +54,9 @@ MODELS = {
     **{n: fleet.build for n in fleet.SPECS},
     **cargo.MODELS,
     "strother_window": fleet.window,
+    "strother_lamp": fleet.bed_lamp,
     "cargo_cab_light": fleet.cab_light,
+    "cargo_driver": fleet.cab_driver,
     "cargo_markers": fleet.roof_markers,
 }
 
@@ -58,6 +64,10 @@ if __name__ == "__main__":
     import scene
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     kit.LIGHT = names[:1] == ["light"]
+    names = list(dict.fromkeys("scene" if n in ("left_behind", "gone_later") else n for n in names))  # these two are made with the scene
+    wrong = [n for n in names if n not in MODELS and n not in ("light", "scene")]
+    if wrong:
+        sys.exit("No model is called %s. There are: %s" % (", ".join(wrong), ", ".join([*MODELS, "scene"])))
     for name in (names[1:] or fleet.SPECS) if kit.LIGHT else names or [*MODELS, "scene"]:
         start = time.time()
         if kit.LIGHT:

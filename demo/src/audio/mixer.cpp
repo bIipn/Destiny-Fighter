@@ -33,7 +33,11 @@ void Mixer::apply(const Cmd& c) {
     if (c.clip) v.at = double(minf(c.from * c.clip->rate, float(c.clip->frames) * 0.99f)); if (c.rise > 0) { v.fade = 0; v.fadeStep = 1 / (c.rise * RATE); } v.life = int(c.life * RATE); v.fall = c.fall; return;
   }
   if (!v.on || v.id != c.id) return;
-  if (c.op == Cmd::STOP) { v.fadeStep = -1.0f / maxf(c.time * RATE, 240); if (hold >= 1 && !ofTheMenu(v)) { v.on = false; finished[c.slot].store(v.id, std::memory_order_release); } }      // stopped during a pause: it is silent already
+  if (c.op == Cmd::STOP) {
+    if (v.fresh || v.wait > 0 || (hold >= 1 && !ofTheMenu(v))) { v.on = false; finished[c.slot].store(v.id, std::memory_order_release); }      // it has not begun yet, or the game is paused: nobody hears it go
+    else if (c.life > 0) { v.life = int(c.life * RATE); v.fall = c.time; }                                                        // somebody who is talking: not before the end of the word
+    else v.fadeStep = -1.0f / maxf(c.time * RATE, 240);
+  }
   if (c.op == Cmd::GAIN) { v.gainTo = c.gain; v.gainStep = fabsf(c.gain - v.gain) / maxf(c.time * RATE, 240); }
   if (c.op == Cmd::PITCH) v.pitch = c.pitch;
   if (c.op == Cmd::MOVE) v.pos = c.pos;
@@ -212,6 +216,14 @@ void Mixer::lot(int n) {
 
 // ---- Everything
 
+// How loud the whole game goes out. Console games aim for an average of about -24 LUFS, so nobody reaches for the remote between two of them; with a half this one
+// comes to -21, in the story and in Versus. The room that gives lets a big right hand stand 1.5 dB further out of everything around it. A phone's speaker needs all it can get.
+#ifdef DF_PS5
+constexpr float kOut = 0.5f;
+#else
+constexpr float kOut = 1;
+#endif
+
 void Mixer::block(float* out, int n) {
   const float dt = float(n) / RATE, hold0 = hold; hold = holdTo > hold ? minf(holdTo, hold + dt / 0.06f) : maxf(holdTo, hold - dt / 0.06f);
   const bool still = hold0 >= 1 && hold >= 1;                                            // paused: only the menu moves, all the rest keeps its place
@@ -228,7 +240,7 @@ void Mixer::block(float* out, int n) {
   float open = 1 - smooth01(hold0); const float dOpen = (1 - smooth01(hold) - open) / n, dv = (volumeTo - volume) * damp(12, dt) / n, die = 0.985f;
   for (int i = 0; i < n; i++) {
     open += dOpen; volume += dv; popL *= die; popR *= die;
-    out[i * 2] = ((world[0][i] + close[0][i]) * open + bus[BUS_UI][0][i] + popL) * volume; out[i * 2 + 1] = ((world[1][i] + close[1][i]) * open + bus[BUS_UI][1][i] + popR) * volume;
+    const float all = volume * kOut; out[i * 2] = ((world[0][i] + close[0][i]) * open + bus[BUS_UI][0][i] + popL) * all; out[i * 2 + 1] = ((world[1][i] + close[1][i]) * open + bus[BUS_UI][1][i] + popR) * all;
   }
   if (fabsf(popL) + fabsf(popR) < 1e-7f) popL = popR = 0;
   limiter.run(out, n);

@@ -13,7 +13,7 @@ void main() {
     float big = fbm(vP.xz * 0.22 + 3.0); al *= mix(0.72, 1.12, big); vec2 g = vP.xz / 10.0 + 0.5;
     if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) {
       vec4 d = texture(uGround, g); float sc = d.g; al = mix(al, al * 1.16 + 0.012, sc * 0.6); tn.xy *= 1.0 - 0.45 * sc; ao = mix(ao, 1.0, sc * 0.4);
-      float bl = smoothstep(0.25, 0.55, d.r + (orm.r - 0.5) * 0.25); al = mix(al, vec3(0.085, 0.006, 0.005), bl * 0.9); rough = mix(rough, 0.35, bl * 0.8); wet = bl * 0.6;
+      float bl = smoothstep(0.04, 0.85, d.r + (orm.r - 0.5) * 0.25 * d.r); al = mix(al, vec3(0.24, 0.014, 0.008), bl * 0.9); tn.xy *= 1.0 - 0.6 * bl; rough = mix(rough, 0.95, bl);      // it soaks into the gravel: a dark stain. Wet and smooth it threw the headlights back as white glitter
     }
     if (uWet > 0.0) {
       // Water: it stands in the low spots, stones stick out near the edge, and the ground around it is dark and damp.

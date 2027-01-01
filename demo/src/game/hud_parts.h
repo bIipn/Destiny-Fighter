@@ -5,7 +5,7 @@
 #include "game/hud.h"
 
 namespace game {
-const vec4 PAPER{0.95f, 0.93f, 0.88f, 1}, AMBER{0.98f, 0.76f, 0.36f, 1}, TEAL{0.42f, 0.80f, 0.86f, 1}, RED{0.86f, 0.20f, 0.13f, 1}, GREEN{0.30f, 0.66f, 0.28f, 1}, DIM{0.66f, 0.65f, 0.62f, 1};
+const vec4 PAPER{0.95f, 0.93f, 0.88f, 1}, AMBER{0.98f, 0.76f, 0.36f, 1}, TEAL{0.42f, 0.80f, 0.86f, 1}, RED{0.86f, 0.20f, 0.13f, 1}, GREEN{0.30f, 0.66f, 0.28f, 1}, DIM{0.66f, 0.65f, 0.62f, 1}, SOFT{0.82f, 0.80f, 0.76f, 1};      // SOFT: what is DIM on a TV, on the small glass of a phone in a lit room
 inline const vec4& mine(int side) { return side ? TEAL : AMBER; }                       // player one is amber, player two is blue-green: on the screens, over the bars and on the lights of the controllers
 inline vec4 A(vec4 c, float a) { c.w *= a; return c; }
 inline vec4 mix4(vec4 a, vec4 b, float t) { return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t), lerpf(a.w, b.w, t)}; }

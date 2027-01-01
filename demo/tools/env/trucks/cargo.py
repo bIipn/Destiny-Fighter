@@ -142,6 +142,7 @@ def water_tank(b):
     W, y, r = "truck_tank", s.floor, 0.47
     z0, z1 = s.bed_f - 0.10, s.bed_r + 0.62
     L, zc = z0 - z1, (z0 + z1) / 2
+    s.load = (0.40, y + 0.86, z1 + 0.05, z0 - 0.05)
     squash = lambda g: g.scaled(1.28, 1, 1)
     ribs = []
     k = 5

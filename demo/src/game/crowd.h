@@ -19,7 +19,7 @@ class Crowd {
   bool hidden = false, atOnce = false; float still = 0;      // atOnce: whoever is in the way is gone in the same picture (tools)
                          // still: 1 holds everyone's breath (Strother's moment, the tap)
  private:
-  struct Fan { Actor a; int side = 0, seat = 0; bool woman = false; float next = 0, hot = 0, joy = 0; };
+  struct Fan { Actor a; int side = 0, seat = 0; bool woman = false, talks = false; float next = 0, hot = 0, joy = 0; };
   void choose(Fan& f, float heat);
   std::vector<Fan> fans_; Rng r_{21}; float energy_ = 0.3f, mood_ = 0;
 };

@@ -40,6 +40,7 @@ The recorded takes (CMU motion capture, Microsoft Rocketbox) are fetched from th
 - `holding(m, t, w)` is what he does while he holds his last pose on the result screen. `versus.py` puts it behind the win, brings him back to the beginning and makes a loop of it.
 - `way = beast.Way(home, guard, ...)` gives him his own version of the 25 common moves. `load` is how far he winds up for a right, a hook or a blow to the body (never for a jab: that is how you tell them apart), `follow` how much his loose arms are thrown about, `heavy` whether he is knocked about like Truck or like Boone. The other settings are explained in `beast.py`.
 - Everybody gets up into his own stance (`beast.down`). The creatures with a thick body or a long face also fall and lie in their own way: the hips stay higher, a hump props the back up, hands and feet reach the ground, the jaw lies flat. Without it half of Tizón would be under the road.
+- A wrist is no screw: `Motion.calm_wrists()` goes over every clip of a creature at the end. Where a hand is turned further than 90 degrees about its own forearm, or whirls round, it takes the smoothest way from the last good picture to the next one. The beginning and the end of a clip stay as they are, and a fist may still turn over quickly where its blow lands. `versus.py` names the two clips that go without it.
 
 ## What must stay as it is
 

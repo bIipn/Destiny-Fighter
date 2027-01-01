@@ -13,7 +13,7 @@ void main() {
     highp vec2 uv2 = mat2(0.788, 0.616, -0.616, 0.788) * vUv * 0.63 + 0.37; vec4 a2 = texture(uAlb, uv2), q2 = texture(uNrm, uv2, 0.6); vec2 n2 = mat2(0.788, -0.616, 0.616, 0.788) * (q2.xy * 2.0 - 1.0);
     float m = smoothstep(0.42, 0.58, nz.z * 0.65 + ao * 0.35); al = mix(al, a2.rgb * vPaint, m); xy = mix(xy, n2, m); ao = mix(ao, q2.w, m); al *= mix(0.72, 1.12, nz.x);
     vec4 d = texture(uMarks, at / 10.0 + 0.5) * step(max(abs(at.x), abs(at.y)), 4.98); al = mix(al, al * 1.16 + 0.012, d.g * 0.6); xy *= 1.0 - 0.45 * d.g; ao = mix(ao, 1.0, d.g * 0.4);
-    float bl = smoothstep(0.25, 0.55, d.r + (ao1 - 0.5) * 0.25); al = mix(al, vec3(0.19, 0.009, 0.007), bl * 0.94); xy *= 1.0 - 0.75 * bl; ao = mix(ao, 1.0, bl * 0.5); shiny = 1.0 - 0.85 * bl;      // blood fills the gaps between the stones: dark, smooth, and only a little shine
+    float bl = smoothstep(0.04, 0.85, d.r + (ao1 - 0.5) * 0.25 * d.r); al = mix(al, vec3(0.17, 0.010, 0.008), bl * 0.90); xy *= 1.0 - 0.45 * bl; ao = mix(ao, 1.0, bl * 0.3); shiny = 1.0 - 0.70 * bl;      // blood soaks in from a soft edge: dark, the stones still show in it, and only a little shine
 #endif
     if (uWet > 0.0) { // water: stones stick out near the edge, and the ground around it is dark and damp
       float level = mix(1.0, 0.56, uWet), damp_ = smoothstep(level - 0.30, level - 0.02, rest.z + (nz.x - 0.5) * 0.16); pool = smoothstep(level, level + 0.035, rest.z + (ao1 - 0.62) * 0.11 + (texture(uNoise, at * 0.109).w - 0.5) * 0.045);
@@ -29,7 +29,7 @@ void main() {
 #endif
   // the fighters: which part of the light they take away here, softer the further it falls, and the dark where they touch the ground
   float dry = 1.0; { highp vec2 l = (at - uLossAt.xy) / uLossAt.z; if (max(abs(l.x), abs(l.y)) < 0.5) {
-    float near = textureLod(uLoss, l + 0.5, 4.0).a; vec4 gone = textureLod(uLoss, l + 0.5, mix(2.6, 0.5, sat(near * 3.0))); float touch = 1.0 - 0.92 * sat(max(near * 2.2, gone.a * 2.5 - 1.5)); vec2 rim = 1.0 - smoothstep(vec2(0.40), vec2(0.5), abs(l)); vec3 keep = 1.0 - gone.rgb * (rim.x * rim.y); keep *= keep;
+    float near = textureLod(uLoss, l + 0.5, 4.0).a; vec4 gone = textureLod(uLoss, l + 0.5, mix(2.6, 0.5, sat(near * 3.0))); float touch = 1.0 - 0.92 * sat(max(near * 4.4, gone.a * 2.5 - 1.5)); vec2 rim = 1.0 - smoothstep(vec2(0.40), vec2(0.5), abs(l)); vec3 keep = 1.0 - gone.rgb * (rim.x * rim.y); keep *= keep;
     sum *= keep * touch; spec *= keep * touch; ao *= touch; dry = luma(keep); } }
   float ring = ringAt(vP.xyz); vec3 up = uBounce * ring, c = al * (sum + (vGlow + ambient(n.y, up)) * ao) + spec;
 #ifdef SUN

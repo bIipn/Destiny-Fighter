@@ -60,8 +60,8 @@ def stone_colors(count, seed):
     return np.concatenate([c, [[0, 0, 0]]])
 
 
-def gravel(size, side, classes, seed, fines, name, cavity=(0.50, 0.93)):
-    """Stones bedded in packed dust. side: the square's width in millimetres; fines: two dust colours."""
+def gravel(size, side, classes, seed, fines, name, cavity=(0.50, 0.93), far=False):
+    """Stones bedded in packed dust. side: the square's width in millimetres; fines: two dust colours. far: only seen from a distance."""
     unit = side / size
     patches = noise(size, 5, seed + 1, 3)
     height, owner, count = stones(size, unit, classes, seed, 0.30 + 0.70 * step(0.34, 0.60, patches))
@@ -89,8 +89,8 @@ def gravel(size, side, classes, seed, fines, name, cavity=(0.50, 0.93)):
     hollow = 0.40 + 0.60 * step(*cavity, sky)
     color = color * (0.66 + 0.34 * hollow)[..., None]
     save_color(name, color, 83)
-    save_normal(name, normals(surface, unit, 1.0, 2.2), 84)
-    save_orm(name, hollow, clamp(0.96 - 0.16 * above * (1 - powder)), clamp(surface / 24 + 0.35), 80)
+    save_normal(name, normals(surface, unit, 1.0, 2.2), 84, half=far)
+    save_orm(name, hollow, clamp(0.96 - 0.16 * above * (1 - powder)), 0.0, 80)
 
 
 def caliche():
@@ -242,17 +242,18 @@ def dirt():
         (srgb(140, 121, 96), srgb(121, 103, 80)),
         "dirt",
         (0.62, 0.95),
+        far=True,
     )
 
 
 def rock():
     """Chalky broken faces for the loose stones."""
     size = 512
-    h = (noise(size, 7, 51, 6, 0.6) - 0.5) * 14 + grain(size, 0.8, 52) * 0.35 - 5 * step(0.62, 0.7, noise(size, 22, 53, 3))
+    h = (noise(size, 7, 51, 6, 0.6) - 0.5) * 14 + grain(size, 1.3, 52) * 0.55 - 5 * step(0.62, 0.7, noise(size, 22, 53, 3))
     tone = noise(size, 5, 54, 5, 0.6)
     c = mix(srgb(190, 179, 160), srgb(158, 144, 124), step(0.3, 0.75, tone)) * (1 + 0.05 * grain(size, 0.7, 55))[..., None]
     save_color("rock", c, 86)
-    save_normal("rock", normals(h, 1.6), 88)
+    save_normal("rock", normals(h, 1.6), 84)
 
 
 def asphalt():
@@ -278,8 +279,8 @@ def asphalt():
     c = mix(c, srgb(190, 188, 180), white * chipped * 0.85)
     dust = step(3.7, 5.4, np.abs(x) + (noise((h, w), 14, 68, 4) - 0.5) * 1.6)
     c = mix(c, srgb(140, 121, 96), dust * 0.85)
-    save_color("asphalt", c, 84)
-    save_orm("asphalt", 1.0, clamp(0.92 - 0.22 * tar - 0.08 * oil + 0.0 * x), 0.0, 80)
+    save_color("asphalt", halved(c), 84)
+    save_orm("asphalt", 1.0, clamp(0.92 - 0.22 * tar - 0.08 * oil + 0.0 * x), 0.0, 80, half=True)
 
 
 PICTURES = [caliche, tracks, worn, dirt, rock, asphalt]

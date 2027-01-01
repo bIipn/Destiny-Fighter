@@ -224,7 +224,7 @@ void Versus::slip(int who, u32 how) {
 // Cross does whatever the distance asks for: lock up chest to chest, drop for the legs, or run in first.
 void Versus::shoot(int who) {
   Fighter& x = f[who]; Man& m = man[who]; const int o = 1 - who; const float d = gap();
-  if (m.dive == 0 && d <= girth(0) + girth(1) + CLINCH_FROM && x.state != S_SLIP) { lockUp(who); return; }
+  if (m.dive == 0 && m.apart <= 0 && d <= girth(0) + girth(1) + CLINCH_FROM && x.state != S_SLIP) { lockUp(who); return; }
   if (m.dive == 0 && x.state != S_IDLE) enter(who, S_IDLE);
   if (d > SHOT_FROM + 0.45f) { m.dive = 1; return; }
   const float quick = style[who]->shoot / style[o]->sprawl; const int drop = int(clampf(float(DIVE) / quick, float(DIVE_LEAST), float(DIVE_MOST)));
@@ -236,7 +236,7 @@ void Versus::shoot(int who) {
 void Versus::arrive(int who) {
   Fighter &x = f[who], &h = f[1 - who]; const int o = 1 - who; const vec3 to = normalize(flat(h.pos - x.pos)); const float d = gap();
   const bool spent = x.stamina < SPENT; tally[who].shots++; work(who, SHOT_COST);
-  if (spent && h.stamina < TIRED && d <= girth(0) + girth(1) + CLINCH_FROM + FALLS_IN && h.state != S_SLIP) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - GRAB_DIST)); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = fought[0] = fought[1] = 0; for (Man& m : man) { m.shortWait = SHORT_WAIT / 2; m.shortLands = 0; } return; }      // no legs left to drive with, and the other man is no better off: they hang on to each other. A fresh one just steps out of the way
+  if (spent && man[who].apart <= 0 && h.stamina < TIRED && d <= girth(0) + girth(1) + CLINCH_FROM + FALLS_IN && h.state != S_SLIP) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - GRAB_DIST)); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = fought[0] = fought[1] = 0; for (Man& m : man) { m.shortWait = SHORT_WAIT / 2; m.shortLands = 0; } return; }      // no legs left to drive with, and the other man is no better off: they hang on to each other. A fresh one just steps out of the way
   if (d > SHOT_FROM + 0.12f || h.state == S_SLIP || spent) { man[who].open = OPEN[1]; emit(E_WHIFF, who, 0.5f, 0, MV_NONE, x.pos + vec3{0, 0.8f, 0}); return; }              // nobody there any more, or no legs left to drive with
   if (diving(o) && h.state == S_ATTACK && h.frame >= h.hitFrame - 4) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - 0.95f)); emit(E_SHOT, who, 0.5f, 0, MV_NONE, x.pos); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = 0; return; }      // both had the same idea
   const bool ready = man[o].sprawl > 0, stuck = !ready && cutIn(o, KEY_SHOOT) > h.frame + SPRAWL_LATEST - SHOT_ENTRY;
@@ -262,6 +262,7 @@ void Versus::onTheFeet(const Keys* k) {
     if (m.shoved < NEVER) m.shoved++;
     if (m.sharp > 0) m.sharp--;
     if (m.open > 0) m.open--;
+    if (m.apart > 0) m.apart--;
     if (m.sprawl > 0 && !man[1 - i].dive) m.sprawl--;                  // he can see him coming all the way
     if (m.sinceLanded < NEVER && ++m.sinceLanded > COMBO_GAP) { m.links = 0; combo[i] = -1; comboAt[i] = 0; }
     if (++m.sinceHit > CATCHES_HIS_BREATH) { m.sinceHit = NEVER; m.taken = 0; }
@@ -379,7 +380,7 @@ void Versus::breathe() {
   for (int i = 0; i < 2; i++) {
     Fighter& x = f[i]; Man& m = man[i]; const float gas = style[i]->gas;
     if (x.state == S_IDLE && x.frame > 45) m.ducks = 0;
-    if (x.state == S_IDLE || x.state == S_TAUNT) breatheIn(i, DT * gas * (x.guard ? BREATHE_GUARDED : lerpf(BREATHE_STILL, BREATHE_MOVING, sat(length(x.vel) / 1.2f))));
+    if (x.state == S_IDLE || x.state == S_TAUNT) breatheIn(i, DT * gas * (x.guard ? BREATHE_GUARDED[m.hiding > GUARD_TIRES] : lerpf(BREATHE_STILL, BREATHE_MOVING, sat(length(x.vel) / 1.2f))));
     if (x.guard && m.hiding > GUARD_TIRES) spend(i, GUARD_COST * DT);
     x.balance = minf(1, x.balance + (together(x.state) ? 0 : BALANCE_BACK) * DT); m.leg = maxf(0, m.leg - LEG_BACK * DT); m.effort *= 1 - 0.35f * DT;
     x.head = 1 - hp[i]; x.body = maxf(0, x.body - 0.01f * DT);

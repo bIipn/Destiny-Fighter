@@ -12,7 +12,7 @@ from place.ground import height, normal
 from trucks import fleet
 
 SIT = 0.95  # the crowd's sitting clips expect the surface this far above the person's own origin
-WHITE, BLACK, RED, NAVY, TAN, SILVER, GREEN, MAROON, TEAL, ORANGE, YELLOW, GREY = (
+WHITE, BLACK, RED, NAVY, TAN, SILVER, GREEN, MAROON, TEAL, ORANGE, YELLOW, GREY, BRONZE = (
     "0.80,0.79,0.76",
     "0.025,0.025,0.028",
     "0.34,0.035,0.028",
@@ -25,6 +25,7 @@ WHITE, BLACK, RED, NAVY, TAN, SILVER, GREEN, MAROON, TEAL, ORANGE, YELLOW, GREY 
     "0.52,0.17,0.035",
     "0.55,0.38,0.08",
     "0.16,0.165,0.17",
+    "0.21,0.115,0.055",
 )
 
 # The ring: model, azimuth, bumper's distance from the middle, how crooked it is parked, colour, lamps, brightness.
@@ -48,8 +49,9 @@ RING = [
     ("pickup_square", 3.5, 7.30, -1.0, RED, "warm", 1.00),
     ("pickup_crew", 21.0, 8.20, 1.0, NAVY, "white", 1.00),
     ("pickup_work", 38.0, 7.15, -2.0, YELLOW, "warm", 0.95),
-    ("pickup_crew", 55.5, 8.10, 1.5, WHITE, "led", 1.00),
+    ("pickup_crew", 55.5, 8.10, 1.5, BRONZE, "led", 1.00),
 ]
+LIT_CAB = 9  # somebody sits behind this wheel with the roof lamp on
 CARGO = {
     "cargo_rack": (2, 6, 7, 11, 14, 18),
     "cargo_toolbox": (0, 5, 9, 12, 19),
@@ -58,10 +60,14 @@ CARGO = {
     "cargo_roof_bar": (3, 8, 15),
     "cargo_spotlight": (10,),  # its light is made by the game: src/game/world.cpp
     "cargo_markers": (1, 12, 17),
-    "cargo_cab_light": (4, 9),
+    "cargo_cab_light": (LIT_CAB,),
+    "cargo_driver": (LIT_CAB,),
 }
-LANES = {(73.5, 98.5), (98.5, 122.5)}  # two wide gaps: one shows the lit door, one shows Strother on his tailgate
+LANES = {(73.5, 98.5): (1, -1), (98.5, 122.5): (-1,)}  # two wide gaps and the sides people stand on: one shows the lit door, one shows Strother on his tailgate
 CORNER = (173.5, 191.0)  # the gap where Boone is taped up
+BODY = 0.235  # metres from the middle of somebody standing to the edge of a headlight's line
+COOLERS = ((64.0, 6.05, 172), (286.0, 6.35, 200))  # left between the trucks: azimuth, distance, turn
+CHAIRS = ((164.0, 5.75, 185), (233.0, 6.55, 160), (28.0, 6.6, 205))
 
 HOUSE = icehouse.SPOT  # azimuth and distance of the icehouse wall
 FLARE = (120.0, 300.0)
@@ -105,10 +111,13 @@ def put(name, p, yaw=0.0, y=None, **opt):
 
 def drop(model, p, yaw=0.0, y=None, on=0):
     """Something small that becomes part of one of the two big meshes. on: the truck it belongs to, counted from 1."""
-    lies = y is None
-    up = normal(np.array([p[0]]), np.array([p[1]]))[0] if lies else (0, 1, 0)
+    up = (0, 1, 0)
+    if y is None:  # it lies on the ground, tilted the way the ground goes under all of it
+        e = max(0.01, 0.4 * float(np.ptp(model.mesh.verts["pos"][:, [0, 2]], axis=0).min()))
+        up = normal(np.array([p[0]]), np.array([p[1]]), e)[0]
+        y = float(np.mean(height(p[0] + np.array([e, -e, 0, 0]), p[1] + np.array([0, 0, e, -e]))))
     where = "gone_later" if on and not STAYS(on) else "left_behind"
-    loose[where].append((model, (p[0], float(height(*p)) if lies else y, p[1]), yaw % 360, up))
+    loose[where].append((model, (p[0], y, p[1]), yaw % 360, up))
 
 
 def seat(kind, p, yaw, y=None):
@@ -165,9 +174,9 @@ def ring():
 
 
 def plates(i, model, p, yaw, on=0):
-    """Twelve plates for all the trucks: the same number comes back only on the far side of the ring."""
+    """Every vehicle has a number of its own: 0 to 19 in the ring, 20 on Strother's (in fleet.py), 21 and 22 on the two that wait outside."""
     for x, y, z, turn in fleet.plates(model):
-        drop(props.number_plate("plate_%d" % (i % 12)), local(p, yaw, x, z), yaw + turn, stands(model, p, yaw) + y, on)
+        drop(props.number_plate("plate_%d" % i), local(p, yaw, x, z), yaw + turn, stands(model, p, yaw) + y, on)
 
 
 def cargo(trucks):
@@ -184,7 +193,7 @@ def cargo(trucks):
             side = (1 if i % 2 else -1) * (max(x for _, x in s.flank) - 0.07)
             x, y, z = {
                 "cargo_rack": (0, s.rail, s.bed_f - 0.09),
-                "cargo_toolbox": (0, s.rail + 0.012, s.bed_f - 0.32),
+                "cargo_toolbox": (0, s.rail - 0.026, s.bed_f - 0.32),
                 "cargo_drums": (0, s.floor + 0.012, s.bed_f - 0.62),
                 "cargo_whip": (side, s.rail, s.bed_f - 0.06),
                 "cargo_roof_bar": (0, s.roof + 0.085, s.ws_top + 0.02),
@@ -193,32 +202,43 @@ def cargo(trucks):
             put(name, local(p, yaw, x, z), yaw, stands(model, p, yaw) + y, on=i + 1)
 
 
+def headlight(truck, side):
+    """Where one of a truck's headlights is on the lot. side 1: the truck's own left."""
+    name, _, p, yaw = truck
+    s = fleet.spec(name)
+    return local(p, yaw, side * s.lamp[0], s.nose)
+
+
 def crowd(trucks):
     title("Where the crowd can be. y is where the person's own origin goes: under the feet of someone standing,")
     out.append("# and 0.95 m below the surface for someone sitting (what the sitting clips expect).")
     rng = np.random.default_rng(12)
-    for i, (_, a0, _, _) in enumerate(trucks):
-        a1 = trucks[(i + 1) % len(trucks)][1]
-        mid, half = a0 + ((a1 - a0) % 360) / 2, ((a1 - a0) % 360) / 2
-        if (a0, a1) in LANES:  # people on both sides, the middle left open
-            for s in (1, -1):
-                seat_near(mid + s * half * 0.55, 6.35, rng)
-                seat_near(mid + s * half * 0.42, 5.70, rng)
-        elif (a0, a1) == CORNER:  # only behind the cooler
-            for s, r in ((1, 6.75), (-1, 6.55)):
-                seat_near(mid + s * 2.6, r, rng)
+    for i, truck in enumerate(trucks):
+        # Seen from the fight, people stand between the last headlight of one truck and the first of the next, never in front of one.
+        after = trucks[(i + 1) % len(trucks)]
+        a0, a1 = (facing((0, 0), headlight(t, k)) for t, k in ((truck, -1), (after, 1)))
+        half = ((a1 - a0) % 360) / 2
+        mid, pair = a0 + half, (truck[1], after[1])
+        near = float(np.clip(BODY / np.sin(np.radians(half)), 5.45, 5.90))
+        if pair == CORNER:  # only behind the cooler
+            seat_near(mid, 6.52, rng)
+        elif pair in LANES:  # by the trucks' corners, the middle left open
+            for k in LANES[pair]:
+                seat_near(mid + k * (half - 2.7), 6.35, rng)
+                seat_near(mid + k * (half - 2.8), 5.50, rng)
         else:
-            k = 1 if i % 2 else -1
-            seat_near(mid + k * 2.5, 6.42, rng)
-            seat_near(mid - k * 2.6, 5.95, rng)
+            near += rng.uniform(0, 0.28)
+            seat_near(mid, min(near + 0.66, 6.53), rng)
+            if half > 2.5:  # else there is only room for one
+                seat_near(mid, near, rng)
     for i, side in ((0, -1), (4, 1), (6, -1), (9, 1), (11, -1), (14, 1), (16, -1), (18, 1)):  # on hoods, beside the lamps' light, legs over the front
         name, a, p, yaw = trucks[i]
         s = fleet.spec(name)
         q = local(p, yaw, side * 0.47, s.nose - 0.20)
         seat("hood", q, facing(q), stands(name, p, yaw) + s.hood_f + 0.012 - SIT)
     for i, sides in (
-        (1, (1,)),
         (3, (-1, 1)),
+        (6, (-1,)),
         (7, (1,)),
         (8, (-1,)),
         (11, (-1, 1)),
@@ -226,7 +246,7 @@ def crowd(trucks):
         (15, (-1,)),
         (17, (1,)),
         (18, (-1, 1)),
-    ):  # standing in beds, over the cab
+    ):  # standing in beds, over the cab; none on the trucks before the icehouse, he would hide a neon sign from the fight
         name, a, p, yaw = trucks[i]
         s = fleet.spec(name)
         for k in sides:
@@ -243,8 +263,9 @@ def crowd(trucks):
 
 
 def seat_near(a, r, rng):
-    p = spot(a + rng.uniform(-0.6, 0.6), r + rng.uniform(-0.08, 0.08))
-    seat("stand", p, facing(p) + rng.uniform(-14, 14))
+    p = spot(a + rng.uniform(-0.15, 0.15), r + rng.uniform(-0.06, 0.06))
+    if all(np.linalg.norm(p - spot(*q[:2])) > 0.55 for q in COOLERS + CHAIRS):
+        seat("stand", p, facing(p) + rng.uniform(-14, 14))
 
 
 def corner(trucks):
@@ -276,6 +297,7 @@ def outsiders():
     y = stands("strother_truck", p, a)
     put("strother_truck", p, a, y)
     put("strother_window", p, a, y)  # the game winds it down an inch and up again
+    put("strother_lamp", p, a, y)  # the lamp over the bed, and puts it out when he leaves
     story["strother_truck"] = p, a
     solids.append(("strother_truck", outline("strother_truck", p, a)))
     q = local(p, a, 0.05, s.bed_r - 0.32)
@@ -288,7 +310,7 @@ def outsiders():
     p = spot(a, 18.2)
     y = stands("tackett_truck", p, a - 4)
     put("tackett_truck", p, a - 4, y, tint="0.11,0.13,0.16")
-    plates(9, "tackett_truck", p, a - 4)
+    plates(21, "tackett_truck", p, a - 4)
     solids.append(("tackett_truck", outline("tackett_truck", p, a - 4)))
     q = local(p, a - 4, -0.10, s.bed_r - 0.30)
     mark("payoff_truck", q, facing(q), y + s.floor - 0.005 - 0.75)
@@ -298,7 +320,7 @@ def outsiders():
     y = stands("water_truck", p, yaw)
     put("water_truck", p, yaw, y, tint="0.30,0.37,0.40")
     story["water_truck"] = p, yaw
-    plates(11, "water_truck", p, yaw)
+    plates(22, "water_truck", p, yaw)
     solids.append(("water_truck", outline("water_truck", p, yaw)))
     mark("payoff_boone", local(p, yaw, -0.18, s.bumper_f - 0.05), yaw, y)
     q = local(p, yaw, 1.13, s.nose - 0.42)
@@ -334,9 +356,9 @@ def clutter(trucks):
     title("Things left lying about")
     put("phone_cup", spot(158.5, 5.15), 158.5)
     put("spare_tire", spot(270.0, 9.2), 30)
-    for a, r, turn in ((64.0, 6.05, 172), (286.0, 6.35, 200)):
+    for a, r, turn in COOLERS:
         drop(props.cooler("", "blue"), spot(a, r), a + turn)
-    for a, r, turn in ((164.0, 5.75, 185), (233.0, 6.55, 160), (28.0, 6.6, 205)):
+    for a, r, turn in CHAIRS:
         drop(props.folding_chair(""), spot(a, r), a + turn)
     rng = np.random.default_rng(21)
     drinks = [
@@ -450,18 +472,21 @@ def beyond():
     ):
         put("grass", spot(az, r), rng.uniform(0, 360), scale=n(rng.uniform(0.8, 1.3)))
     put("horizon", (0, 0), 0, 0)
-    put("tower_lamps", spot(*horizon.TOWER[:2]), 0, 0)  # by themselves, so that the game can blink them
-    put("far_car", base - along * 196 + spot(a, 1.8), a + 90, 0.10)  # coming, seen from the front
-    put("far_car", base + along * 188 + spot(a, 2.0), a + 90, 0.10)  # going, seen from behind
-    for az, r, turn in horizon.PUMPS:
+    put("horizon_lamps", (0, 0), 0, 0)  # by themselves: the game puts them out by day
+    put("tower_lamps", spot(*horizon.TOWER[:2]), 0, 0)  # and these blink
+    for s in (1, -1):  # where they come from; the game drives them along the highway
+        put("far_car", base - along * (s * 200) + spot(a, 1.85 * s), a + 90 * s, 0.10)
+    for az, r, turn in horizon.PUMPS:  # the game makes the first one nod
         put("oil_pump", spot(az, r), turn, 0)
+        for part, (y, z) in (("pump_beam", far.PIVOT), ("pump_arms", np.add(far.PIVOT, far.TAIL)), ("pump_crank", far.SHAFT)):
+            put(part, local(spot(az, r), turn, 0, z), turn, float(y))
     put("tank_battery", spot(*horizon.TANKS), horizon.TANKS[0] + 160, 0)
     put("flare_stack", spot(*FLARE), 20, 0)
     f = spot(*FLARE)
     line("flare", f[0], far.FLARE_TOP, f[1])
 
 
-def lights(story):
+def lights(story, trucks):
     title("Small lights without shadows, the most important first (the renderer takes sixteen)")
 
     def glow(x, y, z, colour, radius):
@@ -492,6 +517,10 @@ def lights(story):
     glow(-5.9, 2.35, 0.45, (1.2, 0.82, 0.40), 4)
     glow(-3.2, 3.60, 1.1, (1.3, 0.90, 0.45), 5.5)
     glow(5.0, 3.60, 1.1, (1.3, 0.90, 0.45), 5.5)
+    name, _, p, yaw = trucks[LIT_CAB]
+    x, y, z = fleet.roof_lamp(name)
+    q = local(p, yaw, x, z)
+    line("glow", q[0], stands(name, p, yaw) + y - 0.07, q[1], 1.9, 1.35, 0.72, 1.7)
 
 
 # ---------------------------------------------------------------- rules the layout has to keep
@@ -504,14 +533,14 @@ def check(trucks):
                 bad.append("%s and %s are %.2f m apart" % (na, nb, d))
     for kind, p in seats:
         r = np.hypot(*p)
-        if kind == "stand" and r < 5.0:
+        if kind == "stand" and r < 9 and not 5.2 <= r <= 6.6:
             bad.append("someone stands %.2f m from the middle" % r)
-        for name, a, q, yaw in trucks:  # the light sits in the middle of the grille and must reach the fight
-            s = fleet.spec(name)
-            l = local(q, yaw, 0, s.nose)
-            along = np.clip(np.dot(p - l, -l) / np.dot(l, l), 0, 1)
-            if kind == "stand" and r < np.hypot(*l) and np.linalg.norm(p - l * (1 - along)) < 0.42:
-                bad.append("a seat at %.1f,%.1f blocks %s %g" % (*p, name, a))
+        for truck in trucks if kind == "stand" else ():  # both headlights must be seen from the fight, and the game's light, between the two, must reach it
+            for k, room in ((1, 0.21), (-1, 0.21), (0, 0.42)):
+                l = headlight(truck, k)
+                along = np.clip(np.dot(p, l) / np.dot(l, l), 0, 1)
+                if r < np.hypot(*l) and np.linalg.norm(p - l * along) < room:
+                    bad.append("a seat at %.1f,%.1f blocks %s %g" % (*p, truck[0], truck[1]))
     for i, (ka, p) in enumerate(seats):
         for kb, q in seats[i + 1 :]:
             if np.linalg.norm(p - q) < 0.42 and ka == kb:
@@ -556,7 +585,7 @@ def build():
     building()
     clutter(trucks)
     beyond()
-    lights(story)
+    lights(story, trucks)
     for name, things in loose.items():
         for model in {id(q[0]): q[0] for q in things}.values():  # each kind once: nobody sees its underside
             model.trim(around(model, (0.3, 1.0, 3.0), (0.1, 0.5, 1.6)))

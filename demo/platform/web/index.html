@@ -22,7 +22,7 @@ h1{margin:auto 0 0;padding-bottom:.05em;font:800 clamp(64px,13vw,168px)/.86 "Bar
 button{font:800 26px/1 "Barlow Condensed",sans-serif;color:#15110a;background:var(--lamp);border:0;border-radius:4px;min-height:58px;padding:0 34px;cursor:pointer}
 button:hover{background:#ffd487}button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}button[disabled]{background:#3a362d;color:var(--dim);cursor:default}
 #bar{flex:1 1 220px;max-width:420px;height:6px;border-radius:3px;background:#ffffff24;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--paper);transition:width .2s}
-#say{flex-basis:100%;margin:0;color:var(--dim)}
+#say,#turn{flex-basis:100%;margin:0;color:var(--dim)}#turn{display:none;margin-top:-14px;color:var(--paper)}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 26px;margin:0;max-width:900px;border-top:1px solid #ffffff2e;padding-top:18px}
 dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(--dim);font-size:15px}
 #thumbs{position:absolute;inset:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:none;pointer-events:none}.touch #thumbs.on{display:block}
@@ -39,6 +39,7 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 .k.hit{background:#ffffff55}
 #thanks{max-width:900px;color:var(--dim);font-size:15px}#thanks summary{cursor:pointer;width:max-content}#thanks[open]{background:#07080bed;border-radius:10px;padding:14px 18px;margin:0 -18px}#thanks p{margin:8px 0 0}#thanks ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:7px;line-height:1.4}#thanks b{color:var(--paper);font-weight:600}#thanks b::after{content:":"}#thanks i{font-style:normal;opacity:.75}#thanks a{color:inherit}
 @media(orientation:portrait){#door{background-position:center,center,74% center}#door{background-image:linear-gradient(0deg,#07080b 0,#07080bd9 52%,#07080b30 86%),linear-gradient(#0000,#0000),url(poster.jpg)}}
+@media(orientation:portrait){.touch #turn{display:block}}
 @media(orientation:landscape){.lead{max-width:min(34em,52vw)}}
 @media(max-height:560px){dl{display:none}h1{font-size:76px}#door{gap:12px;padding-bottom:22px}}
 </style>
@@ -48,7 +49,7 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 <main id="door">
   <h1>Headlights</h1>
   <p class="lead">Payday Friday behind a West Texas icehouse. Play the story's first fight, or pick anybody and fight anybody in Versus.</p>
-  <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">Best with headphones and a controller.</p></div>
+  <div class="go"><button id="play">Play</button><div id="bar" hidden><i></i></div><p id="say">Best with headphones and a controller.</p><p id="turn">Turn your phone on its side to play.</p></div>
   <dl id="keys"></dl>
   <details id="thanks"><summary>Credits</summary><p>Every person, place and name in the story is invented. Work by other people in this game:</p><ul><!-- credits --></ul><p><a href="licences.txt" target="_blank" rel="noopener">The licence texts</a></p></details>
 </main>
@@ -58,9 +59,10 @@ dt{font:600 21px/1.1 "Barlow Condensed",sans-serif}dd{margin:2px 0 0;color:var(-
 const $ = id => document.getElementById(id), B = {x: 1, o: 2, sq: 4, tri: 8, l1: 16, r1: 32, opt: 4096, l2: 32768, r2: 65536};
 const keys = [['Move', 'Left stick or W A S D'], ['Jab, left elbow', 'Square or J'], ['Right hand, right elbow', 'Triangle or K'], ['Slip', 'Circle or L'], ['Shoot the takedown, rest', 'Cross or Space'], ['Guard', 'Hold R2 or Shift'], ['Kick (Versus)', 'R1 or E'], ['Special move (Versus)', 'L1 or Q'], ['Pause', 'Options or Esc'], ['Full screen', 'F']];
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches; document.body.classList.toggle('touch', touch);
-$('keys').innerHTML = keys.filter(k => !touch || k[1] !== 'F').map(([a, b]) => `<div><dt>${a}</dt><dd>${touch ? b.split(' or ')[0].replace('Hold R2', 'Hold Guard').replace('Options', 'Top right corner') : b}</dd></div>`).join('');
-const say = t => $('say').textContent = t, log = window.gameLog = [];
-let mod = null;
+const glass = [['Move', 'Left thumb, on the stick'], ['Hit, slip, grab, guard', 'Right thumb: every button says what it does'], ['Hooks and high kicks (Versus)', 'Push the stick at him while you hit'], ['Pause', 'The three lines at the top right']];      // on a phone the buttons have their names on them
+$('keys').innerHTML = (touch ? glass : keys).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+const say = t => $('say').textContent = t, best = touch ? 'Best with headphones.' : 'Best with headphones and a controller.', log = window.gameLog = [];
+say(best); let mod = null;
 
 // The game always lies on its side. A phone that keeps its page upright gets the page turned instead, so it plays however the phone is set.
 // It draws at the size of the window, with at most two dots to each of the page's own (a phone's third is too small to see), and never more than a full HD picture. If that is too much for the machine, the game itself draws a little less.
@@ -103,7 +105,7 @@ async function play() {
 const full = () => document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().then(() => touch && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 $('play').addEventListener('click', () => { if (touch) { full(); if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } play(); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) full(); });
-fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(first(l) / 1e6)} MB to load. Best with headphones and a controller.`); }).catch(() => {});
+fetch('packs.json').then(r => r.json()).then(l => { if (!$('play').disabled) say(`About ${Math.round(first(l) / 1e6)} MB to load. ${best}`); }).catch(() => {});
 document.addEventListener('visibilitychange', () => { const a = mod && mod.SDL2 && mod.SDL2.audioContext; if (a) document.hidden ? a.suspend() : a.resume(); if (mod && mod._webPad && document.hidden && touch) mod._webPad(0, 0, 0, 0); });      // away for a moment: the fight waits
 
 // ---- thumbs: a stick, and the same buttons the game asks for, each with the name of what it does right now

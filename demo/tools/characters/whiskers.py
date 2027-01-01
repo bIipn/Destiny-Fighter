@@ -58,6 +58,15 @@ def faded(p, amount=0.7, top=1.742, low=1.668, seed=77):
     t = p.t["head"]; s = p.size["head"]; h = p.head["hair"]; y = p.canvas("head").pos[..., 1] + 0.004 * pt.noise(s, s / 60, seed, 2); f = (h * amount * pt.smooth(top, low, y)).astype(np.float32); bare = np.median(t["color"][(p.head["skin"] > 0.9) & (skin.grid(s)[1] > 0.45)], axis=0); dots = 0.80 + 0.16 * pt.noise(s, s / 700, seed + 1, 2)
     t["color"] = pt.mix(t["color"], np.clip(bare * dots[..., None] * np.array([0.88, 0.89, 0.92], np.float32), 0, 1), f).astype(np.float32); t["skin"] = np.maximum(t["skin"], f * 0.9); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.62, np.float32), f)
 
+def under(p, tone, temple=0.62, ears=0.80):
+    """Short hair does not end like a cut-out: a soft shadow of stubble lies under the last strokes at the temples (no stroke alone on bare skin), the shaved part over
+    the ears is darkest at the top, and the strokes in the zone between hair and skin lose their hard rim. Call after thatch and faded. tone: colour of the shortest hair (0..255)."""
+    t = p.t["head"]; s = p.size["head"]; u, y = skin.grid(s); u = np.minimum(u, 1 - u); c = t["color"]; blur = lambda a, r: pt.cv2.GaussianBlur(a, (0, 0), r * s); tone = np.array(tone, np.float32) / 255
+    ear = np.exp(-(((u - 0.236) / 0.030) ** 2 + ((y - 0.335) / 0.042) ** 2) ** 2); hair = ((1 - pt.smooth(0.25, 0.75, t["skin"])) * (y < 0.40) * (1 - ear) * (1 - pt.smooth(0.36, 0.38, u) * pt.smooth(0.20, 0.215, y))).astype(np.float32); near = np.clip(blur(hair, 0.0075) * 1.5, 0, 1) * (1 - ear)
+    k = (near ** 1.3 * (1 - hair) * temple)[..., None]; c = c * (1 - k) + (tone + 0.35 * (c - blur(c, 0.003))) * k
+    over = np.clip(1 - ((u - 0.232) / 0.062) ** 2, 0, 1) ** 0.5 * (1 - pt.smooth(0.262, 0.322, y + 0.25 * np.abs(u - 0.232))) * pt.smooth(0.20, 0.235, y) * (1 - hair); over = blur(over.astype(np.float32), 0.004) * (1 - 0.9 * ear); k = (over * ears)[..., None]; c = c * (1 - k) + (tone * 1.15 + 0.6 * (c - blur(c, 0.004))) * k
+    band = (np.clip(4 * near * (1 - near), 0, 1) * pt.smooth(0.27, 0.30, u) * (1 - pt.smooth(0.47, 0.49, u)))[..., None]; t["color"] = np.clip(c * (1 - 0.55 * band) + blur(c, 0.0008) * 0.55 * band, 0, 1).astype(np.float32); t["skin"] = (t["skin"] * (1 - 0.5 * np.clip(near * (1 - hair) * 0.8 + over, 0, 1))).astype(np.float32)
+
 FOREHEAD = [(0.500, 0.1500), (0.4400, 0.1390), (0.4000, 0.1350), (0.3780, 0.1310), (0.3560, 0.1310), (0.3330, 0.1400), (0.3180, 0.1600), (0.3090, 0.1880), (0.3040, 0.2130), (0.3000, 0.2370), (0.2960, 0.2650), (0.2940, 0.3150), (0.3360, 0.3180), (0.372, 0.290), (0.385, 0.225), (0.430, 0.205), (0.500, 0.205)]
 
 def tidy(p):

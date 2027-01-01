@@ -127,11 +127,12 @@ def ranked(who, feel, words, voice, stage, count, more=0):
     for seed in range(1, count + 9):
         thick = seed % 2 == 1; say = (lambda t: drawl(t, thick)) if PEOPLE[who].get("drawls") else str; spoken = " ".join(filter(None, (lead and say(lead), say(words)))); path = os.path.join(TAKES, f"{who}_{key(stage, spoken, seed, role(who, feel))}.wav")
         if not os.path.exists(path[:-4] + ".json"):
-            x = perform(spoken, voice, seed); x, got = without(x, lead, words) if lead else (x, understood(x))
+            x = perform(spoken, voice, seed, 0.8 if seed < 25 else 1.0); x, got = without(x, lead, words) if lead else (x, understood(x))
             if x is None or missed(words, got) > 0.5: json.dump(dict(missed=9), open(path[:-4] + ".json", "w"))
             else: mid, wide, end = melody(x); sf.write(path, x / (np.abs(x).max() + 1e-9) * 0.8, SR); json.dump(dict(words=words, got=got, missed=missed(words, got), alive=alive(x), pitch=mid, wide=wide, end=end, seconds=len(x) / SR, path=path), open(path[:-4] + ".json", "w"))
         m = json.load(open(path[:-4] + ".json"))
         if m["missed"] >= 9: continue
+        m["missed"] = missed(words, m["got"])
         pace = max(1, len(re.findall("[aeiouy]+", words.lower()))) / m["seconds"]; off = abs(np.log2(max(m["pitch"], 40) / high_))
         m["score"] = -2.5 * m["missed"] + m["alive"] + 0.03 * min(m["wide"], 14) + (0.02 * m["end"] if feel == "far" else 0) + 0.08 * thick - 0.25 * max(0, 2.6 - pace) - 0.25 * max(0, pace - 7.5) - 0.9 * off; tries.append(m)
         clean = [t for t in tries if t["missed"] == 0]
@@ -143,16 +144,22 @@ def dressed(m, who, feel):
     """A take with its pauses and its weight put right."""
     k = PEOPLE[who].get("deeper", 1.0); x = load(m["path"]); x = respeed(x, k) if k != 1.0 else x; x = brisk(edges(trim(x, -40, 0.012), 0.004, 0.03), dict(far=0.26, talk=0.34, close=0.5)[feel]); return x / np.sqrt(np.mean(x ** 2)) * 0.1
 
+def good(m, who, feel):
+    """Every word there, in the crowd too, nothing of a machine in it (real people who read calmly score between 0.3 and 0.9 as well), a tone that can be mended, and the person's own pitch, give or take six semitones."""
+    return m["missed"] == 0 and m["lost"] < 0.3 and m["alive"] > (0.5 if feel == "far" else 0.4) and m["dull"] < 9 and abs(np.log2(max(m["pitch"], 40) / role(who, feel)[4])) < 0.55
+
 def take(who, feel, words, count=6):
-    """The performance that still stands up once it is out in the lot, with a crowd around it. If none of the first ones do, a few more are tried."""
-    for more in (0, 6, 12):
-        best = ranked(who, feel, words, voice_of(who, feel), "whole", count, more)[:6]
+    """The performance that still stands up once it is finished and out in the lot, with a crowd around it. If none of the first ones is good, more are tried."""
+    for more in (0, count, 2 * count, 4 * count):
+        tries = ranked(who, feel, words, voice_of(who, feel), "whole", count, more)
+        for m in tries: m["dull"] = dull(dressed(m, who, feel), feel); m["score"] -= 0.05 * max(0, m["dull"] - 3)
+        best = sorted(tries, key=lambda m: -m["score"])[:8]
         for m in best:
-            kept = f"{m['path'][:-4]}.{feel}.json"
+            kept = f"{m['path'][:-4]}.{feel}.2.json"
             if not os.path.exists(kept): x = finish(dressed(m, who, feel), feel); json.dump(dict(got=understood(x), crowd=through(x), alive=alive(x)), open(kept, "w"))
             out = json.load(open(kept)); lost = missed(words, out["crowd"]); m["score"] += out["alive"] - m["alive"] - 2.5 * missed(words, out["got"]) - lost; m.update(out, missed=missed(words, out["got"]), lost=lost)
         top = max(best, key=lambda m: m["score"])
-        if top["missed"] == 0 and top["lost"] < 0.3 and top["alive"] > 0.5: break
+        if good(top, who, feel): break
     return top
 
 
@@ -179,7 +186,7 @@ def line(name, who, how, text):
         for wait, f, words, gasp in phrases(name, text, how):
             m = take(who, f, words); s = dressed(m, who, f)
             if gasp: b = breath(r); s = np.concatenate([edges(b / np.abs(b).max() * 0.16, 0.05, 0.1), np.zeros(n_of(0.05)), s])
-            print(f"   {who} {f:5} missed {m['missed']:.2f} in the crowd {m['lost']:.2f} alive {m['alive']:.2f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
+            print(f"   {who} {f:5} missed {m['missed']:.2f} in the crowd {m['lost']:.2f} alive {m['alive']:.2f} dull {m['dull']:4.1f} pitch {m['pitch']:3.0f} wide {m['wide']:4.1f} | {m['got']}", flush=True)
             x = np.concatenate([x, np.zeros(n_of(wait)), s])
     return finish(x, feel)
 

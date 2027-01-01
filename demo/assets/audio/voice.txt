@@ -34,17 +34,21 @@ co_guard_1 | lonnie | coach_guard | hollering, scared | Hands up! Hands up!
 co_ate_1 | lonnie | coach_ate | wincing | Oh, that's gonna be a dentist.
 co_ate_2 | lonnie | coach_ate | hollering | You're all right! You're all right! ...Is he all right?
 co_shoot_1 | lonnie | coach_shoot | hollering | Now! Go under him! Now!
+co_shoot_2 | lonnie | coach_shoot | hollering | Legs, Boone! Get his legs!
 co_early_1 | lonnie | coach_early | hollering | Too soon! Too soon! Peel that hand!
 co_takedown_1 | lonnie | coach_takedown | screaming with joy | That's state! Y'all just paid to see a state qualifier!
 co_takedown_2 | lonnie | coach_takedown | screaming | Timber!
 co_base_1 | lonnie | coach_base | hollering | Post! Post your hand!
+co_base_2 | lonnie | coach_base | hollering | Stay heavy! Hand on the ground!
 co_elbow_1 | lonnie | coach_elbow | hollering | Short ones! Short elbows!
+co_elbow_2 | lonnie | coach_elbow | hollering | Stay busy up there! Elbows!
 co_thrown_1 | lonnie | coach_thrown | heartbroken | You had him! You were sitting on him!
 co_letgo_1 | lonnie | coach_letgo | hollering, dead serious | He's done! Boone! He's done!
 co_gassed_1 | lonnie | coach_gassed | hollering | Look at him! He's breathing like a leaf blower!
 co_ten_1 | lonnie | coach_ten | hollering | Ten seconds! Ten!
 co_clinch_1 | lonnie | coach_clinch | hollering | Don't carry him! He ain't paying rent!
 co_read_1 | lonnie | coach_read | amazed | You heard it! You heard it!
+co_read_2 | lonnie | coach_read | amazed | There it is! There it is!
 
 # ---- The lot
 cr_01 | frachand | crowd_truck | jeering | He's running! Hardpan's running!

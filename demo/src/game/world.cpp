@@ -5,11 +5,15 @@ namespace game {
 void World::create() { set(false); }
 void World::set(bool l) {
   later = l; Arena& A = arena(); const Scene& s = A.scene; std::vector<gfx::Prop> st; lamps_.clear(); Rng r(11); auto isStone = [&](int m) { return s.meshes[size_t(m)].name.find("pebble") != std::string::npos; };
-  const ScenePut* own = nullptr; truck_.clear(); rolled_ = lit_ = window = 0; window_ = arenaModel("strother_window"); if (l) for (auto& p : s.puts) if (s.meshes[size_t(p.mesh)].name == "strother_truck") { own = &p; truckAt_ = p.pos; truckYaw_ = p.yaw; }
+  const ScenePut* own = nullptr; truck_.clear(); far_.clear(); rolled_ = lit_ = window = 0; bed_ = 1; bedGlow_ = -1; window_ = arenaModel("strother_window"); overBed_ = arenaModel("strother_lamp"); if (l) for (auto& p : s.puts) if (s.meshes[size_t(p.mesh)].name == "strother_truck") { own = &p; truckAt_ = p.pos; truckYaw_ = p.yaw; }
+  if (own) { const vec3 lamp = own->pos + rotate(yawQuat(own->yaw), {0, 1.70f, -1.00f}); for (size_t i = 0; i < s.glows.size(); i++) if (length(s.glows[i].pos - lamp) < 0.3f) bedGlow_ = int(i); }      // what the lamp over his bed lights up
+  static const struct { const char* name; int kind; } kFar[] = {{"horizon_lamps", LAMPS}, {"tower_lamps", MAST}, {"far_car", CAR}, {"pump_beam", BEAM}, {"pump_arms", ARMS}, {"pump_crank", CRANK}};
   auto left = [l](int i) { return l && i % 7 != 0; };           // which of the twenty (counted from 1) have gone home by then
   for (auto& p : s.puts) if (!isStone(p.mesh) && A.models[size_t(p.mesh)] >= 0 && !(p.on && left(p.on))) {
     gfx::Prop g{A.models[size_t(p.mesh)], p.pos, yawQuat(p.yaw), p.scale, p.tint}; const std::string& n = s.meshes[size_t(p.mesh)].name;
-    bool his = own && (&p == own || n == "strother_window" || (n.compare(0, 5, "plate") == 0 && length(p.pos - own->pos) < 4.0f)); (his ? truck_ : st).push_back(g);
+    int far = -1; for (auto& k : kFar) if (n == k.name) far = k.kind; if (far >= BEAM && length(p.pos) > 150) far = -1;      // only the nearer pump is working tonight
+    if (far >= 0) { g.shadow = false; far_.push_back({g, p.yaw, far}); continue; }
+    bool his = own && (&p == own || n.compare(0, 9, "strother_") == 0 || (n.compare(0, 5, "plate") == 0 && length(p.pos - own->pos) < 4.0f)); (his ? truck_ : st).push_back(g);
   }
   int i = 0; for (auto& t : s.trucks) {
     i++; if (left(i) || A.models[size_t(t.mesh)] < 0) continue; gfx::Prop p{A.models[size_t(t.mesh)], t.pos, yawQuat(t.yaw), 1, t.tint}; p.light = int(lamps_.size()); if (l && !lamps_.empty()) p.glow = 0; st.push_back(p);      // the first one left behind still has its lights on
@@ -35,7 +39,24 @@ void World::spot(vec3 at, float on, float dt) {
 }
 void World::submit(gfx::Frame& f) const {
   vec3 on = yawDir(truckYaw_) * rolled_;
-  for (gfx::Prop p : truck_) { p.pos += on; if (p.model == window_) p.pos.y -= 0.03f * window; p.glow = lit_; p.light = int(lamps_.size()); f.props.push_back(p); }      // light: see World::light, where its headlights come right after the others
+  for (gfx::Prop p : truck_) { p.pos += on; if (p.model == window_) p.pos.y -= 0.03f * window; p.glow = p.model == overBed_ ? bed_ : lit_; p.light = int(lamps_.size()); f.props.push_back(p); }      // light: see World::light, where its headlights come right after the others
+  distance(f);
+}
+void World::distance(gfx::Frame& f) const {
+  const float t = f.time;
+  // The pump's linkage from the side, as in tools/env/place/far.py: x is up, y along it. The crank turns, the arms hang on its pins, and the beam goes where they let it.
+  const vec2 pivot{5.85f, 0.35f}, shaft{1.65f, -2.55f}, pin{0, -0.46f}, tail{-0.30f, -3.05f}, arm = shaft + pin - pivot - tail; auto spin = [](vec2 v, float a) { float c = cosf(a), s = sinf(a); return vec2{v.x * c - v.y * s, v.x * s + v.y * c}; };
+  const float turn = t * (TAU / 7.5f), R = length(tail); const vec2 q = shaft + spin(pin, turn) - pivot; const float d = length(q), rock = atan2f(q.y, q.x) + acosf(clampf((R * R + d * d - dot(arm, arm)) / (2 * R * d), -1, 1)) - atan2f(tail.y, tail.x); const vec2 hang = spin(tail, rock), now = q - hang;
+  for (const Far& o : far_) {
+    gfx::Prop p = o.p; const vec3 side{1, 0, 0};
+    if (o.kind == LAMPS) { if (hour == 2) continue; p.glow = hour ? 0.75f : 1.0f; }
+    else if (o.kind == MAST) p.glow = 0.03f + 0.97f * smoothstepf(-0.15f, 0.55f, sinf(t * 2.3f));
+    else if (o.kind == CAR) { float u = fmodf(t + (p.pos.z > 0 ? 9.0f : 31.0f), 44.0f) * 27, edge = sat(minf(u, 398 - u) / 30); if (edge <= 0) continue; p.pos += yawDir(o.yaw) * u; p.fade = p.glow = edge; }      // one lane, then the other, and a while of nothing
+    else if (o.kind == BEAM) p.rot = p.rot * axisAngle(side, rock);
+    else if (o.kind == ARMS) { p.pos += rotate(p.rot, {0, hang.x - tail.x, hang.y - tail.y}); p.rot = p.rot * axisAngle(side, atan2f(now.y, now.x) - atan2f(arm.y, arm.x)); }
+    else p.rot = p.rot * axisAngle(side, turn);
+    f.props.push_back(p);
+  }
 }
 void World::light(gfx::Frame& f, float time, float key) {
   const Scene& s = arena().scene; vec3 view = normalize(flat(f.cam.at - f.cam.eye)); f.lights.clear();
@@ -46,7 +67,7 @@ void World::light(gfx::Frame& f, float time, float key) {
   if (!later) f.lights.push_back(spot_);                       // always in the same place in the list: its shadow has its own square
   if (later && lit_ > 0.001f) {
     vec3 fw = yawDir(truckYaw_); gfx::Light h; h.pos = truckPoint({0, 0.985f, 2.73f}); h.dir = normalize(fw + vec3{0, -0.03f, 0}); h.color = {0.90f, 0.95f, 1.05f}; h.power = 24 * lit_; h.gap = 1.47f; f.lights.push_back(h);
-    gfx::Light t; t.pos = truckPoint({0, 1.02f, -3.45f}); t.dir = normalize(fw * -1.0f + vec3{0, -0.10f, 0}); t.color = {1.0f, 0.055f, 0.025f}; t.power = 13.0f * lit_; t.gap = 1.62f; t.width = 1.6f; t.shadow = false; f.lights.push_back(t);
+    gfx::Light t; t.pos = truckPoint({0, 1.05f, -2.97f}); t.dir = normalize(fw * -1.0f + vec3{0, -0.10f, 0}); t.color = {1.0f, 0.055f, 0.025f}; t.power = 13.0f * lit_; t.gap = 1.854f; t.width = 1.6f; t.shadow = false; f.lights.push_back(t);
   }
   if (later && work_.power > 0) f.lights.push_back(work_);
   vec3 back = f.cam.eye - f.cam.at; float d = length(back); key *= 1 - smoothstepf(3.3f, 5.2f, d);
@@ -58,6 +79,6 @@ void World::light(gfx::Frame& f, float time, float key) {
     soft(face + (b * 0.62f + r * (0.78f * side)) * 2.1f + vec3{0, 0.55f, 0}, {1.0f, 0.88f, 0.72f}, clampf(1.00f - have, 0.16f, 0.85f) * key);
     float fs = dot(flat(s.flare), r) >= 0 ? 1.0f : -1.0f; soft(face - b * 1.35f + r * (0.95f * fs) + vec3{0, 0.75f, 0}, {1.0f, 0.62f, 0.33f}, 0.55f * key);
   }
-  f.glows.clear(); for (auto& g : s.glows) { float b = 1 + 0.05f * noise1(time * 11, int(g.pos.x * 10)); f.glows.push_back({g.pos, g.color * (b * H.neon), g.radius}); } f.flareDir = normalize(s.flare); float fl = 1 + 0.22f * noise1(time * 5.3f, 3) + 0.12f * noise1(time * 13, 4); f.flareColor = vec3{1.0f, 0.42f, 0.10f} * fl;
+  f.glows.clear(); for (auto& g : s.glows) { float b = 1 + 0.05f * noise1(time * 11, int(g.pos.x * 10)); if (int(&g - s.glows.data()) == bedGlow_) b *= bed_; f.glows.push_back({g.pos, g.color * (b * H.neon), g.radius}); } f.flareDir = normalize(s.flare); float fl = 1 + 0.22f * noise1(time * 5.3f, 3) + 0.12f * noise1(time * 13, 4); f.flareColor = vec3{1.0f, 0.42f, 0.10f} * fl;
 }
 }

@@ -158,7 +158,7 @@ def taut(path, q, n, lift=0.002, rounds=500):
 
 def reading_glasses(p, y=1.235, frame=(112, 34, 30)):
     """Reading glasses hanging on the chest from a beaded chain round the neck."""
-    m = p.m; ring = m.verts["pos"][mx.open_edge(m, "_body")].astype(float); c = ring.mean(0); q, nrm = skin_of(p); w, h = 0.0235, 0.0165; z = max(p.front(x, y)[0][2] for x in (0.0, 0.03, -0.03)) + 0.006; sheets = []
+    m = p.m; ring = m.verts["pos"][mx.open_edge(m, "_body", top=True)].astype(float); c = ring.mean(0); q, nrm = skin_of(p); w, h = 0.0235, 0.0165; z = max(p.front(x, y)[0][2] for x in (0.0, 0.03, -0.03)) + 0.006; sheets = []
     loop = [np.array([-0.0575, y + 0.009, z]), [-0.075, y + 0.10, z + 0.02], [-0.085, 1.46, 0.10]] + [c + [np.sin(a) * 0.105, 0.045, -np.cos(a) * 0.105] for a in np.radians(np.linspace(-100, 100, 9))] + [[0.085, 1.46, 0.10], [0.075, y + 0.10, z + 0.02], [0.0575, y + 0.009, z]]
     chain = even(taut(np.array(loop), q, nrm, 0.0022), 0.0046); r = np.random.default_rng(4); pick = r.integers(0, 4, len(chain)); sheets += beads(chain, 0.0021, lambda i: (0.25 * pick[i] + 0.02, 0.52, 0.25 * pick[i] + 0.23, 0.98))
     a = np.linspace(0, 2 * np.pi, 28, endpoint=False); sq = lambda v: np.sign(v) * np.abs(v) ** 0.72; tilt = lambda v: turn(v, np.array([0, y + 0.012, z]), x=-6); box = (0.02, 0.02, 0.98, 0.48)

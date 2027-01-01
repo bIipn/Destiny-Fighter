@@ -78,7 +78,7 @@ void Versus::strike(const Blow& b) {
   }
   const vec3 over = x.pos + to * 0.7f + vec3{0, tall(*style[b.who], own ? AT_HEAD : STRIKE[b.move].where), 0};
   if (b.fate == SLIPPED) {
-    hm.sharp = SHARP; hm.ducks = 0; m.open = own ? 36 : OPEN[heavy]; tally[1 - b.who].slips++; warm(1 - b.who, HEAT_SLIP * (heavy ? 1.6f : 1.0f));
+    hm.sharp = SHARP; hm.ducks = 0; m.open = own ? 36 : OPEN[heavy]; tally[1 - b.who].slips++; breatheIn(1 - b.who, SLIP_COST); warm(1 - b.who, HEAT_SLIP * (heavy ? 1.6f : 1.0f));
     emit(E_SLIPPED, 1 - b.who, b.power, h.dir, b.move, h.pos + vec3{0, tall(*style[1 - b.who], AT_HEAD), 0}); return;
   }
   if (!own || m.blow >= sig.hits) m.open = heavy ? OPEN[1] : withLegs(b.move) ? OPEN[1] / 2 : 0;

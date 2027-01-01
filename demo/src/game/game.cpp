@@ -163,7 +163,7 @@ void Game::ambience(float dt) {
 // The list that comes up while the game waits. It depends on what is being played.
 enum { P_BACK, P_AGAIN, P_CHANGE, P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_TITLE, P_QUIT };
 void Game::openPause() {
-  const bool title = mode == Mode::Title; does_ = {P_BACK}; if (!title) does_.push_back(P_AGAIN); if (versusMode()) does_.push_back(P_CHANGE); for (int k : {P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS}) does_.push_back(k); if (!title) { does_.push_back(P_TITLE); if (canQuit) does_.push_back(P_QUIT); }
+  const bool title = mode == Mode::Title; does_ = {P_BACK}; if (!title) does_.push_back(P_AGAIN); if (versusMode()) does_.push_back(P_CHANGE); for (int k : {P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS}) if (k != P_VIBRATION || !hud_.touch) does_.push_back(k); if (!title) { does_.push_back(P_TITLE); if (canQuit) does_.push_back(P_QUIT); }
   pause_ = Menu(); namePause(); paused = true; latched_ = latched2_ = 0; if (!title) aud::pause(true); aud::play2d("ui_back");
 }
 void Game::namePause() {

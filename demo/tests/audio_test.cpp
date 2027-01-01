@@ -138,6 +138,19 @@ int main(int argc, char** argv) {
   }
   std::sort(over.begin(), over.end()); check(over[over.size() / 2] > 11, "over the wildest crowd a line usually stands out by this many dB", over[over.size() / 2]); check(over[0] > 9, "and never by less than", over[0]); check(fabs(10 * log10(after2 / calm)) < 2, "and afterwards the crowd is as loud as before, dB", 10 * log10(after2 / calm));
 
+  // Somebody who is cut off finishes the word first, or the sentence if it is nearly over, and one person never says two things at once.
+  aud::shutdown(); aud::init(env ? env : "assets/"); int cuts = 0, clean = 0, twice = 0; double longestWord = 0;
+  for (const char* line : kShouts) for (float at : {0.25f, 0.55f, 0.85f, 1.15f}) {
+    std::vector<double> loud; auto listen = [&] { aud::mix(buffer, 480, nullptr); double e = 0; for (int k = 0; k < 960; k++) e += double(buffer[k]) * buffer[k]; loud.push_back(e); };
+    int said = aud::say(line, {}, 1, false); for (int i = 0; i < int(at * 100); i++) listen();
+    aud::stop(said, 0); int more = 0; while (aud::playing(said) && more < 300) { listen(); more++; }
+    double top = 0; for (size_t i = loud.size() > 60 ? loud.size() - 60 : 0; i < loud.size(); i++) top = std::max(top, loud[i]);
+    cuts++; clean += loud.size() > 1 && loud[loud.size() - 2] < top * 0.1; longestWord = std::max(longestWord, more * 0.01); heard(1.2f);
+  }
+  check(clean > cuts * 85 / 100, "cut off, people stop at the end of a word, times in a hundred", 100.0 * clean / cuts); check(longestWord < 0.8, "and it takes no longer than, seconds", longestWord);
+  for (float at : {0.2f, 0.5f}) { int one = aud::say("co_ate_2", {}, 1, false); heard(at); aud::stop(one, 0.1f); int two = aud::say("co_base_1", {}, 1, false); float w[15]; while (aud::playing(one)) { heard(0.011f); aud::mouth(two, w); float open = 0; for (int k = 1; k < 15; k++) open += w[k]; twice += open > 0.2f; } check(aud::playing(two), "the next line of the same person waits for it"); heard(4); }
+  check(twice == 0, "so nobody ever says two things at once", twice); int never = aud::say("co_jab_1", {}, 1, false); aud::stop(never); heard(0.02f); check(!aud::playing(never), "and a line taken back at once is never heard");
+
   // The pause: everything but the menu stops where it is and goes on from there.
   aud::shutdown(); aud::init(env ? env : "assets/"); aud::crowd(0.8f, 0); aud::loop("conjunto_phone", kPhone); int said = aud::say("in_13", kLonnie); const float whole = aud::line("in_13")->seconds; float w0[15], w1[15]; double before = heard(2);
   auto loudest = [&](float seconds, std::vector<float>* keep = nullptr) { float m = 0; for (int i = 0; i < int(seconds * 48000 / 256); i++) { aud::mix(buffer, 256, nullptr); aud::update(256.0f / 48000); for (int k = 0; k < 512; k++) m = maxf(m, fabsf(buffer[k])); if (keep) keep->insert(keep->end(), buffer, buffer + 512); } return m; };

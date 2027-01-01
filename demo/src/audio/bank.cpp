@@ -1,5 +1,6 @@
 // Reads the two tables and decodes every file they name.
 #include "audio/bank.h"
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -57,6 +58,8 @@ struct Decoder {
     return got < total;
   }
 
+  Clip soFar() const { Clip c; c.pcm = memory + ch; c.frames = total; c.channels = ch; c.rate = rate; return c; }      // may be played while the rest comes in. The memory stays ours
+
   Clip close(bool loop) {
     i16* pcm = memory + ch;
     if (loop && got > 64) {                                     // blend the last moments into the first, so the seam cannot click
@@ -71,6 +74,13 @@ struct Decoder {
 };
 
 static bool decode(const char* path, bool loop, Decoder& d, Clip& c) { if (!d.open(path)) return false; while (d.more(1u << 30)) {} c = d.close(loop); return true; }
+
+// How long a recording is, without unpacking it: its last page counts the samples up to there.
+static float lengthOf(const std::vector<char>& f) {
+  u32 rate = 0; if (f.size() > 58 && !memcmp(&f[29], "vorbis", 6)) memcpy(&rate, &f[40], 4);
+  if (rate) for (size_t i = f.size() - 14; i-- > 0;) if (!memcmp(&f[i], "OggS", 4)) { i64 n; memcpy(&n, &f[i + 6], 8); return float(n) / float(rate); }
+  return 0;
+}
 
 Bank::Bank() = default; Bank::~Bank() = default; Bank::Bank(Bank&&) = default; Bank& Bank::operator=(Bank&&) = default;
 
@@ -108,7 +118,7 @@ void Bank::missed(size_t from, const char* what) {
   if (gaps.size() > from) note("sound: %d %s missing", int(gaps.size() - from), what);
 }
 
-bool Bank::readSounds(const char* folder, Decoder& d) {
+bool Bank::readSounds(const char* folder, Decoder& d, bool later) {
   char path[640]; snprintf(path, sizeof path, "%ssounds.txt", folder);
   if (!readFile(path, soundText)) { note("sound: %s is missing", path); return false; }
   soundText.push_back(0); char* at = soundText.data();
@@ -125,11 +135,11 @@ bool Bank::readSounds(const char* folder, Decoder& d) {
       else note("sound: %s has an option I don't know: %s", s.name, w);
     }
     s.first = int(clips.size());
-    for (const char* f : files) { Clip c; snprintf(path, sizeof path, "%s%s", folder, f); if (!decode(path, s.loop, d, c)) gaps.push_back({int(clips.size()), -1, s.loop, path}); clips.push_back(c); s.count++; }
+    for (const char* f : files) { Clip c; snprintf(path, sizeof path, "%s%s", folder, f); if (later || !decode(path, s.loop, d, c)) gaps.push_back({int(clips.size()), -1, s.loop, path}); clips.push_back(c); s.count++; }
     sounds.push_back(s);
   }
   buildHash(soundHash, int(sounds.size()), [&](int i) { return sounds[size_t(i)].name; });
-  missed(0, "files");
+  if (!later) missed(0, "files");
   return !sounds.empty();
 }
 
@@ -137,10 +147,10 @@ bool Bank::readSounds(const char* folder, Decoder& d) {
 static const char* const kLoud[] = {"holler", "hype", "scream", "rowdy", "jeer", "arguing", "desperate", "furious", "laughing", "thrilled", "betrayed", "everybody", "joy", "heartbroken", "amazed"};
 
 // id | speaker | group | how to say it | text. The fourth part is for whoever records the line; the game skips it.
-bool Bank::readLines(const char* folder, Decoder& d) {
+bool Bank::readLines(const char* folder, Decoder& d, bool later) {
   char path[640]; snprintf(path, sizeof path, "%svoice.txt", folder);
   if (!readFile(path, voiceText)) { note("sound: %s is missing", path); return false; }
-  voiceText.push_back(0); char* at = voiceText.data(); const size_t before = gaps.size();
+  voiceText.push_back(0); char* at = voiceText.data(); const size_t before = gaps.size(); std::vector<char> file;
   while (char* row = nextRow(at)) {
     row = trim(row); if (!*row || *row == '#') continue;
     char* part[5] = {}; int n = 0; part[n++] = row;
@@ -150,35 +160,44 @@ bool Bank::readLines(const char* folder, Decoder& d) {
     Spoken s; s.line = {part[0], part[1], part[2], part[n - 1], 0};
     if (n == 5) for (const char* w : kLoud) s.loud |= strstr(part[3], w) != nullptr;
     Clip c; snprintf(path, sizeof path, "%svoice/%s.ogg", folder, part[0]);
-    if (decode(path, false, d, c)) { s.clip = int(clips.size()); s.line.seconds = c.seconds(); }
-    else { int letters = int(strlen(s.line.text)); s.line.seconds = 0.5f + 0.062f * float(letters); gaps.push_back({int(clips.size()), int(lines.size()), false, path}); }     // about how long it takes to say
+    if (!later && decode(path, false, d, c)) { s.clip = int(clips.size()); s.line.seconds = c.seconds(); }
+    else { int letters = int(strlen(s.line.text)); s.line.seconds = later && readFile(path, file) ? lengthOf(file) : 0; if (s.line.seconds <= 0) s.line.seconds = 0.5f + 0.062f * float(letters); gaps.push_back({int(clips.size()), int(lines.size()), false, path}); }     // about how long it takes to say
     clips.push_back(c);
     snprintf(path, sizeof path, "%svisemes/%s.txt", folder, part[0]);
     s.firstKey = int(mouth.size()); readMouth(path, mouth); s.keys = int(mouth.size()) - s.firstKey;
     lines.push_back(s);
   }
   buildHash(lineHash, int(lines.size()), [&](int i) { return lines[size_t(i)].line.id; });
-  missed(before, "lines have no recording yet, they are");
+  if (!later) missed(before, "lines have no recording yet, they are");
   return !lines.empty();
 }
 
-bool Bank::load(const char* root) {
+bool Bank::load(const char* root, bool later) {
   clear(); char folder[512]; size_t n = root ? strlen(root) : 0;
   snprintf(folder, sizeof folder, "%s%saudio/", n ? root : "", n && root[n - 1] != '/' ? "/" : "");
-  Decoder d; bool a = readSounds(folder, d), b = readLines(folder, d); next = gaps.size(); return a && b;
+  Decoder d; bool a = readSounds(folder, d, later), b = readLines(folder, d, later); next = later ? 0 : gaps.size();
+  if (later) std::stable_sort(gaps.begin(), gaps.end(), [](const Gap& x, const Gap& y) { auto rank = [](const Gap& g) { return g.line >= 0 ? 0 : g.path.find("/music/") != std::string::npos ? 1 : 2; }; return rank(x) < rank(y); });      // the lines first, in the order of the story, and the music: they take longest
+  return a && b;
 }
+bool Bank::begin(size_t i) {
+  auto d = spare ? std::move(spare) : std::make_unique<Decoder>(); if (!d->open(gaps[i].path.c_str())) { spare = std::move(d); return false; }
+  open.push_back({std::move(gaps[i]), std::move(d)}); gaps.erase(gaps.begin() + long(i)); if (next > i) next--; return true;
+}
+void Bank::take(const Gap& g, const Clip& c) { clips[size_t(g.clip)] = c; if (g.line >= 0) { Spoken& s = lines[size_t(g.line)]; s.line.seconds = c.seconds(); s.clip = g.clip; } }
+void Bank::step(size_t i, u32 frames) { Open& o = open[i]; if (o.d->more(frames)) return; take(o.g, o.d->close(o.g.loop)); spare = std::move(o.d); open.erase(open.begin() + long(i)); }
+
 bool Bank::fill(u32 frames) {
-  if (now.clip < 0) {
-    if (next >= gaps.size()) return false;
-    if (!late) late = std::make_unique<Decoder>();
-    if (late->open(gaps[next].path.c_str())) { now = std::move(gaps[next]); gaps.erase(gaps.begin() + long(next)); } else next++;
-    return true;
-  }
-  if (late->more(frames)) return true;
-  const Clip c = late->close(now.loop); clips[size_t(now.clip)] = c;
-  if (now.line >= 0) { Spoken& s = lines[size_t(now.line)]; s.line.seconds = c.seconds(); s.clip = now.clip; }
-  now.clip = -1; if (gaps.empty()) late.reset();
+  if (!open.empty()) { step(turn++ % open.size(), frames); return true; }
+  if (next >= gaps.size()) { spare.reset(); return false; }
+  for (int k = 0; k < 8 && next < gaps.size() && !begin(next); k++) next++;
   return true;
+}
+bool Bank::fetch(int clip, int line) {
+  if (clip >= 0 && clips[size_t(clip)].pcm) return true;
+  auto wanted = [&](const Gap& g) { return g.clip == clip || (line >= 0 && g.line == line); };
+  for (size_t i = 0; i < gaps.size(); i++) if (wanted(gaps[i])) { if (!begin(i)) return false; break; }
+  for (size_t i = 0; i < open.size(); i++) if (wanted(open[i].g)) { take(open[i].g, open[i].d->soFar()); step(i, RATE / 2); return true; }
+  return false;
 }
 void Bank::clear() { for (Clip& c : clips) free(c.memory); *this = Bank(); }
 }

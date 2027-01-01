@@ -1,9 +1,10 @@
 """The trucks themselves: one table of numbers each, plus what makes each one its own."""
 
 from types import SimpleNamespace
+import kit
 from kit import *
 from place.atlas import sign
-from trucks import bed, cabin, cargo, fronts, sides, wheels
+from trucks import bed, cabin, cargo, core, fronts, sides, wheels
 from trucks.atlas import BULB, TAIL_AMBER
 from trucks.body import Body
 
@@ -48,6 +49,7 @@ BASE = dict(
     drip=None,  # material of the gutter round the roof
     strips=[],  # mouldings along the side: height, width, material, doors only
     extra=lambda b: None,
+    load=None,  # something big that stands in the bed for good: half its width, its top, where it begins and ends (only for core.py)
 )
 
 SPECS = {
@@ -272,7 +274,7 @@ SPECS = {
         front=fronts.lifted,
         rim="beadlock",
         mirror="black",
-        plate=(0.0, -0.075, 0.004),
+        plate=(0.0, -0.132, 0.008),
         dirty=0.7,
         chrome=False,
         chrome_rear=False,
@@ -351,7 +353,7 @@ SPECS = {
         rim="mesh",
         mirror="body",
         buckets=True,
-        extra=lambda b: (b.decal("door_strother", 0.66), cargo.cargo_light(b), cabin.passenger(b)),
+        extra=lambda b: (b.decal("door_strother", 0.66), cabin.passenger(b)),
         dirty=0.12,
         window=True,
         glass="truck_glass_dark",
@@ -508,10 +510,12 @@ def build(name):
     s.extra(b)
     wheels.wheel(m, s, s.track, s.axle_f)
     wheels.wheel(m, s, s.track, s.axle_r, low=True)
+    if kit.LIGHT:
+        core.core(b)
     if name == "strother_truck":  # the others get their plates in scene.py, but this one drives away with his
         m.add("truck_lamps", cab_gap(b))
         for x, y, z, turn_ in plates(name):
-            m.add("signs", card(0.305, 0.152, sign("plate_8")).turned("y", turn_).at(x, y, z))
+            m.add("signs", card(0.305, 0.152, sign("plate_20")).turned("y", turn_).at(x, y, z))
     m.build({"truck_paint": paint_layout(s), "truck_glass": box_layout(1.5)}, rays=40, reach=0.9, ground=0.45, dust=dirt(s), tint=color(s))
     m.trim(around(m))
     swap = {} if s.lights else {"truck_lamps": "truck_lamps_off"}
@@ -523,13 +527,26 @@ def build(name):
 
 
 def cab_light(name):
-    """For a pickup_square whose driver sits inside with the roof lamp on."""
+    """The roof lamp of a pickup_square, for the one whose driver left it on. What it lights up is up to a `glow` in the scene."""
+    x, y, z = roof_lamp("pickup_square")
     m = Model(name)
-    b = Body(spec("pickup_square"), Model("cab"))
-    b.cab()
-    for mat, g in sides.lit_glass(b, "cab_light"):
-        m.add(mat, g)
+    m.add("truck_grey", plate(rect(0.16, 0.085, 0.016), 0.010, 0.003).turned("x", 90).at(x, y, z))
+    m.add("truck_lens", plate(rect(0.13, 0.060, 0.014), 0.016, 0.006).turned("x", 90).at(x, y - 0.006, z).mapped_flat(*BULB))
     return m.build({}, rays=0)
+
+
+def cab_driver(name):
+    """And the man himself."""
+    m = Model(name)
+    m.mesh = cabin.driver(spec("pickup_square"))
+    return m
+
+
+def roof_lamp(name):
+    """Where that lamp sits, in the truck's own space."""
+    b = Body(spec(name), Model("cab"))
+    z = b.s.door_r + 0.52
+    return 0.0, float(b.roof(np.array([0.0]), np.array([z]))[0][1]) - 0.050, z
 
 
 def cab_gap(b):
@@ -555,6 +572,16 @@ def window(name):
     top = top[np.argsort(top[:, 2])] - (0.0015, 0, 0)
     edge = oriented(np.concatenate([top, top - (0, 0.006, 0)]), np.tile([-1.0, 0.3, 0], (2 * len(top), 1)), quads(2, len(top)))
     m.add(s.glass, g, edge.mapped_flat(0.995, 0.99))
+    return m.build({}, rays=0)
+
+
+def bed_lamp(name):
+    """The lamp over the back window of strother_truck, in the truck's own space: it has a switch of its own."""
+    m = Model(name)
+    b = Body(spec("strother_truck"), Model("cab"))
+    b.cab()
+    b.m = m
+    cargo.cargo_light(b)
     return m.build({}, rays=0)
 
 

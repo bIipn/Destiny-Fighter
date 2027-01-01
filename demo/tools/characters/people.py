@@ -54,11 +54,14 @@ def cauliflower(p, side=1, swell=0.0042):
     lump = pt.noise3(s, 0.011, 2, 4); s += np.array([side, 0.10, 0.25]) * (kw * swell * (0.8 + 0.7 * lump))[:, None]; mx.move(m, s[w])
 
 
-def round_tail(p):
-    """Light a ponytail like a round, dull bundle of hair: its few flat sides would flash white one at a time in the headlights. Call it last: chains and collars feel their way along the old surface."""
+def round_tail(p, rgb=(38, 30, 25)):
+    """Light a ponytail like a round, dull bundle of hair: its few flat sides would flash white one at a time in the headlights. Call it last: chains and collars feel their way along the old surface.
+    rgb: the one brown of the loose hair around it, which would otherwise hang there in pale bands."""
     m = p.m; T = mx.tris(m, "_head").astype(int); ids = np.unique(T[skin.head_parts(p) == 4]); q = m.verts["pos"][ids].astype(float); y = np.linspace(q[:, 1].min(), q[:, 1].max(), 9); mid = np.array([q[np.argsort(np.abs(q[:, 1] - v))[:max(len(q) // 6, 4)]].mean(0) for v in y]); c = np.stack([np.interp(q[:, 1], y, mid[:, k]) for k in range(3)], 1); n = (q - c) * [1, 0.15, 1]
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); n = 0.75 * n + 0.25 * m.verts["normal"][ids]; m.verts["normal"][ids] = n / np.linalg.norm(n, axis=1, keepdims=True)
     t = p.t["head"]; k = pt.blur(p.head["tail"], 2); t["rough"] = np.maximum(t["rough"], k); t["cavity"] = t.get("cavity", 1.0) * (1 - 0.42 * k)
+    c = p.t["hair"]["color"]; on = (c[..., 3] > 0.5).astype(np.float32); light = pt.luma(c[..., :3]); k = np.clip(0.45 + 0.55 * light / np.maximum(pt.blur_in(light, on, 10), 0.02), 0.5, 1.7); c[..., :3] = np.clip(np.array(rgb, np.float32) / 255 * np.where(on > 0, k, 1)[..., None], 0, 1)
+    ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * 0.45
 
 
 def belly(p, at, size, softness=0.9):
@@ -82,6 +85,7 @@ def boone():
     skin.basic(p, (186, 131, 95)); dark = (30, 22, 19); black = [(26, 19, 17), (44, 32, 27), (62, 45, 36)]; cut = [(0.577, 0.230), (0.584, 0.248), (0.589, 0.266)]
     [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.calm(p, (0.5, 0.345), 0.05, 0.05, 0.5); skin.scalp(p, dark); whiskers.tidy(p); whiskers.sideburns(p); skin.nape(p); skin.alive(p, 0.7); u = skin.grid(p.size["head"])[0]; line = [(0.500, 0.0), (0.4780, 0.1300), (0.4600, 0.1400), (0.4400, 0.1465), (0.4200, 0.1495), (0.4000, 0.1515), (0.3820, 0.1545), (0.3670, 0.1610), (0.3560, 0.1720), (0.3480, 0.1880), (0.3430, 0.2090), (0.3360, 0.2360), (0.3270, 0.2620)] + whiskers.BURN[12:]
     skin.only(p, pt.smooth(0.235, 0.305, np.minimum(u, 1 - u)), lambda: (whiskers.thatch(p, [(33, 24, 21), (54, 39, 32), (78, 56, 45)], line, soft=0.016, thinner=0.60, fade=0.022, seed=29), whiskers.faded(p, 0.48)))       # a new hairline in front; behind the ears the photographed fade stays
+    whiskers.under(p, (46, 34, 28))
     skin.soften(p, [(0.447, 0.231, 0.045, 0.024), (0.553, 0.231, 0.045, 0.024)]); skin.pores(p, 0.6, 0.6); skin.stubble(p, (54, 40, 34), 0.55); skin.lines(p, [skin.CROW, skin.FOREHEAD[:2], skin.FROWN, skin.FOLDS], 0.26); skin.tired(p, 0.45); skin.brows(p, dark, 0.85, gap=(cut, 0.0042)); skin.scar(p, cut); skin.eyes(p, ((58, 33, 17), (112, 68, 32)))
     whiskers.cut(p, whiskers.calm(black), top=0.023, sides=0.010, messy=0.5)
     p.scrub((0.42, 0.50, 0.60, 0.85), threshold=0.05); p.scrub((0.07, 0.72, 0.14, 0.84)); p.scrub((0.048, 0.083, 0.118, 0.131)); p.scrub((0.884, 0.085, 0.956, 0.134)); p.dye("shoes", (74, 52, 38)); p.dye("legs", (60, 73, 90), 0.35, 1.05); p.dye("torso", (44, 45, 50), 0.2); p.dye("sleeves", (44, 45, 50), 0.2)

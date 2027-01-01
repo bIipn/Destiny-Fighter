@@ -8,8 +8,9 @@ TREAD, WALL = (0.02, 0.46), (0.52, 0.98)
 LUG = (0.10, 0.25)  # a plain piece of tread for the raised blocks
 
 
-def tyre(R, W, rim, lugs=0, n=36, repeats=6):
-    """R: outer radius, W: width, rim: rim radius. lugs: raised blocks on the shoulders for mud tyres."""
+def tyre(R, W, rim, lugs=0, n=36, repeats=6, low=False):
+    """R: outer radius, W: width, rim: rim radius. lugs: raised blocks for mud tyres. low: for the rear wheels,
+    with sharp edges and without the blocks down the shoulders."""
     w = W / 2
     sh = R - 0.035
     bulge = w * 1.02
@@ -32,9 +33,12 @@ def tyre(R, W, rim, lugs=0, n=36, repeats=6):
     for i in range(lugs):
         for sd in (1, -1):
             a = 360 * (i + (0.25 if sd > 0 else 0.75)) / lugs
-            g.append(box(0.055 + 0.018 * (i % 2), w * 0.80, 0.030, 0).mapped_flat(*LUG).at(0, sd * w * 0.60, R + 0.002).turned("y", a))
+            lean = sd * (17 - 6 * (i % 2))  # the blocks point to the middle like the bones of a herring
+            g.append(box(0.052 + 0.014 * (i % 2), w * 0.80, 0.026, 0 if low else 0.006).mapped_flat(*LUG).turned("z", lean).at(0, sd * w * 0.58, R).turned("y", a))
+            if low:
+                continue
             g.append(
-                box(0.040, 0.055, 0.022, 0).mapped_flat(*LUG).turned("x", -sd * 62).at(0, sd * w * 0.985, R - 0.045 - 0.008 * (i % 2)).turned("y", a)
+                box(0.040, 0.058, 0.020, 0).mapped_flat(*LUG).turned("x", -sd * 62).at(0, sd * w * 0.965, R - 0.045 - 0.010 * (i % 2)).turned("y", a)
             )
     return join(g).turned("z", -90)
 
@@ -111,7 +115,7 @@ def rim(style, r, W, low=False):
 def wheel(model, s, x, z, low=False):
     """One wheel on each side of the truck."""
     low = low or kit.LIGHT
-    t = tyre(s.tyre_r, s.tyre_w, s.rim_r, 0 if kit.LIGHT else s.lugs, 26 if low else 36)
+    t = tyre(s.tyre_r, s.tyre_w, s.rim_r, 0 if kit.LIGHT else s.lugs, 26 if low else 36, low=low)
     for sd in (1, -1):
         place = lambda g: (g if sd > 0 else g.turned("y", 180)).turned("x", 37 * sd + z * 50).at(sd * x, s.tyre_r - 0.008, z)
         model.add("truck_rubber", place(t))

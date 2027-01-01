@@ -1,0 +1,73 @@
+--- a/src/game/game.h
++++ b/src/game/game.h
+@@ -35,7 +35,7 @@
+   bool demo = false, special = false; void pickFighters(const char* one, const char* two); void playOut(); void portrait(); bool bare = false;      // bare: one fighter and nothing written over him. tools: special: both start with their special move ready; the computer plays both; choose the two; jump to the result
+   bool versusMode() const;
+ 
+- private:
++ public:
+   // game.cpp
+   bool storyDuel(); void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds(); void settings(bool save); void openPause(); void namePause(); void titleMenu(const PadState& pad, u32 pressed, float dt); void bleed(int who, int side, float blood, float bruise);
+   // versus_mode.cpp
+--- a/src/game/main.cpp
++++ b/src/game/main.cpp
+@@ -9,6 +9,16 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <algorithm>
++#include <deque>
++#include <functional>
++#include <map>
++#include <memory>
++#include <string>
++#include <unordered_map>
++#include <vector>
++#include <random>
++#define private public
+ #include "audio/audio.h"
+ #include "game/bot.h"
+ #include "game/game.h"
+@@ -24,14 +34,15 @@
+ #ifdef __EMSCRIPTEN__
+ extern "C" EMSCRIPTEN_KEEPALIVE void webMore(int all) { moreFiles(all != 0); }      // the page fetches the fighters of Versus while the game already runs: more of them are in; all: that was the last lot
+ #endif
++#include "game/holdwatch.inl"
+ namespace {
+-struct Args { std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0; bool window = false, skip = false, log = false, touch = false, alone = false, special = false; std::string one, two, portrait; int quality = 1; std::vector<float> eye, hurt; };
++struct Args { bool watch = false;  std::string capture, stills, bot = "average", from; std::vector<float> at; int w = 0, h = 0, seed = 3, fps = 30, crowd = 26, warm = 14, hour = -1; float seconds = 60, cuts = 0, tied = 0, tiedFrom = 0; std::string only; bool window = false, skip = false, log = false, touch = false, alone = false, special = false; std::string one, two, portrait; int quality = 1; std::vector<float> eye, hurt; };
+ 
+ bool gLite = false;                                              // --lite: the phone renderer, see gfx/lite.h
+ Args parse(int argc, char** argv) {
+   Args a; for (int i = 1; i < argc; i++) {
+     std::string s = argv[i]; auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
+-    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--hour") a.hour = atoi(next()); else if (s == "--eye" || s == "--hurt") { std::vector<float>& to = s == "--eye" ? a.eye : a.hurt; const char* p = next(); while (*p) { char* e; to.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } } else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
++    if (s == "--capture") a.capture = next(); else if (s == "--stills") a.stills = next(); else if (s == "--bot") a.bot = next(); else if (s == "--from") a.from = next(); else if (s == "--hour") a.hour = atoi(next()); else if (s == "--eye" || s == "--hurt") { std::vector<float>& to = s == "--eye" ? a.eye : a.hurt; const char* p = next(); while (*p) { char* e; to.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } } else if (s == "--seed") a.seed = atoi(next()); else if (s == "--fps") a.fps = atoi(next()); else if (s == "--seconds") a.seconds = strtof(next(), nullptr); else if (s == "--crowd") a.crowd = atoi(next()); else if (s == "--warm") a.warm = atoi(next()); else if (s == "--cuts") a.cuts = strtof(next(), nullptr); else if (s == "--tied") a.tied = strtof(next(), nullptr); else if (s == "--tiedfrom") a.tiedFrom = strtof(next(), nullptr); else if (s == "--only") a.only = next(); else if (s == "--watch") a.watch = true; else if (s == "--size") sscanf(next(), "%dx%d", &a.w, &a.h);
+     else if (s == "--window") a.window = true; else if (s == "--skip") a.skip = true; else if (s == "--log") a.log = true; else if (s == "--touch") a.touch = true; else if (s == "--alone") a.alone = true; else if (s == "--special") a.special = true; else if (s == "--portrait") { a.portrait = a.one = next(); a.two = "truck"; a.from = "select"; a.w = 1320; a.h = 744; if (a.at.empty()) a.at = {1.5f}; } else if (s == "--fighters") { const std::string f = next(); const size_t c = f.find(','); a.one = f.substr(0, c); a.two = c == std::string::npos ? "" : f.substr(c + 1); } else if (s == "--low") { a.quality = 0; if (!gMostPixels) gMostPixels = 1024; } else if (s == "--pictures") gMostPixels = atoi(next()); else if (s == "--high") a.quality = 2; else if (s == "--lite") gLite = true; else if (s == "--quality") a.quality = atoi(next()); else if (s == "--at") { const char* p = next(); while (*p) { char* e; a.at.push_back(strtof(p, &e)); if (e == p) break; p = *e == ',' ? e + 1 : e; } }
+   } return a;
+ }
+@@ -59,12 +70,22 @@
+   Game g; g.seed = a.seed; g.botCorner = true; if (pics) g.forStills(); if (!g.create(a.crowd)) return 1; if (!jump(g, a.from, a)) return 1; for (size_t i = 0; i < 2 && i < a.hurt.size(); i++) g.fight.f[i].head = a.hurt[i]; if (a.hour >= 0) g.setHour(a.hour);      // --hurt 0.8,0.5: how beaten up Boone and Truck start
+   Bot bot(a.bot.c_str(), a.seed); bot.skipScenes = a.skip; Target pic; pic.create(W, H, {GL_RGBA8}); std::vector<u8> px(size_t(W) * size_t(H) * 4); std::vector<float> snd(1600); Wav wav; std::string wp = a.capture + ".wav"; FILE* ff = nullptr;
+   if (!pics) { if (!wav.open(wp.c_str())) return 1; char cmd[1024]; snprintf(cmd, sizeof cmd, "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p '%s.tmp.mp4'", W, H, a.fps, a.capture.c_str()); ff = popen(cmd, "w"); if (!ff) return 1; }
+-  float end = a.seconds; if (pics && !a.cuts) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0, mostDraws = 0, mostTris = 0; Mode last = g.mode; int lastState = -1;
++  float end = a.seconds; if (pics && !a.cuts && !a.tied) { end = 0; for (float t : a.at) end = maxf(end, t); } int total = int(end * 60 + 0.5f), every = a.fps >= 60 ? 1 : a.fps >= 30 ? 2 : 4, warm = a.warm, lastCut = 0, cutFr = 0; double t0 = plat::seconds(), drawS = 0; int drawn = 0, mostDraws = 0, mostTris = 0; Mode last = g.mode; int lastState = -1;
+   for (int fr = 0; fr <= total && !g.quit; fr++) {
+     PadState p = bot.play(g, 1 / 60.0f); p.touch = a.touch; g.frame(p, 1 / 60.0f); if (sound) aud::mix(snd.data(), 800, nullptr); if (!pics) { if (!sound) std::fill(snd.begin(), snd.end(), 0.0f); wav.put(snd.data(), 800); }
+     if (a.log && g.mode == Mode::Match) { static int seen = -1; if (g.match.tick != seen) { seen = g.match.tick; for (int e = 0; e < g.match.numEv; e++) { const auto& E = g.match.ev[e]; printf("%7.2f    %-14s who %d %-10s dir %d power %.2f   bars %.2f %.2f heat %.2f %.2f\n", fr / 60.0f, fight::eventName(E.type), E.who, fight::moveName(E.move), E.dir, E.power, g.match.hp[0], g.match.hp[1], g.match.heat[0], g.match.heat[1]); } } }
+     if (a.log) { if (g.mode != last) { printf("%7.2f  mode %d\n", fr / 60.0f, int(g.mode)); last = g.mode; } if (g.mode == Mode::Fight) { int st = int(g.fight.f[0].state) * 100 + int(g.fight.f[1].state); if (st != lastState) { lastState = st; printf("%7.2f  %-14s %-14s prompt %s\n", fr / 60.0f, fight::stateName(g.fight.f[0].state), fight::stateName(g.fight.f[1].state), fight::promptName(g.fight.prompt)); } static int lastTick = -1; bool fresh = g.fight.tick != lastTick; lastTick = g.fight.tick; for (int e = 0; fresh && e < g.fight.numEv; e++) printf("%7.2f    %s who %d move %d dir %d power %.2f apart %.2f\n", fr / 60.0f, fight::eventName(g.fight.ev[e].type), g.fight.ev[e].who, g.fight.ev[e].move, g.fight.ev[e].dir, g.fight.ev[e].power, length(flat(g.fight.f[1].pos - g.fight.f[0].pos))); } }
+-    bool draw = pics ? false : fr % every == 0; int shot = -1; if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
++    static HoldWatch hw; if (a.watch && (g.mode == Mode::Fight || g.mode == Mode::Match)) hw.look(g.duel_, g.mode == Mode::Match ? (const fight::Bout&)g.match : (const fight::Bout&)g.fight, fr / 60.0f, 1 / 60.0f); if (a.watch && (fr == total || g.mode == Mode::Won || g.mode == Mode::Failed || g.mode == Mode::Result)) { hw.report(); break; }
++    bool draw = pics ? false : fr % every == 0; int shot = -1;
++    if (a.tied > 0) {
++      const fight::Bout& B = g.mode == Mode::Match ? (const fight::Bout&)g.match : (const fight::Bout&)g.fight; const bool on = (g.mode == Mode::Fight || g.mode == Mode::Match) && (fight::together(B.f[0].state) || fight::together(B.f[1].state)); static int left = 0, since = 0; static std::string lastName;
++      if (on) left = 24; else if (left > 0) left--; if (left <= 0) { since = 0; lastName.clear(); continue; } const std::string nm = fight::stateName(B.f[0].state); const bool wanted = a.only.empty() || ("," + a.only + ",").find("," + nm + ",") != std::string::npos;
++      const int step = int(a.tied * 60 + 0.5f); if (since++ % step || fr / 60.0f < a.tiedFrom || !wanted) continue; const auto keep = g.rig.cam;
++      for (int v = 0; v < 3; v++) { const vec3 m = (g.duel_.a[0].bone(B_SPINE) + g.duel_.a[1].bone(B_SPINE)) * 0.5f, ln = fight::together(B.f[0].state) ? yawDir(B.anchorYaw) : normalize(flat(g.duel_.a[1].bone(B_SPINE) - g.duel_.a[0].bone(B_SPINE))), side = cross(ln, vec3{0, 1, 0});
++        g.rig.cam = keep; if (v) { const bool low = m.y < 0.75f; g.rig.cam.eye = flat(m) + side * (v == 1 ? 2.6f : -2.6f) + vec3{0, low ? 0.95f : 1.20f, 0}; g.rig.cam.at = {m.x, low ? 0.55f : 0.92f, m.z}; g.rig.cam.fov = 46 * DEG; g.rig.cam.roll = 0; g.rig.cam.focus = 2.6f; g.rig.cam.aperture = 0.001f; }
++        g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%07.2f_%d_%s_%d.png", a.stills.c_str(), fr / 60.0f, v, nm.c_str(), B.f[0].frame); savePng(n, W, H, px.data(), true); drawn++; }
++      g.rig.cam = keep; continue;
++    } if (g.director.shots != lastCut) { lastCut = g.director.shots; cutFr = fr; if (a.log) printf("%7.2f  cut %d\n", fr / 60.0f, lastCut); } if (a.cuts > 0 && g.mode != Mode::Fight) { int n = cutFr + int(a.cuts * 60); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = 0; } if (pics) for (size_t i = 0; i < a.at.size(); i++) { int n = int(a.at[i] * 60 + 0.5f); if (fr > n - warm && fr <= n) draw = true; if (fr == n) shot = int(i); } if (!draw) continue;
+     if (a.eye.size() >= 6) { g.rig.cam.eye = {a.eye[0], a.eye[1], a.eye[2]}; g.rig.cam.at = {a.eye[3], a.eye[4], a.eye[5]}; if (a.eye.size() > 6) g.rig.cam.fov = a.eye[6] * DEG; } if (!a.portrait.empty()) g.portrait(); double d0 = plat::seconds(); g.draw(W, H, pic.fbo); glBindFramebuffer(GL_FRAMEBUFFER, pic.fbo); if (!pics || shot >= 0) glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); drawS += plat::seconds() - d0; drawn++; mostDraws = std::max(mostDraws, gfx::timing().draws); mostTris = std::max(mostTris, gfx::timing().tris);
+     if (shot >= 0) { for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; char n[600]; snprintf(n, sizeof n, "%s/%06.2f.png", a.stills.c_str(), fr / 60.0f); savePng(n, W, H, px.data(), true); } else if (ff) fwrite(px.data(), 1, px.size(), ff); if (drawn % 150 == 0) { printf("%5.1f s of %5.1f, %.0f ms a picture\n", fr / 60.0f, end, drawS / drawn * 1000); fflush(stdout); }
+   }

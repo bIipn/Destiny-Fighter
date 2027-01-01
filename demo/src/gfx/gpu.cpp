@@ -40,17 +40,28 @@ static GLuint compile(GLenum type, const std::string& src, const char* name) {
   return s;
 }
 
+bool Shader::later = false;
 bool Shader::source(const char* n, const std::string& vs, const std::string& fs, const char* defines) {
-  name = n; std::string head = std::string(kHead) + defines + "\n"; GLuint v = compile(GL_VERTEX_SHADER, head + vs, n), f = compile(GL_FRAGMENT_SHADER, head + fs, n); if (!v || !f) return false;
+  name = n; std::string head = std::string(kHead) + defines + "\n"; locs.clear();
+  if (later) {
+    id = glCreateProgram(); for (int i = 0; i < 2; i++) { const std::string src = head + (i ? fs : vs); const char* p = src.c_str(); part[i] = glCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); glShaderSource(part[i], 1, &p, nullptr); glCompileShader(part[i]); glAttachShader(id, part[i]); }
+    glLinkProgram(id); return true;
+  }
+  GLuint v = compile(GL_VERTEX_SHADER, head + vs, n), f = compile(GL_FRAGMENT_SHADER, head + fs, n); if (!v || !f) return false;
   id = glCreateProgram(); glAttachShader(id, v); glAttachShader(id, f); glLinkProgram(id); glDeleteShader(v); glDeleteShader(f); GLint ok = 0; glGetProgramiv(id, GL_LINK_STATUS, &ok);
   if (!ok) { char log[4096] = {}; glGetProgramInfoLog(id, sizeof log, nullptr, log); logf("shader %s did not link:\n%s", n, log); glDeleteProgram(id); id = 0; return false; }
-  locs.clear(); return true;
+  return true;
+}
+void Shader::ask() {
+  GLint ok = 0; glGetProgramiv(id, GL_LINK_STATUS, &ok);
+  if (!ok) { char log[4096] = {}; glGetProgramInfoLog(id, sizeof log, nullptr, log); logf("shader %s did not link:\n%s", name.c_str(), log); for (GLuint s : part) { log[0] = 0; glGetShaderInfoLog(s, sizeof log, nullptr, log); if (log[0]) logf("%s", log); } }
+  for (GLuint& s : part) { glDeleteShader(s); s = 0; }
 }
 bool Shader::load(const char* n, const char* defines, const char* vert) {
   std::string vs, fs; if (!readShader(std::string(vert ? vert : n) + ".vert", vs) || !readShader(std::string(n) + ".frag", fs)) return false;
   return source(n, vs, fs, defines);
 }
-GLint Shader::loc(const char* n) { for (auto& l : locs) if (l.first == n) return l.second; GLint g = glGetUniformLocation(id, n); locs.push_back({n, g}); return g; }
+GLint Shader::loc(const char* n) { if (part[0]) ask(); for (auto& l : locs) if (l.first == n) return l.second; GLint g = glGetUniformLocation(id, n); locs.push_back({n, g}); return g; }
 
 static bool openImage(const char* path, Image& out) {
   std::vector<u8> d; if (!readFile(path, d)) return false;

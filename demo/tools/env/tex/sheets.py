@@ -69,6 +69,17 @@ PLATES = (  # number, what it is for, colour, how dirty
     ("FYH 9083", "WORK TRUCK", INK, 0.65),
     ("CXR 2269", "ROCK AND OIL", NAVY, 0.45),
     ("MVT 5734", "FARM TRUCK", OXBLOOD, 0.90),
+    ("BND 5520", "ROCK AND OIL", NAVY, 0.55),
+    ("HC2 4075", "WORK TRUCK", INK, 0.35),
+    ("LHM 6618", "ROCK AND OIL", NAVY, 0.70),
+    ("DT7 8316", "FARM TRUCK", OXBLOOD, 0.45),
+    ("QTZ 3847", "ROCK AND OIL", NAVY, 0.30),
+    ("VRN 1183", "WORK TRUCK", INK, 0.55),
+    ("ZKR 7291", "ROCK AND OIL", NAVY, 0.65),
+    ("DN3 2904", "FARM TRUCK", OXBLOOD, 0.35),
+    ("SGL 9942", "ROCK AND OIL", NAVY, 0.15),  # Strother's
+    ("CWB 6057", "WORK TRUCK", INK, 0.50),  # Truck's own
+    ("PHG 4463", "WORK TRUCK", INK, 0.80),  # the water truck
 )
 
 
@@ -283,7 +294,7 @@ def signs():
     c, rough = np.full((n, n, 3), 0.05, np.float32), np.full((n, n), 0.7, np.float32)
     for b in boards:
         c[b.at], rough[b.at] = b.c, b.rough
-    save_color("signs", c, 86)
+    save_color("signs", c, 81)
     save_orm("signs", 1.0, rough, 0.0, 84, half=True)
 
 
@@ -532,6 +543,57 @@ def dumpster_art(size):
     return mix(c, MUD * 0.7, 0.55 * low), clamp(0.55 + 0.35 * scraped + 0.2 * runs), 0.0 * scraped
 
 
+LONG = 404  # of the 640 pixels of a cooler's side; the rest is its end
+
+
+def cooler_art(size, which):
+    """A hard cooler after ten summers on a tailgate: bleached where the sun gets to it, scuffed on its corners, splashed with white mud."""
+    h, w = size
+    seed = {"cooler_red": 90, "cooler_blue": 120}[which]
+    y = (np.arange(h) / h)[:, None]
+    cloud, fine = noise(size, (3, 9), seed, 5, 0.6), noise(size, (12, 36), seed + 1, 4, 0.7)
+    deep, pale = {"cooler_red": (srgb(132, 34, 28), srgb(166, 84, 68)), "cooler_blue": (srgb(38, 66, 104), srgb(92, 116, 140))}[which]
+    c = mix(deep, pale, clamp(0.95 * step(0.75, 0.0, y + 0.35 * (cloud - 0.5)) + 0.25 * (fine - 0.5)))
+    for x0, x1 in ((0, LONG), (LONG, w)):  # a panel pressed into every side: dark under its upper edge, bright on its lower one
+        box = lambda d, grow: frame(size, x0 + 26 - grow, 30 - grow + d, x1 - 26 + grow, h - 26 + grow + d, 10 + grow)
+        c = c * (1 - 0.45 * clamp(box(0, 0) - box(3, 0)))[..., None]
+        c = mix(c, pale * 1.25, 0.55 * clamp(box(3, 0) - box(0, 0)))
+        corner = np.minimum(np.abs(np.arange(w) - x0), np.abs(np.arange(w) - x1))[None, :] / 16.0
+        rub = step(0.84, 1.02, noise(size, (20, 60), seed + 2, 4, 0.7) + 0.42 * step(1.0, 0.0, corner) + 0.10 * step(0.90, 1.0, y))
+        c = mix(c, pale * 0.6 + srgb(206, 200, 188) * 0.5, 0.75 * rub * (np.arange(w)[None, :] >= x0) * (np.arange(w)[None, :] < x1))
+    scratch = clamp(streaks(size, 60, 46, 0.0, seed + 3, 0, 70) * 0.7 + streaks(size, 10, 130, 0.35, seed + 4, 4, 16))
+    c = mix(c, pale * 0.7 + 0.16, 0.55 * scratch * step(0.35, 0.6, fine))
+    # What is stuck on it
+    if which == "cooler_red":  # a strip of tape, so that nobody walks off with it
+        tape = shape(size, [(46, 62), (196, 54), (198, 90), (47, 97)]) * (1 - 0.8 * step(0.70, 0.78, fine))
+        c = mix(c, srgb(196, 188, 164) * (0.82 + 0.3 * cloud)[..., None], tape)
+        c = mix(c, srgb(28, 28, 34), 0.9 * text(size, "BOONE", "marker", 25, 122, 76, turn=3) * tape)
+    else:
+        sticker = frame(size, 52, 50, 174, 132, 7) * (1 - step(0.72, 0.80, noise(size, (9, 27), seed + 5, 4, 0.7)))
+        c = mix(c, srgb(40, 38, 36), sticker)
+        c = mix(c, srgb(206, 172, 74) * 0.9, 0.85 * text(size, "RIG 9", "slab", 33, 113, 92, fit=104) * sticker)
+    runs = clamp(noise(size, (2, 70), seed + 6, 3, 0.7) * 2.2 - 1.2) * step(0.05, 0.35, y)
+    c = c * (1 - 0.35 * runs)[..., None]
+    mud = clamp(step(0.70, 1.10, y + 0.42 * (cloud - 0.5) + 0.16 * (fine - 0.5)) + 0.8 * specks(size, 0.0022, 1.5, seed + 7) * step(0.25, 0.9, y))
+    return mix(c, MUD * (0.62 + 0.4 * fine)[..., None], 0.80 * mud), clamp(0.46 + 0.22 * cloud + 0.3 * mud + 0.25 * scratch)
+
+
+def lid_art(size):
+    """White once: yellowed, rubbed grey where people sit, dust in the corners, the rings of a few bottles."""
+    h, w = size
+    cloud, fine = noise(size, (3, 5), 131, 5, 0.6), noise(size, (18, 30), 132, 4, 0.7)
+    c = mix(srgb(190, 182, 158), srgb(212, 207, 192), cloud)
+    grime = step(0.40, 0.85, 0.55 * (1 - blur(frame(size, 26, 22, w - 26, h - 22, 20), 9)) + 0.75 * fine)
+    c = mix(c, srgb(120, 108, 88), 0.55 * grime)
+    scratch = clamp(streaks(size, 120, 40, 0.0, 133, 0, 80) * 0.7 + streaks(size, 12, 120, 0.3, 134, 10, 40))
+    c = mix(c, srgb(104, 98, 86), 0.45 * scratch * step(0.4, 0.62, cloud))
+    yy, xx = np.mgrid[0:h, 0:w]
+    for x, y, r in ((120, 84, 15), (146, 118, 15), (272, 92, 17)):
+        ring = step(2.2, 0.6, np.abs(np.hypot(xx - x, yy - y) - r)) * step(0.35, 0.6, noise(size, (9, 15), 135 + x, 3))
+        c = mix(c, srgb(112, 84, 52), 0.45 * ring)
+    return c, clamp(0.45 + 0.25 * cloud + 0.25 * grime)
+
+
 def props():
     s = 256
     n = GRID * s
@@ -567,7 +629,12 @@ def props():
     c[y0:y1, x0:x1], rough[y0:y1, x0:x1], metal[y0:y1, x0:x1] = felt_art(), 0.95, 0.0
     x0, y0, x1, y1 = PIECES["dumpster"]
     c[y0:y1, x0:x1], rough[y0:y1, x0:x1], metal[y0:y1, x0:x1] = dumpster_art((y1 - y0, x1 - x0))
-    save_color("props", c, 88)
+    for name in ("cooler_red", "cooler_blue", "cooler_lid"):
+        x0, y0, x1, y1 = PIECES[name]
+        size = y1 - y0, x1 - x0
+        c[y0:y1, x0:x1], rough[y0:y1, x0:x1] = lid_art(size) if name == "cooler_lid" else cooler_art(size, name)
+        metal[y0:y1, x0:x1] = 0
+    save_color("props", c, 84)
     save_orm("props", 1.0, clamp(rough), clamp(metal), 86, half=True)
 
 

@@ -79,7 +79,7 @@ struct Live {
   bool start() {
     double t0 = plat::seconds(); PlatformConfig c; c.fullscreen = !a.window; if (a.w) { c.width = a.w; c.height = a.h; } if (!plat::init(c)) return false;
     q = a.quality; if (!gfx::init(quality(q)) || !ui::init()) { plat::fatal("The graphics did not start. See headlights.log."); return false; }
-    bool sound = aud::init(plat::assetRoot()); if (!sound) logf("no sound tables, playing silent");
+    bool sound = aud::init(plat::assetRoot(), gLite); if (!sound) logf("no sound tables, playing silent");      // a phone unpacks its sounds while the game runs
     g.seed = a.seed == 3 ? int(plat::seconds() * 1000) % 9973 + 1 : a.seed;
 #if defined(DF_PS5) || defined(__EMSCRIPTEN__)
     g.canQuit = false;

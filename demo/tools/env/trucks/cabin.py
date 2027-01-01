@@ -1,6 +1,8 @@
-"""What you see through the windshield: dash, wheel, seats, mirror. And the two mirrors outside."""
+"""What you see through the windshield: dash, wheel, seats, mirror, now and then a driver. And the two mirrors outside."""
 
+import kit
 from kit import *
+from trucks.atlas import DRIVER, WEARS
 
 
 def cabin(b):
@@ -96,6 +98,49 @@ def passenger(b):
     m.add("truck_interior", head.at(x, y, z), lathe(body, 14, 60).scaled(1, 1, 0.62).at(x, y - 0.25, z - 0.03))
 
 
+def driver(s, pose="sit_3"):
+    """One of the crowd behind the wheel, as a statue: only what shows above the door."""
+    body = dfio.Mesh.load(os.path.join(OUT, "..", "characters", DRIVER + ".dfm"))
+    clip = dfio.Clip.load(os.path.join(OUT, "..", "anim", "crowd", pose + ".dfa"))
+    P, Q = dfio.fk(body, clip.hip[:1], clip.rot[:1])
+    p = dfio.skin(body, P, Q)
+    body.verts["pos"] += 0.01 * body.verts["normal"]
+    n = unit(dfio.skin(body, P, Q) - p)
+    back = turn("x", -7)
+    p, n = p @ back.T, n @ back.T
+    p += (0.40, s.roof - 0.095 - p[:, 1].max(), s.door_r + 0.37 - p[p[:, 1].argmax(), 2])
+    v = body.verts.copy()
+    v["pos"], v["normal"] = p, n
+    v["color"] = (255, 255, 0, 255)
+    v["color"][:, 0] = np.round(255 * lerp(0.35, 1.0, smooth(s.belt - 0.15, s.belt + 0.30, p[:, 1])))
+    v["joints"], v["weights"] = 0, 0
+    mesh, points, corners = dfio.Mesh(), [], []
+    for material, first, count in body.subs:
+        t = body.indices[first : first + count].reshape(-1, 3)
+        used, t = np.unique(t[p[t, 1].max(1) > s.belt - 0.12], return_inverse=True)
+        u0, v0, u1, v1 = WEARS[material.rsplit("_", 1)[1]]
+        q = v[used]
+        q["uv"] = (u0, v0) + q["uv"] * (u1 - u0, v1 - v0)
+        corners.append(t.ravel() + sum(map(len, points)))
+        points.append(q)
+    mesh.verts, mesh.indices = np.concatenate(points), np.concatenate(corners).astype("<u4")
+    mesh.subs = [["driver", 0, len(mesh.indices)]]
+    dfio.fix_tangents(mesh)
+    return mesh
+
+
+def domed(w, h, r, deep):
+    """The housing of a mirror, open at the back: a rounded rectangle that swells forward by `deep`."""
+    o = ccw(rect(w, h, r, 1) if kit.LIGHT else resample(rect(w, h, r, 3), 0.036))
+    rows = [np.c_[o * 0.95, np.full(len(o), -0.020)]]
+    for k in (1.0, 0.72, 0) if kit.LIGHT else (1.0, 0.97, 0.90, 0.78, 0.60, 0.40, 0.20, 0):
+        x, y = np.abs(o.T * k) / ((w / 2,), (h / 2,))
+        rows.append(np.c_[o * k, deep * ((1 - x**2.6) * (1 - y**2.6)) ** 0.55])
+    p = np.concatenate(rows)
+    g = oriented(p, p + (0, 0, 0.3), quads(len(rows), len(o), False, True))
+    return soft_normals(g.p, g.t, 85 if kit.LIGHT else 60)
+
+
 def mirrors(b):
     s, m = b.s, b.m
     z = s.door_f - 0.20
@@ -103,7 +148,7 @@ def mirrors(b):
     x = float(b.half(z, s.belt))
     if s.mirror == "arm":
         cx, cy = x + 0.17, y + 0.12
-        head = box(0.17, 0.25, 0.035, 0.014, 1).turned("y", -8).at(cx, cy, z + 0.02)
+        head = domed(0.17, 0.25, 0.042, 0.040).turned("y", -8).at(cx, cy, z + 0.02)
         arms = [
             tube(
                 curve(
@@ -118,12 +163,12 @@ def mirrors(b):
                     0.03,
                     3,
                 ),
-                0.008,
+                0.0095,
                 6,
             ),
-            rod((x - 0.01, y - 0.02, z - 0.10), (cx, cy - 0.05, z + 0.03), 0.006, 5),
+            rod((x - 0.01, y - 0.02, z - 0.10), (cx, cy - 0.05, z + 0.03), 0.008, 5),
         ]
-        m.add("truck_trim", head, both=True)
+        m.add("truck_chrome" if s.chrome else "truck_trim", head, both=True)
         m.add("truck_chrome", *arms, both=True)
         m.add("truck_chrome", card(0.15, 0.23).turned("y", 172).at(cx - 0.001, cy, z - 0.001), both=True)
     else:

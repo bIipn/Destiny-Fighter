@@ -24,6 +24,28 @@ def label(g, name):
     return g.uv_to(u0, v0, u1, v1)
 
 
+def skin(g, name, long=0.63):
+    """The painted side of a cooler: the left part of its picture on both long sides, readable from either, the rest on the ends."""
+    u0, v0, u1, v1 = piece(name, 3)
+    lo, size = g.p.min(0), np.maximum(np.ptp(g.p, axis=0), 1e-6)
+
+    def place(p, k):
+        x, y, z = ((p - lo) / size).T
+        u = {0: long + (1 - long) * (1 - z), 1: long + (1 - long) * z, 2: long * x, 3: long * (1 - x), 4: long * x}[k]
+        return np.stack([lerp(u0, u1, u), lerp(v1, v0, y if k < 4 else 0 * y + 0.02)], -1)
+
+    ways = np.array([(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)], float)  # nobody sees the top, the lid is on it
+    return by_axis(g, lambda n: np.argmax(n @ ways.T, 1), place)
+
+
+def lid_skin(g):
+    """Its lid, painted from above; the rim takes the outermost pixels."""
+    u0, v0, u1, v1 = piece("cooler_lid", 3)
+    lo, size = g.p.min(0), np.maximum(np.ptp(g.p, axis=0), 1e-6)
+    q = (g.p - lo) / size
+    return g.mapped(np.stack([lerp(u0, u1, q[:, 0]), lerp(v0, v1, 1 - q[:, 2])], -1))
+
+
 def finish(m, rays=40, reach=0.35, ground=0.6, dust=0.35, tinted=()):
     def dirt(p, n, shade, mat):
         return np.clip(dust * (0.9 * smooth(0.12, 0.0, p[:, 1]) + 0.35 * smooth(0.6, 1.0, n[:, 1]) + 0.5 * (1 - shade)), 0, 1)
@@ -38,11 +60,11 @@ def cooler(name, body="red", big=False):
     """A hard cooler with a hinged lid, moulded handles and a drain plug. The lid's top is the seat: 0.45 m."""
     m = Model(name)
     w, d, h = (0.78, 0.44, 0.45) if big else (0.62, 0.38, 0.38)
-    base = box(w - 0.03, h - 0.075, d - 0.03, 0.028, 2).at(0, (h - 0.075) / 2 + 0.008, 0)
+    base = box(w - 0.03, h - 0.062, d - 0.03, 0.028, 2).at(0, (h - 0.072) / 2, 0)  # its foot 5 mm into the gravel
     taper = base.bent(lambda p: p * np.stack([0.955 + 0.045 * p[:, 1] / h, np.ones(len(p)), 0.94 + 0.06 * p[:, 1] / h], -1))
     lid = box(w, 0.070, d, 0.022, 2).at(0, h - 0.038, 0)
     recess = plate(rect(w - 0.12, d - 0.10, 0.03), 0.006, 0.0025).turned("x", -90).at(0, h - 0.001, 0)
-    m.add(P, paint(taper, body), paint(lid, "white"), paint(recess, "white"))
+    m.add(P, skin(taper, "cooler_" + body), lid_skin(lid), lid_skin(recess))
     m.add(P, paint(box(w - 0.02, 0.012, d - 0.02, 0.003).at(0, h - 0.079, 0), "black"))
     for s in (1, -1):
         m.add(P, paint(box(0.030, 0.045, d * 0.52, 0.010, 1).at(s * (w / 2 - 0.004), h - 0.135, 0), "white"))
@@ -245,7 +267,7 @@ def dumpster():
 
 
 def number_plate(name):
-    """One of the twelve number plates, facing +Z."""
+    """One of the number plates, facing +Z."""
     m = Model(name)
     m.add("signs", card(0.305, 0.152, sign(name)))
     return m.build({}, rays=0, dust=lambda p, n, shade, mat: 0.25 * smooth(0.05, -0.076, p[:, 1]))

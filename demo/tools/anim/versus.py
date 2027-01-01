@@ -24,6 +24,7 @@ from styles.kit import close
 
 WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
+BEASTS = "tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 THICK = "tizon thicket chupa sabine lechuza jack pumpjack".split()  # a hump, a long face, or a lot of him
 OWN = {"stance": (True, 30), "walk": (True, 30), "taunt": (False, 30), "win": (False, 30), "sig": (False, 60)}
 
@@ -112,6 +113,9 @@ def build(words):
             continue  # keep the old file and carry on with the rest
         if not getattr(m, "touching", False) and not os.environ.get("DF_DRAFT"):
             m.off_body(wrap=loops)
+        who = clip.split("/")[0]
+        if who in BEASTS and clip not in ("jack/sig", "thicket/sig_b"):  # he comes down on his hands there; and that one is the man he throws
+            m.calm_wrists(bend=150 if who == "lechuza" else 100, wrap=loops)  # her hands are the ends of folded wings
         m.save(path, fps, loops)
         kind, events = "loop" if loops else "    ", " ".join(f"{e}@{t:.3f}" for t, e in m.events)
         print(f"{clip:26s} {m.seconds:5.2f} s {kind} {events}  ({time.time() - start:.1f} s to make)", flush=True)

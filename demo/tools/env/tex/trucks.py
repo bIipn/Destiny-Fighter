@@ -250,37 +250,51 @@ def _grid(n):
 
 
 def _faces(n):
-    """Four headlight faces: round, square, projector, LED cells."""
+    """Four headlight faces: round, square, projector, light guide with LED cells. Only the bulb itself is burning bright: the
+    moulded glass around it has to stay dim, or the whole lamp turns into a white disc."""
     yy, xx = _grid(n)
     r = np.hypot(xx, yy)
-    flutes = 0.80 + 0.20 * np.abs(np.sin(xx * 34)) ** 0.7
-    blocks = 0.90 + 0.10 * (np.sin(yy * 21) > 0)
-    hot = lambda a, b: np.exp(-((xx / a) ** 2) - (yy / b) ** 2)
-    round_ = (0.36 + 0.80 * hot(0.55, 0.42) + 0.35 * hot(0.20, 0.18)) * flutes * blocks * step(1.0, 0.94, r)
+    rng = np.random.default_rng(12)
+    hot = lambda a, b, x=0.0, y=0.0: np.exp(-(((xx - x) / a) ** 2) - ((yy - y) / b) ** 2)
+    warm = lambda e: rgb(1.0, 0.90, 0.74) * e[..., None] + rgb(0.10, 0.02, -0.06) * clamp(0.35 - e, 0, 0.35)[..., None]
+
+    def moulded(across, down, e):
+        """Pressed glass: upright flutes in rows, each bending the light a little differently."""
+        i, j = np.floor((xx + 1) / 2 * across).astype(int).clip(0, across - 1), np.floor((yy + 1) / 2 * down).astype(int).clip(0, down - 1)
+        a, b = (xx + 1) / 2 * across % 1, (yy + 1) / 2 * down % 1
+        lean = rng.uniform(0.25, 0.75, (down, across))[j, i]
+        flute = 0.22 + 0.78 * np.exp(-(((a - lean) / 0.30) ** 2))
+        joint = step(0.0, 0.07, np.minimum(b, 1 - b)) * step(0.0, 0.10, np.minimum(a, 1 - a))
+        return e * rng.uniform(0.65, 1.25, (down, across))[j, i] * flute * (0.35 + 0.65 * joint)
+
+    # the filament, what the bowl throws forward (widest from side to side), and the bowl itself
+    bowl = lambda size: 0.055 + 0.50 * hot(0.62 * size, 0.34 * size) + 0.16 * hot(0.9, 0.75)
+    bulb = 2.6 * hot(0.13, 0.11) + 0.8 * hot(0.30, 0.20)
+    round_ = (moulded(20, 7, bowl(1.0)) + bulb * (0.8 + 0.2 * np.abs(np.sin(xx * 31)))) * step(0.985, 0.93, r) + 0.02
     for a in (0.5, 2.6, 4.7):  # the three pips on the glass
-        round_ *= 1 - 0.45 * step(0.055, 0.035, np.hypot(xx - 0.80 * np.cos(a), yy - 0.80 * np.sin(a)))
-    square = (
-        (0.34 + 0.75 * hot(0.62, 0.55) + 0.45 * hot(0.17, 0.24))
-        * (0.78 + 0.22 * np.abs(np.sin(xx * 26)) ** 0.6)
-        * (0.92 + 0.08 * (np.sin(yy * 15) > 0))
-    )
-    ball = (0.55 + 0.60 * hot(0.55, 0.50)) * step(0.92, 0.80, r) + 0.18
-    ball *= 1 - 0.35 * np.exp(-(((r - 0.86) / 0.06) ** 2))
+        round_ += 0.06 * step(0.050, 0.030, np.hypot(xx - 0.80 * np.cos(a), yy - 0.80 * np.sin(a)))
+    edge = step(1.0, 0.95, np.abs(xx)) * step(1.0, 0.92, np.abs(yy))
+    square = (moulded(15, 5, bowl(1.1)) + bulb * (0.8 + 0.2 * np.abs(np.sin(xx * 23)))) * edge + 0.02
+    ball = 0.05 + (0.35 + 1.6 * hot(0.42, 0.30, 0, 0.16)) * step(0.84, 0.74, r) * (0.35 + 0.65 * step(-0.16, 0.02, yy))  # cut off flat above
+    glass = warm(ball) + rgb(0.10, 0.30, 0.85)[None, None] * (0.45 * np.exp(-(((r - 0.80) / 0.05) ** 2)))[..., None]  # and blue round the rim
     cell = lambda k, a: 2 * ((a + 1) / 2 * k % 1) - 1
-    row = 0.30 + 0.90 * np.exp(-cell(8, xx) ** 2 / 0.22 - ((yy - 0.48) / 0.36) ** 2 * 1.2)
-    led = np.where(yy > 0.02, row, 0.95)  # one row of cells for light bars; above it an even light guide
-    return round_, square, ball, led
+    row = 0.05 + 1.9 * np.exp(-cell(8, xx) ** 2 / 0.10 - ((yy - 0.48) / 0.24) ** 2 * 1.2) + 0.22 * np.exp(-cell(8, xx) ** 2 / 0.6)
+    led = np.where(yy > 0.02, row, 0.55)  # one row of cells for light bars; above it an even light guide
+    return warm(round_), warm(square), glass, rgb(0.93, 0.97, 1.0) * led[..., None]
 
 
 def _lens(h, w, colour):
-    """A moulded lens with little pyramids under it, and some dirt on it."""
+    """A moulded lens with little pyramids under it and a small bulb behind, and some dirt on it."""
     yy, xx = np.mgrid[0:h, 0:w] + 0.5
-    s = 11.0
+    s = 15.0
     a, b = xx / s, (xx * 0.5 + yy * 0.866) / s
-    prism = 0.55 + 0.45 * step(0.0, 0.30, np.minimum.reduce([a % 1, b % 1, (b - a) % 1]))
-    ribs = 0.85 + 0.15 * (np.sin(yy * 0.35) > 0)
+    prism = 0.30 + 0.70 * step(0.0, 0.42, np.minimum.reduce([a % 1, b % 1, (b - a) % 1]))
+    u, v = xx / w * 2 - 1, yy / h * 2 - 1
+    near = np.exp(-((u / 0.50) ** 2) - (v / 0.52) ** 2)
+    edge = step(1.0, 0.90, np.abs(u)) * step(1.0, 0.95, np.abs(v))
     dirt = clamp(noise((h, w), (12, 6), 1, 5, 0.6) * 1.3 - 0.35)
-    return colour * (prism * ribs * (1 - 0.55 * dirt))[..., None]
+    glow = (0.13 + 0.95 * near) * prism * (0.35 + 0.65 * edge) * (1 - 0.5 * dirt)
+    return colour * glow[..., None] + rgb(1.0, 0.62, 0.25) * colour.max() * 0.35 * (near**6 * prism)[..., None]
 
 
 def truck_lamps():
@@ -295,7 +309,7 @@ def truck_lamps():
         out[y : y1 + 4, x : x1 + 4] = a[y - y0 + 4 :, x - x0 + 4 :][: n - y, : n - x]
 
     for where, a in zip((LENS_ROUND, LENS_RECT, LENS_PROJECTOR, LENS_LED), _faces(int(round(LENS_RECT[3] * n)) - int(round(LENS_RECT[1] * n)))):
-        paste(where, a[..., None] * rgb(1.0, 0.945, 0.837) / LAMP_FULL)
+        paste(where, a / LAMP_FULL)
     for where, colour in ((TAIL_RED, srgb(168, 12, 10)), (TAIL_AMBER, srgb(226, 104, 14))):
         box = [int(round(q * n)) for q in where]
         paste(where, _lens(box[3] - box[1], box[2] - box[0], colour) * 1.8 / LAMP_FULL)
@@ -306,25 +320,29 @@ def truck_lamps():
 
 # ---------------------------------------------------------------- glass
 def truck_glass():
-    """Dust on the glass. Left half: a windshield wiped by two blades. Right half: side windows."""
-    h, w = 512, 1024
-    yy, xx = np.mgrid[0:h, 0 : w // 2] + 0.5
-    u, v = xx / (w / 2), yy / h  # v: 0 at the roof, 1 at the cowl
+    """What sticks to the windows. The clean glass is cut away, so one looks right through the cab and out at the back.
+    Left half: a windshield wiped by two blades, with its two paper stickers. Right half: side windows."""
+    n = 512
+    v, u = (np.mgrid[0:n, 0:n] + 0.5) / n  # v: 0 at the roof, 1 at the cowl
     x, y = (u - 0.5) * 1.55, (1 - v) * 0.78
-    dust = 0.55 + 0.5 * (noise((h, w // 2), (4, 6), 1, 4) - 0.5)
+    cloud = noise(n, (4, 6), 1, 4)
+    rim = np.maximum(step(0.80, 1.0, v), 0.8 * step(0.42, 0.50, np.abs(u - 0.5)))  # rain washes it to the edges
+    front = 0.004 + 0.05 * cloud + 0.45 * rim * cloud  # thin in the middle: in the sun, against a dark cab, every speck shows
     for cx, r in ((-0.44, 0.58), (0.20, 0.56)):  # the arcs the blades leave
         d, a = np.hypot(x - cx, y + 0.03), np.degrees(np.arctan2(y + 0.03, x - cx))
-        edge = step(r + 0.006, r - 0.006, d) * step(0.13, 0.15, d) * step(2, 6, a) * step(168, 164, a)
-        lines = 0.75 + 0.25 * noise((h, w // 2), 90, 2, 2)
-        streak = 0.5 + 0.5 * np.sin(d * 420 + 3 * noise((h, w // 2), 5, 3, 2))
-        dust = mix(dust, 0.10 + 0.10 * streak * lines, edge)
-        dust = np.maximum(dust, 0.75 * np.exp(-(((d - r) / 0.008) ** 2)) * step(2, 8, a) * step(168, 160, a))
-    dust += 0.35 * step(0.90, 1.0, v) + 0.15 * specks((h, w // 2), 0.004, 0.9, 4)
-    side = 0.40 + 0.6 * (noise((h, w // 2), (5, 5), 5, 4) - 0.4) + 0.35 * step(0.75, 1.0, v) + 0.12 * specks((h, w // 2), 0.004, 0.9, 6)
-    side += 0.25 * (noise((h, w // 2), (3, 90), 7, 3) - 0.5)
-    d = clamp(np.concatenate([dust, side], 1))
-    tint = mix(rgb(0.020, 0.026, 0.026), rgb(0.40, 0.35, 0.28), d**1.4)  # the renderer shows a quarter of this
-    save_color("truck_glass", tint, 88)
+        front = mix(front, 0.006 + 0.03 * np.sin(d * 420) ** 8, step(r + 0.006, r - 0.006, d) * step(0.13, 0.15, d) * step(2, 6, a) * step(168, 164, a))
+        front = np.maximum(front, 0.26 * np.exp(-(((d - r) / 0.011) ** 2)) * step(2, 30, a) * step(168, 130, a) * step(0.35, 0.75, noise(n, 9, 2, 3)))  # thin and broken: a whole line of it catches the eye
+    side = 0.05 * step(0.45, 0.85, noise(n, (5, 5), 5, 4)) + 0.35 * step(0.74, 1.0, v) * noise(n, (3, 9), 6, 3)
+    cover = np.concatenate([front, side], 1)
+    grain = blur(np.random.default_rng(8).random((n, 2 * n)), 0.55)
+    grain = np.argsort(np.argsort(grain.ravel())).reshape(grain.shape) / grain.size  # evenly spread, so that `cover` is the share that is dust
+    alpha = clamp(0.5 + (cover - grain) * 12)
+    c = mix(np.full((n, 2 * n, 3), 1.0) * rgb(0.130, 0.108, 0.078), rgb(0.085, 0.070, 0.050), noise((n, 2 * n), (6, 12), 9, 3))
+    for x0, y0, x1, y1, paper in ((467, 408, 486, 446, rgb(0.62, 0.62, 0.58)), (446, 418, 463, 446, rgb(0.42, 0.52, 0.60))):
+        c[y0:y1, x0:x1], alpha[y0:y1, x0:x1] = paper, 1
+        c[y0 + 4 : y0 + 15, x0 + 3 : x1 - 3] = 0.03  # the month, in big figures
+        c[y1 - 9 : y1 - 5, x0 + 2 : x1 - 2] = rgb(0.30, 0.04, 0.03)
+    save_color("truck_glass", c, alpha=alpha, colours=24)
 
 
 def truck_glass_dark():
@@ -364,51 +382,15 @@ def truck_tank():
     save_color("truck_tank", c, 86)
 
 
-# ---------------------------------------------------------------- a cab with the roof lamp on
-def cab_light():
-    """What the glass shows then. Left half: from the front, driver on the right. Right half: from the side, front of the truck to the right."""
-    s = 512
-    y, x = (np.mgrid[0:s, 0:s] + 0.5) / s
-    warm = np.array([1.0, 0.70, 0.40])
-    blob = lambda cx, cy, rx, ry, soft=0.18: step(1 + soft, 1 - soft, np.hypot((x - cx) / rx, (y - cy) / ry))
-    halves = []
-    for side in (False, True):
-        lamp_x, lamp_y = (0.50, 0.07) if not side else (0.40, 0.05)
-        near = np.exp(-(((x - lamp_x) / 0.30) ** 2 + ((y - lamp_y) / 0.34) ** 2))
-        c = (0.10 + 0.75 * near)[..., None] * warm * (0.8 + 0.4 * noise(s, 5, 7, 4))[..., None]  # the lining and the back wall
-        dark = frame((s, s), 118, 92, 394, 262, 26) if not side else frame((s, s), 40, 84, 372, 330, 30)  # the glass on the far side
-        c = mix(c, np.array([0.012, 0.013, 0.018]), dark)
-        seat = np.array([0.34, 0.17, 0.10])
-        if not side:
-            back = np.maximum.reduce(
-                [
-                    frame((s, s), 60, 262, 244, 640, 26),
-                    frame((s, s), 268, 262, 452, 640, 26),
-                    blob(0.32, 0.47, 0.075, 0.055),
-                    blob(0.68, 0.47, 0.075, 0.055),
-                ]
-            )
-            head, cap, body = blob(0.675, 0.44, 0.055, 0.105), blob(0.675, 0.375, 0.062, 0.062) * (y < 0.40), blob(0.675, 0.80, 0.150, 0.25)
-            peak = blob(0.672, 0.402, 0.066, 0.018)
-        else:
-            back = np.maximum(shape((s, s), [(20, 520), (52, 250), (92, 236), (128, 262), (120, 520)]), blob(0.165, 0.44, 0.045, 0.075))
-            head, cap, body = blob(0.315, 0.385, 0.080, 0.110), blob(0.305, 0.325, 0.090, 0.065) * (y < 0.345), blob(0.27, 0.78, 0.125, 0.28)
-            peak = blob(0.405, 0.345, 0.060, 0.014)
-        fall = clamp(1.15 - 1.1 * np.clip(y - 0.35, 0, 1))
-        c = mix(c, (seat * 0.55)[None, None] * fall[..., None] * (0.7 + 0.6 * step(0.06, 0.0, np.abs(y - 0.53)))[..., None], back)
-        edge = lambda m: np.clip(m - np.roll(m, 7, 0), 0, 1)  # lit from above
-        for m, colour in ((body, (0.050, 0.060, 0.085)), (head, (0.16, 0.085, 0.055)), (cap, (0.13, 0.10, 0.07)), (peak, (0.10, 0.075, 0.05))):
-            c = mix(c, np.array(colour) * (0.6 + 0.8 * near)[..., None], m)
-            c = c + edge(m)[..., None] * np.array(colour) * 4.0
-        if not side:
-            c = mix(
-                c, np.array([0.02, 0.016, 0.012]), np.maximum(frame((s, s), 0, 452, 512, 560), frame((s, s), 222, 74, 290, 98, 8))
-            )  # dash, mirror
-            wheel = step(0.020, 0.012, np.abs(np.hypot((x - 0.68) / 1.0, (y - 0.96) / 1.35) - 0.125))
-            c = mix(c, np.array([0.03, 0.022, 0.016]), wheel)
-        halves.append(c)
-    grime = 0.72 + 0.5 * noise((s, 2 * s), (6, 12), 31, 5)
-    save_color("cab_light", blur(np.concatenate(halves, 1), 1.0) * grime[..., None], 88)
+def driver():
+    w, h = 512, 256
+    sheet = np.zeros((h, w, 3), np.float32)
+    for part, (u0, v0, u1, v1) in WEARS.items():
+        im = Image.open(os.path.join(OUT, "..", "characters", DRIVER + "_" + part + ".jpg")).convert("RGB")
+        x0, y0, x1, y1 = (round(q) for q in (u0 * w, v0 * h, u1 * w, v1 * h))
+        im = im.resize((x1 - x0, y1 - y0), Image.Resampling.LANCZOS)
+        sheet[y0:y1, x0:x1] = srgb(*np.moveaxis(np.asarray(im, np.float32), -1, 0)).reshape(3, y1 - y0, -1).transpose(1, 2, 0)
+    save_color("driver", sheet, 86)
 
 
-PICTURES = [truck_paint, truck_parts, truck_lamps, truck_glass, truck_glass_dark, truck_tank, cab_light]
+PICTURES = [truck_paint, truck_parts, truck_lamps, truck_glass, truck_glass_dark, truck_tank, driver]

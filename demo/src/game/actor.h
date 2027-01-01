@@ -35,6 +35,7 @@ class Actor {
   vec3 bone(int b) const { return bones[size_t(b)].p; }
   vec3 mouth() const { return bones[B_HEAD] * vec3{0, 0, 0} + vec3{0, 0.06f * scale, 0}; }
   vec3 headCenter() const; vec3 faceDir() const;               // faceDir: where the nose points
+  vec3 eyeMiddle() const;                                      // between his eyes: where somebody looks who looks at him
   vec3 chest() const { return bones[B_SPINE2].p; }
   vec3 restPoint(int b) const;                                 // where a bone sits on the resting body
   vec3 bindPoint(int b, vec3 world) const;                     // a point on the body, back on the resting body: where to paint a wound
@@ -45,7 +46,7 @@ class Actor {
   float time = 0, speed = 1, blendLife = 0.05f;
   float plant = 0;                                             // 1: feet stay where they are put; 0: feet follow the clip
   bool low = false;                                            // on the ground: a blow goes through his back and his head, but his hips and his feet stay where they are
-  bool hold = false;                                           // with plant 0: a foot stays where it is for as long as the clip has it standing still
+  bool hold = false;                                           // with plant 0: a foot stays where it is for as long as the clip has it standing still, and steps to where a new clip wants it
   vec3 bend;                                                   // the upper body turned a little further, in the world (radians): straining, or facing somebody
   float sink = 0;                                              // hips this much lower, in metres: the knees give
   float quick = 0;                                             // seconds that have really gone by, for when time hangs on a blow and the head must still snap. 0: the same as dt
@@ -64,14 +65,16 @@ class Actor {
 
  private:
   void pose(float dt);
-  void feet(float dt); void standing(float dt); void blows(quat* q, vec3& hip, quat turn, float hipH, float dt, float own); void neckLimit();
-  void faceUpdate(float dt);
+  void feet(float dt); void standing(float dt, const xform* leg, bool joined); void lift(int i, vec3 to, float toYaw); void blows(quat* q, vec3& hip, quat turn, float hipH, float dt, float own); void neckLimit();
+  void faceUpdate(float dt); void eyes(float dt); void simpleFace(float blink);
   void turnFrom(int b, quat q);                                // turn a bone and everything below it, in the world
   void reach(int a, int b, int c, vec3 target, vec3 pole);
   const Clip* clip_ = nullptr; bool fresh_ = true, joined_ = false; float was_ = 0;
   vec3 baseP_, basePrevP_, offP_, offPV_; quat base_[NUM_BODY_BONES], basePrev_[NUM_BODY_BONES]; vec3 off_[NUM_BODY_BONES], offV_[NUM_BODY_BONES]; float lastDt_ = 1 / 60.0f;
   struct Blow { const Clip* clip = nullptr; float t = 0, life = 0, weight = 0; int arm = -1; } blow_[2];      // arm: his own punch, with this one
-  Foot foot_[2]; bool feetSet_ = false, holding_ = false, locked_[2] = {false, false}; vec3 clipFoot_[2], lock_[2], slide_[2], slideV_[2], shown_[2]; float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
-  float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
+  Foot foot_[2]; bool feetSet_ = false, holding_ = false, with_[2] = {false, false}; vec3 clipFoot_[2], shown_[2], shownBall_[2], rise_[2], riseV_[2]; float shownYaw_[2] = {0, 0}, since_ = 0; quat thighFwd_[2];      // with_: the clip is moving this foot
+  struct Sole { vec3 foot, toes; float w = 1; }; std::vector<Sole> sole_[2]; float soleOf(int i, const xform& foot, const xform& toes) const;       // what sticks out of each foot, boot, hoof or claw: how far it is off the ground, whichever way it lies
+  float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
+  float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; vec2 gaze_, glance_; float glanceT_ = 0, lid_ = 0; int glances_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
 };
 }

@@ -1,6 +1,7 @@
 // The game's side of the sound: names, handles, the lines people say, and the single voices that lift out of the crowd.
 #include "audio/audio.h"
 #include "audio/mixer.h"
+#include <chrono>
 
 namespace aud {
 // Both are made on first use, so they add nothing to the size of the program, and never torn down, so nothing can go away under the audio thread at exit.
@@ -38,13 +39,15 @@ static int start(const Clip* clip, Cmd c, int spoken, float ownGain = 1, float o
   int i = freeSlot(); if (i < 0) return 0;
   Slot& s = gSlots[i]; u32 old = s.id; s.id = gNext; c.slot = i; c.id = gNext; c.clip = clip; c.op = Cmd::START;
   if (!send(c)) { s.id = old; return 0; }
+  mixer().reached[i].store(0, std::memory_order_relaxed);
   gNext = (gNext + 1) & ID_MASK; if (!gNext) gNext = 1;
   s.loop = c.loop && c.life <= 0; s.focus = c.focus; s.spoken = spoken; s.gain = ownGain; s.pitch = ownPitch; s.clip = clip; return handle(i);
 }
 
 static const Clip* pickClip(Sound& s) {                             // a variation, but not the one we just heard
   const Clip* c = &bank().clips[size_t(s.first)]; int have = 0; for (int i = 0; i < s.count; i++) have += c[i].pcm && i != s.last;
-  if (!have) return s.last >= 0 && s.last < s.count && c[s.last].pcm ? c + s.last : nullptr;      // the only one there is, or none yet
+  if (!have && s.last >= 0 && s.last < s.count && c[s.last].pcm) return c + s.last;               // the only one there is
+  if (!have) { if (s.count && bank().waiting()) for (int i = 0, from = gRng.i(s.count); i < s.count; i++) { int k = (from + i) % s.count; if (bank().fetch(s.first + k)) { s.last = k; return c + k; } } return nullptr; }      // none yet: one of them now, if its file is there
   int k = gRng.i(have); for (int i = 0; i < s.count; i++) if (c[i].pcm && i != s.last && k-- == 0) { s.last = i; return c + i; }
   return nullptr;
 }
@@ -85,7 +88,21 @@ static Cmd to(int slot, Cmd::Op op) { Cmd c; c.op = op; c.slot = slot; c.id = gS
 void move(int h, vec3 pos) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::MOVE); c.pos = pos; send(c); } }
 void gain(int h, float g, float seconds) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::GAIN); c.gain = gSlots[i].gain * g; c.time = seconds; send(c); } }
 void pitch(int h, float p) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::PITCH); c.pitch = clampf(gSlots[i].pitch * p, 0.1f, 8); send(c); } }
-void stop(int h, float fade) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::STOP); c.time = fade; send(c); } }
+
+// Nobody breaks off in the middle of a word. Seconds from now until whoever talks in this slot comes to a pause, at most 0.7: the end of a sentence if there is one that near, else the end of a word.
+static float lastWord(int slot) {
+  const Clip* c = gSlots[slot].clip; if (gSlots[slot].spoken < 0 || !c || !c->pcm || c->channels != 1) return 0;
+  constexpr int MOST = 70, LONG = 12; float loud[MOST], top = 0; const u32 hop = u32(c->rate) / 100, from = u32(maxf(mixer().reached[slot].load(std::memory_order_relaxed), 0) * c->rate); int n = 0;
+  for (; n < MOST && from + u32(n + 1) * hop <= c->frames; n++) { const i16* p = c->pcm + from + u32(n) * hop; float e = 0; for (u32 k = 0; k < hop; k += 2) e += float(p[k]) * float(p[k]); loud[n] = e; top = maxf(top, e); }
+  int best = 0; float least = 1e9f;
+  for (int i = 0; i <= n; i++) {
+    int still = 0; while (still < LONG && (i + still >= n ? n < MOST : loud[i + still] < top * 0.006f)) still++;      // hundredths of a second of silence from here on; past the end of the line there is nothing but silence
+    float price = float(i) - 6 * float(still) + (still || i >= n ? 0 : 60 * sqrtf(sqrtf(loud[i] / (top + 1)))); if (price < least) { least = price; best = i; }
+  }
+  return float(best) * 0.01f;
+}
+
+void stop(int h, float fade) { int i = slotOf(h); if (i >= 0) { Cmd c = to(i, Cmd::STOP); c.time = fade; c.life = lastWord(i); send(c); } }
 bool playing(int h) { return slotOf(h) >= 0; }
 
 static vec3 gEar;                                                    // where the camera is
@@ -114,9 +131,10 @@ const Line* pick(const char* group) {
 int say(const char* id, vec3 pos, float g, bool world) {
   if (!gReady) return 0;
   int k = bank().findLine(id); if (k < 0) { note("sound: there is no line %s", id ? id : "(null)"); return 0; }
-  const Spoken& s = bank().lines[size_t(k)];
-  for (int i = 0; i < SLOTS; i++) if (gSlots[i].spoken >= 0 && !slotFree(i) && !strcmp(bank().lines[size_t(gSlots[i].spoken)].line.speaker, s.line.speaker)) stop(handle(i), 0.05f);   // one mouth each
-  Cmd c; c.pos = pos; c.world = world; c.bus = BUS_VOICE; c.gain = g; c.nearD = s.loud ? 7.0f : 4.5f; c.farD = s.loud ? 90.0f : 45.0f; c.wet = s.loud ? 1.0f : 0.45f;
+  const Spoken& s = bank().lines[size_t(k)]; if (s.clip < 0) bank().fetch(-1, k);
+  float busy = 0;                                                     // one mouth each: the next line waits for the last word of the one before
+  for (int i = 0; i < SLOTS; i++) if (gSlots[i].spoken >= 0 && !slotFree(i) && !strcmp(bank().lines[size_t(gSlots[i].spoken)].line.speaker, s.line.speaker)) { busy = maxf(busy, lastWord(i) + 0.1f); stop(handle(i), 0.05f); }
+  Cmd c; c.time = busy; c.pos = pos; c.world = world; c.bus = BUS_VOICE; c.gain = g; c.nearD = s.loud ? 7.0f : 4.5f; c.farD = s.loud ? 90.0f : 45.0f; c.wet = s.loud ? 1.0f : 0.45f;
   if (s.clip < 0) c.time = s.line.seconds;                          // not recorded yet: hold the silence so scenes keep their timing
   return start(s.clip >= 0 ? &bank().clips[size_t(s.clip)] : nullptr, c, k);
 }
@@ -125,6 +143,7 @@ void mouth(int h, float* w) {
   for (int i = 0; i < 15; i++) w[i] = 0;
   int i = slotOf(h); if (i < 0 || gSlots[i].spoken < 0) return;
   const Spoken& s = bank().lines[size_t(gSlots[i].spoken)]; float t = mixer().reached[i].load(std::memory_order_relaxed);
+  if (t <= 0) { w[0] = 1; return; }                                  // it has not begun
   if (s.keys > 0) { mouthAt(&bank().mouth[size_t(s.firstKey)], s.keys, t, w); return; }
   float open = s.clip >= 0 ? sat(mixer().loudness[i].load(std::memory_order_relaxed) * 5) : sat(0.4f + 0.5f * noise1(t * 7));       // no mouth shapes made for it: just open and close
   if (s.clip < 0 && t > s.line.seconds - 0.2f) open = 0;
@@ -159,10 +178,10 @@ static void lonePeople(float dt) {
 
 // ---- Life and death
 
-bool init(const char* assetRoot) {
-  shutdown(); bool ok = bank().load(assetRoot);
+bool init(const char* assetRoot, bool later) {
+  shutdown(); bool ok = bank().load(assetRoot, later);
   static const char* const beds[BEDS] = {"crowd_murmur", "crowd_excited", "crowd_roar"}; const Clip* clips[BEDS] = {}; float gains[BEDS] = {};
-  for (int b = 0; b < BEDS; b++) { int i = bank().findSound(beds[b]); if (i >= 0 && bank().sounds[size_t(i)].count && bank().clips[size_t(bank().sounds[size_t(i)].first)].pcm) { clips[b] = &bank().clips[size_t(bank().sounds[size_t(i)].first)]; gains[b] = bank().sounds[size_t(i)].gain; } }
+  for (int b = 0; b < BEDS; b++) { int i = bank().findSound(beds[b]); if (i >= 0 && bank().sounds[size_t(i)].count && bank().fetch(bank().sounds[size_t(i)].first)) { clips[b] = &bank().clips[size_t(bank().sounds[size_t(i)].first)]; gains[b] = bank().sounds[size_t(i)].gain; } }
   mixer().setBeds(clips, gains); gReady.store(true, std::memory_order_release); return ok;
 }
 
@@ -185,7 +204,7 @@ void update(float dt) {
   u32 now = gMixes.load(std::memory_order_relaxed); idle = now == seen ? idle + dt : 0; seen = now;
   if (idle > 0.5f && !gMixing.exchange(true)) { mixer().pass(int(dt * RATE)); gMixing.store(false); }
   if (!gPaused) lonePeople(dt);
-  bank().fill(RATE * 2 / 5);                                         // recordings that came in late, a little of them with every picture
+  for (auto from = std::chrono::steady_clock::now(); bank().fill(RATE / 5) && std::chrono::steady_clock::now() - from < std::chrono::milliseconds(3);) {}      // recordings that come in late, a little of them with every picture
 }
 void moreFiles() { if (gReady) bank().look(); }
 }

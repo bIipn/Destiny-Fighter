@@ -57,7 +57,7 @@ constexpr int BUFFER = 10, BUFFER_BLOW = 24;          // a button pressed a litt
 constexpr int FLOW = 2;                               // thrown right as the last one lands, a blow gets there this many frames sooner
 constexpr int BLOCKED_LATER = 4, SAME_AGAIN = 5;      // after a blocked blow the next one waits a little; and so does the same blow twice
 constexpr float SHORT_ARMS = 0.7f;                    // a man with short arms may step in further, by this much of what he lacks
-constexpr float TAKES = 0.90f;                        // how much of a bar every blow, elbow, slam and signature takes: the one number for shorter or longer fights
+constexpr float TAKES = 0.83f;                        // how much of a bar every blow, elbow, slam and signature takes: the one number for shorter or longer fights
 constexpr float DESPERATE = 0.50f;                    // a man who is behind gives it everything he has: his blows hurt this much more for a whole bar between them. It keeps a fight open to the end
 constexpr float COUNTER = 1.55f;                      // after making him miss
 constexpr float CAUGHT = 1.20f, OVER_THE_TOP = 1.25f;  // catching him in the middle of a blow of his own, or slipping the wrong way; and in the head while he digs to the body, because then his hands are down there
@@ -72,7 +72,7 @@ constexpr float READ = 0.9f;                          // and whoever is caught i
 // ---------------------------------------------------------------- the guard
 constexpr int GUARD_UP = 3;                           // frames until raised hands are where they should be
 constexpr float ARMS_HEAD = 0.14f, ARMS_HEAD_HEAVY = 0.26f, ARMS_BODY = 0.50f, ARMS_SINK = 1.7f;                        // how much of a blow comes through; and that much more when he hasn't the wind to keep them up
-constexpr float GUARD_COST = 0.022f, GUARD_HIT_COST[2] = {0.018f, 0.060f};                    // wind: per second after the first two; for a light and a heavy blow on the arms
+constexpr float GUARD_COST = 0.022f, GUARD_HIT_COST[2] = {0.009f, 0.055f};                    // wind: per second after the first two; for a light and a heavy blow on the arms
 constexpr int GUARD_TIRES = 120, GUARD_HEAVY = 210;   // frames with the hands up before it starts to cost, and until heavy blows push through
 constexpr float PUSHED_THROUGH = 0.55f;
 constexpr int GUARD_HIT = 21, GUARD_HIT_FREE = 8, GUARD_BLOWN = 36, GUARD_BLOWN_FREE = 22;
@@ -114,13 +114,14 @@ constexpr int CHOKE_MOST = HOLD_MOST - F_STUFF - 4, CHOKE_LEAST = 24;
 constexpr float PEEL_PRESS = 0.145f, PEEL_SLIPS = 0.10f, SQUEEZE_PRESS = 0.040f, SQUEEZE_COST = 0.006f;
 constexpr int TUG = 14; constexpr float DEEP = 0.16f;  // hammering faster than this many frames a press gets nobody out any sooner: it is his grip, his wind and how deep the arm went in that decide it, give or take this much
 constexpr float CHOKED_COST = 0.055f, CHOKED_HURTS = 0.018f, THROWN_OFF = 0.12f, THROWN_OFF_HURTS = 0.045f;                       // per second in there; and what it costs to be thrown out of it
-constexpr float SLEEPS = 0.12f;                       // with less than this left, a man who can't get out goes to sleep
+constexpr float SLEEPS = 0.08f;                       // with less than this left, a man who can't get out goes to sleep
 constexpr float GRAB_DIST = 0.95f;                    // locking up starts with this much between them
 constexpr float CLINCH_FROM = 0.40f, FALLS_IN = 0.30f;                          // chest to chest: no more than this beyond both bodies; and who has no legs left to shoot with still gets there from this much further out,
 constexpr float TIRED = 0.25f;                        // if the other man has less wind than this himself
 constexpr float LEANING = 0.050f;                     // wind per second that both get back while they lean on each other
 constexpr int CLINCH_MOST = HOLD_MOST - F_CLINCH_IN - 4, CLINCH_LEAST = 20;
 constexpr float CLINCH_FADE = 0.10f, CLINCH_AWAY = 0.42f, CLINCH_PRESS = 0.20f, ON_ONE_LEG = 0.25f;                      // how fast it comes loose: by itself, moving off, per press of Circle; and with every knee, because he stands on one leg. That is the time to get out: fighting the hands counts double
+constexpr int CLINCH_AGAIN = 150;                     // once they have come apart nobody locks up again for this long: until then Cross is a takedown from up close too. Otherwise two tired men do nothing else all night
 constexpr int BROKE_FREE = 24, LEFT_STANDING = 14;    // who fought his way out of it gets the first blow: his next one is a counter for this long, and the other man is out of position for this long
 constexpr int SHORT_WAIT = 17, SHORT_HIT = 7;         // frames between short punches in there, and until one lands
 constexpr float SHORT_HURTS = 0.010f, SHORT_WINDS = 0.012f, SHORT_COST = 0.008f;
@@ -129,7 +130,7 @@ constexpr float SLAM_HURTS = 0.058f, SLAM_COST = 0.12f, SLAM_WINDS = 0.10f;
 
 // ---------------------------------------------------------------- on the ground
 constexpr int GROUND_MOST = 10 * HZ, STALLING = 7 * HZ / 2, WORKING = 3 * HZ / 2;      // from landing until the lot has seen enough; sooner if the man on top throws no elbow for so long; and being on top counts for this long after each one
-constexpr float ELBOW_HURTS = 0.025f, ELBOW_COST = 0.022f, DEAR_LIFE = 0.28f;                  // the last: how little they do to a man with nothing left, who hangs on to whatever he can reach
+constexpr float ELBOW_HURTS = 0.0195f, ELBOW_COST = 0.022f, DEAR_LIFE = 0.28f;                  // the last: how little they do to a man with nothing left, who hangs on to whatever he can reach
 constexpr int UP_AFTER = 20;                          // he climbs off this long after the button, unless he presses something else in between: so a stray press doesn't give a takedown away
 constexpr int REST_LEAST = 36;                        // who lies down on him stays there for this long at least
 constexpr int ELBOW_AIM = 44; constexpr float FLURRY = 0.55f, COVERED = 0.36f;                // a clean one takes this long to aim; as fast as he can does only this much; into the forearms only this much
@@ -154,12 +155,12 @@ constexpr int SWEPT = FALL + 14;                      // swept off his feet, not
 constexpr int KO_DOWN = 150, WINS_AFTER = 70;
 
 // ---------------------------------------------------------------- wind
-constexpr float BREATHE_STILL = 0.088f, BREATHE_MOVING = 0.060f, BREATHE_GUARDED = 0.015f, BREATHE_ON_TOP = 0.012f, BREATHE_RESTING = 0.060f;      // per second
+constexpr float BREATHE_STILL = 0.088f, BREATHE_MOVING = 0.060f, BREATHE_GUARDED[2] = {0.050f, 0.015f}, BREATHE_ON_TOP = 0.012f, BREATHE_RESTING = 0.060f;      // per second. Behind his hands: for the first two seconds, and from then on
 constexpr float ARMS_GO = 0.30f;                      // below this his arms get heavy: up to WEARY frames slower to start and to come back
 constexpr int WEARY[2] = {5, 13}; constexpr float LOADED = 1.7f, WEAK = 0.52f;        // and heavy blows that much slower again; and how hard he still hits with nothing left
 constexpr float SPENT = 0.10f;                        // with less than this nobody takes anybody down
 constexpr float DEBT = 0.22f, DEBT_WEAK = 0.15f, DEBT_SLOW = 0.6f;                             // who goes on swinging with nothing left runs up a debt, up to this much: that much weaker again, and slower again by this much of WEARY. He has to breathe it back before he has any wind at all
-constexpr float SLIP_COST = 0.028f;
+constexpr float SLIP_COST = 0.028f;                   // and a clean one gives it back: he hardly had to move
 constexpr float BREAK_HEALTH = 0.11f, BREAK_WIND = 0.50f, BREAK_LEG = 0.40f;                  // what a minute between rounds gives back. Health: this much for a man who is fine, up to twice as much for one who isn't
 
 // ---------------------------------------------------------------- the signature move
@@ -170,10 +171,11 @@ constexpr float FOLLOWS = 0.30f;                      // metres he may still com
 constexpr float LEAPS = 1.5f;                         // who travels further than this has left the ground: he can't change direction any more, so step aside
 constexpr float WAVE_FADES = 0.55f;                   // what is left of a blow through the ground at the end of its reach
 constexpr float THROWN_AWAY = 2.20f, HAY_BALE = 0.60f;                          // where the two that grab leave the other man, along +Z of the anchor
+constexpr float LIES = 0.60f, SWINGS = 2.2f, CLEAR = 0.30f;                     // how much further his feet reach when he lies there; how fast the thrower turns with him, radians per second, so that he doesn't come down among the front row; and how much room he leaves them
 
 // ---------------------------------------------------------------- the moment of impact, in seconds both men hang still
-constexpr float FREEZE_LIGHT = 0.055f, FREEZE_SOLID = 0.075f, FREEZE_HEAVY = 0.095f, FREEZE_DOWN = 0.140f, FREEZE_BLOCK = 0.040f, FREEZE_BLOCK_BIG = 0.065f, FREEZE_LAND = 0.090f;
-constexpr float FREEZE_ELBOW[2] = {0.055f, 0.080f};
+constexpr float FREEZE_LIGHT = 0.060f, FREEZE_SOLID = 0.075f, FREEZE_HEAVY = 0.090f, FREEZE_DOWN = 0.140f, FREEZE_BLOCK = 0.040f, FREEZE_BLOCK_BIG = 0.065f, FREEZE_LAND = 0.090f;
+constexpr float FREEZE_ELBOW[2] = {0.060f, 0.085f};
 
 // ---------------------------------------------------------------- who won the round: damage first, then control, then activity
 constexpr float SCORE_DOWN = 0.20f, SCORE_CONTROL = 0.005f, SCORE_TAKEDOWN = 0.015f, SCORE_LANDED = 0.0016f, SCORE_EVEN = 0.018f;

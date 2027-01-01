@@ -93,6 +93,9 @@ void begin(Shader& s, const View& v, bool lamps) {
 
 bool init() {
   double t0 = plat::seconds(); if (!glRenderbufferStorageMultisample || !glFramebufferRenderbuffer || !glGenRenderbuffers || !glRenderbufferStorage) { logf("no pictures with several samples per pixel here"); return false; }
+#ifdef __EMSCRIPTEN__
+  Shader::later = true;
+#endif
   bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
   gClouds = noisePicture(); GLuint* vao[2] = {&gDots, &gStars}; GLuint* buf[2] = {&gDotBuf, &gStarBuf};
   for (int i = 0; i < 2; i++) { glGenVertexArrays(1, vao[i]); glGenBuffers(1, buf[i]); glBindVertexArray(*vao[i]); glBindBuffer(GL_ARRAY_BUFFER, gQuad); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glBindBuffer(GL_ARRAY_BUFFER, *buf[i]); glBufferData(GL_ARRAY_BUFFER, 64, nullptr, GL_STREAM_DRAW); instanceAttribs(*buf[i], i ? 2 : 3, i ? 32 : 48); }

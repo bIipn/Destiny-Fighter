@@ -85,6 +85,13 @@ def dense(path, step):
     return np.array(out)
 
 
+def star(r, x, y):
+    """The outline of a five-pointed star, point up: the maker's badge."""
+    a = np.radians(np.arange(10) * 36)
+    k = r * np.where(np.arange(10) % 2, 0.44, 1.0)
+    return np.stack([x + k * np.sin(a), y + k * np.cos(a)], -1)
+
+
 def screws(points, z):
     return [lathe([(0.0065, 0), (0.0055, 0.004), (0, 0.005)], 6).turned("x", 90).at(x, y, z) for x, y in points]
 
@@ -195,14 +202,16 @@ def square(b):
     f.add((G, bars(grille, 24, 0.005, 0.030, True, -0.024)), (G, bars(grille, 6, 0.006, 0.034, False, -0.020)))
     f.add((C, plate(rect(np.ptp(grille[:, 0]), 0.030, 0.006, y=f.mid), 0.022, 0.006).at(0, 0, -0.006)))
     r = 0.089
-    hole = circle(r + 0.012, 24, lx, ly)
+    hole = circle(r + 0.025, 28, lx, ly)
     f.add(
         (C, ring(offset(frame, 0.003), 0.015)),
         (C, plate(frame, 0.012, 0.003, [hole], back=False, both=False).at(0, 0, -0.022)),
-        (T, well(hole, 0.05, 0.004, -0.018)),
+        (C, ring(offset(hole, 0.004), 0.007, -0.019, 0.007)),
+        (C, well(hole, 0.030, 0.019, -0.018)),  # a dish, wider in front
+        (T, well(circle(r + 0.006, 28, lx, ly), 0.03, 0.0, -0.046)),
         both=True,
     )
-    f.add((C, ring(circle(r + 0.004, 24, lx, ly), 0.012, -0.030, 0.016)), (L, lens(circle(r, 24, lx, ly), LENS_ROUND, 0.020, -0.026)), both=True)
+    f.add((C, ring(circle(r + 0.003, 28, lx, ly), 0.010, -0.050, 0.013)), (L, lens(circle(r, 28, lx, ly), LENS_ROUND, 0.022, -0.046)), both=True)
     f.add(*[(C, g) for g in screws([(lx + 0.100, ly + 0.082), (lx - 0.095, ly - 0.082)], -0.016)], both=True)
 
     y, z = s.bumper_y, s.bumper_f - 0.052
@@ -237,7 +246,7 @@ def work(b):
     f.add(f.shell([nest, mirror(nest), grille]))
     f.add((T, well(grille, 0.09)), (T, floor(grille, -0.09)), (G, ring(offset(grille, -0.004), 0.020, -0.004)))
     f.add((G, louvres(grille, 5, 0.018, 0.040, 24, -0.026)), (T, bars(grille, 3, 0.012, 0.030, True, -0.030)))
-    f.add((G, plate(rect(0.30, 0.060, 0.020, y=f.mid), 0.016, 0.005).at(0, 0, 0.002)))
+    f.add((T, plate(rect(0.21, 0.030, 0.012, y=f.mid), 0.014, 0.004)), (C, plate(star(0.046, 0, f.mid), 0.020, 0.004).at(0, 0, 0.004)))
     f.add(
         (T, well(nest, 0.05)),
         (T, floor(nest, -0.045)),
@@ -289,13 +298,13 @@ def modern(b):
     f.add((T, bars(grille, 9, 0.007, 0.022, False, -0.030)), (T, bars(grille, 22, 0.006, 0.022, True, -0.032)))
     f.add(
         (C if s.chrome else T, plate(rect(2 * gx - 0.05, 0.054, 0.012, y=f.mid + 0.02), 0.030, 0.008).at(0, 0, 0.004)),
-        (T, plate(rect(0.26, 0.085, 0.03, y=f.mid + 0.02), 0.014, 0.005).at(0, 0, 0.024)),
+        (T, plate(rect(0.26, 0.085, 0.025, y=f.mid + 0.02), 0.014, 0.005).at(0, 0, 0.024)),  # no badge here: any small wide one on a bar like this looks like a real maker's
     )
     signature = curve([(lx - 0.148, ly - 0.100, 0), (lx - 0.148, ly + 0.092, 0), (out - 0.03, ly + 0.078, 0)], 0.02, 3)
     f.add(
         (T, well(nest, 0.06)),
         (T, floor(nest, -0.055)),
-        (L, sweep(rect(0.012, 0.014, 0.003, 1), dense(signature, 0.03), up=(0, 0, 1)).mapped_flat(0.75, 0.60).at(0, 0, -0.012)),
+        (L, sweep(rect(0.012, 0.014, 0.003, 1), dense(signature, 0.03), up=(0, 0, 1)).mapped_flat(*LIGHT_GUIDE).at(0, 0, -0.012)),
         both=True,
     )
     for q, lit in (((lx - 0.075, ly - 0.012), L), ((lx + 0.050, ly - 0.022), L)):
@@ -357,8 +366,9 @@ def lifted(b):
     f.add(
         (T, well(grille, 0.12)),
         (T, floor(grille, -0.12)),
-        (T, bars(grille, 11, 0.006, 0.018, False, -0.034)),
-        (T, bars(grille, 28, 0.005, 0.018, True, -0.036)),
+        (G, bars(grille, 9, 0.007, 0.020, False, -0.032)),
+        (T, bars(grille, 24, 0.006, 0.020, True, -0.036)),
+        (G, ring(offset(grille, -0.003), 0.012, -0.003)),
     )
     f.add(
         (P, plate(rect(2 * gx + 0.02, 0.050, 0.008, y=f.mid), 0.030, 0.008).at(0, 0, -0.006)),
@@ -379,38 +389,36 @@ def lifted(b):
     o = rect(x1 - x0, tall - 0.012, 0.012, x=(x0 + x1) / 2, y=f.low + 0.035 + tall / 2)
     f.add((T, ring(offset(o, 0.007), 0.007, -0.012, 0.008)), (TL, lens(o, TAIL_AMBER, 0.006, -0.026)), both=True)
 
-    # A plate-steel bumper with a winch in it, a hoop and a light bar.
+    # A bumper folded out of plate steel, with a winch looking out of it, a hoop and a light bar.
     y, z, w = s.bumper_y, s.bumper_f - 0.10, b.flat + s.wrap
-    face = rounded(
-        [
-            (-w - 0.01, -0.06, 0.02),
-            (-0.66, -0.13, 0.03),
-            (0.66, -0.13, 0.03),
-            (w + 0.01, -0.06, 0.02),
-            (w + 0.01, 0.10, 0.02),
-            (0.55, 0.14, 0.02),
-            (-0.55, 0.14, 0.02),
-            (-w - 0.01, 0.10, 0.02),
-        ]
-    )
-    swept = lambda p: p - np.stack([0 * p[:, 0], 0 * p[:, 0], 0.55 * np.maximum(np.abs(p[:, 0]) - 0.58, 0)], -1)
-    b.m.add(T, plate(resample(face, 0.2), 0.20, 0.014, [rect(0.64, 0.11, 0.01, y=0.01)]).bent(swept).at(0, y, z))
+    low, high = [(-0.05, -0.135), (0.030, -0.135, 0.008), (0.100, -0.062, 0.010)], [(0.100, 0.072, 0.010), (0.040, 0.140, 0.008), (-0.05, 0.140)]
+    wing = [(w + 0.015, y, z - 0.165), (0.605, y, z - 0.014), (0.560, y, z), (0.330, y, z)]
+    b.m.add(T, sweep(rounded(low + high, 3), wing), both=True)
+    for part in ([*low, (0.100, -0.048, 0.004), (-0.05, -0.048)], [(-0.05, 0.062), (0.100, 0.062, 0.004), *high]):  # above and below the winch
+        b.m.add(T, sweep(rounded(part, 3), [(0.330, y, z), (-0.330, y, z)]))
+    b.m.add(G, plate(rect(1.10, 0.012, 0.004), 0.010, 0.003).at(0, y + 0.0715, z + 0.099), plate(rect(0.50, 0.030, 0.006), 0.006, 0.002).turned("x", -40).at(0, y + 0.108, z + 0.076))
+    bolts = [(0.40, 0.045), (0.40, -0.035), (0.53, 0.045), (0.53, -0.035)]
+    b.m.add(G, *[lathe([(0.013, 0), (0.013, 0.006), (0.009, 0.009), (0, 0.009)], 6, 30).turned("x", 90).at(x, y + up, z + 0.099) for x, up in bolts], both=True)
+    b.m.add(T, box(0.012, 0.155, 0.075, 0.004).at(0.615, y + 0.005, z + 0.012), both=True)  # a rib where the wing folds back
+    drum = [(0.0, -0.17), (0.055, -0.17), (0.055, -0.155), (0.034, -0.150)]
+    for k in range(12):  # the turns of the cable
+        drum += [(0.040, -0.150 + 0.025 * k + 0.0125), (0.034, -0.150 + 0.025 * (k + 1))]
+    drum += [(0.055, 0.155), (0.055, 0.17), (0.0, 0.17)]
+    b.m.add(G, lathe(drum, 14, 50).turned("z", 90).at(0, y + 0.007, z + 0.010))
     b.m.add(
         T,
-        box(0.62, 0.10, 0.10, 0.01).at(0, y + 0.01, z - 0.02),
-        box(0.14, 0.09, 0.09, 0.015, 1).at(0.27, y + 0.01, z + 0.03),
-        box(0.09, 0.09, 0.09, 0.015, 1).at(-0.26, y + 0.01, z + 0.03),
+        box(0.62, 0.10, 0.06, 0.006).at(0, y + 0.007, z - 0.05),
+        box(0.125, 0.088, 0.10, 0.015, 1).at(0.255, y + 0.007, z + 0.02),
+        box(0.085, 0.088, 0.10, 0.015, 1).at(-0.245, y + 0.007, z + 0.02),
     )
+    b.m.add(C, plate(rect(0.25, 0.066, 0.02), 0.014, 0.004, [rect(0.17, 0.026, 0.012)]).at(0, y + 0.007, z + 0.108))
+    shackle(b, 0.47, y - 0.06, z + 0.125)
+    shackle(b, -0.47, y - 0.06, z + 0.125)
+    rope = curve([(0.05, y + 0.007, z + 0.085), (0.07, y + 0.004, z + 0.122), (0.30, y - 0.030, z + 0.124), (0.415, y - 0.100, z + 0.142)], 0.03, 4)
+    b.m.add(G, tube(rope, 0.0055, 5))  # the cable, hooked into a shackle so that it does not rattle
+    b.m.add("truck_flag", tube(curve([(0.408, y - 0.096, z + 0.142), (0.440, y - 0.118, z + 0.146), (0.470, y - 0.150, z + 0.146), (0.488, y - 0.122, z + 0.146)], 0.02, 4), 0.009, 7))
     b.m.add(
-        C,
-        rod((-0.20, y + 0.01, z + 0.04), (0.20, y + 0.01, z + 0.04), 0.036, 12),
-        plate(rect(0.26, 0.07, 0.02), 0.014, 0.004, [rect(0.18, 0.030, 0.012)]).at(0, y + 0.01, z + 0.106),
-        tow_hook(0.0, y + 0.03, z + 0.12),
-    )
-    shackle(b, 0.46, y - 0.06, z + 0.13)
-    shackle(b, -0.46, y - 0.06, z + 0.13)
-    b.m.add(
-        T,
+        G,
         tube(
             curve([(0.50, y + 0.12, z + 0.03), (0.46, y + 0.40, z + 0.06), (-0.46, y + 0.40, z + 0.06), (-0.50, y + 0.12, z + 0.03)], 0.10, 5),
             0.024,

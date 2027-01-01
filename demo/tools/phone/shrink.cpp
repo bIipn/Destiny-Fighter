@@ -61,7 +61,7 @@ std::vector<std::vector<vec3>> bent(const Mesh& m, const std::string& root) {
   return out;
 }
 
-struct Work { const Mesh& m; std::vector<float> pos, attr, weight; size_t na = 0; std::vector<u8> lock; float extent = 1; };
+struct Work { const Mesh& m; bool far = false; std::vector<float> pos, attr, weight; size_t na = 0; std::vector<u8> lock; float extent = 1; };
 void prepare(Work& w, const std::string& root, float hands) {
   const Mesh& m = w.m; size_t n = m.verts.size(); vec3 e = m.bmax - m.bmin; w.extent = maxf(e.x, maxf(e.y, e.z)); auto poses = m.skinned() ? bent(m, root) : std::vector<std::vector<vec3>>();
   float uv = 1e-3f; for (auto& v : m.verts) uv = maxf(uv, maxf(fabsf(v.uv[0]), fabsf(v.uv[1]))); bool person = m.skinned();
@@ -143,9 +143,12 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
     }
     size_t want = size_t(float(in.size()) * sat(mine)) / 3 * 3; if (want < 12) want = in.size() < 12 ? in.size() : 12;
     std::vector<u32> o(in.size()); unsigned opt = meshopt_SimplifySparse | (m.skinned() || lamp ? 0u : unsigned(meshopt_SimplifyPrune)); std::vector<float> wt = w.weight; if (shadow) for (size_t k = 0; k < 8; k++) wt[k] = 0.02f;
-    size_t got = meshopt_simplifyWithAttributes(o.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, w.lock.data(), want, 1.0f, opt, nullptr); o.resize(got);
+    if (!shadow && w.far && !m.skinned()) { for (size_t k = 0; k < 8; k++) wt[k] = k < 3 ? 0.35f : k < 5 ? 0.2f : 1.5f; opt = (opt & ~unsigned(meshopt_SimplifyPrune)) | meshopt_SimplifyPermissive; }      // a truck far away: what makes it one is the dark of its grille and wheels, and that is in the colours
+    std::vector<u8> lock = w.lock;      // one looks through the windows of a truck: its thin posts and its roof stay as they are, or torn sheets hang in the windscreen
+    if (!shadow && w.far && mat == "truck_paint") for (size_t k = 0; k < lock.size(); k++) if (m.verts[k].pos[1] > m.bmin.y + 0.72f * (m.bmax.y - m.bmin.y)) lock[k] |= meshopt_SimplifyVertex_Lock;
+    size_t got = meshopt_simplifyWithAttributes(o.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, lock.data(), want, 1.0f, opt, nullptr); o.resize(got);
     if (got > want * 5 / 4 && !lamp) {                                                                       // seams in the way: allow it to close them
-      std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, shadow ? nullptr : w.lock.data(), want, 1.0f, opt | meshopt_SimplifyPermissive | meshopt_SimplifyPrune, nullptr);
+      std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, shadow ? nullptr : lock.data(), want, 1.0f, opt | meshopt_SimplifyPermissive | (!shadow && w.far && !m.skinned() ? 0u : unsigned(meshopt_SimplifyPrune)), nullptr);
       if (g2 < got) { p.resize(g2); o = p; }
     }
     if (shadow && loose) o = coarse(m, w.pos, in, want);
@@ -193,6 +196,17 @@ void straightBand(Mesh& m, const Mesh& big) {
   m.indices = all;
 }
 
+// The thousands of small stones on the lot are a few pixels wide, but every one of their facets had corners of its own: 42 to 372 for a stone of 13 to 113 places. Here all facets that meet in a place share one corner there, and the stone is a third of the work.
+void weld(Mesh& m) {
+  std::map<std::tuple<i32, i32, i32>, u32> at; std::vector<Vertex> out; std::vector<vec3> n, c; std::vector<float> many; std::vector<u32> to(m.verts.size());
+  for (size_t i = 0; i < m.verts.size(); i++) {
+    const Vertex& v = m.verts[i]; auto [it, fresh] = at.emplace(std::make_tuple(i32(floorf(v.pos[0] * 20000 + 0.5f)), i32(floorf(v.pos[1] * 20000 + 0.5f)), i32(floorf(v.pos[2] * 20000 + 0.5f))), u32(out.size())); if (fresh) { out.push_back(v); n.push_back({}); c.push_back({}); many.push_back(0); }
+    to[i] = it->second; n[to[i]] += vec3{v.normal[0], v.normal[1], v.normal[2]}; c[to[i]] += vec3{float(v.color[0]), float(v.color[1]), float(v.color[2])}; many[to[i]] += 1;
+  }
+  for (size_t i = 0; i < out.size(); i++) { Vertex& v = out[i]; vec3 a = normalize(n[i]), t = normalize(cross(a, fabsf(a.y) < 0.9f ? vec3{0, 1, 0} : vec3{1, 0, 0})); for (int k = 0; k < 3; k++) { v.normal[k] = a[k]; v.tangent[k] = t[k]; v.color[k] = u8(c[i][k] / many[i] + 0.5f); } v.tangent[3] = 1; }
+  m.verts = out; for (u32& i : m.indices) i = to[i];
+}
+
 bool newer(const std::string& a, const std::string& b) { struct stat x, y; return stat(a.c_str(), &x) == 0 && stat(b.c_str(), &y) == 0 && x.st_mtime > y.st_mtime; }
 
 // Is everything still there? A level that has lost an arm or a leg must never get into the game. slack: how much may be gone all round, in metres; a shadow can do without the tips of the hair
@@ -208,7 +222,8 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
   if (!stamp) { printf("%s is missing\n", big.c_str()); return false; }
   { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp && !(from == own && newer(own, to))) return true; }
   Mesh m; if (!loadMesh(from.c_str(), m)) return false;
-  Plan plan = planFor(name); if (from == own) { plan.levels = {100000}; Mesh b; if (loadMesh(big.c_str(), b)) straightBand(m, b); }
+  Plan plan = planFor(name); if (from == own) { plan.levels = {100000, 3800}; Mesh b; if (loadMesh(big.c_str(), b)) straightBand(m, b); }
+  if (name.find("env/pebble") != std::string::npos || name.find("env/rock") != std::string::npos) weld(m);
   SmallMesh s; startSmall(m, s); s.stamp = stamp;
   std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
   Work w{m}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
@@ -217,7 +232,7 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
     size_t hair = 0; if (!first) for (size_t i = 0; i < now.size(); i++) if (isHair(m.subs[i].material)) hair += now[i].size() / 3; float part = 0.3f * float(t);
     if (float(hair) > part) for (size_t i = 0; i < now.size(); i++) if (isHair(m.subs[i].material)) now[i] = thinHair(m, now[i], part / float(hair));
     std::vector<std::vector<u32>> next; std::vector<u32> order; Level l; for (float more = 1; more < 3; more *= 1.25f) { next = reduce(w, now, int(float(t) * more), false, false); order.clear(); l = makeLevel(m, s, next, &order); if (whole(m, s, l)) break; }
-    if (!whole(m, s, l)) { printf("%s: something is missing at %d triangles\n", name.c_str(), t); return false; } now = next; s.levels.push_back(l); if (first) addMorphs(m, order, s); first = false;
+    if (!whole(m, s, l)) { printf("%s: something is missing at %d triangles\n", name.c_str(), t); return false; } now = next; s.levels.push_back(l); if (first) addMorphs(m, order, s); first = false; w.far = true;
   }
   if (plan.shadow) { for (float more = 1; more < 3; more *= 1.25f) { s.shadow = makeLevel(m, s, reduce(w, all, int(float(plan.shadow) * more), true, plan.loose)); if (whole(m, s, s.shadow, 0.08f)) break; } } else s.shadow = makeLevel(m, s, std::vector<std::vector<u32>>(m.subs.size()));
   if (plan.shadow && !whole(m, s, s.shadow, 0.08f)) { printf("%s: something is missing in the shadow\n", name.c_str()); return false; }

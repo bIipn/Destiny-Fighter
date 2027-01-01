@@ -30,7 +30,7 @@ class Duel {
   float strain[2] = {0, 0};                                    // how hard they are breathing, smoothed
   float sweatK = 0;
  private:
-  struct Arm { vec3 elbow, wrist; };                           // how far it is being held away from where the clip has it
+  struct Arm { vec3 elbow, wrist, elbowV, wristV, elbowTo, wristTo; float grip = 0; };           // how far it is being held away from where the clip has it, and how firmly it goes with what it has hold of
   struct Side { int state = -1, from = -1, dir = 0, move = 0, frame = 0; const Clip* loop = nullptr; float loopT = 0, tell = 0, hurt = 0, twist = 0, sink = 0, drop = 0, short_ = 9; int hand = 0; bool missed = false, tired = false, link = false; vec3 aim, head, tug; Spring3 lean; Arm arm[2]; } s_[2];
   const Clip* pair(int who, const char* c, const char* fallback = "mount_loop");
   void drive(int who, const fight::Bout& was, const fight::Bout& now, float alpha, float dt);

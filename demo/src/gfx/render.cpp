@@ -189,6 +189,12 @@ void clearScatter() { for (auto& s : gScatter) glDeleteBuffers(1, &s.buf); gScat
 
 void clearWounds(int who) { glBindFramebuffer(GL_FRAMEBUFFER, gWounds.fbo); glEnable(GL_SCISSOR_TEST); glScissor(0, who == 1 ? WOUND_SIZE / 2 : 0, WOUND_SIZE, who < 0 ? WOUND_SIZE : WOUND_SIZE / 2); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_SCISSOR_TEST); }
 void clearGround() { glBindFramebuffer(GL_FRAMEBUFFER, gGround.fbo); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); }
+// Blood on the ground sinks in: a twentieth of it goes every two seconds, so that a drop is gone after about a minute. Scuffs and body prints stay.
+float gBloodAt = 0, gBloodLeft = 0;      // when it was last made paler; for how many seconds there can still be any
+void dryBlood(float time) {
+  const float gone = time - gBloodAt; if (gone >= 0 && gone < 2) return; gBloodAt = time; if (gone < 0 || gBloodLeft <= 0) return; gBloodLeft -= 2;
+  gGround.bind(); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR); sMark.use(); sMark.v4("uAt", {0, 0, 5.2f, 5.2f}); sMark.f("uTurn", 0); sMark.v4("uAmount", {1 - expf(-minf(gone, 6) / 39), 0, 0, 0}); sMark.i("uShape", 2); glBindVertexArray(gQuadVao[2]); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); glDisable(GL_BLEND);
+}
 void wound(int who, int model, vec3 at, float radius, vec4 amt, float seed, float drip) {
   if (model < 0) return;
   Model& m = gModels[size_t(model)]; gWounds.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); sStamp.use(); sStamp.v3("uAt", at); sStamp.f("uRadius", radius); sStamp.f("uSeed", seed); sStamp.f("uDrip", drip); sStamp.v4("uAmount", amt); vec3 eye = eyeOf(m); sStamp.v4("uEye", {fabsf(eye.x), eye.y, eye.z, 0.0165f}); glBindVertexArray(m.shVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
@@ -196,11 +202,12 @@ void wound(int who, int model, vec3 at, float radius, vec4 amt, float seed, floa
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.shIbo); glDisable(GL_BLEND);
 }
 void groundMark(float x, float z, float hw, float hl, float turn, vec4 amt, int shape, float seed) {
+  if (amt.x > 0) gBloodLeft = 120;
   gGround.bind(); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR); sMark.use(); sMark.v4("uAt", {x, z, hw, hl}); sMark.f("uTurn", turn); sMark.v4("uAmount", amt); sMark.i("uShape", shape); sMark.f("uSeed", seed); glBindVertexArray(gQuadVao[2]); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); glDisable(GL_BLEND);
 }
 
 void draw(const Frame& f, int w, int h, GLuint target) {
-  imagesNewFrame();
+  imagesNewFrame(); dryBlood(f.time);
   if (gQ.lite) { lite::draw(f, w, h, target); return; }
   double t0 = plat::seconds(); gTime = Timing(); ensureSize(w, h); gTime.w = gW; gTime.h = gH; ensureShadows(); gFrame++; bool cut = f.cut || !gHistValid; float asp = float(w) / h; float frame = float(gFrame);
   // ---- camera

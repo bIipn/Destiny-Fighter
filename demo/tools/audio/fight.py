@@ -169,11 +169,11 @@ def hood_dent(r):
     return drive(layers(T, (low(hit(r, "panel", 0.78, 0.92), 3200), 0, 0.7), (hit(r, "trunk", 0.8, 0.95), 0, 0.9), (sheet * np.minimum(t / 0.002, 1), 0, 0.2), (low(slap(r, 0.42), 1500), 0, 0.5), (meat(r, 0.4, 120, 54, 0.03, 0.2), 0, 0.8), (meat(r, 0.25, 330, 170, 0.02, 0.08, 0.1), 0, 0.6), (high(low(hit(r, "panel", 1.25, 1.5), 3500), 160), back, 0.28), (rattle, 0.03, 0.12), (rustle(r, 0.4), 0.01, 0.08)), 1.5)
 
 
-TABLE = {                                  # picks: the takes that sounded best out of two dozen
-    "punch_light": (punch_light, 7, -16, dict(picks=(9, 10, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -15.5, dict(picks=(22, 3, 15, 5, 12, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(8, 7, 19, 14, 3, 2))),
+TABLE = {                                  # picks: the takes that sounded best out of two dozen; of jab, elbow and tap the ones a phone's small speaker does not mix up
+    "punch_light": (punch_light, 7, -16, dict(picks=(9, 19, 23, 18, 11, 0, 6))), "punch_heavy": (punch_heavy, 6, -15.5, dict(picks=(22, 3, 15, 5, 12, 23), quality=6)), "punch_body": (punch_body, 6, -15, dict(picks=(10, 2, 0, 16, 22, 13))), "punch_guard": (punch_guard, 5, -17, dict(picks=(6, 8, 15, 13, 20))), "elbow": (elbow, 6, -15, dict(picks=(9, 7, 17, 14, 26, 2))),
     "swing_light": (swing_light, 5, -24), "swing_heavy": (swing_heavy, 4, -22), "crunch": (crunch, 5, -20.5, dict(picks=(14, 20, 10, 12, 16), quality=6)), "step": (step, 9, -22, dict(picks=(12, 10, 0, 8, 9, 19, 16, 22, 14))), "step_heavy": (step_heavy, 6, -18, dict(picks=(8, 10, 16, 12, 9, 3))), "scuff": (scuff, 6, -23, dict(picks=(2, 0, 10, 23, 9, 14))),
     "step_wet": (step_wet, 6, -24, dict(picks=(19, 2, 12, 0, 1, 10))), "splash": (splash, 3, -23, dict(picks=(20, 9, 18), floor=150)),
-    "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 12))), "spit": (spit, 3, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
+    "cloth": (cloth, 6, -26), "grab": (grab, 5, -19, dict(picks=(11, 5, 13, 4, 7))), "shove": (shove, 3, -16, dict(picks=(7, 2, 10))), "bodyfall": (bodyfall, 4, -15, dict(picks=(5, 11, 4, 13))), "bodyfall_heavy": (bodyfall_heavy, 3, -13, dict(picks=(12, 1, 0))), "slap_gravel": (slap_gravel, 4, -18, dict(picks=(8, 10, 2, 30))), "spit": (spit, 3, -26), "hood_dent": (hood_dent, 2, -14, dict(picks=(11, 10))),
 }
 
 if __name__ == "__main__": build(TABLE, sys.argv[1:])

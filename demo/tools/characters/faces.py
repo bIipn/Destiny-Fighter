@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import mesh as mx
-from dfio import DELTA
+from dfio import B, DELTA
 
 LIPS, TEETH = (0.500, 0.403), (0.15, 0.78, 0.84)       # middle of the mouth; and the rows of teeth: left of this, between these heights
 UPPER_LID, LOWER_LID = ((0.5584, 0.2740), (0.5703, 0.2741), (0.5783, 0.2752)), ((0.5622, 0.2928), (0.5718, 0.2943), (0.5805, 0.2948))      # edges that must meet when his left eye closes
@@ -61,11 +61,36 @@ def softer_vowels(m, shapes=(("AA_VI_10_aa", 0.72), ("AA_VI_13_O", 0.82), ("AA_V
     """The avatars shout every open vowel. People who only talk open the mouth about three quarters as far. Call before Person.finish, which fits the teeth to the shapes."""
     for name, k in shapes: m.morphs[name]["dpos"] *= k
 
-def expressive(m, gains=(("BrowDown", 1.9), ("NoseSneer", 1.9), ("CheekSquint", 1.6), ("MouthSmile", 2.0), ("MouthStretch", 1.4), ("EyeSquint", 1.25))):
-    """The avatars' feelings are timid: a full smile lifts the corners of the mouth by 4 mm, pain looks like sleep. Let these shapes go as far as in a real face. Call after Person.settle and before Person.finish."""
-    for name, d in m.morphs.items():
-        for part, k in gains:
-            if part in name: d["dpos"] *= k
+# Where the muscles of a feeling pull: how much of the avatar's own shape stays, then (place on the head picture, how far outward, up and forward in millimetres, how wide, which lip: 0 both, 1 the upper, -1 the lower).
+# Left side of the face; the right one is its mirror image. Short pulls inward press a fold into the skin.
+PULL = {
+    "MouthSmile": (1.45, [((0.558, 0.401), (4.5, 3.8, -6.5), 13, 0), ((0.526, 0.390), (0.8, 3.2, 0.3), 9, 1), ((0.585, 0.332), (1.0, 3.0, 6.0), 12, 0), ((0.5718, 0.2943), (0, 1.6, 0.6), 7, 0), ((0.548, 0.362), (0, 0, -3.6), 4.2, 0), ((0.570, 0.385), (0, 0, -3.6), 4.5, 0), ((0.581, 0.410), (0, 0, -2.0), 4.5, 0)]),
+    "CheekSquint": (1.5, [((0.5718, 0.2943), (0, 1.6, 0.8), 7, 0), ((0.585, 0.325), (0, 2.5, 3.0), 11, 0)]),
+    "BrowDown": (1.5, [((0.533, 0.243), (-3.0, -5.5, 1.5), 9, 0), ((0.572, 0.232), (-1.5, -4.0, 1.0), 10, 0), ((0.512, 0.238), (0, 0, -2.0), 3.2, 0), ((0.5, 0.262), (0, -1.5, 1.5), 7, 0)]),
+    "BrowInnerUp": (1.5, [((0.528, 0.240), (-1.0, 3.5, 0.6), 9, 0)]),
+    "NoseSneer": (1.4, [((0.535, 0.352), (1.5, 4.0, 1.0), 8, 0), ((0.528, 0.390), (0.5, 4.5, 1.0), 9, 1), ((0.548, 0.362), (0, 0, -3.4), 4.0, 0), ((0.562, 0.325), (0, 2.5, 4.0), 9, 0), ((0.512, 0.275), (0, -1.0, -1.2), 4, 0)]),
+    "MouthStretch": (1.3, [((0.556, 0.403), (6.5, -3.0, -7.0), 12, 0), ((0.528, 0.413), (1.0, -3.5, 0.0), 10, -1), ((0.528, 0.392), (1.0, 1.5, 0), 9, 1), ((0.572, 0.410), (0, 0, -2.2), 4.5, 0)]),
+    "MouthFrown": (1.4, [((0.556, 0.403), (1.0, -4.5, -1.0), 9, 0), ((0.515, 0.440), (0, 2.0, 2.5), 9, 0), ((0.566, 0.425), (0, 0, -2.0), 4.5, 0)]),
+    "MouthUpperUp": (1.2, [((0.530, 0.392), (0.8, 4.5, 0.5), 10, 1), ((0.546, 0.365), (0, 0, -2.0), 4.5, 0)]),
+    "MouthLowerDown": (1.2, [((0.530, 0.413), (0.8, -4.5, -0.3), 10, -1)]),
+    "EyeSquint": (1.35, [((0.5718, 0.2943), (0, 1.6, 0.4), 7, 0)])}
+
+def expressive(m):
+    """The avatars' feelings are timid: a full smile lifts the corners of the mouth by 4 mm, pain looks like sleep. Pull where the muscles of a real face pull, far enough to be read across a room. Beards go along. Call after Person.settle and before Person.finish."""
+    uv, p = m.verts["uv"], m.verts["pos"].astype(float); T = mx.tris(m, "_head").astype(int); face = np.unique(T[mx.islands(m, "_head") == 0]); w = mx.weights(m); eyes = w[:, B["LEye"]] + w[:, B["REye"]] > 0.5
+    soft = np.zeros(len(p)); soft[face] = 1
+    for d in m.morphs.values(): soft[d["vertex"]] = 1
+    soft[eyes] = 0; soft[np.concatenate(rows(m))] = 0; jaw = follow_jaw(m); low = mx.smooth(0.10, 0.34, jaw / np.percentile(jaw[rim(m)], 90)); size = np.ptp([p[eyes & (p[:, 0] * s > 0), 0].mean() for s in (-1, 1)]) / 0.066
+    for name, d in list(m.morphs.items()):
+        for part, (own, pulls) in PULL.items():
+            if part not in name: continue
+            full = np.zeros((len(p), 3)); full[d["vertex"]] = d["dpos"] * own
+            for side in ((-1,) if "Right" in name else (1,) if "Left" in name else (-1, 1)):
+                mine = mx.smooth(-0.006 * size, 0.006 * size, p[:, 0] * side)                    # the two sides share the middle of the face
+                for (u, v), (out, up, ahead), wide, lip in pulls:
+                    at = p[face[np.argmin(np.hypot(uv[face, 0] - 0.5 - (u - 0.5) * side, uv[face, 1] - v))]]; k = np.exp(-0.5 * (np.linalg.norm(p - at, axis=1) / (wide * 0.001 * size)) ** 2) * soft; k[k < 0.01] = 0
+                    full += (k * (1 if not lip else 1 - low if lip > 0 else low) * (mine if u > 0.505 else 0.5))[:, None] * np.array([out * side, up, ahead]) * 0.001 * size
+            m.morphs[name] = mx.sparse(full)
 
 def skin_of(m, p):
     """The skin of the face alone, with all points at p, ready to be looked through."""
@@ -92,8 +117,11 @@ def tuck(m, ids, full, step=0.0003, width=0.008, margin=0.0016):
     return found
 
 def light_mouth(m, inside):
-    """Teeth and tongue are only seen when the mouth is open, so they must not keep the darkness of a closed one; the back of the mouth stays dark. inside: the points in question."""
-    z = m.verts["pos"][inside][:, 2]; deep = np.ptp(z); m.verts["color"][inside, 0] = np.maximum(m.verts["color"][inside, 0], 100 + 105 * mx.smooth(deep * 0.35, deep * 0.95, z - z.min()))
+    """Teeth and tongue are only seen when the mouth is open, so they must not keep the darkness of a closed one; the back of the mouth stays dark. inside: the points in question.
+    Onlookers (no face shapes, a few small bones instead) open theirs wide at the corners: there the side teeth would look like fangs, so everything behind the front teeth goes dark."""
+    z = m.verts["pos"][inside][:, 2]; deep = np.ptp(z)
+    if not m.morphs: m.verts["color"][inside, 0] = 24 + 181 * mx.smooth(deep * 0.82, deep, z - z.min()); return
+    m.verts["color"][inside, 0] = np.maximum(m.verts["color"][inside, 0], 100 + 105 * mx.smooth(deep * 0.35, deep * 0.95, z - z.min()))
 
 def lid_edges(m, right):
     """Points on the edge of the upper lid, from the nose outward, and the points of the lower lid that they must reach."""
@@ -108,11 +136,11 @@ def close_eyes(m, overlap=0.0004):
         top, low = lid_edges(m, "Right" in name); fall = np.zeros(len(p)); fall[d["vertex"]] = -d["dpos"][:, 1]
         d["dpos"] *= np.interp(np.abs(p[d["vertex"], 0]), np.abs(p[top, 0]), np.maximum(1, (p[top, 1] - p[low, 1] + overlap) / np.maximum(fall[top], 1e-3)))[:, None]
 
-def turn_normals(m, least=0.03):
-    """Light has to follow a face that moves: keep with every shape how far it turns the skin."""
-    ids = np.unique(mx.tris(m, "_head").astype(int)); rest = mx.smooth_normals(m)[ids]
+def turn_normals(m, least=0.03, most=(0.60, 0.82)):
+    """Light has to follow a face that moves: keep with every shape how far it turns the skin. Where skin folds over, as under a lowered brow, it would face into the head and shine like an edge: no point turns further than `most` (cosine of the angle; the second one counts round the eyes, where several shapes pull at once)."""
+    ids = np.unique(mx.tris(m, "_head").astype(int)); rest = mx.smooth_normals(m)[ids]; uv = m.verts["uv"][ids]; most = np.where(np.hypot((np.abs(uv[:, 0] - 0.5) - 0.07) / 0.065, (uv[:, 1] - 0.27) / 0.035) < 1, most[1], most[0])[:, None]
     for name, d in m.morphs.items():
-        go, turn = np.zeros((2, len(m.verts), 3)); go[d["vertex"]] = d["dpos"]; turn[ids] = mx.smooth_normals(m, m.verts["pos"] + go)[ids] - rest; turn[np.linalg.norm(turn, axis=1) < least] = 0
+        go, turn = np.zeros((2, len(m.verts), 3)); go[d["vertex"]] = d["dpos"]; n = mx.smooth_normals(m, m.verts["pos"] + go)[ids]; c = np.sum(n * rest, axis=1, keepdims=True); turn[ids] = np.where(c < most, rest * most + mx.unit(n - rest * c) * np.sqrt(1 - most ** 2), n) - rest; turn[np.linalg.norm(turn, axis=1) < least] = 0
         i = np.nonzero(np.any(go != 0, axis=1) | np.any(turn != 0, axis=1))[0]; m.morphs[name] = d = np.zeros(len(i), DELTA); d["vertex"], d["dpos"], d["dnrm"] = i, go[i], turn[i]
 
 def light_lids(m):

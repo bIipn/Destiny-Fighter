@@ -3,7 +3,7 @@
 #include "core/math.h"
 
 namespace aud {
-bool init(const char* assetRoot);                   // reads audio/sounds.txt and audio/voice.txt and loads the files. False only if the tables are missing
+bool init(const char* assetRoot, bool later = false);      // reads audio/sounds.txt and audio/voice.txt and loads the files. False only if the tables are missing. later: takes the files in while the game runs, and each one at the latest when it is asked for
 void shutdown();
 void mix(float* stereo, int frames, void* user);    // give this to plat::startAudio(). Tools call it directly to render to a file
 void update(float dt);                              // once a frame, from the game

@@ -22,6 +22,7 @@ struct Man {                               // what the rules remember about each
   float known[4] = {};                     // how often he has finished each of his combinations lately: the other man has eyes for that too
   int taken = 0, sinceHit = 9999;          // blows he has taken with hardly a breath in between; frames since the last one
   int tugged = 0;                          // frames since he last pulled at the hands, or squeezed
+  int apart = 0;                           // they have just been in the clinch: frames until he can lock up with him again
   int shortWait = 0, shortLands = 0, shortSide = 0;           // the short punches in the clinch: until the next, until this one lands, which hand
   float score = 0, total = 0;              // how much of the fight he has made his own: this round, all rounds
   float rattled = 0;                       // how hard the blow was that put him down, 0 to 1: the harder, the more it takes to get up
@@ -36,7 +37,7 @@ float squeezed = 0;                        // they have just let go of each othe
 int endFor = 0;                            // frames since it was decided
 
 // tied up together
-vec3 anchorVel, carry[2]; float twist[2] = {};                // the pile eases away from the crowd; how far each man still is from where his clip wants him, and how much he still has to turn
+vec3 anchorVel, carry[2]; float twist[2] = {}, swing = 0;     // the pile eases away from the crowd; how far each man still is from where his clip wants him, and how much he still has to turn; how fast a man with another one on his shoulder is turning, radians per second
 int holdFor = 0, groundFor = 0, idleOnTop = 0;                // frames since they locked up, since they landed, since the man on top last did anything
 float deep = 1;                                               // how much his pulling is worth against the arm around his neck: the deeper it went in, the less
 float fought[2] = {}; int freed = -1;                         // how hard each of them has worked to get out of the clinch; and who is the better off when they come apart
@@ -71,7 +72,7 @@ void knockDown(int who, int dir, float power, bool lying = false); void sweep(in
 
 // ---------------------------------------------------------------- versus_tied.cpp: holding on to each other
 void tie(State s, int frames, int dir = 0, int from = 0); void untie(); void place(); void drift(float back, float ahead, float fastest); void swapParts();
-void tiedUp(const Keys* k); void inTheChoke(const Keys* k); float tug(int who); void lockUp(int who); void inTheClinch(const Keys* k); void wantsOut(int who, const Keys& k); bool shortPunches(); void slam(); void hayBale();
+void tiedUp(const Keys* k); void inTheChoke(const Keys* k); float tug(int who); void lockUp(int who); void inTheClinch(const Keys* k); void wantsOut(int who, const Keys& k); bool shortPunches(); void slam(); void hayBale(); void turnIn(float ahead);
 void climbOn(float ahead); void onTheGround(const Keys* k); void landElbow(); void bucking(const Keys* k); void breakUp(); void gone(int who);
 float grip(float mine, float his) const { return clampf(mine / his, 0.6f, 1.6f); }                // how one man's skill at something compares with the other's
 

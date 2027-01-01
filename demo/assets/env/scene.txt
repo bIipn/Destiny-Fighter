@@ -26,10 +26,14 @@ mesh mesquite mesquite.dfm
 mesh grass grass.dfm
 mesh tumbleweed tumbleweed.dfm
 mesh oil_pump oil_pump.dfm
+mesh pump_beam pump_beam.dfm
+mesh pump_arms pump_arms.dfm
+mesh pump_crank pump_crank.dfm
 mesh tank_battery tank_battery.dfm
 mesh flare_stack flare_stack.dfm
 mesh highway highway.dfm
 mesh horizon horizon.dfm
+mesh horizon_lamps horizon_lamps.dfm
 mesh tower_lamps tower_lamps.dfm
 mesh far_car far_car.dfm
 mesh pebble_1 pebble_1.dfm
@@ -52,7 +56,9 @@ mesh cargo_whip cargo_whip.dfm
 mesh cargo_roof_bar cargo_roof_bar.dfm
 mesh cargo_spotlight cargo_spotlight.dfm
 mesh strother_window strother_window.dfm
+mesh strother_lamp strother_lamp.dfm
 mesh cargo_cab_light cargo_cab_light.dfm
+mesh cargo_driver cargo_driver.dfm
 mesh cargo_markers cargo_markers.dfm
 mesh left_behind left_behind.dfm
 mesh gone_later gone_later.dfm
@@ -278,7 +284,7 @@ truck pickup_lifted -2.654 -0.012 10.644 167.5 tint=0.16,0.165,0.17 lamp=led pow
 truck pickup_square 0.603 -0.006 9.867 182.5 tint=0.34,0.035,0.028 lamp=warm power=1
 truck pickup_crew 3.974 -0.006 10.353 202 tint=0.035,0.055,0.14 lamp=white power=1
 truck pickup_work 6.04 -0.019 7.73 216 tint=0.55,0.38,0.08 lamp=warm power=0.95
-truck pickup_crew 9.057 -0.023 6.225 237 tint=0.80,0.79,0.76 lamp=led power=1
+truck pickup_crew 9.057 -0.023 6.225 237 tint=0.21,0.115,0.055 lamp=led power=1
 
 # What they carry. on=7: this belongs to the seventh truck above and leaves with it
 put cargo_rack 8.913 1.223 -5.708 304.5 on=3
@@ -287,11 +293,11 @@ put cargo_rack -5.338 1.217 -10.282 26.5 on=8
 put cargo_rack -11.339 1.219 1.474 96 on=12
 put cargo_rack -5.488 1.214 9.109 148 on=15
 put cargo_rack 6.466 1.206 8.317 216 on=19
-put cargo_toolbox 10.468 1.253 3.074 255 on=1
-put cargo_toolbox 1.456 1.36 -12.328 351.5 on=6
-put cargo_toolbox -10.371 1.25 -5.437 60.5 on=10
-put cargo_toolbox -10.609 1.356 4.849 115 on=13
-put cargo_toolbox 10.294 1.339 7.028 237 on=20
+put cargo_toolbox 10.468 1.215 3.074 255 on=1
+put cargo_toolbox 1.456 1.322 -12.328 351.5 on=6
+put cargo_toolbox -10.371 1.212 -5.437 60.5 on=10
+put cargo_toolbox -10.609 1.318 4.849 115 on=13
+put cargo_toolbox 10.294 1.301 7.028 237 on=20
 put cargo_drums 4.58 0.791 -10.341 337 on=5
 put cargo_drums -11.255 1.075 -1.961 81 on=11
 put cargo_drums 0.659 0.806 11.14 182.5 on=17
@@ -308,55 +314,45 @@ put cargo_spotlight -9.539 2.193 -2.216 81 on=11
 put cargo_markers 10.375 -0.012 -1.551 277.5 on=2
 put cargo_markers -9.273 -0.006 4.226 115 on=13
 put cargo_markers 3.974 -0.006 10.353 202 on=18
-put cargo_cab_light 4.082 -0.021 -9.167 337 on=5
 put cargo_cab_light -9.522 -0.007 -4.957 60.5 on=10
+put cargo_driver -9.522 -0.007 -4.957 60.5 on=10
 
 # Where the crowd can be. y is where the person's own origin goes: under the feet of someone standing,
 # and 0.95 m below the surface for someone sitting (what the sitting clips expect).
-seat stand 6.415 0.001 -0.289 263.877
-seat stand 5.675 -0.001 -0.086 263.32
-seat stand 6.18 0 1.164 270.426
-seat stand 5.554 0 0.862 262.341
-seat stand 5.642 -0.002 -2.829 294.301
-seat stand 5.141 -0.001 -2.45 307.455
-seat stand 6.123 0 -1.483 288.385
-seat stand 5.544 -0.001 -1.589 296.643
-seat stand 5.116 -0.002 -3.994 312.156
-seat stand 4.266 -0.002 -4.126 306.189
-seat stand 3.164 -0.002 -5.616 338.409
-seat stand 3.397 -0.003 -4.814 332.173
-seat stand 2.041 -0.003 -6.162 331.457
-seat stand 1.288 -0.002 -5.796 342.539
-seat stand -0.528 -0.002 -6.774 16.061
-seat stand 0.009 -0.004 -6.566 5.845
-seat stand -1.858 -0.002 -6.155 28.164
-seat stand -2.173 -0.004 -5.491 34.104
-seat stand -4.062 0 -4.966 47.704
-seat stand -3.362 -0.001 -4.996 22.23
-seat stand -5.04 -0.002 -3.977 50.299
-seat stand -4.981 0 -3.288 54.797
-seat stand -6.22 -0.004 -1.842 82.426
-seat stand -5.509 -0.001 -2.207 75.548
-seat stand -6.483 -0.001 -0.373 79.445
-seat stand -5.978 0.001 0.19 79.73
-seat stand -6.053 0.001 1.985 96.32
-seat stand -5.753 0 1.394 108.995
-seat stand -5.597 0 3.264 125.724
-seat stand -4.816 0.001 3.523 125.005
-seat stand -3.939 0.001 5.159 132.704
-seat stand -3.946 -0.002 4.372 126.961
-seat stand -2.715 -0.002 5.886 154.149
-seat stand -2.01 -0.003 5.661 161.446
-seat stand -0.27 0.002 6.381 167.784
-seat stand -0.84 -0.001 5.811 159.771
-seat stand 1.132 -0.005 6.385 177.654
-seat stand 1.563 -0.001 5.787 200.189
-seat stand 3.401 -0.002 5.443 217.45
-seat stand 2.682 -0.002 5.357 197.979
-seat stand 4.483 -0.005 4.692 212.227
-seat stand 4.436 -0.001 3.858 215.273
-seat stand 5.952 -0.001 2.582 252.024
-seat stand 5.174 -0.002 2.776 250.98
+seat stand 6.403 0.001 -0.073 261.952
+seat stand 5.482 -0.001 -0.051 262.985
+seat stand 6.24 0.001 0.896 272.921
+seat stand 5.387 -0.001 0.759 263.142
+seat stand 6.05 -0.002 -1.831 284.512
+seat stand 5.255 0.001 -1.611 299.014
+seat stand 4.677 -0.003 -4.075 323.573
+seat stand 4.184 0 -3.674 299.09
+seat stand 3.536 -0.003 -5.543 324.89
+seat stand -0.225 -0.002 -6.548 348.533
+seat stand -2.132 -0.002 -6.021 17.23
+seat stand -1.899 0 -5.348 27.405
+seat stand -3.741 -0.006 -5.166 41.829
+seat stand -3.346 -0.001 -4.631 47.221
+seat stand -4.46 -0.001 -3.263 62.236
+seat stand -5.941 -0.003 -1.998 82.563
+seat stand -5.353 -0.001 -1.814 76.51
+seat stand -6.257 0 -0.103 100.776
+seat stand -5.574 0.001 -0.081 86.493
+seat stand -5.495 0.001 1.554 111.25
+seat stand -5.117 0 3.306 111.034
+seat stand -4.567 0.002 2.967 128.38
+seat stand -3.924 0.001 4.744 148.306
+seat stand -3.491 -0.001 4.208 131.73
+seat stand -2.426 -0.002 5.897 147.037
+seat stand -2.184 -0.001 5.306 168.512
+seat stand -0.627 0.001 6.251 175.265
+seat stand -0.555 0 5.526 164.471
+seat stand 1.335 0 5.964 199.654
+seat stand 1.216 0 5.312 199.077
+seat stand 2.786 0 4.962 202.174
+seat stand 4.587 -0.001 4.267 239.213
+seat stand 4.116 0 3.833 214.605
+seat stand 4.875 0.001 2.418 229.798
 seat hood 7.503 0.113 1.793 256.559
 seat hood 3.647 0.096 -6.94 332.28
 seat hood -1.844 0.079 -7.233 14.301
@@ -365,9 +361,9 @@ seat hood -8.282 0.076 1.625 101.101
 seat hood -4.284 0.071 6.295 145.764
 seat hood 0.976 0.111 7.628 187.293
 seat hood 4.307 0.063 6.146 215.026
-seat bed 11.989 0.88 -1.36 276.47
 seat bed 7.469 1.072 -9.316 321.28
 seat bed 8.064 1.072 -8.781 317.439
+seat bed -2.473 0.809 -10.529 13.217
 seat bed -5.127 0.804 -10.756 25.488
 seat bed -8.807 0.872 -8.164 47.17
 seat bed -11.626 0.806 1.906 99.311
@@ -400,6 +396,7 @@ mark truck_start 0 0 1.6 180
 # Strother's truck, tailgate down, just outside the light; Truck's own; Lonnie's water truck
 put strother_truck 17.141 -0.003 -6.409 110.5
 put strother_window 17.141 -0.003 -6.409 110.5
+put strother_lamp 17.141 -0.003 -6.409 110.5
 mark strother 14.108 -0.003 -5.328 290.69
 put seed_shells 14.108 0.006 -5.328 140.5
 mark driver 17.488 0.06 -8.193 170.5
@@ -590,11 +587,18 @@ put grass 8.3 -0.016 14.376 84.515 scale=0.878
 put grass 11.263 0.003 -10.503 210.294 scale=0.805
 put grass 8 0 -13.856 9.968 scale=0.972
 put horizon 0 0 0 0
-put tower_lamps 113.703 0 456.039 0
-put far_car 6.005 0.1 201.655 168
-put far_car 86.038 0.1 -173.912 168
+put horizon_lamps 0 0 0 0
+put tower_lamps 106.446 0 426.93 0
+put far_car 5.222 0.1 205.578 168
+put far_car 84.768 0.1 -186.45 348
 put oil_pump -103.978 0 -14.613 330
+put pump_beam -104.153 5.85 -14.31 330
+put pump_arms -102.628 5.55 -16.951 330
+put pump_crank -102.703 1.65 -16.822 330
 put oil_pump -127.135 0 -141.198 40
+put pump_beam -126.91 5.85 -140.929 40
+put pump_arms -128.87 5.55 -143.266 40
+put pump_crank -128.774 1.65 -143.151 40
 put tank_battery -116.924 0 26.994 83
 put flare_stack 259.808 0 -150 20
 flare 259.808 27 -150
@@ -615,3 +619,4 @@ glow 16.072 5.6 4.95 2.6 1.9 1.1 4.5
 glow 18.393 2.35 -2.122 1.2 0.82 0.4 4
 glow 17.196 3.6 0.384 1.3 0.9 0.45 5.5
 glow 15.491 3.6 8.404 1.3 0.9 0.45 5.5
+glow -9.444 1.688 -4.913 1.9 1.35 0.72 1.7

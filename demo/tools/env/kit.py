@@ -708,6 +708,11 @@ def panel(outline, fn, out, holes=(), step=0.12, r=0.006, depth=0.02, seg=1, gap
     return join(gs)
 
 
+def lined(sheet):
+    """A sheet that is seen from behind as well. The console draws both sides of everything; the phone draws only fronts, so there it needs two."""
+    return join([sheet, sheet.inside_out()]) if LIGHT else sheet
+
+
 # ---------------------------------------------------------------- free-form meshes from Blender
 def soft_normals(p, t, angle=40):
     """Split and smooth normals for a plain mesh: edges sharper than `angle` stay sharp."""
@@ -860,7 +865,7 @@ class Model:
             ray /= far[:, None]
             slant = ray @ normal[i]
             start = spot + normal[i] * (np.sign(slant) * 0.0008)[:, None]
-            for k in np.flatnonzero(np.abs(slant) > 0.03):
+            for k in np.flatnonzero((slant if LIGHT else np.abs(slant)) > 0.03):  # the phone draws no backs
                 if solid.ray_cast(start[k].tolist(), ray[k].tolist(), float(far[k]))[0] is None:
                     seen[i] = True
                     break

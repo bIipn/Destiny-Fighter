@@ -228,7 +228,9 @@ void Game::versusAir(float dt) {
 // The picture on his tile: head and shoulders, hands down, a lamp of each colour behind him.
 void Game::portrait() {
   bare = true; Actor& a = duel_.a[0]; duel_.a[1].fade = 0; if (!a.ok()) return; const Clip* c = who(0).beast ? duel_.own(0, "stance") : clip("scene/boone_stand", "boone/stance"); if (a.playing() != c) { a.again(c, 0.1f); a.snap(); } a.yaw = -90 * DEG + 0.16f; a.look = 0.8f; a.face = duel_.look[0].temper;
-  if (a.bones.empty()) return; const vec3 h = a.headCenter(); const float w = length(a.bone(B_L_ARM) - a.bone(B_R_ARM)), d = 0.95f + 2.1f * w; gfx::Camera& k = rig.cam; k.eye = h + vec3{-d, 0.02f, 0.10f}; k.at = h + vec3{0, -0.20f * w - 0.02f, 0}; k.fov = 21 * DEG; k.focus = d; k.aperture = 0.010f; a.lookAt = k.eye;
+  if (a.bones.empty()) return; const vec3 h = a.headCenter(); const std::string id = who(0).id;
+  const vec3 room = id == "tizon" ? vec3{1.58f, 0.19f, 0.03f} : id == "jack" ? vec3{1.22f, 0.12f, 0.02f} : vec3{1, 0, 0};      // horns and antlers need room: how many times as far away, and how much higher and further aside the camera looks
+  const float w = length(a.bone(B_L_ARM) - a.bone(B_R_ARM)), d = (0.95f + 2.1f * w) * room.x; gfx::Camera& k = rig.cam; k.eye = h + vec3{-d, 0.02f, 0.10f}; k.at = h + vec3{0, -0.20f * w - 0.02f + room.y, room.z}; k.fov = 21 * DEG; k.focus = d; k.aperture = 0.010f; a.lookAt = k.eye;
 }
 void Game::pickFighters(const char* one, const char* two) { const char* n[2] = {one, two}; for (int i = 0; i < 2; i++) { const int k = rosterIndex(n[i]); if (k >= 0 && available(k)) screen_.side[i].at = k; else logf("no fighter called %s", n[i]); } }
 void Game::playOut() { startMatch(); for (int n = 0; n < 60 * 60 * 8 && match.phase != PH_OVER; n++) { if (match.phase == PH_BREAK) match.nextRound(); const Keys a = brain_[0].think(match), b = brain_[1].think(match); match.step(a, b); } matchBefore = match; duel_.reset(match); go(Mode::Result); }

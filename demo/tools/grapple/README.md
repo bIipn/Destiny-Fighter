@@ -28,3 +28,19 @@ build/pairfit_test --table src/game/pairfit_people.inl            # again whenev
 ```
 
 The first pair, Boone and Truck themselves, has to stay at 0.0 everywhere. The six people are within the limits but for one line; the giants (`tizon`, `thicket`) are over them for a moment in some clips, mostly a hand that has to go round a much bigger body.
+
+## Whole fights
+
+A clip that is right by itself can still go wrong in the game, where two clips meet, where the two men lean and pull, and where other bodies play it. `watch/watch.sh` builds the game once more in a folder of its own, with a watcher in it (`holdwatch.inl`, put in by `watch.patch`), lets it play a fight without drawing it, and lists by the second what bodies cannot do:
+
+```
+tools/grapple/watch/watch.sh /some/folder --from fight --bot good --seed 1                            # the story; bots: good, average, bad, shoots
+tools/grapple/watch/watch.sh /some/folder --from match --fighters billy,tizon --bot average --seed 3  # Versus
+tools/grapple/watch/watch.sh /some/folder --from fight --bot good --seed 1 --stills DIR --tied 0.5 --tiedfrom 47 --at 75 --seconds 75      # pictures instead, every half second while they hold each other: the player's camera and both sides
+```
+
+- `jumps`: a hand, foot, knee, elbow or head changes its speed by more than a body can, from one picture to the next. `[clip 9.4 skin 0.1]` says where it comes from: the clip itself (a blow may), or the rule that keeps arms out of bodies (`Duel::keepOff`).
+- `foot slides`: measured on what really touches the ground. `hand holds air`: also said of a man who is just letting go.
+- `in himself`, and everything that is more than about 20 cm `in him`, is nearly always a false alarm, above all with tails, horns and big bodies: take a picture of that second before changing anything.
+
+What the game does with the clips is in `src/game/`: `Actor::standing` keeps a foot on its spot and picks it up when the next clip wants it elsewhere, `Duel::keepOff` keeps heads, hands and arms out of the other man and out of the ground, and `Duel::tussle` lets the two pull at each other.

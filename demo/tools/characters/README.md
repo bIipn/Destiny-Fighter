@@ -27,13 +27,19 @@ demo/tools/phone/build.sh                      # afterwards: the small copies th
 | `people.py` | who everybody is: whose body, whose head, how tall, what colours, what he wears, how tired he looks |
 | `skin.py` | the photographed light taken out of the skin; tone, pores, lines, freckles, blood (`alive`), tired eyes, scars, eyeballs, arms |
 | `hands.py` | knuckles, tendons and nails, for hands that come close to the camera |
-| `faces.py` | lips, teeth, eyelids; how wide people open their mouths when they talk, how far a smile or pain goes |
+| `faces.py` | lips, teeth, eyelids; how wide people open their mouths when they talk, how far a smile or pain goes (`PULL`) |
 | `hair.py`, `whiskers.py` | haircuts, hairlines, beards, moustaches, brows and lashes |
 | `wear.py` | cloth and its folds, rolled sleeves, dust, sweat, the tape on Boone's hands |
 | `props.py` | hats, the pencil, the purple hair tie, reading glasses |
 | `person.py`, `mesh.py`, `paint.py` | the workbench: putting a person together, bending and joining meshes, painting pictures |
 
 Places on a head are fractions of its picture, from the top left; all avatars share that layout (the mouth is at 0.5, 0.403).
+
+## Feelings
+
+The avatars' own faces are timid. `faces.expressive` pulls them further, far enough to be read from a couch: each line of its table `PULL` is a place on the face, how far it moves in millimetres (outward, up, forward) and how wide. Look at a changed feeling from the front and from the side; where skin folds, `turn_normals` keeps the fold from flashing white in the headlights.
+
+Which shapes make up pain, effort, anger or joy, and how strongly, stands in the list `kFace` at the top of `src/game/actor.cpp`. Eyes and glances are made there too (`Actor::eyes`). The people round the lot carry no face shapes, to stay small: `Actor::simpleFace` moves the little bones of their jaws, lips, brows and lids instead, and `src/game/crowd.cpp` says what they feel.
 
 ## What has to stay as it is
 
