@@ -2,16 +2,17 @@
 from functools import cache
 from clip import Clip
 from moves import move
-from moves.shared import arms_ahead, mount, scattered, stances, tipped
+from moves.shared import arms_ahead, mount, resting, scattered, stances, tipped
 from poses import B_, T_
 
 sides = lambda d: (-d, *(("L", "R", "R", "L") if d < 0 else ("R", "L", "L", "R")))  # sign of x, Boone's near and far side, Truck's near and far side
 tag = lambda d: "l" if d < 0 else "r"
 
 
-def buck(d):
-    """Heels in, hips up, then the whole trunk rolls. It ends at the moment nobody could hold for long."""
-    k, s, o, ts, to = sides(d); M = mount(); c = Clip("buck_" + tag(d), 45)
+def buck(d, low=False):
+    """Heels in, hips up, then the whole trunk rolls. It ends at the moment nobody could hold for long. low: with
+    Boone lying on him, not riding (rest_buck_l, rest_buck_r)."""
+    k, s, o, ts, to = sides(d); M = mount(); c = Clip(("rest_buck_" if low else "buck_") + tag(d), 45)
     load = M.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(0, -50), *T_.foot("L", -.24, -.46, turn=6),
         *T_.foot("R", .24, -.46, turn=-6), *B_.hips(0, .52, .10, turn=0, lean=12, w=.3, w_turn=1), *B_.chest(0, 30))
     # his near hand has slid down and trapped the forearm
@@ -20,7 +21,15 @@ def buck(d):
         *B_.hand(o, -.20 * k, .74, .74, palm=(0, -.9, .3), fingers=(0, 0, 1)), *B_.ankle("L", .32, .30, -.30, toe=(.1, -.5, -1)),
         *B_.ankle("R", -.32, .30, -.30, toe=(-.1, -.5, -1)), *T_.grab(ts, f"boone {s} forearm", .45), *T_.elbow(ts, .55 * k, .30, .38, w=.5),
         *T_.hand(to, -.36 * k, .64, .34, palm=(k, 0, -.3), fingers=(0, .9, .2)), hands={f"boone {o}": "open", f"truck {to}": "open"}, loose=1.4)
-    T = tipped(d); c.key(0, M).key(11, load, .6).key(27, up, .9).key(45, T, (.5, 0))
+    T = tipped(d)
+    if low:                                       # the same bridge: it lifts his whole weight first, and his hands leave the gravel one after the other
+        R = resting(); flat = R.but(*T_.hips(0, .165, -.11, turn=0, lean=-94, w=.6, w_turn=1), *T_.chest(0, -84), *T_.head(-14, -66), *T_.foot("L", -.24, -.46, turn=6),
+            *T_.foot("R", .24, -.46, turn=-6), *B_.hips(0, .425, -.13, turn=0, lean=70, w=.5, w_turn=1), *B_.chest(0, 80), *B_.head(20, 74, w=.7), loose=1.6)
+        c.key(0, R).key(11, flat, .6).key(27, up, .9).key(45, T, (.5, 0))
+        c.via(19, f"boone {o} arm", *B_.hand(o, -.46 * k, .40, .70), *B_.elbow(o, -.50 * k, .64, .46), hands={f"boone {o}": "open"})
+        c.via(18, f"boone {s} arm", *B_.hand(s, .50 * k, .40, .62), *B_.elbow(s, .52 * k, .64, .38), hands={f"boone {s}": "open"})
+        c.via(18, f"truck {ts} arm", *T_.hand(ts, .56 * k, .56, .28), *T_.elbow(ts, .58 * k, .30, .38)).via(17, f"truck {to} arm", *T_.hand(to, -.48 * k, .56, .20), *T_.elbow(to, -.54 * k, .30, .36))
+    else: c.key(0, M).key(11, load, .6).key(27, up, .9).key(45, T, (.5, 0))
     return c.shake("truck", "all", 10, 44, .35, 9).event("step", 9)
 
 
@@ -117,6 +126,11 @@ def getup(d):
     return c.breathe("truck", .55, .8).breathe("boone", .5, .5).event("step", 14).event("step", 52)
 
 
+def rest_buck(d):
+    """The bridge under a man who lies on him."""
+    return buck(d, True)
+
+
 for d in (-1, 1):
-    for f in (buck, save, thrown, getup):
+    for f in (buck, rest_buck, save, thrown, getup):
         g = (lambda f, d: lambda: f(d))(f, d); g.__name__ = f"{f.__name__}_{tag(d)}"; g.__doc__ = f.__doc__; move(g)

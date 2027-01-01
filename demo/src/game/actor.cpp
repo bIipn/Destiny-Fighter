@@ -51,6 +51,7 @@ void Actor::flinch(vec3 d, float p) { vec3 ax = cross({0, 1, 0}, d); neck_.v += 
 void Actor::react(const Clip* c, float weight, float seconds) {        // the weaker of the two that may still be playing makes room
   auto left = [](const Blow& b) { return b.clip ? b.weight * (1 - b.t / b.life) : 0.0f; }; Blow& b = left(blow_[0]) <= left(blow_[1]) ? blow_[0] : blow_[1]; b = {c, 0, seconds, weight};
 }
+void Actor::strike(const Clip* c, int hand, float seconds) { react(c, 1, seconds); for (Blow& b : blow_) if (b.clip == c && b.t <= 0) b.arm = hand; }
 vec3 Actor::headCenter() const { return bones[B_HEAD].p + rotate(bones[B_HEAD].q * headFwd_, vec3{0, 0.09f, 0.02f} * scale); }
 
 vec3 Actor::faceDir() const { return rotate(bones[B_HEAD].q * headFwd_, {0, 0, 1}); }
@@ -80,7 +81,7 @@ void Actor::pose(float dt) {
   settle(offP_, offPV_, blendLife, dt); basePrevP_ = baseP_; baseP_ = P + offP_; for (int i = 0; i < NUM_BODY_BONES; i++) { settle(off_[i], offV_[i], blendLife, dt); basePrev_[i] = base_[i]; base_[i] = length2(off_[i]) > 1e-8f ? normalize(fromRotVec(off_[i]) * Q[i]) : Q[i]; } lastDt_ = dt;
   // ---- bones, with the last blow or two still in them
   const float quickDt = quick > 0 ? quick : dt; quat N[NUM_BODY_BONES]; for (int i = 0; i < NUM_BODY_BONES; i++) N[i] = base_[i]; for (int i = 0; i < 15; i++) { const int p = mesh->parent[size_t(i)]; plain[i] = p < 0 ? xform{base_[i], baseP_} : plain[p] * xform{base_[i], mesh->bindLocal[size_t(i)].p * scale}; }
-  vec3 hipAt = baseP_; hipAt.y -= sink; blows(N, hipAt, turn, hipH, quickDt);
+  vec3 hipAt = baseP_; hipAt.y -= sink; blows(N, hipAt, turn, hipH, quickDt, dt);
   for (int i = 0; i < NUM_BONES; i++) { int p = mesh->parent[size_t(i)]; quat q = i < NUM_BODY_BONES ? N[i] : mesh->bindLocal[size_t(i)].q; bones[size_t(i)] = p < 0 ? xform{q, hipAt} : bones[size_t(p)] * xform{q, mesh->bindLocal[size_t(i)].p * scale}; }
   // ---- breathing: the chest lifts, the shoulders follow
   breathT_ += dt * breathRate; float br = sinf(breathT_ * TAU); vec3 r = rotate(yawQuat(yaw), {1, 0, 0}); if (breathDepth > 0.01f) { turnFrom(B_SPINE2, axisAngle(r, -0.035f * breathDepth * br)); turnFrom(B_NECK, axisAngle(r, 0.030f * breathDepth * br)); for (int c : {int(B_L_CLAV), int(B_R_CLAV)}) turnFrom(c, axisAngle(rotate(yawQuat(yaw), {0, 0, 1}), (c == B_L_CLAV ? 1 : -1) * 0.05f * breathDepth * br)); }
@@ -106,13 +107,16 @@ void Actor::pose(float dt) {
 }
 
 // What being hit adds: how far the reaction clip has moved from where it began, on top of the pose. It comes up at once and goes slowly.
-void Actor::blows(quat* q, vec3& hip, quat turn, float hipH, float dt) {
+void Actor::blows(quat* q, vec3& hip, quat turn, float hipH, float dt, float own) {
   static const float kShare[NUM_BODY_BONES] = {0, 0.35f, 0.9f, 0.9f, 1, 1, 1, 0.8f, 0.55f, 0.5f, 0.4f, 0.8f, 0.55f, 0.5f, 0.4f};      // pelvis, spine, neck and head, then both arms; the legs only follow
   for (Blow& b : blow_) {
-    if (!b.clip) continue; b.t += dt; if (b.t >= b.life) { b.clip = nullptr; continue; }
+    if (!b.clip) continue; b.t += b.arm < 0 ? dt : own; if (b.t >= b.life) { b.clip = nullptr; continue; }
     const float k = b.weight * smoothstepf(0, 0.045f, b.t) * (1 - smoothstepf(0.40f * b.life, b.life, b.t)); Pose from, now; sampleClip(*b.clip, 0, from); sampleClip(*b.clip, b.t, now);
-    for (int i = 1; i < 15; i++) if (kShare[i] > 0) q[i] = normalize(q[i] * scaleRot(normalize(conj(from.q[i]) * now.q[i]), k * kShare[i]));
-    hip += rotate(turn, clampLen(now.hip - from.hip, 0.16f)) * (hipH * k * 0.7f);
+    const int arm = b.arm ? B_R_CLAV : B_L_CLAV, fingers = b.arm ? B_R_FINGER0 : B_L_FINGER0;
+    for (int i = 1; i < NUM_BODY_BONES; i++) {
+      const float share = b.arm < 0 ? (i < 15 ? kShare[i] : 0) : (i >= arm && i < arm + 4) || (i >= fingers && i < fingers + 15) ? 1.0f : i < B_NECK ? 0.8f * kShare[i] : 0;
+      if (share > 0) q[i] = normalize(q[i] * scaleRot(normalize(conj(from.q[i]) * now.q[i]), k * share)); }
+    if (!low) hip += rotate(turn, clampLen(now.hip - from.hip, 0.16f)) * (hipH * k * 0.7f);
   }
 }
 

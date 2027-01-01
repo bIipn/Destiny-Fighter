@@ -15,6 +15,8 @@ Keys will; int willIn = 0;                 // what he has decided to press, and 
 // What he is up to
 int bold = 0;                              // above 0: frames in which he presses; below 0: in which he lets the other man come. That is what makes a fight go back and forth
 int next = 40;                             // frames until he wants to start something
+bool wary = false;                         // hands up while he stands within reach
+int quiet = 0, patience = 150;             // frames since either of them last did anything; and how many of those he can stand
 int mind = 0, hold = 0, retreat = 0;       // frames until he changes his mind; frames he keeps his hands up; frames he moves off
 bool riposte = false, rash = false;        // he means to hit back the moment something lands on his arms; he is in the mood to go forward whatever comes
 int ouch = 0, calm = 0;                    // frames until he does something about the blow he has just taken; frames since the last one

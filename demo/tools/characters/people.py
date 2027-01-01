@@ -55,9 +55,10 @@ def cauliflower(p, side=1, swell=0.0042):
 
 
 def round_tail(p):
-    """Light a ponytail like a round bundle of hair: its few flat sides would flash white one at a time in the headlights."""
+    """Light a ponytail like a round, dull bundle of hair: its few flat sides would flash white one at a time in the headlights. Call it last: chains and collars feel their way along the old surface."""
     m = p.m; T = mx.tris(m, "_head").astype(int); ids = np.unique(T[skin.head_parts(p) == 4]); q = m.verts["pos"][ids].astype(float); y = np.linspace(q[:, 1].min(), q[:, 1].max(), 9); mid = np.array([q[np.argsort(np.abs(q[:, 1] - v))[:max(len(q) // 6, 4)]].mean(0) for v in y]); c = np.stack([np.interp(q[:, 1], y, mid[:, k]) for k in range(3)], 1); n = (q - c) * [1, 0.15, 1]
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); n = 0.75 * n + 0.25 * m.verts["normal"][ids]; m.verts["normal"][ids] = n / np.linalg.norm(n, axis=1, keepdims=True)
+    t = p.t["head"]; k = pt.blur(p.head["tail"], 2); t["rough"] = np.maximum(t["rough"], k); t["cavity"] = t.get("cavity", 1.0) * (1 - 0.42 * k)
 
 
 def belly(p, at, size, softness=0.9):
@@ -137,8 +138,8 @@ def wyatt():
 
 def ofelia():
     p = Person("ofelia", "Female_Adult_01", "Female_Adult_02", faces=True, size=2048); faces.softer_vowels(p.m); s = 2048; chain = [(0.0, 0.565), (0.07, 0.574), (0.17, 0.603), (0.285, 0.647), (0.37, 0.676), (0.43, 0.690), (0.50, 0.693)]; p.scrub(pt.line(s, chain, 0.016, 0.3) + pt.line(s, [(1 - x, y) for x, y in chain], 0.016, 0.3), "head"); p.drop((0.14, 0.69, 0.185, 0.77), k="head"); p.settle(MouthSmile=0.20, BrowInnerUp=0.15); p.refine(solid_parts)
-    skin.basic(p, (188, 132, 100)); [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.alive(p, 0.8, 0.10); skin.tired(p, 0.35); skin.pores(p, 0.6, 0.8); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD[:2], skin.FOLDS, skin.NECK], 0.38); skin.freckles(p, 0.14, (120, 74, 52)); skin.brows(p, (40, 28, 23), 0.45, 9, shape=skin.BROW_THIN); skin.eyes(p, ((44, 26, 14), (88, 54, 28))); skin.grey(p, 0.36, (164, 158, 150)); round_tail(p)
-    wear.even(p, ["torso", "sleeves"], 0.5); p.dye("torso", (104, 118, 134), 0.05, 0.85); p.dye("sleeves", (104, 118, 134), 0.05, 0.85); p.dye("legs", (58, 66, 80), 0.3); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.folds(p, amount=0.6); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (60, 44, 36), 0.05, 0.7); hands.knuckles(p, 0.45); wear.dust(p, 0.15, knees=0.0); props.apron(p); props.reading_glasses(p); faces.expressive(p.m); return p.finish(STOUT, 0.955, quality=SCENE)
+    skin.basic(p, (188, 132, 100)); [skin.calm(p, e, 0.05, 0.075, 0.5) for e in skin.EARS]; skin.alive(p, 0.8, 0.10); skin.tired(p, 0.35); skin.pores(p, 0.6, 0.8); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD[:2], skin.FOLDS, skin.NECK], 0.38); skin.freckles(p, 0.14, (120, 74, 52)); skin.brows(p, (40, 28, 23), 0.45, 9, shape=skin.BROW_THIN); skin.eyes(p, ((44, 26, 14), (88, 54, 28))); skin.grey(p, 0.36, (164, 158, 150))
+    wear.even(p, ["torso", "sleeves"], 0.5); p.dye("torso", (104, 118, 134), 0.05, 0.85); p.dye("sleeves", (104, 118, 134), 0.05, 0.85); p.dye("legs", (58, 66, 80), 0.3); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.folds(p, amount=0.6); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (60, 44, 36), 0.05, 0.7); hands.knuckles(p, 0.45); wear.dust(p, 0.15, knees=0.0); props.apron(p); props.reading_glasses(p); round_tail(p); faces.expressive(p.m); return p.finish(STOUT, 0.955, quality=SCENE)
 
 
 # ---------------------------------------------------------------- roughnecks and locals

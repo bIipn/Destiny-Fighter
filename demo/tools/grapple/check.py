@@ -116,11 +116,15 @@ def line(m):
 SHOT_DRIVE, SLAM_DRIVE = 1.90, .60
 JOINS = [("shot", "mount_loop", SHOT_DRIVE), ("stuff", "choke_loop", 0), ("choke_loop", "choke_out", 0), ("choke_loop", "choke_finish", 0),
     ("clinch_in", "clinch_loop", 0), ("clinch_loop", "clinch_out", 0),
-    *[("mount_loop", n, 0) for n in ("mount_loop", "rest_loop", "elbow_l", "elbow_r", "buck_l", "buck_r", "tap_loop", "ko_ground")],
-    *[(n, "mount_loop", 0) for n in ("rest_loop", "elbow_l", "elbow_r", "save_l", "save_r")], ("buck_l", "save_l", 0), ("buck_r", "save_r", 0),
+    *[("mount_loop", n, 0) for n in ("mount_loop", "elbow_l", "elbow_r", "buck_l", "buck_r", "ko_ground")],
+    *[(n, "mount_loop", 0) for n in ("elbow_l", "elbow_r", "save_l", "save_r")], ("buck_l", "save_l", 0), ("buck_r", "save_r", 0),
     ("buck_l", "thrown_l", 0), ("buck_r", "thrown_r", 0), ("thrown_l", "getup_l", 0), ("thrown_r", "getup_r", 0), ("tap_loop", "tap_loop", 0),
     ("tap_loop", "release", 0), ("tap_loop", "late", 0), ("release", "help_up", 0), ("release", "help_refused", 0), ("rest_loop", "rest_loop", 0),
     ("choke_loop", "choke_loop", 0), ("clinch_loop", "clinch_loop", 0),
+    ("mount_loop", "rest_in", 0), ("rest_in", "rest_loop", 0), ("rest_loop", "rest_out", 0), ("rest_out", "mount_loop", 0),
+    *[j for q in "lr" for j in (("rest_loop", f"rest_elbow_{q}", 0), (f"rest_elbow_{q}", "mount_loop", 0), ("rest_loop", f"rest_buck_{q}", 0),
+        (f"rest_buck_{q}", f"save_{q}", 0), (f"rest_buck_{q}", f"thrown_{q}", 0), (f"elbow_{q}", "tap_in", 0), ("clinch_loop", f"clinch_body_{q}", 0),
+        (f"clinch_body_{q}", "clinch_loop", 0))], ("tap_in", "tap_loop", 0), ("tap_in", "late", 0), ("tap_in", "release", 0),
     *[j for n in ("knee_l", "knee_r") for j in (("clinch_loop", n, 0), (n, "clinch_loop", 0))], ("clinch_loop", "slam", 0), ("slam", "mount_loop", SLAM_DRIVE),
     ("../everett/sig", "mount_loop", SLAM_DRIVE)]
 

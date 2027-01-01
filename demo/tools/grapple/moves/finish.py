@@ -20,6 +20,22 @@ def tap_loop():
 
 
 @move
+def tap_in():
+    """The first second of it, from riding: he lets go of the arm, the big hand falls on the gravel and slaps on at the same frames as in
+    tap_loop, the other arm comes over his face. Boone sits up tall with the next elbow already cocked, and stops."""
+    M = mount(); P = tapping(); c = Clip("tap_in", 60)
+    down = P.but(*T_.hand("R", .80, .004, .42, palm=(0, -1, 0), fingers=(.95, 0, .2), w=1.3), *T_.head(-16, -80))
+    high = P.but(*T_.hand("R", .76, .26, .38, palm=(0, -.95, .2), fingers=(.9, .3, .2)), *T_.head(-22, -74), *T_.chest(-4, -81))
+    mid = P.but(*T_.hand("R", .79, .14, .40, palm=(0, -1, .1), fingers=(.93, .1, .2)))
+    c.key(0, M).key(17, P, only="boone").key(8, down, (1.6, .2), only="truck R arm").event("slap", 7)
+    c.key(18, high, only=("truck head", "truck trunk", "truck hips", "truck legs", "truck L arm")).key(14, high, only="truck R arm").key(20, down, (1.8, .2), only="truck R arm").event("slap", 20)
+    c.key(28, mid, only="truck").key(33, down, (1.8, .2), only="truck").event("slap", 33).key(41, high, only="truck").key(47, down, (1.8, .2), only="truck").event("slap", 47).key(60, P)
+    c.via(4, "truck R arm", *T_.hand("R", .56, .52, .42), *T_.elbow("R", .50, .34, .44), hands={"truck R": "open"})
+    c.via(8, "truck L arm", *T_.hand("L", -.36, .56, .66), *T_.elbow("L", -.48, .32, .60), hands={"truck L": "open"})
+    return c.shake("boone", "R arm", 20, 60, .35, 6).shake("truck", "L arm", 20, 60, .5, 8)
+
+
+@move
 def release():
     """The elbow comes down slowly. A breath. He climbs off to his right and stands. Truck stays where he is."""
     P = tapping(); E = risen(); c = Clip("release", 132)

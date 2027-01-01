@@ -38,7 +38,7 @@ static bool follows(State a, State b) {                                         
     case P_STUFF: return b == P_CHOKE || b == P_CHOKE_OUT;
     case P_CHOKE: return b == P_CHOKE_OUT || b == P_CHOKE_FINISH;
     case P_CLINCH_IN: return b == P_CLINCH || b == P_CLINCH_OUT;
-    case P_CLINCH: return b == P_CLINCH_OUT || b == P_KNEE || b == P_SLAM;
+    case P_CLINCH: return b == P_CLINCH_OUT || b == P_KNEE || b == P_SLAM || b == S_IDLE || b == S_DOWN || b == S_KO;
     case P_KNEE: return b == P_CLINCH || b == P_CLINCH_OUT || b == S_IDLE || b == S_DOWN || b == S_KO;
     case P_SLAM: return b == P_CLINCH || b == P_MOUNT || b == P_GETUP;
     case P_SIGNATURE: return b == P_MOUNT || b == P_GETUP || b == S_IDLE || b == S_DOWN || b == S_RISE || b == S_KO;

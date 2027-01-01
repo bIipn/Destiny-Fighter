@@ -15,6 +15,8 @@ int Menu::update(const PadState& p, u32 pressed, float dt, bool side) {
   if (pressed & BTN_CROSS) { aud::play2d("ui_pick"); return at; } return -1;
 }
 
+void Hud::shade(float a) { glow(left() - 300, -500, right() - left() + 600, touch ? 575.0f : 555.0f, {0.01f, 0.01f, 0.015f, night * a}, touch ? 105.0f : 95.0f); }
+
 // Who is winning, at a glance: how much each man has left before he goes down, with what the last blow took still showing for a moment, and under it his wind.
 void Hud::bars(const Bout& f, float a, float dt, bool labels) {
   const float cx = W / 2, gap = 124, w = touch ? 500.0f : 450.0f, h = touch ? 27.0f : 21.0f, thin = touch ? 10.0f : 7.0f, y = 70, say = labels && f.round == 1 ? sat(9 - float(f.tick) / 60) : 0;
@@ -36,7 +38,7 @@ void Hud::bars(const Bout& f, float a, float dt, bool labels) {
 void Hud::fight(const Fight& f, const CameraRig& rig, float show, float dt) {
   const bool falling = f.f[0].state == S_KO || f.f[1].state == S_KO; barK_ += ((f.phase == PH_BREAK || (f.phase == PH_OVER && !falling) ? 0.0f : f.read > 0.35f ? 0.30f : 1.0f) - barK_) * (still ? 1 : damp(5, dt)); float a = barK_ * show;
   // ---- Lonnie's phone, and what each of them has left
-  char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, touch ? 32.0f : 24.0f, cx, touch ? 138.0f : 130.0f, s, A(DIM, a), CENTER, touch ? 3.0f : 5.0f);
+  char s[32]; int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); bool late = f.clock < 10.5f && f.phase == PH_FIGHT; float cx = W / 2; shade(a); text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, touch ? 32.0f : 24.0f, cx, touch ? 138.0f : 130.0f, s, A(DIM, a), CENTER, touch ? 3.0f : 5.0f);
   bars(f, a, dt);
   // ---- one instruction at a time
   bool on = f.prompt != PR_NONE; if (on && (f.prompt != last_ || f.promptDir != lastDir_)) { last_ = f.prompt; lastDir_ = f.promptDir; promptK_ = 0.45f; } promptK_ += ((on ? 1.0f : 0.0f) - promptK_) * (still ? 1 : damp(on ? 24 : 11, dt)); float k = waiting ? 0 : promptK_ * show; if (k < 0.02f || last_ == PR_NONE) return;

@@ -4,14 +4,14 @@ Every creature is sculpted, painted and hung on its bones by the Python files in
 
 | | What it is made from | What makes it ours |
 |---|---|---|
-| **Big Thicket** `thicket` | the wild man people report from the woods of East Texas, and the woods themselves | he has stood still so long that the forest has moved in: his face has gone to bark with lichen on it, a shelf of tree fungus is his one eyebrow, his beard is Spanish moss, and a bird has built on his shoulder and laid three eggs |
+| **Big Thicket** `thicket` | the woods of East Texas, and the stories of something big that walks in them | he is a piece of the forest that got up: split, twisted trunks with pale fresh wood in the cracks, roots for hands and feet, palmetto fans on his back, curtains of moss, rows of orange shelf mushrooms, a vine in flower. One shoulder is a broken stump with a living branch, far higher than the other; the head is a broken stump too, with a nest and three eggs in it. No fur, no beard, no nose: two uneven knotholes and a crooked split |
 | **Jackalope** `jack` | the tall tale of the jackrabbit with antlers | he is an old prizefighter: a nose broken more than once, one split ear, velvet still hanging in shreds from antlers with a broken tine, worn tape round his paws |
 | **Chupacabra** `chupa` | the hairless blue dogs that ranchers in South Texas really do find, and the story of the goat sucker | he has kept something of every goat: their eyes, with the bar across, and round his neck the bell of the last one; mange, quills, teeth that no longer fit into his mouth |
 | **La Lechuza** `lechuza` | the owl witch of the Rio Grande valley, and a barn owl | she never quite finished turning: the cloak of feathers grows out of her own arms, but she still wears the dotted shawl, the grey braid with its ribbon and the silver charms of the woman she was |
 | **Marfa** `marfa` | the lights people see drifting over the desert near the town of that name | there is nobody in there: five lights settled in what the wind had blown against a fence (work shirts, a tarp, a bandana, tumbleweed, barbed wire). No face, only tears, no two alike, and light looks out of them; her loose ends stream in a wind that only she has |
-| **Tizón** `tizon` | burnt mesquite, slag and the skull of a steer, out of a flare pit | he is a heap, not a body: he leans, the small horned skull sits low between the shoulders, and the hollow trunk on his left shoulder is still burning inside |
-| **Sabine Jack** `sabine` | an alligator as old as the bridge he lives under, and what the river has carried past him | half a century of other people's fishing tackle: a trotline round his middle with rusty hooks, lost lures and a red and white float; duckweed growing in the ruts of his back and in a line round his waist, where the water stood |
-| **Pumpjack** `pumpjack` | what a dead oil lease leaves in the grass | he is a real pump that got up: the horse head on its walking beam is his head, the counterweight his shoulder, the valve wheel the other one, the gearbox his chest, polished rods his shins; three colours of old paint, because he was built from three pumps |
+| **Tizón** `tizon` | burnt mesquite, slag and the skull of a steer, out of a flare pit | he is a heap, not a body: he leans, the small skull of pale burnt bone sits low between the shoulders, and the hollow trunk on his left shoulder is still burning inside. The fire is what is left over, not what he is made of |
+| **Sabine Jack** `sabine` | an alligator as old as the bridge he lives under, and what the river has carried past him | he once put his head through a whitewall tyre and never got it off again: mussels, weed and a torn mooring rope hang on it now. Round his middle a trotline with rusty hooks, lost lures and a red and white float; duckweed grows in the ruts of his back |
+| **Pumpjack** `pumpjack` | what a dead oil lease leaves in the grass | he is a real pump that got up: the horse head on its walking beam is his head, the counterweight his shoulder, the valve wheel the other one, the gearbox his chest, polished rods his shins. Weathered bone white and mint green over rust, because he was built from three pumps; never yellow, that would be somebody else's robot |
 
 If anybody who sees one of them says the name of a character from a film, a comic or a game, that part of the creature is wrong and has to change.
 
@@ -21,14 +21,14 @@ If anybody who sees one of them says the name of a character from a film, a comi
 python3 -m venv venv && venv/bin/pip install numpy scipy numba opencv-python-headless scikit-image pillow xatlas embreex pymeshlab
 cd demo/tools/creatures
 export CREATURE_WORK=/some/folder/outside/the/repository NUMBA_CACHE_DIR=/some/other/folder PYTHONDONTWRITEBYTECODE=1
-python make.py sabine --tris 32000          # all of it: 3 to 8 minutes, about 2 GB
+python make.py sabine --tris 30000          # all of it: 3 to 8 minutes, about 2 GB
 python make.py sabine --from paint          # only new colours; the shape is kept from last time
 python check.py sabine --assets $CREATURE_WORK/out
 ```
 
 The stages are `sculpt`, `low`, `paint`, `coat` and `save`; `--from` starts at one of them and takes the earlier ones from the last run. After a change of the shape start from the beginning. The result lies in `$CREATURE_WORK/out`; `--out` puts it somewhere else.
 
-`--tris` is for the skin alone; eyes, teeth, steel, feathers and moss come on top, and the whole creature has to stay under 46,500. The numbers in use: thicket 22000, jack 31000, chupa 31000, lechuza 30000, marfa 24000, tizon 29500, sabine 32000, pumpjack 4700 (he is nearly all steel, and does not go lower).
+`--tris` is for the skin alone; eyes, teeth, steel, feathers and moss come on top, and the whole creature has to stay under 46,500. The numbers in use: thicket 28500, jack 31000, chupa 31000, lechuza 28000, marfa 24000, tizon 29500, sabine 30000, pumpjack 4700 (he is nearly all steel, and does not go lower).
 
 To put a finished one into the game copy `<id>.dfm`, `<id>.rig` and its pictures into `assets/characters`, replace its lines in `assets/materials/creatures.txt`, and run `tools/phone/build.sh`, which makes the small model for phones (`assets/lite/<id>.dfl`). It refuses a model when something that reaches far out is too thin to survive as a shadow; then give that part some body.
 

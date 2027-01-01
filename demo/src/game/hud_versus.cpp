@@ -83,7 +83,7 @@ void Hud::heat(const Versus& f, float a, float dt) {
 
 void Hud::match(const Versus& f, const CameraRig& rig, const bool human[2], float show, float dt) {
   const bool over = f.phase == PH_OVER; barK_ += ((f.phase == PH_BREAK || over ? 0.0f : 1.0f) - barK_) * (still ? 1 : damp(5, dt)); const float a = barK_ * show, cx = W / 2, L = left(), R = right(); char s[32]; const int sec = int(ceilf(maxf(f.clock, 0))); snprintf(s, sizeof s, "%d:%02d", sec / 60, sec % 60); const bool late = f.clock < 10.5f && f.phase == PH_FIGHT;
-  text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, touch ? 32.0f : 24.0f, cx, touch ? 138.0f : 130.0f, s, A(DIM, a), CENTER, touch ? 3.0f : 5.0f); bars(f, a, dt, false); heat(f, a, dt);
+  shade(a); text(BOLD, 64, cx, 98, s, A(late ? mix4(AMBER, RED, 0.5f + 0.5f * sinf(t_ * 9)) : PAPER, a), CENTER, 1); snprintf(s, sizeof s, "ROUND %d", f.round); text(BOLD, touch ? 32.0f : 24.0f, cx, touch ? 138.0f : 130.0f, s, A(DIM, a), CENTER, touch ? 3.0f : 5.0f); bars(f, a, dt, false); heat(f, a, dt);
   // ---- one thing at a time for each of them, on his own side
   for (int i = 0; i < 2; i++) {
     Ask& q = ask_[i]; const bool on = human[i] && f.prompt[i] != PR_NONE && f.phase == PH_FIGHT; if (on && (q.p != f.prompt[i] || q.dir != f.promptDir[i])) { q.p = f.prompt[i]; q.dir = f.promptDir[i]; q.k = 0.45f; } q.k += ((on ? 1.0f : 0.0f) - q.k) * (still ? 1 : damp(on ? 24 : 11, dt)); const float k = waiting ? 0 : q.k * show; if (k < 0.02f) continue;

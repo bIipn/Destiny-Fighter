@@ -1,3 +1,2 @@
 # Fighters who are still being worked on, one id a line. Both builds (platform/web/pack.py, platform/ps5/build.sh) leave out everything that carries the name,
 # and a fighter without his model does not appear on the fighter screen. Take the line out when he is finished.
-thicket

@@ -11,6 +11,9 @@
 #
 # Where to change what: who a man is stands in fighters.py (his line of numbers, one function for his face, one for his body and clothes). Hairlines, sideburns,
 # beards and moustaches are drawn in whiskers.py; chest, back, belly and the place where neck and chest meet in torso.py; the shorts in shorts.py.
+# Each man has his own hairline (EVERETT, NATHAN, JONATHAN, BILLY in whiskers.py); faded() is a barber's fade at the sides, carve() in torso.py the shade between
+# the muscles, LINING in shorts.py the dark inside of the legs. Judge skin tones in the game, at night in the headlights: they come out two shades lighter there
+# than in a viewer. And look at shorts in the console renderer with bent hips: it shows both sides of the cloth, the phone only the outside.
 # To try a face or a body quickly, build half a man into another folder:  DRAFT=face CHAR_OUT=/some/folder/characters fighters.sh nathan  (or DRAFT=body).
 # check_fighters.py looks at the finished files: bones, height, size, skin that tears in the moves, and whether the seam between neck and chest could be seen.
 set -euo pipefail

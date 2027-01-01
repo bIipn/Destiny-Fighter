@@ -79,7 +79,7 @@ def relief(f, p, M, own, fine):
 
 
 # ---------------------------------------------------------------- colour
-SAND, TICK, WHITE, INK, GREY = (.430, .330, .215), (.120, .088, .062), (.700, .640, .530), (.042, .036, .034), (.360, .335, .305)
+SAND, TICK, WHITE, INK, GREY = (.335, .262, .178), (.120, .088, .062), (.700, .640, .530), (.042, .036, .034), (.360, .335, .305)
 
 
 def grizzled(p): return step(.05, .50, soft(p, 5, 2, seed=5) + .25 * soft(p, 17, 2, seed=6))          # where age has gone into his coat
@@ -90,7 +90,7 @@ def markings(b, p, n):
     F = frame(b); q = F.seen(p); wob = .5 * soft(p, 12, 3, seed=21) + .9 * soft(p, 26, 2, seed=24); body_ = step(b["Pelvis"][1] - .10, b["Pelvis"][1] + .08, p[:, 1]) * step(b["Neck"][1] + .10, b["Neck"][1] - .02, p[:, 1]); wide = np.interp(p[:, 1], [b["Pelvis"][1] - .05, b["Spine1"][1], b["Neck"][1]], [.050, .064, .060]); white = step(.20, 1.0, n[:, 2] + .45 * wob) * step(1.75, .30, (np.abs(p[:, 0] + .018 * soft(p, 5, 2, seed=25)) + .040 * wob) / wide) * body_ * (.92 - .45 * step(.05, .55, soft(p, 9, 3, seed=26)))
     for s in ("L ", "R "): white = np.maximum(white, step(.15, .75, -n[:, 0] * (1 if s == "L " else -1) + wob * .4) * near(p, b.between(s + "Thigh", s + "Calf", .45), (.16, .26, .2)) * .55)
     h = near(q, (0, 0, .03), (.09, .09, .13)); white = np.maximum(white * (1 - h), h * (1.0 * near(q, (0, -.045, .07), (.05, .022, .09)) + .55 * near(q, (.038, .024, .034), (.026, .026, .03)) + .55 * near(q, (-.038, .024, .034), (.026, .026, .03)) + .5 * near(q, (0, -.02, .12), (.035, .018, .03))))
-    tail = near(p, b["Pelvis"] + (0, .06, -.16), .085); ears = step(.165, .200, q[:, 1] + .010 * wob * 2); black = np.clip(ears + near(q, (0, .02, -.11), (.045, .10, .05)) * .9 + tail * step(-.3, .3, n[:, 1] + wob) + .95 * step(.075, .035, np.abs(p[:, 0]) + .012 * wob) * step(-.35, -.75, n[:, 2]) * step(b["Pelvis"][1] - .02, b["Pelvis"][1] + .08, p[:, 1]), 0, 1); white = np.maximum(white, tail * step(.3, -.3, n[:, 1] + wob)); return np.clip(white, 0, 1), black
+    tail = near(p, b["Pelvis"] + (0, .06, -.16), .085); ears = step(.165, .200, q[:, 1] + .010 * wob * 2); black = np.clip(ears + near(q, (0, .02, -.11), (.045, .10, .05)) * .9 + tail * step(-.3, .3, n[:, 1] + wob) + .85 * step(1.35, .55, (np.abs(p[:, 0]) + .020 * wob) / np.interp(p[:, 1], [b["Pelvis"][1], b["Spine1"][1], b["Neck"][1]], [.030, .060, .022])) * step(-.25, -.70, n[:, 2]) * step(b["Pelvis"][1] - .02, b["Pelvis"][1] + .12, p[:, 1]), 0, 1); white = np.maximum(white, tail * step(.3, -.3, n[:, 1] + wob)); return np.clip(white, 0, 1), black
 
 
 def bald(b, p, n): return np.clip(sum(near(p, b.at(s + "Hand", .10, .018), (.05, .05, .05)) * step(.0, .5, n @ b.R[bd.B[s + "Hand"]][:, 1]) for s in ("L ", "R ")), 0, 1)
@@ -134,7 +134,7 @@ def antlers(F, r):
 
 # ---------------------------------------------------------------- the coat
 CELLS = (4, 2); SHORT = dict(count=230, clumps=7, wave=.030, waves=1.3, fray=.70, thick=1.35, early=.6, long=.55, start=.45)
-STYLES = [dict(tones=((.290, .215, .140), (.520, .405, .270)), **SHORT), dict(tones=((.450, .345, .230), (.130, .096, .068)), **SHORT), dict(tones=((.420, .385, .345), (.200, .182, .165)), **SHORT), dict(tones=((.560, .500, .405), (.800, .745, .640)), **SHORT), dict(tones=((.035, .030, .028), (.082, .070, .062)), **SHORT), dict(tones=((.400, .335, .245), (.640, .565, .440)), **{**SHORT, "count": 170, "clumps": 5, "wave": .05}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
+STYLES = [dict(tones=((.195, .146, .098), (.420, .330, .225)), **SHORT), dict(tones=((.330, .256, .176), (.100, .074, .054)), **SHORT), dict(tones=((.420, .385, .345), (.200, .182, .165)), **SHORT), dict(tones=((.560, .500, .405), (.800, .745, .640)), **SHORT), dict(tones=((.035, .030, .028), (.082, .070, .062)), **SHORT), dict(tones=((.400, .335, .245), (.640, .565, .440)), **{**SHORT, "count": 170, "clumps": 5, "wave": .05}), dict(tones=((.080, .025, .020), (.20, .075, .055)), count=60, clumps=3, wave=.05, fray=.5, thick=7, long=.5, start=0), dict(tones=((.55, .53, .50), (.80, .78, .74)), count=9, clumps=7, wave=.02, fray=.3, thick=1.3, long=.6, start=0)]
 
 
 def pelt(b, f, v, t, vn, w, count, long, wide, ruff, seed):

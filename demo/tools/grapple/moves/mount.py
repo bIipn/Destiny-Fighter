@@ -57,6 +57,46 @@ def rest_out():
     return c
 
 
+def rest_elbow(d):
+    """The same elbow from lying on him, for the game to play instead when he was resting: one hand stays on the gravel and carries him, the
+    chest comes up just far enough, the elbow is there at the same frame (11); then he climbs back into the saddle. d = -1 left, +1 right."""
+    k = -d; s, g, h = ("L", "R", "L") if d < 0 else ("R", "L", "R"); M = mount(); R = resting(); c = Clip("rest_elbow_l" if d < 0 else "rest_elbow_r", 28)
+    free = {f"boone {s}": "fist", f"truck {g}": "claw"}; post = B_.post(g, -.50 * k, .60 if g == "L" else .58, fingers=(-.7 * k, 0, .7))
+    arms = [*T_.hand(g, .50 * k, .50, .34), *T_.elbow(g, .53 * k, .24, .42)]          # the other one stays round his ribs
+    cock = R.but(*B_.hips(-.02 * k, .465, -.10, turn=8 * k, lean=58, tip=-5 * k, w=.5, w_turn=1), *B_.chest(28 * k, 66, -16 * k), *B_.look("truck face"),
+        *B_.hand(s, .36 * k, .94, .66, palm=(-.8 * k, -.4, -.2), fingers=(-.6 * k, .3, .5)), *B_.elbow(s, .60 * k, .92, .44, w=1.6), *post, *B_.elbow(g, -.44 * k, .40, .42),
+        *arms, *T_.chest(3 * k, -80), *T_.head(6 * k, -60), drop=("boone chest", f"boone {s} elbow"), hands=free, loose=1.6)
+    hit = cock.but(*B_.hips(.01 * k, .465, -.04, turn=-10 * k, lean=58, tip=4 * k, w=.5, w_turn=1), *B_.chest(-26 * k, 68, 16 * k),
+        *B_.touch(f"{s} elbow", f"truck {'R' if d < 0 else 'L'} cheekbone", 1.0, slip=.02, flat=0),
+        *B_.hand(s, -.22 * k, .62, .66, palm=(-.2 * k, -.9, 0), fingers=(-1 * k, .1, .1), w=.7), *post, *B_.elbow(g, -.44 * k, .42, .44), drop=(f"boone {s} elbow",),
+        free=("boone", "truck arms"))
+    through = hit.but(*B_.hips(.01 * k, .47, -.02, turn=-13 * k, lean=56, tip=4 * k, w=.5, w_turn=1), *B_.chest(-32 * k, 66, 16 * k),
+        *B_.hand(s, -.30 * k, .58, .74, palm=(-.2 * k, -.9, 0), fingers=(-1 * k, .1, .1)), *B_.elbow(s, -.04 * k, .53, .74, w=1.5), *post,
+        *T_.head(-6 * k, -84, 0, 48 * k), *T_.chest(-3 * k, -86, 0, 6 * k), drop=(f"boone {s} elbow",))
+    over = M.but(*B_.hips(.01 * k, .50, .08, turn=-8 * k, lean=36, tip=2 * k, w=.4, w_turn=1), *B_.chest(-16 * k, 52, 6 * k), *B_.look("truck face"),
+        *B_.hand(s, .10 * k, .72, .80, palm=(-.3 * k, -.9, .2), fingers=(-.6 * k, .1, .8)), *B_.elbow(s, .36 * k, .76, .58, w=1.5),
+        *B_.hand(g, -.34 * k, .56, .62), *B_.elbow(g, -.42 * k, .72, .42), *T_.head(-5 * k, -80, 0, 42 * k), *T_.hand(g, .40 * k, .56, .50), *T_.elbow(g, .52 * k, .30, .44),
+        *T_.hand(h, -.50 * k, .52, .38), *T_.elbow(h, -.54 * k, .28, .42), hands={f"boone {s}": "loose fist", f"boone {g}": "open", f"truck {g}": "claw", f"truck {h}": "open"}, loose=1.6)
+    boone, rest = "boone", ("truck legs", "truck hips", "truck trunk", "truck head", "truck L arm", "truck R arm")
+    c.key(0, R).key(5, cock, only=f"not boone {s} arm").key(6, cock, only=f"boone {s} arm").key(11, hit, (1.7, .7), only=boone).key(11, cock, only=rest).key(14, through, .4, only=boone).key(15, through,
+        (1.2, .5), only=("truck head", "truck trunk")).key(20, over).key(28, M)
+    c.via(3, f"boone {s} arm", *B_.hand(s, .56 * k, .52, .66), *B_.elbow(s, .60 * k, .66, .42), hands={f"boone {s}": "open"})
+    c.hold(0, 14, *post, ramp=2)
+    return c.event("hit", 11).sharp(0, 16).shake("boone", "arms", 2, 26, .3)
+
+
+@move
+def rest_elbow_l():
+    """Left elbow, from lying on him."""
+    return rest_elbow(-1)
+
+
+@move
+def rest_elbow_r():
+    """Right elbow, from lying on him."""
+    return rest_elbow(1)
+
+
 def elbow(d):
     """d = -1 left, +1 right. Up tall, the elbow high (6); then the hips slide forward and the whole shoulder drops it on the
     cheekbone (11) and across. Truck has lifted his head to see it coming: it goes back down to the gravel with the face turned away, and

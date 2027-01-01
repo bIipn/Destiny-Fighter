@@ -1,4 +1,4 @@
-// Watch one Versus fight in words:  versus_fight_watch [one] [other] [seed] [--skill 0..1] [--skills A B] [--mash] [--quiet]
+// Watch one Versus fight in words:  versus_fight_watch [one] [other] [seed] [0.0..1.0, how well they play] [--skill 0..1] [--skills A B] [--mash] [--quiet]
 // The computer plays both sides; with --mash they are two people who press whatever they like. Names are the fighters' ids (everett, nathan, ...). --quiet leaves out the misses, the blocks and the light ones.
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +27,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(a, "--mash")) mash = true;
     else if (!strcmp(a, "--skill") && i + 1 < argc) skill[0] = skill[1] = float(atof(argv[++i]));
     else if (!strcmp(a, "--skills") && i + 2 < argc) { skill[0] = float(atof(argv[++i])); skill[1] = float(atof(argv[++i])); }
+    else if (strchr(a, '.')) skill[0] = skill[1] = float(atof(a));                                                           // 0.5 is how well they play, 5 is which fight
     else c.seed = u32(strtoul(a, nullptr, 10));
   }
   Versus v; v.begin(c); Brain b[2]; b[0].begin(0, skill[0], c.seed); b[1].begin(1, skill[1], c.seed); Masher m[2] = {{0, 0, Rng(c.seed * 31 + 7)}, {1, 0, Rng(c.seed * 93 + 8)}}; double real = 0; Prompt asked[2] = {PR_NONE, PR_NONE};

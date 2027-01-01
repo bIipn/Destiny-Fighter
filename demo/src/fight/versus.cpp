@@ -140,9 +140,9 @@ float Versus::legs(int who) const { return style[who]->pace * lerpf(0.76f, 1, sm
 
 // ---------------------------------------------------------------- buttons
 void Versus::remember(int who, const Keys& k) {
-  Man& m = man[who];
-  if (k.press) { m.asked = k; m.waited = 0; }
-  else if (const State s = f[who].state; m.asked.press && ++m.waited > (s == S_ATTACK || (who == top && s >= P_MOUNT && s <= P_ELBOW) ? BUFFER_BLOW : BUFFER) && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
+  Man& m = man[who]; const State now = f[who].state; Keys in = k; if ((in.press & KEY_SIGNATURE) && (together(now) ? now < P_MOUNT || now > P_SAVE : heat[who] < 1)) in.press &= ~KEY_SIGNATURE;      // his big moment isn't here yet: that press doesn't cost him the one before it
+  if (in.press) { m.asked = in; m.waited = 0; }
+  else if (const State s = now; m.asked.press && ++m.waited > (s == S_ATTACK || (who == top && s >= P_MOUNT && s <= P_ELBOW) ? BUFFER_BLOW : BUFFER) && !((m.asked.press & SLIPS) && incoming(who))) m.asked.press = 0;      // a slip pressed under a coming blow is never forgotten: he goes the moment he can
 }
 bool Versus::pressed(int who, u32 keys) { if (!(man[who].asked.press & keys)) return false; man[who].asked.press = 0; return true; }
 
@@ -236,6 +236,7 @@ void Versus::shoot(int who) {
 void Versus::arrive(int who) {
   Fighter &x = f[who], &h = f[1 - who]; const int o = 1 - who; const vec3 to = normalize(flat(h.pos - x.pos)); const float d = gap();
   const bool spent = x.stamina < SPENT; tally[who].shots++; work(who, SHOT_COST);
+  if (spent && h.stamina < TIRED && d <= girth(0) + girth(1) + CLINCH_FROM + FALLS_IN && h.state != S_SLIP) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - GRAB_DIST)); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = fought[0] = fought[1] = 0; for (Man& m : man) { m.shortWait = SHORT_WAIT / 2; m.shortLands = 0; } return; }      // no legs left to drive with, and the other man is no better off: they hang on to each other. A fresh one just steps out of the way
   if (d > SHOT_FROM + 0.12f || h.state == S_SLIP || spent) { man[who].open = OPEN[1]; emit(E_WHIFF, who, 0.5f, 0, MV_NONE, x.pos + vec3{0, 0.8f, 0}); return; }              // nobody there any more, or no legs left to drive with
   if (diving(o) && h.state == S_ATTACK && h.frame >= h.hitFrame - 4) { top = who; anchorYaw = yawOf(to); anchor = x.pos + to * (0.5f * (d - 0.95f)); emit(E_SHOT, who, 0.5f, 0, MV_NONE, x.pos); tie(P_CLINCH_IN, F_CLINCH_IN); holdFor = 0; peel = 0; return; }      // both had the same idea
   const bool ready = man[o].sprawl > 0, stuck = !ready && cutIn(o, KEY_SHOOT) > h.frame + SPRAWL_LATEST - SHOT_ENTRY;
@@ -258,6 +259,7 @@ void Versus::onTheFeet(const Keys* k) {
     if (x.length && x.frame >= x.length) { if (x.state == S_DOWN) { enter(i, S_RISE, RISE, x.dir); emit(E_RISE, i, 0.3f); } else enter(i, S_IDLE); }
     if (m.reels && x.state == S_ATTACK && x.frame > x.hitFrame + 1) reel(i, m.reel, m.reels, m.reelSide);
     m.shy = x.state == S_ATTACK || x.state == S_DOWN || f[1 - i].state == S_DOWN ? 0 : m.shy + 1;
+    if (m.shoved < NEVER) m.shoved++;
     if (m.sharp > 0) m.sharp--;
     if (m.open > 0) m.open--;
     if (m.sprawl > 0 && !man[1 - i].dive) m.sprawl--;                  // he can see him coming all the way
@@ -367,8 +369,8 @@ void Versus::theFence(int who) {
   Fighter& x = f[who]; const float r = length(x.pos), hands = r > 0.1f && dot(x.vel, x.pos) > -0.3f * r ? HANDS * smoothstepf(float(SHY), float(SHY + 90), float(man[who].shy)) : 0; if (r < CIRCLE - 0.03f - hands) return;
   if (r > CIRCLE) x.pos *= CIRCLE / r;
   const State o = f[1 - who].state; const vec3 out = x.pos * (1 / r);
-  if ((x.state != S_IDLE && x.state != S_GUARD_HIT) || o == S_DOWN || o == S_RISE) { x.vel -= out * maxf(0, dot(x.vel, out)); return; }
-  man[who].shy = man[who].shy > SHY ? SHY / 2 : 0; enter(who, S_SHOVED, SHOVED); x.vel = out * -2.7f; x.guard = false; x.balance = maxf(0, x.balance - 0.35f); spend(who, 0.05f);
+  if ((x.state != S_IDLE && x.state != S_GUARD_HIT) || o == S_DOWN || o == S_RISE || ((x.guard || man[who].shoved < SHOVED_ONCE) && man[who].shy <= SHY)) { x.vel -= out * maxf(0, dot(x.vel, out)); return; }      // they hold up a man who covers, and they don't play ball with anybody
+  man[who].shoved = 0; man[who].shy = man[who].shy > SHY ? SHY / 2 : 0; enter(who, S_SHOVED, SHOVED); x.vel = out * -2.7f; x.guard = false; x.balance = maxf(0, x.balance - 0.35f); spend(who, 0.05f);
   emit(E_SHOVE, who, 0.8f, 0, MV_NONE, x.pos + vec3{0, 1.2f, 0});
 }
 

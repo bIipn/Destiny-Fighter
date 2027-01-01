@@ -42,7 +42,7 @@ Versus::Blow Versus::judge(int who) const {
   b.flush = minf(1, 0.35f + (reach - d) / 0.15f * 0.65f); b.fate = LANDS; b.counter = m.sharp > 0; b.under = low && (x.move == MV_UPPER || x.move == MV_BODY_KICK);
   const bool caught = h.state == S_SLIP || hm.open > 0 || h.state == S_WINDED || h.state == S_TAUNT || (h.state == S_ATTACK && h.move != MV_NONE && h.frame <= h.hitFrame);
   const bool digging = caught && h.state == S_ATTACK && h.move != MV_SIGNATURE && STRIKE[h.move].where == AT_BODY && s.where == AT_HEAD;
-  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * hurts(who) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : digging ? OVER_THE_TOP : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4] * (own ? 1 : stale(who, x.move));
+  b.hurt = s.damage * (withLegs(x.move) ? a.kick : a.power) * hurts(who) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush)) * (b.under ? UNDER_HIM : b.counter ? COUNTER : digging ? OVER_THE_TOP : caught ? CAUGHT : 1) * FADES[hm.taken < 4 ? hm.taken : 4] * (own ? 1 : stale(who, x.move) * (combo[who] >= 0 ? 1 / (1 + KNOWN_HURTS * m.known[combo[who]]) : 1));
   if (caught && h.state == S_ATTACK && h.move != MV_SIGNATURE && h.move != MV_NONE) b.hurt *= 1 + READ * (1 - stale(1 - who, h.move));
   b.wind = s.wind * (withLegs(x.move) ? a.kick : a.power) * (own ? 1 : strength(who) * lerpf(0.6f, 1, b.flush) * stale(who, x.move)); b.leg = s.leg * a.kick * lerpf(0.6f, 1, b.flush);
   if (own && a.sig.throughGuard && a.sig.reach > 2) b.hurt *= lerpf(1, WAVE_FADES, sat((d - 1.2f) / (reach - 1.2f)));      // it comes through the ground: worst where he hits it
@@ -114,7 +114,8 @@ bool Versus::chained(int who, Move mv) {
   }
   combo[who] = which; comboAt[who] = best;
   if (which < 0 || best < s.combo[which].n) return false;
-  m.links = 0; return true;
+  for (float& k : m.known) k *= KNOWN_FADES;
+  m.known[which]++; m.links = 0; return true;
 }
 
 // Something light doesn't stop a man who is already letting a big one go.
@@ -134,8 +135,8 @@ void Versus::land(const Blow& b) {
 
   if (takesHold) { gone(b.who); return; }                              // he has hold of him: versus_tied.cpp
   float hurt = b.hurt * rng.range(0.94f, 1.06f); const bool whole = !own && chained(b.who, b.move);
-  if (whole) { hurt *= WHOLE_COMBO; tally[b.who].combos++; warm(b.who, HEAT_COMBO); emit(E_COMBO, b.who, 1, combo[b.who], b.move, at); }
-  const float before = hp[v]; hurtHim(v, falling ? minf(hurt, maxf(0, hp[v] - 0.01f)) : hurt); if (hp[v] <= 0 && b.move == MV_JAB) hp[v] = minf(before, 0.01f);                       // a jab never finished anybody
+  if (whole) { hurt *= 1 + (WHOLE_COMBO - 1) * powf(KNOWN, m.known[combo[b.who]] - 1); tally[b.who].combos++; warm(b.who, HEAT_COMBO); emit(E_COMBO, b.who, 1, combo[b.who], b.move, at); }
+  const float before = hp[v]; hurtHim(v, falling ? minf(hurt, maxf(0, hp[v] - 0.01f)) : hurt); if (hp[v] <= 0 && b.move == MV_JAB && before > EMPTY) hp[v] = 0.01f;                       // a jab never finished anybody who had anything left
   spend(v, b.wind); hm.leg = minf(1, hm.leg + b.leg / st.chin); h.balance = maxf(0, h.balance - s.shake * (b.counter ? 1.8f : 1) * push); h.body = minf(1, h.body + (s.where == AT_BODY ? hurt * 2 : 0));
   hm.taken++; hm.sinceHit = 0; hm.sprawl = 0;
 

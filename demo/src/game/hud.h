@@ -29,6 +29,8 @@ class Hud {
   bool subtitles = true, touch = false, still = false; PadKind pad = PadKind::PlayStation;
   void update(float dt) { t_ += dt; step_ = dt; callT_ = maxf(callT_ - dt, 0); countT_ += dt; for (float& c : chainT_) c = maxf(c - dt, 0); }                 // still: single pictures, so nothing is caught halfway through fading in
   void fight(const fight::Fight& f, const CameraRig& rig, float show, float dt);
+  float night = 0.52f;                                         // how strong the next one is: less by day
+  void shade(float alpha);                                      // a soft dark edge along the top, so that names and small words stand clear of lit signs
   void bars(const fight::Bout& f, float alpha, float dt, bool names = true);          // health and wind, both of them. names: say what they are for the first few seconds
   std::string names[2] = {"BOONE", "TRUCK"};                      // over the bars
   void pulled() { pull_ = 1; }                                 // one press while he is being held

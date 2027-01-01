@@ -61,9 +61,11 @@ Keys Brain::think(const Versus& v) {
   if (hold > 0) hold--;
   if (retreat > 0) retreat--;
   if (next > 0 && (bold > 0 || steps % 5 == 0) && (float(calm) >= 240 * green || steps % 7 == 0) && (rng.f() > 1.2f * mercy)) next--;      // a beginner under fire forgets to hit back
+  quiet = x.state == S_IDLE && h.state == S_IDLE ? quiet + 1 : 0; if (quiet > patience) { quiet = next = 0; patience = 90 + rng.i(80) + int(70 * (1 - x.stamina) + 60 * green); if (bold < 40) bold = 40; mind = hold = 0; }      // nobody came to see two men look at each other
   notice(v); if (string >= 0) follow(v); else { wait(v); lead(v); }
   walk(v, k);
-  k.guard = hold > 0 && !will.press;
+  if (steps % 41 == 0) wary = rng.f() < skill * TEMPER[v.card.style[me]].guard * sat(0.35f * (habit[STRAIGHT] - 5)) * (1 - green);      // somebody who pokes from out there finds his hands up more and more often
+  k.guard = (hold > 0 || (wary && x.state == S_IDLE && want == MV_NONE && v.gap() < 1.55f + v.style[1 - me]->reach)) && !will.press;
   if (will.press && willIn-- <= 0) { k.press = will.press; k.low = will.low; if (length(will.move) > 0.1f) k.move = will.move; else if (will.press & BLOWS) k.move = {}; will.press = 0; }
   return k;
 }
@@ -187,7 +189,7 @@ void Brain::against(const Versus& v, const Signature& s, int in) {
 void Brain::wait(const Versus& v) {
   const Fighter& x = v.f[me]; const Temper& t = TEMPER[v.card.style[me]]; const bool struck = x.state == S_HIT || x.state == S_GUARD_HIT;
   calm = struck ? 0 : calm + 1; bold += bold > 0 ? -1 : 1;
-  if (bold == 0) bold = rng.f() < 0.40f * t.push + (v.hp[me] < v.hp[1 - me] - 0.25f ? 0.15f : 0) + 0.4f * skill * (1 - smoothstepf(0.05f, 0.35f, v.f[1 - me].stamina)) - 0.45f * (1 - smoothstepf(0.10f, 0.50f, x.stamina)) ? 80 + rng.i(130) : -40 - rng.i(80);
+  if (bold == 0) bold = rng.f() < 0.40f * t.push + (v.hp[me] < v.hp[1 - me] - 0.25f ? 0.15f : 0) + 0.4f * skill * (1 - smoothstepf(0.05f, 0.35f, v.f[1 - me].stamina)) - 0.45f * (1 - smoothstepf(0.10f, 0.50f, x.stamina)) + 0.45f * skill * (1 - smoothstepf(0.04f, 0.28f, v.hp[1 - me])) * (1 - mercy) ? 80 + rng.i(130) : -40 - rng.i(80);
   if (x.state == S_HIT && x.frame == 1 && ouch <= 0) ouch = late + slack;
   if (ouch > 0 && --ouch == 0) {                                       // that hurt. Most people hide until it stops
     if (bold > 0 && rng.f() < 0.65f) bold = -30 - rng.i(50);
