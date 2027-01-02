@@ -7,7 +7,9 @@ cd "$(dirname "$0")/.."; out=$(mktemp -d); trap 'rm -rf "${out:?}"' EXIT; mkdir 
 all=$(sed -n 's/^  {"\([a-z]*\)", "THE .*/\1/p' src/game/places.cpp); [ $# -gt 0 ] || set -- $all
 scene() { [ "$1" = lot ] && echo assets/env/scene.txt || echo "assets/env/$1/scene.txt"; }
 for id in "$@"; do
-  s=$(scene "$id"); [ -f "$s" ] || { echo "$id is not built yet"; continue; }; rm -f assets/ui/places/"$id"_?.jpg
+  s=$(scene "$id"); [ -f "$s" ] || { echo "$id is not built yet"; continue; }
+  if [ -x build/places_test ] && ! build/places_test "$id" > "$out/test.txt" 2>&1; then echo "$id is not whole, its old pictures stay:"; grep "$id:" "$out/test.txt" | head -5; exit 1; fi      # somebody may be building it right now
+  rm -f assets/ui/places/"$id"_?.jpg
   for hour in 0 1 2; do
     word=$(echo night sunset day | cut -d' ' -f$((hour + 1))); grep -q '^hour' "$s" && ! grep -q "^hour *$word" "$s" && continue
     mkdir -p "$out/$id$hour"; DF_ASSETS=$PWD/assets/ DF_SAVE=$out/save build/headlights --stills "$out/$id$hour" --warm 10 --postcard "$id" --hour $hour > "$out/log.txt" 2>&1 || { tail -3 "$out/log.txt"; exit 1; }

@@ -12,8 +12,8 @@ from ground import ABOVE, BELOW, LOW, GORGE, HALL, UP  # noqa: E402
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "assets", "env", "zalbari"))
 
 # what stands where: name, x, y, z, yaw, more words. Most models are built in place.
-PUTS = [(n, 0, 0, 0, 0) for n in "floor mats tape ring carpets knee_wall hall lane village slopes".split()]
-PUTS += [(n, 0, 0, 0, 0, "hours=ns") for n in "hall_room village_lit bulbs_lit".split()]
+PUTS = [(n, 0, 0, 0, 0) for n in "floor mats tape ring carpets knee_wall hall lane near_up far_up beside slopes flats".split()]
+PUTS += [(n, 0, 0, 0, 0, "hours=ns") for n in "hall_room lit bulbs_lit".split()]
 PUTS += [("far_" + h, 0, 0, 0, 0, "hours=" + h[0]) for h in ("night", "sunset", "day")]
 PUTS += [
     ("lamp_glass", -6.25, -0.04, 7.55, 60, "hours=ns"),
@@ -30,7 +30,7 @@ TREES = [  # apricot trees: side, x, z, scale
     (ABOVE, 13.2, -18.3, 1.05), (ABOVE, 17.6, -17.6, 0.95), (ABOVE, 21.5, -21.0, 1.1), (ABOVE, 16.0, -27.5, 1.0), (ABOVE, 25.5, -25.5, 0.95), (ABOVE, 20.5, -36.5, 1.05), (ABOVE, 30.5, -29.0, 1.0), (ABOVE, 27.5, -41.0, 1.1),
     (ABOVE, 3.4, -28.6, 0.9), (ABOVE, 9.3, -31.0, 1.0), (ABOVE, -11.8, -24.5, 1.05), (ABOVE, -17.5, -21.0, 1.1), (ABOVE, -1.4, -43.0, 1.0), (ABOVE, 15.5, -45.0, 1.05), (ABOVE, 36.0, -37.0, 1.0),
 ]
-PUTS += [("apricot_a" if i % 2 else "apricot_b", x, float(side.ground(x, z)) - 0.05, z, i * 77 % 360, "scale=%.2f" % k) for i, (side, x, z, k) in enumerate(TREES)]
+PUTS += [("apricot", x, float(side.ground(x, z)) - 0.05, z, i * 77 % 360, "scale=%.2f" % k) for i, (side, x, z, k) in enumerate(TREES)]
 HAY = [(19.4, -24.0), (22.4, -23.4), (26.0, -30.5), (32.5, -33.5), (38.0, -42.5), (34.5, -41.0), (-15.0, -38.0), (12.5, -57.0)]
 PUTS += [("haystack", x, float(ABOVE.ground(x, z)) - 0.05, z, i * 50, "scale=%.2f" % (0.9 + 0.08 * (i % 4))) for i, (x, z) in enumerate(HAY)]
 SHEEP = [(BELOW, 30.0, 57.0), (BELOW, 32.5, 59.3), (BELOW, 29.2, 59.6), (BELOW, 33.6, 56.6), (BELOW, 31.4, 60.4), (ABOVE, 27.6, -27.0), (ABOVE, 29.3, -26.6), (ABOVE, 28.4, -28.4), (ABOVE, 31.8, -31.6), (ABOVE, 24.1, -29.0), (ABOVE, 33.9, -36.3), (ABOVE, 23.0, -27.6)]
@@ -77,7 +77,7 @@ hour night top=0.0050,0.0076,0.0165 horizon=0.0180,0.0235,0.0370 ground=0.20,0.2
 hour sunset top=0.085,0.17,0.42 horizon=0.92,0.60,0.40 ground=0.34,0.29,0.22 sun=0.27,0.165,0.94 suncolor=1.0,0.476,0.176 sunpower=4.1 fill=0.80 lamps=0.05 glows=0.45 clouds=0.22 haze=0.05 exposure=1.08
 hour day top=0.11,0.26,0.62 horizon=0.60,0.74,0.92 ground=0.95,0.84,0.68 sun=0.30,0.66,-0.69 suncolor=1.0,0.935,0.82 sunpower=3.2 fill=1.30 lamps=0.0 glows=0.0 clouds=0.30 haze=0.05 exposure=1.22
 """
-PHONE = {"hall": 24000, "village": 31400, "slopes": 27400}  # triangles the phone keeps, where its own choice is not good
+PHONE = {"hall": 24000, "beside": 8700, "slopes": 27400, "carpets": 2610}  # triangles the phone keeps, where its own choice is not good
 VIEW = (-5.0, 2.35, 3.4, 6.0, 2.25, -2.75, 48)  # the postcard: mats, wall, the edge of the village, the gorge and the white peaks
 
 SOUNDS = """

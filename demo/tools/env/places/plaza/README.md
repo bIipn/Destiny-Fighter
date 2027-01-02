@@ -24,7 +24,7 @@ cd tools/env/places/plaza
 python3.12 pictures.py                                   # needs numpy and Pillow; one picture alone: pictures.py lit
 blender -b --factory-startup -P build.py                 # 70 seconds; one part alone: ... -P build.py -- stand guests
 python3 scene.py && python3 check.py                     # must end with "all good"
-cd ../../../.. && bash tools/phone/build.sh /tmp/phone   # the small copies, under 5 MB
+cd ../../../.. && bash tools/phone/build.sh /tmp/phone   # the small copies, under 5.5 MB
 ```
 
 `guests` reads `assets/characters/crowd06` to `crowd14` and `assets/anim/crowd`: build it again when those change.

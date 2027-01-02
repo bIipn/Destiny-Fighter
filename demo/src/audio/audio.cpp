@@ -156,7 +156,7 @@ void mouth(int h, float* w) {
 // ---- The crowd, the Read, the master volume, the pause
 
 static float gEnergy = 0, gMood = 0, gFocus = 0; static bool gPaused = false;
-void crowd(float energy, float mood) { gEnergy = sat(energy); gMood = clampf(mood, -1, 1); if (gReady) { Cmd c; c.op = Cmd::CROWD; c.gain = gEnergy; c.pitch = gMood; send(c); } }
+void crowd(float energy, float mood) { gEnergy = sat(energy); gMood = clampf(mood, -1, 1); if (gReady) { Cmd c; c.op = Cmd::CROWD; c.gain = gEnergy; c.pitch = gMood; c.wet = gLot ? 1.0f : 0.3f; send(c); } }      // the beds were made for the lot, and their talk is Texan
 void focus(float amount) { amount = sat(amount); if (gReady && amount != gFocus) { Cmd c; c.op = Cmd::FOCUS; c.gain = amount; if (send(c)) gFocus = amount; } }
 void master(float volume) { if (gReady) { Cmd c; c.op = Cmd::MASTER; c.gain = sat(volume); send(c); } }
 void pause(bool on) { if (gReady && on != gPaused) { Cmd c; c.op = Cmd::PAUSE; c.gain = on ? 1.0f : 0.0f; if (send(c)) gPaused = on; } }

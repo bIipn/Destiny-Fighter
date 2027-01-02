@@ -14,12 +14,13 @@ A threshing yard above a gorge, where the village trains. Wrestling mats lie on 
 - `parts.py` holds the colours, the materials and `finish()`, the last step of every model: shade, wind, and away with all that nobody in the circle can see. `masonry.py` lays stones one by one. `trees.py` has the trees and the grass.
 - `textures.py` and `paint.py` paint the pictures. Nothing is taken from outside.
 - `far/land.cpp` lets rain carve the mountains, `far/vista.cpp` paints them from the yard for three hours, `far.py` cuts the painting into strips that stand around the yard in three layers.
+- `build.py` puts the pieces together. The game draws every material of a model once, so the walls, the hall and the houses are made in one go (`buildings`) and share what throws no shadow: `flats.dfm`, `lit.dfm`, the carpets. Do not join more: the shadow of a model is as fine as the model is small, and one big village darkens its own balconies.
 - `scene.py` says where everything stands, and holds the light of the three hours, the lamps, the smoke, the sounds and the view of the postcard.
 
 ## Build
 
     ./build.sh                    everything from nothing (Blender 4, clang++, python3 with numpy, scipy and Pillow; about half an hour, most of it for the mountains)
-    ./build.sh models hall lane   only these models (the names are in build.py), then scene.txt
+    ./build.sh models buildings   only these models (the names are in build.py), then scene.txt
     ./build.sh scene              only scene.txt and materials.txt
     ./build.sh check              what it costs, and whether anything is missing or in the way
 

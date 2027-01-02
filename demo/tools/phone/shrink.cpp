@@ -160,6 +160,9 @@ std::vector<u32> thinHair(Mesh& m, const std::vector<u32>& in, float keep) {
   return out;
 }
 
+// How many square metres a list of triangles covers.
+double areaOf(const Mesh& m, const std::vector<u32>& t) { auto P = [&](u32 k) { const float* p = m.verts[k].pos; return vec3{p[0], p[1], p[2]}; }; double a = 0; for (size_t i = 0; i + 2 < t.size(); i += 3) a += 0.5 * double(length(cross(P(t[i + 1]) - P(t[i]), P(t[i + 2]) - P(t[i])))); return a; }
+
 std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>>& from, int target, bool shadow, bool loose) {
   const Mesh& m = w.m; size_t total = 0, fixed = 0; auto keep = [&](size_t i) { return (isHair(m.subs[i].material) && !shadow) || (flagsIn(w.place, m.subs[i].material) & MAT_ALPHA); };
   for (size_t i = 0; i < from.size(); i++) (keep(i) ? fixed : total) += from[i].size() / 3;
@@ -182,6 +185,11 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
     if (got > want * 5 / 4 && !lamp) {                                                                       // seams in the way: allow it to close them
       std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, shadow ? nullptr : lock.data(), want, 1.0f, opt | meshopt_SimplifyPermissive | (!shadow && w.far && !m.skinned() ? 0u : unsigned(meshopt_SimplifyPrune)), nullptr);
       if (g2 < got) { p.resize(g2); o = p; }
+    }
+    if (!shadow && !m.skinned()) {                                                                    // a wall is one loose flat piece, and to the tool such a piece is small stuff that may go: where much of the surface went, once more, and nothing may be dropped
+      const double all = areaOf(m, in); double left = areaOf(m, o); const unsigned soft = (opt & ~unsigned(meshopt_SimplifyPrune)) | meshopt_SimplifyPermissive;
+      for (float may : {0.06f, 0.02f, 0.006f}) { if (left >= 0.9 * all) break; std::vector<u32> p(in.size()); p.resize(meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, lock.data(), want, may, soft, nullptr)); if (const double a = areaOf(m, p); a > left) { o = p; left = a; } }
+      if (left < 0.75 * all) o = in;
     }
     if (shadow && loose) o = coarse(m, w.pos, in, want, w.place != nullptr);
     else if (shadow && o.size() > want * 5 / 4) { std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifySloppy(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, nullptr, want, 1.0f, nullptr); if (g2 && g2 < o.size()) { p.resize(g2); o = p; } }

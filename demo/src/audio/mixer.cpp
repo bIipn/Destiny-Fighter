@@ -19,7 +19,7 @@ void Mixer::take() {
 void Mixer::apply(const Cmd& c) {
   switch (c.op) {
     case Cmd::LISTENER: ears.pos = c.pos; ears.fwd = c.fwd; ears.right = c.right; return;
-    case Cmd::CROWD: energyTo = c.gain; moodTo = c.pitch; return;
+    case Cmd::CROWD: energyTo = c.gain; moodTo = c.pitch; talkTo = c.wet; return;
     case Cmd::FOCUS: focusTo = c.gain; return;
     case Cmd::MASTER: volumeTo = c.gain; return;
     case Cmd::PAUSE: holdTo = c.gain; return;
@@ -148,9 +148,9 @@ void Mixer::setBeds(const Clip* const* clips, const float* gains) {
   }
 }
 void Mixer::crowdBed(int n) {
-  float dt = float(n) / RATE; energy += (energyTo - energy) * damp(energyTo > energy ? 5.0f : 0.9f, dt); mood += (moodTo - mood) * damp(1.5f, dt); wander += dt;
+  float dt = float(n) / RATE; energy += (energyTo - energy) * damp(energyTo > energy ? 5.0f : 0.9f, dt); mood += (moodTo - mood) * damp(1.5f, dt); talk += (talkTo - talk) * damp(3.0f, dt); wander += dt;
   float e = energy, level = decibels(-15 + 12.5f * powf(sat(e), 0.75f)); if (e < 0.02f) level *= e * 50;
-  float w[BEDS] = {1 - 0.8f * smoothstepf(0.3f, 0.85f, e), smoothstepf(0.12f, 0.5f, e) * (1 - 0.5f * smoothstepf(0.7f, 1.0f, e)), smoothstepf(0.55f, 1.0f, e)};
+  float w[BEDS] = {(1 - 0.8f * smoothstepf(0.3f, 0.85f, e)) * talk, smoothstepf(0.12f, 0.5f, e) * (1 - 0.5f * smoothstepf(0.7f, 1.0f, e)) * sqrtf(talk), smoothstepf(0.55f, 1.0f, e)};      // a roar has no language
   for (int b = 0; b < BEDS; b++) for (int s = 0; s < SPOTS; s++) {
     Voice& v = beds[b * SPOTS + s]; if (!v.on) continue;
     float side = -cosf((s + 0.5f) * TAU / SPOTS);                                        // +1 behind Boone (the rig hands), -1 behind Truck (the frac hands)

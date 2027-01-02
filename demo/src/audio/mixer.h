@@ -55,7 +55,7 @@ class Mixer {
   Voice voices[SLOTS], beds[BEDS * SPOTS]; float bedGain[BEDS] = {}; Ears ears;
   float bus[BUS_COUNT][2][BLOCK] = {}, close[2][BLOCK] = {}, world[2][BLOCK] = {};
   float echoIn[BLOCK] = {}, softEcho[BLOCK] = {};                                        // what the lot throws back: of the fight and the voices, and of everything softer
-  float energy = 0, energyTo = 0, mood = 0, moodTo = 0, wander = 0;                      // the crowd
+  float energy = 0, energyTo = 0, mood = 0, moodTo = 0, talk = 1, talkTo = 1, wander = 0;  // the crowd. talk: how much of the lot's own talk is in it, less in other countries
   float focus = 0, focusTo = 0, slam = 0, worldGain = 1, cutoff = 18000, ic[2][2] = {};  // the Read
   float say = 0, bed = 0, talking = 0, way = 0, hit = 0; Middle sayBand[2], softBand[2]; // room for words, and for a big shot
   float volume = 1, volumeTo = 1, hold = 0, holdTo = 0, popL = 0, popR = 0;              // hold: 1 = paused

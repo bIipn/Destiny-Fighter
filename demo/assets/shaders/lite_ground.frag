@@ -29,7 +29,7 @@ void main() {
 #endif
   // the fighters: which part of the light they take away here, softer the further it falls, and the dark where they touch the ground
   float dry = 1.0; { highp vec2 l = (at - uLossAt.xy) / uLossAt.z; if (max(abs(l.x), abs(l.y)) < 0.5) {
-    float near = textureLod(uLoss, l + 0.5, 4.0).a; vec4 gone = textureLod(uLoss, l + 0.5, mix(2.6, 0.5, sat(near * 3.0))); float touch = 1.0 - 0.92 * sat(max(near * 4.4, gone.a * 2.5 - 1.5)); vec2 rim = 1.0 - smoothstep(vec2(0.40), vec2(0.5), abs(l)); vec3 keep = 1.0 - gone.rgb * (rim.x * rim.y); keep *= keep;
+    float near = textureLod(uLoss, l + 0.5, 4.0).a; vec4 gone = textureLod(uLoss, l + 0.5, mix(2.6, 0.5, sat(near * 3.0))); float touch = 1.0 - mix(0.92, 0.62, uSun.w) * sat(max(near * mix(4.4, 3.0, uSun.w), gone.a * 2.5 - 1.5)); vec2 rim = 1.0 - smoothstep(vec2(0.40), vec2(0.5), abs(l)); vec3 keep = 1.0 - gone.rgb * (rim.x * rim.y); keep *= keep;
     sum *= keep * touch; spec *= keep * touch; ao *= touch; dry = luma(keep); } }
   float ring = ringAt(vP.xyz); vec3 up = uBounce * ring, c = al * (sum + (vGlow + ambient(n.y, up)) * ao) + spec;
 #ifdef SUN

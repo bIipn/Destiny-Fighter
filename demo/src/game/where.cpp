@@ -38,6 +38,7 @@ void Game::setHour(int h) {
   hour_ = h; if (trip_.on || hourAt(arena().place, h) == arena().hour) return; if (arena().place == LOT) { world_.hour = arena().hour = h; return; }      // the lot is the same at every hour but for its light
   loadPlace(arena().place, h); lightUp(world_.later);
 }
+void Game::everyHour(int h) { hours_[0] = hours_[1] = h; setHour(h); }
 void Game::nextHour() { const int was = hour_; do hour_ = (hour_ + 1) % 3; while (hourAt(mode == Mode::Where && way_.at != ANY ? way_.at : arena().place, hour_) != hour_ && hour_ != was); const int now = hour_; hour_ = was; if (mode == Mode::Where) hour_ = now; else setHour(now); settings(true); }
 
 // ---------------------------------------------------------------- choosing

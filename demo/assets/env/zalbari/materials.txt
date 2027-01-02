@@ -23,14 +23,14 @@ zb_tarp albedo=tarp.jpg normal=tarp_n.jpg rough=0.52 flags=twoside
 zb_cloth albedo=props.jpg orm=props_orm.jpg metal=0 flags=twoside,thin
 zb_leaves albedo=leaves.png rough=0.92 flags=alpha,twoside,thin
 zb_props albedo=props.jpg orm=props_orm.jpg
-zb_fruit albedo=fruit.jpg normal=fruit_n.jpg rough=0.55
-zb_signs albedo=signs.jpg rough=0.62
-zb_water tint=0.030,0.045,0.045 rough=0.04
+zb_fruit albedo=fruit.jpg normal=fruit_n.jpg rough=0.55 flags=noshadow
+zb_signs albedo=signs.jpg rough=0.62 flags=noshadow
+zb_water tint=0.030,0.045,0.045 rough=0.04 flags=noshadow
 zb_stream tint=0.62,0.70,0.74 rough=0.05 flags=noshadow
 
 # light behind glass
 zb_hay albedo=hay.jpg normal=hay_n.jpg rough=0.95
-zb_pane albedo=panes.jpg rough=0.16
+zb_pane albedo=panes.jpg rough=0.16 flags=noshadow
 zb_lit albedo=panes.jpg glow=1.0,0.86,0.66 glowk=1.5 flags=noshadow
 zb_room albedo=room.jpg glow=1.0,0.88,0.68 glowk=1.5 flags=noshadow
 zb_bulb glow=1.0,0.74,0.40 glowk=18 flags=noshadow

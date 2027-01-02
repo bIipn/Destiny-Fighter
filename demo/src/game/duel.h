@@ -40,7 +40,7 @@ class Duel {
  private:
   struct Arm { vec3 elbow, wrist, elbowV, wristV, elbowTo, wristTo; float grip = 0; vec3 turn, turnV; float fold = 0, foldV = 0; };           // how far it is being held away from where the clip has it, and how firmly it goes with what it has hold of. turn, fold: the same for men who stand free, at the shoulder and the elbow
   struct Side {
-    int state = -1, from = -1, dir = 0, move = 0, frame = 0; float tf = 0; const Clip* loop = nullptr; float loopT = 0, tell = 0, hurt = 0, twist = 0, sink = 0, drop = 0, short_ = 9; int hand = 0; bool missed = false, tired = false, link = false; vec3 head, tug; Spring3 lean; Arm arm[2];
+    int state = -1, from = -1, dir = 0, move = 0, frame = 0; float tf = 0; const Clip* loop = nullptr; float loopT = 0, tell = 0, hurt = 0, twist = 0, sink = 0, drop = 0, short_ = 9, soon = 0; vec3 slip; int hand = 0; bool missed = false, tired = false, link = false; vec3 head, tug; Spring3 lean; Arm arm[2];
     vec3 at, atV, atTo, go, walk;                              // where he is shown: on the heels of where the rules have him; how fast he travels, and how fast he did when his blow began
     int step = -1; int limb = -1; Goal aims = AT_HEAD; bool seen = false, gone = false; vec3 way, inner, goal, drift, on, rest; float touch = 0, guards = 0;      // the blow he is throwing: with what, at what, which way it flies, what it goes for inside the other man and on his skin, how quickly that moves by itself; guards: for how long the other one has had his arms up; gone: it will not be there any more; then the last centimetres, and how much they count
   } s_[2];

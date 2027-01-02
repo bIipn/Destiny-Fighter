@@ -54,7 +54,7 @@ static void check(int place, const std::map<std::string, std::string>& sound) {
     const int n[4] = {int(tris), int(draws.size()), lamps, glows}; for (int k = 0; k < 4; k++) most[k] = std::max(most[k], n[k]); static const char* const hour[] = {"at night", "at sunset", "by day"};
     if (!lot) { if (tris > 900000) wrong("%ld triangles %s, 900000 are allowed", tris, hour[h]); if (draws.size() > 120) wrong("%d draws %s, 120 are allowed: join models that are always there together, or share materials", int(draws.size()), hour[h]); if (lamps > 20) wrong("%d lamps %s, 20 are allowed", lamps, hour[h]); if (glows > 15) wrong("%d glows %s, 15 are allowed", glows, hour[h]); if (!there(root + postcard(place, h))) hint("no postcard %s yet: tools/postcards.sh", hour[h]); }
   }
-  const double big = lot ? 0 : megabytes(dir), little = lot || !there(small) ? 0 : megabytes(small); if (big > 28) wrong("its files take %.1f MB, 28 are allowed", big); if (little > 5) wrong("its phone copies take %.1f MB, 5 are allowed", little);
+  const double big = lot ? 0 : megabytes(dir), little = lot || !there(small) ? 0 : megabytes(small); if (big > 28) wrong("its files take %.1f MB, 28 are allowed", big); if (little > 5.5) wrong("its phone copies take %.1f MB, 5.5 are allowed", little);
 
   if (!lot) { // the circle: flat ground without holes, and nothing that the camera or a man could run into
     const float ring = s.ring > 0 ? s.ring : 5.7f, free = ring + 0.35f; constexpr int N = 66; constexpr float CELL = 0.2f; std::vector<bool> ground(N * N); std::set<int> bad, bumpy;

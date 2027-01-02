@@ -5,7 +5,7 @@
 
 namespace game {
 namespace {
-constexpr int JOINT[4] = {B_L_ARM, B_R_ARM, B_L_THIGH, B_R_THIGH}, KNUCKLE[2] = {B_L_FINGER0 + 6, B_R_FINGER0 + 6}; constexpr float STRAIGHT = 0.985f;      // nobody hits with an arm straighter than that, his elbow would not like it
+constexpr int JOINT[4] = {B_L_ARM, B_R_ARM, B_L_THIGH, B_R_THIGH}, KNUCKLE[2] = {B_L_FINGER0 + 6, B_R_FINGER0 + 6}; constexpr float FOLDED = 2.35f, STRAIGHT = 0.985f;      // nobody hits with an arm straighter than that, his elbow would not like it
 enum Part { NECK, CHEST, WAIST };
 // What two parts of a limb bend round. When they are nearly in line only `usual` knows.
 vec3 hingeOf(vec3 a, vec3 b, vec3 c, vec3 usual) { const vec3 x = cross(normalize(b - a), normalize(c - b)) + usual * 0.10f; return length2(x) > 1e-8f ? normalize(x) : vec3{1, 0, 0}; }
@@ -56,7 +56,9 @@ void Actor::swingArm(int side, vec3 turn, float fold) { const int a = JOINT[side
 
 // The limb's share of an aimed blow. The hips and the back have done theirs already.
 void Actor::swingLimb(const Thrown& h, quat turn) {
-  const int J = JOINT[h.limb]; turnFrom(J, fromRotVec(rotate(turn, h.s.swing) * h.k)); const vec3 usual = rotate(bones[size_t(J)].q, h.hinge); turnFrom(J + 1, fromRotVec(hingeOf(bones[size_t(J)].p, bones[size_t(J + 1)].p, bones[size_t(J + 2)].p, usual) * (h.s.fold * h.k)));
+  const int J = JOINT[h.limb]; turnFrom(J, fromRotVec(rotate(turn, h.s.swing) * h.k)); const vec3 usual = rotate(bones[size_t(J)].q, h.hinge), u = bones[size_t(J)].p, e = bones[size_t(J + 1)].p, o = bones[size_t(J + 2)].p; float fold = h.s.fold * h.k;
+  if (h.limb < LEFT_LEG && fold > 0) fold = minf(fold, maxf(FOLDED - acosf(clampf(dot(normalize(e - u), normalize(o - e)), -1, 1)), 0));      // on the way out of his guard the arm is bent as it is: an elbow shuts only so far, and past that the fist would go round the shoulder
+  turnFrom(J + 1, fromRotVec(hingeOf(u, e, o, usual) * fold));
   if (h.limb < LEFT_LEG && h.wrist > 0) { const vec3 W = bones[size_t(J + 2)].p; turnFrom(J + 2, scaleRot(fromTo(normalize(bones[size_t(KNUCKLE[h.limb])].p - W), normalize(W - bones[size_t(J + 1)].p)), h.wrist)); }
 }
 

@@ -21,59 +21,69 @@ import yard  # noqa: E402
 from ground import LOW  # noqa: E402
 
 
-def join(files, name):
-    """Finished models, each set down at its place (x, y, z, yaw), written as one: every material once."""
-    mesh, pieces, count = dfio.Mesh(), {}, 0
-    for file, place in files:
-        m = dfio.Mesh.load(file)
-        if place:
-            c, s = np.cos(np.radians(place[3])), np.sin(np.radians(place[3]))
-            for what, move in (("pos", place[:3]), ("normal", 0), ("tangent", 0)):
-                v = m.verts[what]
-                v[:, 0], v[:, 2] = v[:, 0] * c + v[:, 2] * s, v[:, 2] * c - v[:, 0] * s
-                v[:, :3] += move
-        for material, first, n in m.subs:
-            pieces.setdefault(material, []).append(m.indices[first : first + n] + count)
-        mesh.verts, count = np.concatenate([mesh.verts, m.verts]), count + len(m.verts)
-    first = 0
-    for material, index in pieces.items():
-        mesh.subs.append([material, first, sum(map(len, index))])
-        first += mesh.subs[-1][2]
-    mesh.indices = np.concatenate([i for index in pieces.values() for i in index]).astype("<u4")
-    mesh.save(os.path.join(parts.OUT, name + ".dfm"))
-    print("  %s: %d triangles, %d materials" % (name, len(mesh.indices) // 3, len(mesh.subs)))
+BUILDINGS = {  # name: its makers, each a function or (function, x, y, z, yaw)
+    "carpets": [yard.carpets],
+    "knee_wall": [yard.knee_wall],
+    "hall": [hall.front, hall.door, hall.tarp, hall.tires, hall.steps, hall.bench, hall.shoes, hall.bucket, hall.sign, things.bulbs, (things.kettlebells, -6.45, -0.045, -0.25, 20), (things.tea, -6.9, -0.045, 4.7, 84)],
+    "lane": [(things.spring, -5.3, -0.10, 9.75, 186), (things.jugs, -3.6, -0.10, 9.95, 170), (things.lamp_pole, -6.25, -0.04, 7.55, 60), (things.saloon, 4.1, -0.62, 12.6, 118), things.hens],
+    "near_up": [village.near_up, (things.cat, 6.78, 0.42, -6.9, 30)],
+    "far_up": [village.far_up],
+    "beside": [village.down, (village.minaret, 15.5, -12.2, 66, 190), (things.pen, 31, float(LOW.ground(31, 58)), 58, 20)],
+    "slopes": [village.ground_up, village.slope_down],
+}
 
 
-def together(*makers):
-    """Several models that are always there at the same time, as one: so the game draws each of their materials once. makers: functions, or (function, x, y, z, yaw).
-    What shines only after dark stays a model of its own, <name>_lit."""
+def belongs(name, material):
+    """In which model a piece is drawn. The game draws every material of a model once, so some are shared by the whole yard: what shines only after dark, what lies flat on something
+    larger that throws the shadow for it, and the carpets close by. All else stays with its building: the shadow of a model is as fine as the model is small."""
+    if material == "zb_lit":
+        return "lit"
+    if material in ("zb_pane", "zb_fruit", "zb_signs", "zb_water"):
+        return "flats"
+    return "carpets" if material == "zb_carpets" and name in ("hall", "near_up") else name
 
-    def build(name):
-        home = parts.OUT
-        with tempfile.TemporaryDirectory() as work:
-            parts.OUT = work
-            for k, q in enumerate(makers):
-                (q[0] if isinstance(q, tuple) else q)("m%02d" % k)
-            parts.OUT = home
-            for end in ("", "_lit"):
-                files = [(os.path.join(work, "m%02d%s.dfm" % (k, end)), q[1:] if isinstance(q, tuple) else None) for k, q in enumerate(makers)]
-                files = [f for f in files if os.path.exists(f[0])]
-                if files:
-                    join(files, name + end)
 
-    return build
+def pieces(makers):
+    """What these makers write, each thing set down at its place: (material, corners, triangles)."""
+    home = parts.OUT
+    with tempfile.TemporaryDirectory() as work:
+        parts.OUT = work
+        for k, q in enumerate(makers):
+            (q[0] if isinstance(q, tuple) else q)("m%02d" % k)
+        parts.OUT = home
+        for file in sorted(os.listdir(work)):
+            m, q = dfio.Mesh.load(os.path.join(work, file)), makers[int(file[1:3])]
+            if isinstance(q, tuple):
+                c, s = np.cos(np.radians(q[4])), np.sin(np.radians(q[4]))
+                for what, move in (("pos", q[1:4]), ("normal", 0), ("tangent", 0)):
+                    v = m.verts[what]
+                    v[:, 0], v[:, 2] = v[:, 0] * c + v[:, 2] * s, v[:, 2] * c - v[:, 0] * s
+                    v[:, :3] += move
+            for material, first, n in m.subs:
+                used, index = np.unique(m.indices[first : first + n], return_inverse=True)
+                yield material, m.verts[used], index
+
+
+def buildings(_):
+    """All of BUILDINGS, in one go because they share models."""
+    models = {}
+    for name, makers in BUILDINGS.items():
+        for material, verts, index in pieces(makers):
+            models.setdefault(belongs(name, material), {}).setdefault(material, []).append((verts, index))
+    for name, materials in models.items():
+        mesh = dfio.Mesh()
+        for material, lots in materials.items():
+            start = np.cumsum([0] + [len(v) for v, _ in lots])
+            mesh.append(np.concatenate([v for v, _ in lots]), np.concatenate([i + k for (_, i), k in zip(lots, start)]), material)
+        mesh.save(os.path.join(parts.OUT, name + ".dfm"))
+        print("  %s: %d triangles, %d materials" % (name, len(mesh.indices) // 3, len(mesh.subs)))
 
 
 MODELS = {
-    "floor": yard.floor, "mats": yard.mats, "tape": yard.tape, "ring": yard.ring, "carpets": yard.carpets, "knee_wall": yard.knee_wall,
-    "hall": together(hall.front, hall.door, hall.tarp, hall.tires, hall.steps, hall.bench, hall.shoes, hall.bucket, hall.sign, things.bulbs, (things.kettlebells, -6.45, -0.045, -0.25, 20), (things.tea, -6.9, -0.045, 4.7, 84)),
-    "hall_room": hall.room,
-    "village": together(village.near_up, village.far_up, village.down, (village.minaret, 15.5, -12.2, 66, 190), (things.pen, 31, float(LOW.ground(31, 58)), 58, 20), (things.cat, 6.78, 0.42, -6.9, 30)),
-    "slopes": together(village.ground_up, village.slope_down), "haystack": village.haystack,
-    "lane": together((things.spring, -5.3, -0.10, 9.75, 186), (things.jugs, -3.6, -0.10, 9.95, 170), (things.lamp_pole, -6.25, -0.04, 7.55, 60), (things.saloon, 4.1, -0.62, 12.6, 118), things.hens),
-    "lamp_glass": things.lamp_glass, "bulbs_lit": things.bulbs_lit,
+    "floor": yard.floor, "mats": yard.mats, "tape": yard.tape, "ring": yard.ring, "buildings": buildings,
+    "hall_room": hall.room, "haystack": village.haystack, "lamp_glass": things.lamp_glass, "bulbs_lit": things.bulbs_lit,
     "sheep_a": lambda n: things.sheep(n, 1), "sheep_b": lambda n: things.sheep(n, 2, False),
-    "walnut": trees.walnut, "apricot_a": lambda n: trees.apricot(n, 11), "apricot_b": lambda n: trees.apricot(n, 12), "poplar": trees.poplar, "bush": trees.bush, "grass": trees.grass,
+    "walnut": trees.walnut, "apricot": lambda n: trees.apricot(n, 11), "poplar": trees.poplar, "bush": trees.bush, "grass": trees.grass,
 }
 
 if __name__ == "__main__":

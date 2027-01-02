@@ -96,7 +96,7 @@ void Actor::feet(float dt) {
   for (int i = 0; i < 2; i++) {
     Foot& f = foot_[i]; const Tread& t = tread[i];
     const vec3 own = bones[size_t(F[i] + 1)].p, ownV = clampLen((own - ownBall_[i]) * (1 / dt), 12); ownBall_[i] = own;
-    if (t.on && t.with) { if (!f.with) { f.with = true; f.stepping = false; f.off = vec3{f.pos.x, shownBall_[i].y, f.pos.z} - own; f.offV = ballV_[i] - ownV; f.life = 0.050f + 0.0018f * length(f.offV); } const float y = f.off.y * expf(-45 * dt); settle(f.off, f.offV, f.life, dt); f.off.y = y; f.pos = flat(own + f.off); f.yaw = footYaw(i, bones[size_t(F[i])].q); continue; }
+    if (t.on && t.with) { if (!f.with) { f.with = true; f.stepping = false; f.off = shownBall_[i] - (own - ownV * dt); f.offV = ballV_[i] - ownV; f.life = 0.050f + 0.0018f * length(f.offV); } const float y = f.off.y * expf(-45 * dt); settle(f.off, f.offV, f.life, dt); f.off.y = y; f.pos = flat(own + f.off); f.yaw = footYaw(i, bones[size_t(F[i])].q); continue; }
     if (f.with) {                                    // the clip lets go of it: it is down already, or has to get down from where it is
       f.with = false; f.pos = flat(shownBall_[i]); f.yaw = shownYaw_[i]; rise_[i] = {0, shownBall_[i].y - c[i].ball.y, 0}; riseV_[i] = {0, ballV_[i].y, 0}; if (shownBall_[i].y > 0.06f * scale) begin(i, 0.16f, length(spot(i, 0) - f.pos), flat(clampLen(ballV_[i], 5))); }
     if (!f.stepping) {        // it turns on its ball, along with him
@@ -117,9 +117,10 @@ void Actor::feet(float dt) {
   for (int pass = 0; pass < 2; pass++) {
     for (int i = 0; i < 2; i++) {
       Foot& f = foot_[i]; const vec3 hip = bones[size_t(T[i])].p; full[i] = length(bones[size_t(C[i])].p - hip) + length(bones[size_t(F[i])].p - bones[size_t(C[i])].p);
-      if (f.with) { at[i] = {bones[size_t(F[i])].p + f.off, bones[size_t(F[i])].q, bones[size_t(F[i] + 1)].q}; continue; }
+      auto goesOn = [&](quat mine) { if (!pass) { if (f.led != int(f.with)) { f.twist = fresh_ ? vec3{} : clampLen(toRotVec(normalize(shownFoot_[i] * conj(mine))), 2.6f); f.twistV = {}; } settle(f.twist, f.twistV, 0.06f, dt); } return fromRotVec(f.twist); };      // somebody else leads this leg now: the foot goes on from the way it was turned. It turns round its ball, and the ankle goes along
+      if (f.with) { const xform &a = bones[size_t(F[i])], &b = bones[size_t(F[i] + 1)]; const quat q = goesOn(a.q); at[i] = {b.p + f.off - rotate(q, b.p - a.p), q * a.q, q * b.q}; continue; }
       const vec3 side = rotate(yawQuat(f.yaw), {1, 0, 0}); const float u = f.stepping ? sat(f.s) : 1, flatK = f.stepping ? maxf(1 - smoothstepf(0, 0.3f, u), smoothstepf(0.65f, 1, u)) : 1;
-      const quat by = axisAngle(side, heel[i] + maxf(toesUp(i, c[i].rot), 0) * flatK) * yawQuat(wrapPi(f.yaw - c[i].yaw)), foot = by * c[i].rot, toes = foot * c[i].toes.q; const vec3 toe = rotate(by, c[i].toe); if (!pass) settle(rise_[i], riseV_[i], 0.05f, dt);
+      const quat flatly = axisAngle(side, heel[i] + maxf(toesUp(i, c[i].rot), 0) * flatK) * yawQuat(wrapPi(f.yaw - c[i].yaw)), by = goesOn(flatly * c[i].rot) * flatly, foot = by * c[i].rot, toes = foot * c[i].toes.q; const vec3 toe = rotate(by, c[i].toe); if (!pass) settle(rise_[i], riseV_[i], 0.05f, dt);
       vec3 ball{f.pos.x, c[i].ball.y + rise_[i].y + up[i], f.pos.z}; const float sole = soleOf(i, {foot, ball - toe}, {toes, ball}), floats = smoothstepf(0.035f, 0.06f, sole - up[i]); ball.y -= f.stepping ? minf(sole - 0.8f * up[i], 0) : (sole - maxf(rise_[i].y, 0)) * (1 - floats);      // it stands on the ground, whatever it is: boot, hoof or claw
       float raise = 0; taut_[i] = false; if (length(ball - toe - hip) > full[i] * 0.992f && dot(flat(hip - ball), yawDir(f.yaw)) > 0) { float a = 0, b = clampf(1.05f + toesUp(i, foot), 0, 0.95f); taut_[i] = length(ball - rotate(axisAngle(side, b), toe) - hip) > full[i] * 0.992f; for (int k = 0; k < 6; k++) { raise = (a + b) * 0.5f; if (length(ball - rotate(axisAngle(side, raise), toe) - hip) > full[i] * 0.992f) a = raise; else b = raise; } }
       at[i] = {ball - rotate(axisAngle(side, raise), toe), axisAngle(side, raise) * foot, toes};
@@ -130,8 +131,8 @@ void Actor::feet(float dt) {
   for (int i = 0; i < 2; i++) {
     const vec3 own = bones[size_t(F[i])].p, ankle = lerp(own, at[i].ankle, plantK_); const float by = foot_[i].with ? 0 : wrapPi(foot_[i].yaw - c[i].yaw) * plantK_; const vec3 pole = foot_[i].with ? bones[size_t(C[i])].p - (bones[size_t(T[i])].p + own) * 0.5f : rotate(yawQuat(by * 0.6f), c[i].knee);
     Foot& f = foot_[i]; quat foot = nlerp(bones[size_t(F[i])].q, at[i].foot, plantK_), toes = nlerp(bones[size_t(F[i] + 1)].q, at[i].toes, plantK_); const vec3 along = normalize(ankle - bones[size_t(T[i])].p); auto square = [&](vec3 v) { return v - along * dot(v, along); };
-    if (f.led != int(f.with)) { if (!fresh_) { f.twist = clampLen(toRotVec(normalize(shownFoot_[i] * conj(foot))), 1.6f); f.twistV = {}; const vec3 a = square(shownKnee_[i]), b = square(pole); if (length2(a) > 4e-6f && length2(b) > 4e-6f) f.knee = {atan2f(dot(cross(b, a), along), dot(b, a)), 0, 0}; } f.led = int(f.with); }      // somebody else leads this leg now: knee and foot go on from where they are
-    settle(f.twist, f.twistV, 0.06f, dt); settle(f.knee.x, f.knee.y, 0, 0.06f, dt); if (length2(f.twist) > 1e-7f) { const quat q = fromRotVec(f.twist); foot = q * foot; toes = q * toes; } reach(T[i], C[i], F[i], ankle, rotate(axisAngle(along, f.knee.x), pole)); turnFrom(F[i], normalize(foot * conj(bones[size_t(F[i])].q))); turnFrom(F[i] + 1, normalize(toes * conj(bones[size_t(F[i] + 1)].q)));
+    if (f.led != int(f.with)) { if (!fresh_) { const vec3 a = square(shownKnee_[i]), b = square(pole); if (length2(a) > 4e-6f && length2(b) > 4e-6f) f.knee = {atan2f(dot(cross(b, a), along), dot(b, a)), 0, 0}; } f.led = int(f.with); }      // and the knee from where it is
+    settle(f.knee.x, f.knee.y, 0, 0.06f, dt); reach(T[i], C[i], F[i], ankle, rotate(axisAngle(along, f.knee.x), pole)); turnFrom(F[i], normalize(foot * conj(bones[size_t(F[i])].q))); turnFrom(F[i] + 1, normalize(toes * conj(bones[size_t(F[i] + 1)].q)));
   }
 }
 }

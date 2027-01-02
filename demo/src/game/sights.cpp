@@ -26,7 +26,7 @@ void smoke(gfx::Frame& f, const SceneSmoke& s, int id) {
   for (int i = 0; i < n && int(f.sprites.size()) < MOST; i++) {
     const float u = t + float(i) / float(n); const int turn = int(floorf(u)) * 64 + i + id * 997; const float k = u - floorf(u), a = k * life, r = s.size * (0.5f + 2.4f * powf(k, 0.75f)); const float side = powf(a, 1.35f) * 0.30f * gust * sqrtf(s.size + 0.15f);
     gfx::Sprite p; p.pos = s.pos + vec3{0.90f * side, s.rise * a * (1 - 0.25f * k), 0.42f * side} + vec3{hash1(turn) + 0.6f * sinf(a * 0.9f + float(turn % 9)), 0.5f * hash1(turn + 1), hash1(turn + 2) + 0.6f * cosf(a * 0.7f + float(turn % 7))} * (s.size * (0.18f + 0.65f * k));
-    p.size = r; p.turn = h01(turn, 3); p.alpha = 0.42f * minf(a * 1.6f, 1) * powf(1 - k, 1.4f);
+    p.size = r; p.turn = h01(turn, 3); p.alpha = (f.sky.sunPower > 0 ? 0.20f : 0.42f) * minf(a * 1.6f, 1) * powf(1 - k, 1.4f);
     // The renderer lights it with lamps and sun; what glows near by, a fire under it or a bulb, is added here.
     vec3 glow; float lit = 0.01f; for (auto& g : f.glows) { const float d2 = length2(g.pos - p.pos), R = g.radius * g.radius; if (d2 < R) { const float w = 1 - d2 / R; glow += g.color * (w * w * 0.30f / (d2 + 0.25f)); } } if (f.sky.sunPower > 0) lit += f.sky.sunPower * 0.2f; else for (auto& l : f.lights) lit += reach(l, p.pos) * 0.10f;
     p.color = s.color * (vec3{1, 1, 1} + glow * (1 / lit)); f.sprites.push_back(p);

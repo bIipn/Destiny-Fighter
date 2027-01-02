@@ -134,7 +134,7 @@ void halve(Image& im) {
 GLuint loadTexture(const char* path, u32 fl) {
   Image im; if (!loadImage(path, im)) { logf("texture missing: %s", path); return 0; }
   static bool asked = false; if (!asked) { asked = true; if (const char* e = getenv("DF_PICTURES")) gMostPixels = atoi(e); }
-  int most = gMostPixels; if (most && strstr(path, "/crowd")) most /= 2; while (most >= 64 && (im.w > most || im.h > most) && im.w > 1 && im.h > 1) halve(im);
+  int most = strstr(path, "/places/") ? 0 : gMostPixels; if (most && strstr(path, "/crowd")) most /= 2; while (most >= 64 && (im.w > most || im.h > most) && im.w > 1 && im.h > 1) halve(im);
   return uploadTexture(im, fl);
 }
 GLuint solidTexture(u8 r, u8 g, u8 b, u8 a) { Image im; im.w = im.h = 1; im.px = {r, g, b, a}; return uploadTexture(im, TEX_NOMIP); }

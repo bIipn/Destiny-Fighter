@@ -30,7 +30,7 @@ class Game {
   Director director; CameraRig rig; float modeT = 0;
   void forStills() { hud_.still = crowd_.atOnce = true; }
   // Where it is fought, and when (where.cpp)
-  void setHour(int h);                                         // 0 night, 1 sunset, 2 day, at once
+  void everyHour(int h); void setHour(int h);                                         // 0 night, 1 sunset, 2 day, at once
   bool setPlace(const char* name);                             // for Versus, from the next match on. False: nobody knows it
   void arrive();                                               // tools: the place that is being put up stands when this returns
   std::string waitsFor() const;                                // the place whose files are still missing while somebody wants to go there; empty if there is none. A web page fetches it then
@@ -46,15 +46,15 @@ class Game {
  private:
   // where.cpp
   bool elsewhere(Mode m) const; void travel(Mode then); void onTheWay(const PadState* pad, u32 pressed, float dt); void settle(); void lightUp(bool later); void nextHour(); void whereScene(); void stepWhere(const PadState* pad, const u32* pressed, float dt); void drawWay(int w, int h, GLuint target);
-  struct Trip { bool on = false, begun = false; Mode then = Mode::Title; int place = 0; float t = 0, from = 0; } trip_; PlaceScreen way_; int choice_ = LOT, spot_ = LOT, hour_ = 0, seats_ = 26;      // choice_: what the players picked, maybe ANY. spot_: the place it came down to. hour_: the light they want. seats_: how many people watch
+  struct Trip { bool on = false, begun = false; Mode then = Mode::Title; int place = 0; float t = 0, from = 0; } trip_; PlaceScreen way_; int choice_ = LOT, spot_ = LOT, hour_ = 0, hours_[2] = {0, 0}, seats_ = 26; bool versusHour_ = false, tuning_ = false;      // choice_: what the players picked, maybe ANY. spot_: the place it came down to. hour_: the light they want. seats_: how many people watch
   // game.cpp
-  bool storyDuel(); void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds(); void settings(bool save); void openPause(); void namePause(); void titleMenu(const PadState& pad, u32 pressed, float dt);
+  bool storyDuel(); void startFight(bool fromBell); void stepFight(const PadState& pad, float dt); void event(const fight::Event& e); void overFight(float dt); void coach(float dt); void shout(); void ambience(float dt); void placeCorner(); void people(float dt); void pauseMenu(const PadState& pad, float dt); void stepSounds(); void settings(bool save); void openPause(); void listPause(); void namePause(); void titleMenu(const PadState& pad, u32 pressed, float dt);
   // versus_mode.cpp
   void selectScene(); void stepSelect(const PadState* pad, const u32* pressed, float dt); void faceOff(); void startMatch(); void stepMatch(const PadState* pad, float dt); void matchEvent(const fight::Event& e); void resultScene(); void stepResult(const PadState* pad, const u32* pressed, float dt); void versusAir(float dt);
   void seat(int side, int roster); void pose(int side, bool hello); void studio(gfx::Frame& f); void shine(gfx::Frame& f); void roundCall(); void breaths(bool on); void nextLevel(); void say(const std::string& id); void calls(); const Entry& who(int side) const; bool bleeds(int side) const; fight::Keys keysOf(int side, const PadState& pad, u32 pressed);
   FighterScreen screen_; fight::Brain brain_[2]; bool human_[2] = {true, false}, flick_[2] = {false, false}; int score_[2] = {0, 0}, hVs_[2] = {0, 0}, hTheme_ = 0; u32 latched2_ = 0, was2_ = 0; bool there2_ = false; float hurtOf_[2] = {0, 0}, lowOf_[2] = {0, 0}, startT_ = -1; std::vector<std::string> says_, guests_, notes_; std::vector<int> does_;
   // scenes.cpp
-  void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
+  void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void clearRing(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
   void hold(const Actor& a, int hand, const char* model, vec3 off = {}, float turn = 0);      // something in a hand (0 left, 1 right) until the next stage(). off: along the palm toward the thumb, toward the finger tips, out of the palm
   struct Held { const Actor* who; int hand, model; vec3 off; float turn; }; std::vector<Held> held_; Cash cash_; float rollT_ = -1, winTo_ = 0;
   Duel duel_; Cast cast_; Crowd crowd_; GroundFx fx_; Blood blood_; Ambience sound_; World world_; Voice voice_; Hud hud_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};

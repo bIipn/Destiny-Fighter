@@ -21,10 +21,10 @@ void Crowd::create(int count) {
   for (auto& n : scene.people) { take(n); if (std::find(all.begin(), all.end(), n) == all.end()) own_.push_back(n); } if (names.empty()) for (auto& n : all) take(n); if (names.empty()) return;
   auto& seats = scene.seats; std::vector<int> order; for (size_t i = 0; i < seats.size(); i++) order.push_back(int(i)); for (size_t i = order.size(); i > 1; i--) std::swap(order[i - 1], order[size_t(r_.i(int(i)))]);
   if (!lot) std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return (length(flat(seats[size_t(a)].pos)) < 6.3f) > (length(flat(seats[size_t(b)].pos)) < 6.3f); });      // the front row fills up first
-  std::vector<size_t> bag;                                      // whose turn it is: everybody once, then all over again, and nobody next to somebody in the same clothes
+  std::vector<int> used(names.size(), 0);                       // how often each of them stands there already: everybody about as often, and nobody near somebody in the same clothes
   for (int i = 0; i < count && i < int(order.size()); i++) {
     const SceneSeat& s = seats[size_t(order[size_t(i)])]; size_t k = size_t(i) % names.size();
-    if (!lot) { if (bag.empty()) { for (size_t j = 0; j < names.size(); j++) bag.push_back(j); for (size_t j = bag.size(); j > 1; j--) std::swap(bag[j - 1], bag[size_t(r_.i(int(j)))]); } size_t best = 0; float far = -1; for (size_t j = 0; j < bag.size(); j++) { float d = 9; for (auto& f : fans_) if (f.name == bag[j]) d = minf(d, length(f.a.pos - s.pos)); if (d > far) { far = d; best = j; } } k = bag[best]; bag.erase(bag.begin() + long(best)); }
+    if (!lot) { float most = -1e9f; for (size_t j = 0; j < names.size(); j++) { float d = 9; for (auto& f : fans_) if (f.name == j) d = minf(d, length(f.a.pos - s.pos)); const float good = d - 2.2f * float(used[j]) + 0.5f * r_.f(); if (good > most) { most = good; k = j; } } used[k]++; }
     fans_.emplace_back(); Fan& f = fans_.back(); f.name = k; f.a.create(names[k].c_str(), r_.range(0.965f, 1.035f)); f.woman = lady[k]; f.seat = order[size_t(i)]; f.a.pos = s.pos; f.a.yaw = s.yaw + r_.range(-0.18f, 0.18f); f.side = s.pos.z < 0 ? 1 : -1; if (r_.f() < 0.2f) f.side = -f.side; if (lot) f.a.tint = kTints[r_.i(8)]; else f.a.tint = vec3{1, 1, 1} * r_.range(0.82f, 1.05f); f.a.dust = r_.range(0.1f, 0.5f) * (lot ? 1 : scene.under.dust); f.a.look = 0.55f;
   }
   reset();

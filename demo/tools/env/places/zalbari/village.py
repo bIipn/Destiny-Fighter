@@ -257,7 +257,7 @@ def haystack(name):
     a = np.arctan2(p[:, 0], p[:, 2])
     p[:, [0, 2]] *= (1 + 0.07 * np.sin(a * 3 + 1) + 0.05 * np.sin(a * 7 + p[:, 1] * 4))[:, None]
     m.add("zb_hay", kit.Geo(p, g.n, g.t, np.stack([a / 6.283 * 3, p[:, 1] / 2.4], -1)))
-    m.add("zb_wood", log((0, 2.0, 0), (0.03, 2.75, 0), 0.03, 0, 3, 6))
+    m.add("zb_hay", log((0, 2.0, 0), (0.03, 2.75, 0), 0.03, 0, 3, 6))
     finish(m, rays=16, reach=0.8)
 
 

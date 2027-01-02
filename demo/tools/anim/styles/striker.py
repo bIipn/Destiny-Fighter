@@ -284,8 +284,40 @@ def through(t, hit, n):
     return a0 + (a1 - a0) * u * u * (3 - 2 * u) + d * u * (1 - u) * (v0 * (1 - u) - v1 * u)
 
 
+# A punch comes out of the hips. Which way he faces when it lands, hips and chest, in degrees to his left; he stands with both of them 25 to 40 to his
+# right. A right brings his right side through until the hips are square to the other man and the shoulder is past them; a left hook ends with his
+# left side in front. A man who has them elsewhere in the take is turned on until he is there; who is further round stays so.
+FACES = {"jab": (-54, -62), "right": (18, 40), "hook": (-64, -78), "overhand": (20, 42), "upper": (10, 32), "body_l": (-66, -80), "body_r": (14, 38)}
+# The foot on the side of that fist goes with them, or the hips could not get round: so many degrees its heel is up, and it has turned in on its ball.
+DRIVE = {"right": (42, 46), "overhand": (40, 48), "upper": (42, 38), "body_r": (40, 42), "hook": (26, 42), "body_l": (24, 40)}
+# Before that he loads: for the first third of the way hips and chest go back, away from the blow, at least so many degrees.
+COIL = {"right": (7, 13), "overhand": (8, 14), "upper": (8, 14), "body_r": (8, 14), "hook": (18, 24), "body_l": (14, 20)}
+
+
+def driven(m, i, faces, sign, hips, chest):
+    """Turns his hips and his chest on until they face that way in frame i. sign: 1 to his left. hips, chest: how much of it is there in every frame.
+    He turns half about the plumb line and half about his own back: a man who leans forward and turns on the spot would end up hanging to the side."""
+    over = lambda: (m.pos("Neck") - m.pos("Pelvis"))[i]
+    leaned = over()
+    for _ in range(3):
+        _, Q = m.world()
+        now = [np.arctan2(*m._face(Q, B[b])[i, [0, 2]]) / DEG for b in ("Pelvis", "Spine2")]
+        a, b = (sign * max(sign * (to - was), 0) for to, was in zip(faces, now))
+        m.bend("Bip01", turn=a * hips).torso(turn=b * chest - a * hips)
+    off = 0.5 * (leaned - over()) / max(leaned[1], 0.1) / DEG
+    return m.bend("Bip01", nod=float(off[2]) * hips, tilt=-float(off[0]) * hips)
+
+
+def drive(t, hit, n, start, late):
+    """How far that turn is, 1 when the blow lands. It begins at start, in parts of the way to the hit, and is at its end so many seconds after the hit
+    (below 0: before it). Then it comes back."""
+    top = hit + late
+    w = np.where(t <= top, ease((t / top - start) / (1 - start)), 1 - ease((t - top - 0.06 * n) / (0.74 * n)))
+    return w / float(ease(np.array((min(hit, top) / top - start) / (1 - start))))
+
+
 def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brake=0.045, aim=(0, 0, 0), turn=0, sit=0.015, stride=0.05, step=None, pivot=(0, 0), twist=(0, 0), early=0.0, swing=False, outside=0.20, dip=1.0,
-         leave=0.8, home=0.3, guard=0.85, straight=None, quick=None, flare=(15, 55), stray=0.2, way=None, elbow=None, bent=None, raised=(6, 10), look=0.6, leans=(-16, 6)):
+         leave=0.8, home=0.3, guard=0.85, straight=None, quick=None, flare=(15, 55), stray=0.2, way=None, elbow=None, bent=None, raised=(6, 10), look=0.6, leans=(-16, 6), faces=None):
     """A punch. name, at: the take, and the second in it when the fist is out. before, after: how many seconds of it are used. fast: this last part
     before the hit runs as it was recorded; only what comes before is shortened. brake: this much is left out just before it: he hit nothing but
     air and braked his fist there, and here it has to arrive with all its speed.
@@ -301,6 +333,7 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     quick: when the fist leaves (in parts of the way to the hit), and how steeply it gets faster. straight: on a line; flare: then the elbow stays
     under the fist, so many degrees to the outside while the arm is bent, and when it is straight; stray: how much is kept of what the man in the
     take did beside that line. Not straight: way, elbow: as in WAY and ELBOW. bent: degrees between upper arm and forearm at the hit, if not as recorded.
+    faces: which way his hips and his chest face when it lands, if not as in FACES.
     raised: how far the shoulder of that fist comes up and forward. leans: how many degrees his back may come up, or go further down, to make the
     distance."""
     hit, e = TIMES[clip]
@@ -321,13 +354,23 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     feet["L"].lift = step * np.sin(np.pi * np.clip(go, 0, 1)) + (0.01 + 0.1 * stride) * np.sin(np.pi * np.clip(back, 0, 1)) ** 2
     feet["L"].z = feet["L"].z + stride * ease(go) * (1 - ease(back))
     come = through(t, hit, n) if swing else on
+    begin = 0.05 if clip == "jab" else 0.22
+    w_hips, w_chest = drive(t, hit, n, begin, -0.01), drive(t, hit, n, begin + 0.12, 0.025)  # first the hips, then the chest, which still moves when it lands
     ball = feet[s]
-    ball.pitch, ball.yaw = ball.pitch + pivot[0] * np.clip(come, 0, 1), ball.yaw - x * pivot[1] * DEG * np.clip(come, 0, 1)
-    ball.knee = qrot(yaw_quat(-x * pivot[1] * DEG * np.clip(come, 0, 1)), ball.knee)
+    up, inward = DRIVE.get(clip, (0, 0))
+    up, inward = max(pivot[0], up - ball.pitch[i]), max(pivot[1], inward + x * (ball.yaw[i] - ball.yaw[0]) / DEG)
+    ball.pitch, ball.yaw = ball.pitch + up * np.clip(w_hips, 0, 1), ball.yaw - x * inward * DEG * np.clip(w_hips, 0, 1)
+    ball.knee = qrot(yaw_quat(-x * inward * DEG * np.clip(w_hips, 0, 1)), ball.knee)
     level = np.interp(t, [0, hit], m.hip[[0, i], 1])
     m.hip[:i, 1] = (level + dip * (m.hip[:, 1] - level))[:i]
     hips = twist[0] * np.interp(t + early * (1 - ease((t - hit) / (0.5 * n))), t, come)
     m.bend("Bip01", turn=-x * hips).torso(turn=-x * (twist[1] * come - hips))
+    load = np.sin(np.pi * np.clip(t / (0.62 * hit), 0, 1)) ** 2
+    _, Q = m.world()
+    gone = [x * np.unwrap(np.arctan2(*m._face(Q, B[k])[: i + 1, [0, 2]].T)) / DEG for k in ("Pelvis", "Spine2")]
+    a, b = (max(want - (g.max() - g[0]), 0) for want, g in zip(COIL.get(clip, (0, 0)), gone))  # what he does of it already
+    m.bend("Bip01", turn=x * a * load).torso(turn=x * (b - a) * load)
+    driven(m, i, faces or FACES[clip], -x, w_hips, w_chest)
     shoulder(m, s, *raised, on)
     m.set_feet(feet)
     if swing:  # his shoulder has to be outside of the fist, or the arm cannot come round: he brings his hips and his back there
@@ -350,7 +393,8 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     for _ in range(4):
         more = float(np.clip(missing() / (0.011 * me.k), left[0], left[1]))
         left = (left[0] - more, left[1] - more)
-        m.bend("Bip01", nod=more * on).set_feet(feet)
+        m.bend("Bip01", nod=more * on)
+        driven(m, i, faces or FACES[clip], -x, w_hips, w_chest).set_feet(feet)
     m.move(z=float(np.clip(missing(), -0.10, 0.16)) * on).set_feet(feet)
     m.look(yaw=0, pitch=me.face[1], w=look * (1 - w_in) * (1 - w_out))
     # the fist
@@ -363,7 +407,9 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
         beside = r - np.where((t <= hit)[:, None], r[0] + went * (r[i] - r[0]), r[-1] + went * (r[i] - r[-1]))
         line = line + stray * beside * [1, 1, 0] * np.sin(np.pi * np.clip(run, 0, 1))
         a = np.linalg.norm(jaw + as_told(line, see) - m.pos(f"{s} UpperArm"), axis=1) / full
-        a = (flare[0] + (flare[1] - flare[0]) * ease((a - 0.72) / 0.27)) * DEG
+        a = ease((a - 0.72) / 0.27)
+        a = np.convolve(np.pad(a, 3, "edge"), np.array([1, 2, 3, 4, 3, 2, 1]) / 16, "valid")  # the last of the way is so fast that the elbow would turn out from one picture to the next
+        a = (flare[0] + (flare[1] - flare[0]) * a) * DEG
         pole = np.stack([x * np.sin(a), -np.cos(a), 0 * a - 0.15], -1)
     else:
         aside = np.array(way or WAY[clip]) * [x, 1, 1]

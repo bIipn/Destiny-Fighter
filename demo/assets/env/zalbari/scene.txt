@@ -22,14 +22,17 @@ mesh floor floor.dfm
 mesh mats mats.dfm
 mesh tape tape.dfm
 mesh ring ring.dfm
-mesh carpets carpets.dfm
+mesh carpets carpets.dfm phone=2610
 mesh knee_wall knee_wall.dfm
 mesh hall hall.dfm phone=24000
 mesh lane lane.dfm
-mesh village village.dfm phone=31400
+mesh near_up near_up.dfm
+mesh far_up far_up.dfm
+mesh beside beside.dfm phone=8700
 mesh slopes slopes.dfm phone=27400
+mesh flats flats.dfm
 mesh hall_room hall_room.dfm
-mesh village_lit village_lit.dfm
+mesh lit lit.dfm
 mesh bulbs_lit bulbs_lit.dfm
 mesh far_night far_night.dfm
 mesh far_sunset far_sunset.dfm
@@ -38,8 +41,7 @@ mesh lamp_glass lamp_glass.dfm
 mesh walnut walnut.dfm
 mesh far_windows far_windows.dfm
 mesh poplar poplar.dfm
-mesh apricot_b apricot_b.dfm
-mesh apricot_a apricot_a.dfm
+mesh apricot apricot.dfm
 mesh haystack haystack.dfm
 mesh sheep_b sheep_b.dfm
 mesh sheep_a sheep_a.dfm
@@ -54,10 +56,13 @@ put carpets 0 0 0 0
 put knee_wall 0 0 0 0
 put hall 0 0 0 0
 put lane 0 0 0 0
-put village 0 0 0 0
+put near_up 0 0 0 0
+put far_up 0 0 0 0
+put beside 0 0 0 0
 put slopes 0 0 0 0
+put flats 0 0 0 0
 put hall_room 0 0 0 0 hours=ns
-put village_lit 0 0 0 0 hours=ns
+put lit 0 0 0 0 hours=ns
 put bulbs_lit 0 0 0 0 hours=ns
 put far_night 0 0 0 0 hours=n
 put far_sunset 0 0 0 0 hours=s
@@ -75,52 +80,52 @@ put poplar 9 -13.178 47 78 scale=1.05
 put poplar 38 -18.187 42 151 scale=1.00
 put poplar 40.5 -18.062 44.5 224 scale=0.90
 put poplar 57 -7.741 -24 297 scale=1.00
-put apricot_b 9 -3.392 -6.6 0 scale=1.45
-put apricot_a 12.2 -3.216 -8.4 77 scale=1.30
-put apricot_b 9.3 -3.811 6.4 154 scale=1.50
-put apricot_a 8.9 -3.775 10.8 231 scale=1.40
-put apricot_b 20.5 -3.398 -7.5 308 scale=1.00
-put apricot_a 23 -10.667 11 25 scale=1.10
-put apricot_b 15.5 -8.291 15.5 102 scale=1.10
-put apricot_a 12.4 -6.161 19.5 179 scale=1.00
-put apricot_b 19.5 -8.456 21.5 256 scale=1.10
-put apricot_a 27 -12.254 2 333 scale=1.10
-put apricot_b 10.6 0.994 -11.2 50 scale=1.50
-put apricot_a 13.6 1.055 -11.9 127 scale=1.35
-put apricot_b 17.2 -0.936 -11.4 204 scale=1.45
-put apricot_a 15.6 1.082 -15.8 281 scale=1.20
-put apricot_b 22.5 -0.922 -13.5 358 scale=1.30
-put apricot_a 26.5 -3.216 -9.5 75 scale=1.20
-put apricot_b 24.5 -0.961 -18.5 152 scale=1.25
-put apricot_a 31 -1.11 -14.5 229 scale=1.20
-put apricot_b 34 -7.742 -6 306 scale=1.15
-put apricot_a 29 -1.061 -24 23 scale=1.20
-put apricot_b 46 -7.966 -7 100 scale=1.20
-put apricot_a 50 -12.359 -3 177 scale=1.10
-put apricot_b 47 -18.23 6 254 scale=1.20
-put apricot_a 55 -17.972 10 331 scale=1.10
-put apricot_b 61 -7.876 -13 48 scale=1.20
-put apricot_a 64 -20.41 3 125 scale=1.10
-put apricot_b 72 -20.454 14 202 scale=1.20
-put apricot_a 78 -19.003 -6 279 scale=1.20
-put apricot_b 52 -17.928 24 356 scale=1.10
-put apricot_a 60 -18.232 33 73 scale=1.20
-put apricot_b 44 -20.259 38 150 scale=1.10
-put apricot_a 13.2 3.366 -18.3 227 scale=1.05
-put apricot_b 17.6 3.252 -17.6 304 scale=0.95
-put apricot_a 21.5 3.241 -21 21 scale=1.10
-put apricot_b 16 7.817 -27.5 98 scale=1.00
-put apricot_a 25.5 3.394 -25.5 175 scale=0.95
-put apricot_b 20.5 10.022 -36.5 252 scale=1.05
-put apricot_a 30.5 3.334 -29 329 scale=1.00
-put apricot_b 27.5 9.976 -41 46 scale=1.10
-put apricot_a 3.4 7.853 -28.6 123 scale=0.90
-put apricot_b 9.3 9.999 -31 200 scale=1.00
-put apricot_a -11.8 7.737 -24.5 277 scale=1.05
-put apricot_b -17.5 5.65 -21 354 scale=1.10
-put apricot_a -1.4 12.578 -43 71 scale=1.00
-put apricot_b 15.5 14.67 -45 148 scale=1.05
-put apricot_a 36 3.262 -37 225 scale=1.00
+put apricot 9 -3.392 -6.6 0 scale=1.45
+put apricot 12.2 -3.216 -8.4 77 scale=1.30
+put apricot 9.3 -3.811 6.4 154 scale=1.50
+put apricot 8.9 -3.775 10.8 231 scale=1.40
+put apricot 20.5 -3.398 -7.5 308 scale=1.00
+put apricot 23 -10.667 11 25 scale=1.10
+put apricot 15.5 -8.291 15.5 102 scale=1.10
+put apricot 12.4 -6.161 19.5 179 scale=1.00
+put apricot 19.5 -8.456 21.5 256 scale=1.10
+put apricot 27 -12.254 2 333 scale=1.10
+put apricot 10.6 0.994 -11.2 50 scale=1.50
+put apricot 13.6 1.055 -11.9 127 scale=1.35
+put apricot 17.2 -0.936 -11.4 204 scale=1.45
+put apricot 15.6 1.082 -15.8 281 scale=1.20
+put apricot 22.5 -0.922 -13.5 358 scale=1.30
+put apricot 26.5 -3.216 -9.5 75 scale=1.20
+put apricot 24.5 -0.961 -18.5 152 scale=1.25
+put apricot 31 -1.11 -14.5 229 scale=1.20
+put apricot 34 -7.742 -6 306 scale=1.15
+put apricot 29 -1.061 -24 23 scale=1.20
+put apricot 46 -7.966 -7 100 scale=1.20
+put apricot 50 -12.359 -3 177 scale=1.10
+put apricot 47 -18.23 6 254 scale=1.20
+put apricot 55 -17.972 10 331 scale=1.10
+put apricot 61 -7.876 -13 48 scale=1.20
+put apricot 64 -20.41 3 125 scale=1.10
+put apricot 72 -20.454 14 202 scale=1.20
+put apricot 78 -19.003 -6 279 scale=1.20
+put apricot 52 -17.928 24 356 scale=1.10
+put apricot 60 -18.232 33 73 scale=1.20
+put apricot 44 -20.259 38 150 scale=1.10
+put apricot 13.2 3.366 -18.3 227 scale=1.05
+put apricot 17.6 3.252 -17.6 304 scale=0.95
+put apricot 21.5 3.241 -21 21 scale=1.10
+put apricot 16 7.817 -27.5 98 scale=1.00
+put apricot 25.5 3.394 -25.5 175 scale=0.95
+put apricot 20.5 10.022 -36.5 252 scale=1.05
+put apricot 30.5 3.334 -29 329 scale=1.00
+put apricot 27.5 9.976 -41 46 scale=1.10
+put apricot 3.4 7.853 -28.6 123 scale=0.90
+put apricot 9.3 9.999 -31 200 scale=1.00
+put apricot -11.8 7.737 -24.5 277 scale=1.05
+put apricot -17.5 5.65 -21 354 scale=1.10
+put apricot -1.4 12.578 -43 71 scale=1.00
+put apricot 15.5 14.67 -45 148 scale=1.05
+put apricot 36 3.262 -37 225 scale=1.00
 put haystack 19.4 5.472 -24 0 scale=0.90
 put haystack 22.4 3.346 -23.4 50 scale=0.98
 put haystack 26 5.668 -30.5 100 scale=1.06

@@ -19,6 +19,7 @@ bool Game::create(int crowd) {
 bool Game::storyDuel() { hud_.names[0] = "BOONE"; hud_.names[1] = "TRUCK"; const bool ok = duel_.create(); for (auto& a : duel_.a) { a.tint = {1, 1, 1}; a.watching = nullptr; } return ok; }
 
 void Game::go(Mode m) {
+  if (const bool there = m >= Mode::Select; there != versusHour_) { hours_[versusHour_] = hour_; versusHour_ = there; if (arena().place == LOT) setHour(hours_[there]); else hour_ = hours_[there]; }      // the story keeps its own light, whatever they chose for a match
   if (elsewhere(m)) { travel(m); return; }
   const bool was = versusMode(); mode = m; modeT = 0; paused = false; if (was && !versusMode()) { breaths(false); says_.clear(); hud_.clear(); score_[0] = score_[1] = 0; plat::lightbar2(1, 0.2f, 0.4f, 0.45f); storyDuel(); }       // back to the two men of the story
   if (hTruck2_) { aud::stop(hTruck2_, 0.6f); hTruck2_ = 0; } voice_.reset(); fx_.clear(); skip_ = 0; hurt_ = 0; still_ = 0; place_ = -1; tape_ = -1; over_ = 0; cash_.clear(); held_.clear(); director.stop(); aud::focus(0); if (m != Mode::Won && world_.later) world_.set(false); if (m != Mode::Fight) duel_.a[0].fade = duel_.a[1].fade = 1;
@@ -39,7 +40,7 @@ void Game::go(Mode m) {
 }
 
 void Game::startFight(bool fromBell) {
-  mode = Mode::Fight; modeT = 0; director.stop(); director.setFade(0); if (world_.later) world_.set(false); stage(); crowd_.reset(); voice_.reset(); fx_.clear(); over_ = 0; pace_.reset(); latched_ = 0; tapped_ = false; hurt_ = 0;
+  mode = Mode::Fight; modeT = 0; director.stop(); director.setFade(0); if (world_.later) world_.set(false); tape_ = -1; stage(); clearRing(); crowd_.reset(); voice_.reset(); fx_.clear(); over_ = 0; pace_.reset(); latched_ = 0; tapped_ = false; hurt_ = 0;
   if (fromBell && haveBell_) { fight = bell_; if (losses) { Setup s; s.seed = u32(seed++ * 7919 + losses); s.truckTired = assist_; fight.freshen(s); } fight.nextRound(advice_); } else { duel_.sweatK = 0; haveBell_ = false; Setup s; s.seed = u32(seed++ * 7919 + losses); s.teach = !learned_; s.truckTired = assist_; fight = Fight(); fight.begin(s); }
   before = fight; duelOn_ = true; float sw = duel_.sweatK; duel_.reset(fight); duel_.sweatK = sw; if (!fromBell || !haveBell_) { blood_.begin(duel_.a, true, true, u32(seed)); if (gore > 0) blood_.start(gore); } for (auto& a : duel_.a) a.fade = 1; rig.startFight(duel_, fight);
 }
@@ -153,19 +154,25 @@ void Game::ambience(float dt) {
 }
 
 // The list that comes up while the game waits. It depends on what is being played.
-enum { P_BACK, P_AGAIN, P_CHANGE, P_PLACE, P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_BLOOD, P_TITLE, P_QUIT };
+enum { P_BACK, P_AGAIN, P_CHANGE, P_PLACE, P_TUNE, P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_BLOOD, P_TITLE, P_QUIT };
 void Game::openPause() {
-  const bool title = mode == Mode::Title; does_ = {P_BACK}; if (!title) does_.push_back(P_AGAIN); if (versusMode()) { does_.push_back(P_CHANGE); does_.push_back(P_PLACE); } for (int k : {P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_BLOOD}) if (k != P_VIBRATION || !hud_.touch) does_.push_back(k); if (!title) { does_.push_back(P_TITLE); if (canQuit) does_.push_back(P_QUIT); }
-  pause_ = Menu(); namePause(); paused = true; latched_ = latched2_ = 0; if (!title) aud::pause(true); aud::play2d("ui_back");
+  const bool title = mode == Mode::Title; tuning_ = title; listPause(); paused = true; latched_ = latched2_ = 0; if (!title) aud::pause(true); aud::play2d("ui_back");
+}
+// What stands in it: where to go from here; or, one page further, what can be set.
+void Game::listPause() {
+  does_ = {P_BACK}; if (tuning_) { for (int k : {P_SUBTITLES, P_VIBRATION, P_LIGHT, P_EFFECTS, P_BLOOD}) if (k != P_VIBRATION || !hud_.touch) does_.push_back(k); }
+  else { does_.push_back(P_AGAIN); if (versusMode()) { does_.push_back(P_CHANGE); does_.push_back(P_PLACE); } does_.push_back(P_TUNE); does_.push_back(P_TITLE); if (canQuit) does_.push_back(P_QUIT); }
+  pause_ = Menu(); namePause();
 }
 void Game::namePause() {
   static const char* const hours[3] = {"Light: night", "Light: sunset", "Light: day"}; pause_.items.clear();
-  for (int k : does_) pause_.items.push_back(k == P_BACK ? (mode == Mode::Title ? "Back" : "Carry on") : k == P_AGAIN ? (versusMode() ? "Start the match over" : "Start the fight over") : k == P_CHANGE ? "Change fighters" : k == P_PLACE ? "Another place" : k == P_SUBTITLES ? (hud_.subtitles ? "Subtitles: on" : "Subtitles: off") : k == P_VIBRATION ? (rumble_ ? "Vibration: on" : "Vibration: off") : k == P_LIGHT ? hours[hour_] : k == P_BLOOD ? (blood_.level == BLOOD_ON ? "Blood: on" : "Blood: off") : k == P_EFFECTS ? (effects_ ? "Effects: full" : "Effects: light, for speed") : k == P_TITLE ? "Quit to the main menu" : "Quit the game");
+  for (int k : does_) pause_.items.push_back(k == P_BACK ? (tuning_ ? "Back" : "Carry on") : k == P_TUNE ? "Settings" : k == P_AGAIN ? (versusMode() ? "Start the match over" : "Start the fight over") : k == P_CHANGE ? "Change fighters" : k == P_PLACE ? "Another place" : k == P_SUBTITLES ? (hud_.subtitles ? "Subtitles: on" : "Subtitles: off") : k == P_VIBRATION ? (rumble_ ? "Vibration: on" : "Vibration: off") : k == P_LIGHT ? hours[hour_] : k == P_BLOOD ? (blood_.level == BLOOD_ON ? "Blood: on" : "Blood: off") : k == P_EFFECTS ? (effects_ ? "Effects: full" : "Effects: light, for speed") : k == P_TITLE ? "Quit to the main menu" : "Quit the game");
 }
 void Game::pauseMenu(const PadState& pad, float dt) {
-  const u32 pressed = latched_ | latched2_; int k = pause_.update(pad, pressed, dt); if (pressed & (BTN_OPTIONS | BTN_CIRCLE)) { k = 0; aud::play2d("ui_back"); } latched_ = latched2_ = 0; if (k < 0 || k >= int(does_.size())) return;
+  const u32 pressed = latched_ | latched2_; int k = pause_.update(pad, pressed, dt); if (pressed & (BTN_OPTIONS | BTN_CIRCLE)) { k = 0; aud::play2d("ui_back"); if (pressed & BTN_OPTIONS && mode != Mode::Title) { tuning_ = false; does_[0] = P_BACK; } } latched_ = latched2_ = 0; if (k < 0 || k >= int(does_.size())) return;
   switch (does_[size_t(k)]) {
-    case P_BACK: paused = false; break;
+    case P_BACK: if (!tuning_ || mode == Mode::Title) { paused = false; break; } tuning_ = false; listPause(); while (does_[size_t(pause_.at)] != P_TUNE) pause_.at++; break;
+    case P_TUNE: tuning_ = true; listPause(); break;
     case P_AGAIN: paused = false; if (versusMode()) startMatch(); else startFight(false); break;
     case P_CHANGE: go(Mode::Select); break;
     case P_PLACE: go(Mode::Where); break;
@@ -182,7 +189,7 @@ void Game::pauseMenu(const PadState& pad, float dt) {
 // What the player chose, kept for next time.
 void Game::settings(bool save) {
   const std::string p = std::string(plat::saveRoot()) + "settings.txt"; if (FILE* f = fopen(p.c_str(), save ? "w" : "r")) {
-    if (save) fprintf(f, "subtitles %d\nvibration %d\nlight %d\neffects %d\nblood %d\nlevel %d\nplace %d\n", hud_.subtitles, rumble_, hour_, effects_, blood_.level, level, choice_); else { char n[32]; int v = 0; while (fscanf(f, "%31s %d", n, &v) == 2) { const std::string s = n; if (s == "subtitles") hud_.subtitles = v; else if (s == "blood") blood_.level = v == BLOOD_OFF ? BLOOD_OFF : BLOOD_ON; else if (s == "vibration") rumble_ = v; else if (s == "light") setHour(v < 0 || v > 2 ? 0 : v); else if (s == "place") choice_ = v < ANY || v >= placeCount() ? LOT : v; else if (s == "effects") effects_ = v; else if (s == "level") level = v < 0 || v > 2 ? 1 : v; } }
+    if (save) fprintf(f, "subtitles %d\nvibration %d\nlight %d\nmatch_light %d\neffects %d\nblood %d\nlevel %d\nplace %d\n", hud_.subtitles, rumble_, versusHour_ ? hours_[0] : hour_, versusHour_ ? hour_ : hours_[1], effects_, blood_.level, level, choice_); else { char n[32]; int v = 0; while (fscanf(f, "%31s %d", n, &v) == 2) { const std::string s = n; if (s == "subtitles") hud_.subtitles = v; else if (s == "blood") blood_.level = v == BLOOD_OFF ? BLOOD_OFF : BLOOD_ON; else if (s == "vibration") rumble_ = v; else if (s == "light") setHour(v < 0 || v > 2 ? 0 : v); else if (s == "match_light") hours_[1] = v < 0 || v > 2 ? 0 : v; else if (s == "place") choice_ = v < ANY || v >= placeCount() ? LOT : v; else if (s == "effects") effects_ = v; else if (s == "level") level = v < 0 || v > 2 ? 1 : v; } }
     fclose(f); }
   if (!save) gfx::setExtras(effects_);
 }
@@ -225,7 +232,8 @@ void Game::frame(const PadState& pad, float dt, const PadState* second) {
     case Mode::Intro: case Mode::Won: skip_ = maxf(skip_ - dt, 0); if (pressed & BTN_CROSS) { if (skip_ > 0) { aud::play2d("ui_pick"); go(mode == Mode::Intro ? Mode::Fight : Mode::Card); } else skip_ = 3; } break;
     case Mode::Fight: stepFight(pad, dt); break;
     case Mode::Corner: if (cornerPick_) { pickT_ += dt; int k = menu_.update(pad, pressed, dt, true); if (k < 0 && (pickT_ > 14 || (botCorner && pickT_ > 1.5f))) k = menu_.at; if (k >= 0) { static const char* ids[3] = {"ad_jab", "ad_miss", "ad_top"}; advice_ = Corner(k + 1); cornerPick_ = false; Actor& L = cast_.lonnie; director.start(&rig, &voice_); director.cut(over(duel_.a[0], L, -1, 34, 0.75f)).act([&L] { L.play(clip("scene/lonnie_talk_2", "crowd/talk_2"), 0.2f); }).say(ids[k], 0.2f).fade(0, 0.4f).act([this] { bell_ = fight; haveBell_ = true; startFight(true); }); } } break;
-    case Mode::Failed: if (modeT > 1.6f) { int k = menu_.update(pad, pressed, dt); if (k >= 0) { std::string s = menu_.items[size_t(k)]; if (s == "Run it back") startFight(false); else if (s == "From the last bell") startFight(true); else if (k == int(menu_.items.size()) - 1) go(Mode::Title); else { assist_ = !assist_; startFight(false); } } } break;
+    case Mode::Failed: if (tape_ >= 0) { if (pressed & BTN_CROSS || pad.tapX >= 0) { aud::play2d("ui_pick"); tape_ = -1; duel_.a[1].fade = 0; modeT = 1.1f; director.start(&rig, &voice_); director.cut(over(duel_.a[0], cast_.lonnie, -1, 36, 0.85f)).wait(1e6f); } break; }      // whoever has seen enough of the film
+      if (modeT > 1.6f) { int k = menu_.update(pad, pressed, dt); if (k >= 0) { std::string s = menu_.items[size_t(k)]; if (s == "Run it back") startFight(false); else if (s == "From the last bell") startFight(true); else if (k == int(menu_.items.size()) - 1) go(Mode::Title); else { assist_ = !assist_; startFight(false); } } } break;
     case Mode::Card: if (modeT > 2.6f) { int k = menu_.update(pad, pressed, dt); if (k == 0) { losses = 0; startFight(false); } else if (k == 1) go(Mode::Intro); else if (k == 2) go(Mode::Title); } break;
     case Mode::Select: { const u32 p[2] = {pressed, pressed2}; stepSelect(pads, p, dt); break; }
     case Mode::Where: { const u32 p[2] = {pressed, pressed2}; stepWhere(pads, p, dt); break; }
@@ -248,12 +256,13 @@ void Game::draw(int w, int h, GLuint target) {
     crowd_.submit(f, f.cam.eye, middle); fx_.submit(f); blood_.submit(f); }
   float key = 0; if (mode == Mode::Intro || mode == Mode::Won || mode == Mode::Corner || mode == Mode::Failed) for (auto& p : f.people) key = maxf(key, 1 - smoothstepf(0.7f, 1.3f, length(p.bones[B_HEAD].p - f.cam.at)));      // the soft light is for faces: none on a truck door
   world_.light(f, time_, key); if (versusMode()) shine(f); if (mode == Mode::Select || mode == Mode::FaceOff || mode == Mode::Result) studio(f); gfx::Look& L = f.look; L = gfx::Look(); world_.look(L); L.read = read_ * 0.85f; { auto knock = [](float d) { return expf(-d * d); }; const float p = beat_ - floorf(beat_), thump = minf(knock((p - 0.10f) / 0.07f) + 0.7f * knock((p - 0.34f) / 0.10f), 1), neck = mode == Mode::Fight && (fight.f[0].state == P_CHOKE || fight.f[0].state == P_STUFF) ? 0.55f * fight.choke : 0; L.hurt = sat(maxf(maxf(hurt_, neck), low_ * (0.62f + 0.38f * thump))); L.saturation = 1 - 0.45f * low_;
-    if (mode == Mode::Match) { float h[2]; for (int i = 0; i < 2; i++) h[i] = human_[i] || demo ? sat(maxf(hurtOf_[i], lowOf_[i] * (0.62f + 0.38f * thump))) : 0; if (human_[0] && !human_[1]) h[1] = h[0]; L.hurt = h[0]; L.hurtR = h[1]; L.saturation = 1 - 0.30f * minf(human_[0] && !human_[1] ? lowOf_[0] : maxf(lowOf_[0], lowOf_[1]), 1); } } L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; L.shutter = 0.45f + 0.5f * rig.punched(); L.blur = rig.punched(); gfx::draw(f, w, h, target); if (bare) return;
+    if (mode == Mode::Match) { float h[2]; for (int i = 0; i < 2; i++) h[i] = human_[i] || demo ? sat(maxf(0.85f * hurtOf_[i], lowOf_[i] * (0.40f + 0.28f * thump))) : 0; if (human_[0] && !human_[1]) h[1] = h[0]; L.hurt = h[0]; L.hurtR = h[1]; L.saturation = 1 - 0.30f * minf(human_[0] && !human_[1] ? lowOf_[0] : maxf(lowOf_[0], lowOf_[1]), 1); } } L.fade = mode == Mode::Card ? 1 : director.dark(); L.bars = bars_; { const bool sport = mode == Mode::Fight || mode == Mode::Match; L.shutter = sport ? 0.24f : 0.45f; L.blur = (sport ? 0.6f : 1.0f) * rig.punched(); }      // a fight is filmed as sport is, with a short shutter: the blow itself has to be seen
+    gfx::draw(f, w, h, target); if (bare) return;
   ui::begin(w, h); bool sceneOn = mode == Mode::Intro || mode == Mode::Won;
   if (tape_ >= 0) hud_.phone(tape_);
   if (mode == Mode::Title && notes_.size() > 1) notes_[1] = hud_.touch ? "Pick anybody, fight anybody" : "Two controllers, one couch"; if (mode == Mode::Title && !paused) hud_.title(menu_, notes_, hud_.still ? 9.0f : modeT, director.dark()); if (mode == Mode::Select) hud_.fighters(screen_, modeT, director.dark()); if (mode == Mode::FaceOff) { const int w2[2] = {screen_.side[0].at, screen_.side[1].at}; hud_.faceOff(w2, modeT, director.dark()); }
   hud_.waiting = paused; hud_.night = world_.hour == 2 ? 0.26f : world_.hour == 1 ? 0.40f : 0.52f; if (mode == Mode::Match) { hud_.match(match, rig, human_, paused ? 0.0f : match.phase == PH_BREAK ? 1.0f : director.dark(), dt_); if (match.phase == PH_BREAK && !paused) hud_.roundOver(match, score_, over_, 1); } if (mode == Mode::Result) hud_.result(match, menu_, score_, modeT);
   if (mode == Mode::Fight) hud_.fight(fight, rig, paused ? 0.0f : director.dark(), dt_); if (mode == Mode::Intro && !paused && place_ >= 0 && place_ < 4.8f) hud_.place("THE FLARE STACK ICEHOUSE", world_.hour == 2 ? "US 285, Sorrel County. Payday Friday, 2:40 p.m." : world_.hour == 1 ? "US 285, Sorrel County. Payday Friday, 7:50 p.m." : "US 285, Sorrel County. Payday Friday, 11:40 p.m.", place_); if (sceneOn && !paused) hud_.skipHint(sat(skip_)); if (mode == Mode::Corner && cornerPick_ && !paused) { hud_.bars(fight, smooth01(pickT_ * 3), dt_); hud_.corner(menu_, smooth01(pickT_ * 3), 1 - pickT_ / 14); } if (mode == Mode::Failed && tape_ < 0) hud_.failed(menu_, why_.c_str(), tip_.c_str(), modeT); if (mode == Mode::Card) hud_.ending(fight, losses, menu_, modeT);
-  hud_.called = versusMode(); if (mode != Mode::Card && mode != Mode::Title && !paused) hud_.talk(voice_, sceneOn); if (paused) { const Style* moves[2] = {match.style[0], match.style[1]}; if (mode == Mode::Title) hud_.settings(pause_, speed.c_str(), 1); else hud_.pause(pause_, speed.c_str(), 1, mode == Mode::Match && moves[0] && moves[1] ? moves : nullptr); } ui::end(target);
+  hud_.called = versusMode(); if (mode != Mode::Card && mode != Mode::Title && !paused) hud_.talk(voice_, sceneOn); if (paused) { const Style* moves[2] = {match.style[0], match.style[1]}; if (tuning_) hud_.settings(pause_, speed.c_str(), 1); else hud_.pause(pause_, speed.c_str(), 1, mode == Mode::Match && moves[0] && moves[1] ? moves : nullptr); } ui::end(target);
 }
 }  // namespace game

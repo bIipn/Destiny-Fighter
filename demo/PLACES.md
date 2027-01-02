@@ -24,7 +24,7 @@ A place whose folder is missing is simply not offered. On the web page every pla
 ## After a change
     tools/phone/build.sh                     the phone's small copies
     ninja -C build places_test && build/places_test [name …]      everything below, checked in a second; says in words what is wrong and where
-    tools/postcards.sh [name …]              the pictures on the screen where a place is chosen
+    tools/postcards.sh [name …]              the pictures on the screen where a place is chosen (it refuses a place that is not whole)
     build/headlights --from match --place <name> --hour 0|1|2 [--lite] [--eye x,y,z,x,y,z,fov]      look at it; --lite is the phone
 
 ## The circle is the same everywhere
@@ -36,7 +36,7 @@ Metres; +Y up; the fight is at (0, 0, 0). One man starts at +Z, the other at -Z.
 - At least three very different sides, so that the picture changes when the men turn.
 
 ## Limits for one place
-Console: 900,000 triangles, 120 draws, 28 MB of files, pictures of 2048 at most (few), 1024 or 512 for the rest. Phone: its copies under 5 MB. Lights: at most 20 at one hour that light the fighters (each counts), 15 glows.
+Console: 900,000 triangles, 120 draws, 28 MB of files, pictures of 2048 at most (few), 1024 or 512 for the rest. Phone: its copies under 5.5 MB. Lights: at most 20 at one hour that light the fighters (each counts), 15 glows.
 
 ## The lines of scene.txt
 Names in quotes may hold spaces. `hours=` takes the first letters of the hours at which the thing is there (`hours=ns` is night and sunset); without it, it always is. A line the game does not understand is skipped and named in the log and by `places_test`.

@@ -19,6 +19,10 @@ void Game::stage() {
   put(cast_.kid, "kid", {4, 3.6f, -19}, 0); cast_.kid.play(C("crowd/idle_4"));
   put(cast_.lonnie, "corner_lonnie", {4.6f, 0, -3.4f}, -0.9f); cast_.lonnie.play(C("scene/lonnie_hype_1", "crowd/cheer_1"));
 }
+// The two of them may go 4.6 m from the middle, and whoever stands by has to be an arm's length further out. So his corner steps back when it starts, to both sides of the cooler.
+void Game::clearRing() {
+  struct Spot { Actor* a; float x, z; }; for (const Spot& s : {Spot{&cast_.lonnie, 0.64f, -5.62f}, Spot{&cast_.wyatt, -1.04f, -5.60f}, Spot{&cast_.ofelia, 1.62f, -5.48f}}) { s.a->pos = {s.x, 0, s.z}; s.a->yaw = yawOf(vec3{-s.x, 0, -s.z}); s.a->snap(); }
+}
 void Game::hold(const Actor& a, int hand, const char* n, vec3 off, float turn) { int m = arenaModel(n); if (m >= 0) held_.push_back({&a, hand, m, off, turn}); }
 void Game::walk(Actor& a, vec3 to, float s, const char* n) { walks_.push_back({&a, a.pos, to, 0, s}); a.yaw = yawOf(to - a.pos); a.vel = (to - a.pos) * (1 / s); a.plant = 0; a.play(C(n, "boone/stance"), 0.25f); }
 

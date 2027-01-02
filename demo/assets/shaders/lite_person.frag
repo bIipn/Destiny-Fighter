@@ -44,10 +44,10 @@ void main() {
 #ifdef ALPHA
   if (!gl_FrontFacing) { n = -n; g = -g; }
 #endif
-  float bare = step(0.4, skin), metal = uMat.w * (1.0 - bare), nv = dot(n, V), edge = 1.0 - max(nv, 0.02), e2 = edge * edge, e4 = e2 * e2, a = max(rough * rough, 0.03), f0 = mix(mix(0.04, 0.032, bare), 0.9, metal), w = mix(0.05, 0.12, bare), wide = a + 0.10 * bare;
+  float bare = step(0.4, skin), metal = uMat.w * (1.0 - bare), nv = dot(n, V), edge = 1.0 - max(bare > 0.5 ? max(nv, 0.85 * dot(g, V)) : nv, 0.02), e2 = edge * edge, e4 = e2 * e2, a = max(rough * rough, 0.03), f0 = mix(mix(0.04, 0.032, bare), 0.9, metal), w = mix(0.05, 0.12, bare), wide = a + 0.10 * bare;
   gN = n; gV = V; gNv = nv; gDeep = 2.0 * ao * ao - 1.0; gWrap = mix(vec3(0.18), vec3(0.30, 0.10, 0.05), bare); vec3 over = (1.0 + gWrap) * (1.0 + gWrap); gFuzz = mix(0.70, 0.19, bare) * (1.0 - metal) * e4; gA2 = vec2(wide * wide, w * w); gShine = vec2(f0 / (4.0 * wide + 2.0) * (1.0 + 0.25 * bare), 0.04 / (4.0 * w + 2.0) * wet);
   // the soft light first: what comes from all around, and its shine
-  vec3 up = uBounce * vCol.g; gD = ((vAmb + ambient(n.y, up)) * mix(vec3(ao), vec3(sqrt(ao) * sqrt(sqrt(ao)), ao, ao), bare)) * over + vAmb * (gFuzz * 0.6); gS = (around(2.0 * nv * n.y - V.y, up, vCol.a, rough) + vAmb * 0.35) * ((f0 + max(1.0 - rough - f0, 0.0) * e4 * edge) * ao * (1.0 + 0.6 * wet));
+  vec3 up = uBounce * vCol.g; gD = ((vAmb + ambient(n.y, up)) * mix(vec3(ao), vec3(sqrt(ao) * sqrt(sqrt(ao)), ao, ao), bare)) * over + vAmb * (gFuzz * 0.6); gS = (around(2.0 * nv * n.y - V.y, up, vCol.a, rough) + vAmb * 0.35) * ((f0 + max(1.0 - rough - f0, 0.0) * e4 * edge * (1.0 - 0.62 * uSun.w * bare)) * ao * (1.0 + 0.6 * wet));
   if (wet > 0.02 && bare > 0.5) { float h = max(dot(n, normalize(2.0 * V + vec3(0.0, 0.9, 0.0))), 0.0); h *= h; h *= h; h *= h; gS += vAmb * (wet * h * h * (0.25 + 0.75 * h * h) * 0.34); }      // the soft light shines on wet skin too: a broad gleam from above the camera
   vec3 tint = mix(vec3(1.0), al, metal); al *= (1.0 - metal) / over; gEar = skin * vCol.b;
   lamp(normalize(uLampAt[0] - P), uLampCol[0] * sh.x, true); lamp(normalize(uLampAt[1] - P), uLampCol[1] * sh.y, true); lamp(normalize(uLampAt[2] - P), uLampCol[2] * sh.z, true);

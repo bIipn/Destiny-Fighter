@@ -11,7 +11,7 @@ vec3 film(vec3 c) {
 float hurt() { return mix(uHurt.x, uHurt.y, smoothstep(0.40, 0.60, vUv.x)); }
 vec3 bleed(vec3 c, float k) {
   if (k < 0.004) return c; vec2 b = (0.5 - abs(vUv - 0.5)) * vec2(uAspect, 1.0); float d = b.x * b.y / (b.x + b.y + 0.0001);
-  float a = k * exp(-d / (mix(0.035, 0.125, k) * (0.72 + 0.56 * vnoise(vUv * vec2(uAspect, 1.0) * 4.0 + uTime * 0.12)))); c = mix(c, c * vec3(1.10, 0.32, 0.28), min(a * 1.4, 1.0)); return c + vec3(0.36, 0.010, 0.007) * a * (0.35 + 0.65 * a);
+  float a = k * exp(-d / (mix(0.030, 0.088, k) * (0.72 + 0.56 * vnoise(vUv * vec2(uAspect, 1.0) * 4.0 + uTime * 0.12)))); c = mix(c, c * vec3(1.10, 0.32, 0.28), min(a * 1.4, 1.0)); return c + vec3(0.36, 0.010, 0.007) * a * (0.35 + 0.65 * a);
 }
 void main() {
   vec2 p = vUv - 0.5; float r2 = dot(p * vec2(1.0, 1.0 / uAspect), p * vec2(1.0, 1.0 / uAspect)); vec2 ca = p * r2 * (0.004 + 0.012 * uRead + 0.02 * hurt()); vec3 c;
