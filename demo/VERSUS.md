@@ -46,6 +46,8 @@ Good to know, and worth telling a friend who keeps losing:
 - Hands up, or a blow of your own, gets you out of any hail of blows. Pulling the stick away does not, and a slip only helps against straight ones. Low kicks go under a guard.
 - After a clinch nobody can lock up again for two and a half seconds. Until then Cross is a takedown from up close too.
 
+**OPTIONS** stops the match for both: carry on, start over, change fighters, another place, *Settings* (subtitles, vibration, light, effects, blood), the main menu, quit. Story and Versus each remember their own light.
+
 ## Balance
 How often the fighter in the row beats the one in the column, in percent; a draw counts half. Two computers play, both at the same good level (a mix of skill 0.5, 0.75 and 1), 480 fights a pair, so luck alone moves a number by about 2. "mashing" is the same fighter against everybody else when two people just press whatever they like, "boxing" when both stand outside and throw one straight blow at a time. That last column has no goal: nothing is left to luck in such a fight, so every percent of power and chin counts. With Nathan or Truck, do something else.
 

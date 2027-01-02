@@ -1,6 +1,6 @@
 # Headlights on your PS5
 
-You need your PS5 with nexHEN, kstuff and ShadowMountPlus, a computer, and the file **Headlights-PS5.zip**. Inside it is a folder named **PPSA99280** (about 250 MB): that is the game. Never rename that folder or anything in it.
+You need your PS5 with nexHEN, kstuff and ShadowMountPlus, a computer, and the file **Headlights-PS5.zip**. Inside it is a folder named **PPSA99280** (about 340 MB): that is the game. Never rename that folder or anything in it.
 
 ## Before you start
 
@@ -30,7 +30,7 @@ Want it on the console itself? The start message of ShadowMountPlus shows an add
 2. On the PS5, look up its address: *Settings > Network > Connection Status > View Connection Status*, the line **IPv4 Address**.
 3. On the computer, install [FileZilla](https://filezilla-project.org) (free). Fill in **Host**: that address, **Port**: `2121`, leave name and password empty, and press *Quickconnect*. nexHEN answers there by itself.
 4. In the menu choose *Transfer > Transfer type > Binary*. This matters: otherwise the console refuses some of the files.
-5. On the right side open `/data/homebrew` (make that folder if it is missing) and drag **PPSA99280** into it. It is about 2200 files, so give it ten minutes or so, until *Queued files* is empty. *Failed transfers* must be empty too.
+5. On the right side open `/data/homebrew` (make that folder if it is missing) and drag **PPSA99280** into it. It is about 2800 files, so give it a quarter of an hour, until *Queued files* is empty. *Failed transfers* must be empty too.
 6. Wait up to a minute for **Installed: Headlights**.
 
 ## What you should see
@@ -47,7 +47,9 @@ For **Versus** in the main menu.
 2. The console asks who is using it. Choose **another user, not yours**: with the same user, both controllers would move the same fighter. If there is no second user, choose *Add User* there: your friend can play as a guest or get a user without PSN.
 3. That is all. The game notices the second controller by itself, also in the middle of the game. Normally the one who started the game is player one.
 
-To check it, open the test page: the line *controllers* must say **2 signed in, 2 connected**, and the picture of the controller follows whoever presses something.
+Each of you picks a fighter, then player one picks the place and the time of day with the arrows. **OPTIONS** stops the fight for both: there you can change fighters or the place, and *Settings* has the blood, the effects, the light, the subtitles and the vibration.
+
+To check the controllers, open the test page: the line *controllers* must say **2 signed in, 2 connected**, and the picture of the controller follows whoever presses something.
 
 ## The test page
 
