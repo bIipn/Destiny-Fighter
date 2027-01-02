@@ -715,7 +715,8 @@ def billy(loop):
 
 # ---------------------------------------------------------------- Raul
 SHAKE = 60 / 132  # one beat; the belly swings twice in it
-R_SLAPS, R_JIG, R_WAIT, R_FLIP, R_END = (1.1, 1.52), (2.0, 5.3), 5.75, 6.38, 10.0
+R_SLAPS, R_JIG, R_WAIT, R_FLIP = (1.1, 1.52), (2.0, 5.3), 5.75, 6.38
+R_END = R_JIG[0] + 18 * SHAKE  # the tune starts with the jig: the loop comes in on a beat and is 14 of them long
 
 
 def belly(m, s, side, away, w):
@@ -760,10 +761,10 @@ def raul(loop):
     if loop:  # out of breath, laughing, three pats on the belly
         raw = take("rbx/m_gestic_laugh_loud", who, 2.0, 12.0, FPS).face(0, "Pelvis").center()
         a, d = raw.find_loop(1.2, 6.0)
-        m = raw.cut(a, a + d + 0.75).loop(d, 0.7)
+        m = raw.cut(a, a + d + 0.75).loop(d, 0.7).speed(d / (14 * SHAKE))
         m.who = who
         m.hip = m.hip - m.hip.mean(0) * [1, 0, 1]
-        air, ha, rock = np.sin(around(m, 6)), pulse(m, 4.1, 0.4, 1.3, 0.7), np.sin(around(m, 1, 0.6))
+        air, ha, rock = np.sin(around(m, 6)), pulse(m, 4.15, 0.4, 1.1, 0.7), np.sin(around(m, 1, 0.6))
         shake = np.sin(around(m, round(4 * m.seconds))) * ha
         m.move(x=0.028 * rock, y=-0.025 + 0.010 * air - 0.010 * ha + 0.006 * shake).bend("Pelvis", tilt=2.5 * rock, nod=-2 * ha)
         m.torso(nod=-1 - 4 * air * (1 - 0.6 * ha) - 8 * ha + 2.2 * shake, tilt=-3 * rock, eyes=0.5)
@@ -771,9 +772,9 @@ def raul(loop):
             m.bend(f"{s} Clavicle", tilt=-side * (2.2 * (1 + air) + 2 * shake)).bend(f"{s} UpperArm", tilt=-side * (4 + 2 * air))
         m.look(yaw=16 * np.sin(around(m, 1)), pitch=-2 - 4 * air - 22 * ha, tilt=5 * np.sin(around(m, 1, 0.5)), w=0.85)
         m.set_feet({s: f.pick([0] * m.n) for s, f in wide.items()})
-        taps = [2.45, 2.85, 3.25]
+        taps = [i * SHAKE - 0.08 for i in (6, 7, 8)]
         tap = sum(pulse(m, x, 0.08, 0.0, 0.14) for x in taps)
-        belly(m, "R", -0.05, 0.05 * (1 - tap), pulse(m, 1.9, 0.45, 1.15, 0.6))
+        belly(m, "R", -0.05, 0.05 * (1 - tap), pulse(m, 2.1, 0.45, 1.15, 0.6))
         [m.event(x + 0.08, "slap") for x in taps]
         return m.hands("relaxed", "open")
     m = idle(who, 14.0, R_END)

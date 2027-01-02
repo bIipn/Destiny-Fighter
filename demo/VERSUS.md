@@ -68,27 +68,28 @@ Good to know, and worth telling a friend who keeps losing:
 - `joint_test everett,nathan` plays without a screen and takes every joint and the skin over it apart; `form_test --say` tells where fists, feet and hips are in every blow, `--trace 3.1 3.6` prints one moment picture by picture. Both use the real bodies.
 
 ## Balance
-How often the fighter in the row beats the one in the column, in percent; a draw counts half. Two computers play, both at the same good level (a mix of skill 0.5, 0.75 and 1), 480 fights a pair, so luck alone moves a number by about 2. "mashing" is the same fighter against everybody else when two people just press whatever they like, "boxing" when both stand outside and throw one straight blow at a time. That last column has no goal: nothing is left to luck in such a fight, so every percent of power and chin counts. With Nathan or Truck, do something else.
+How often the fighter in the row beats the one in the column, in percent; a draw counts half. Two computers play, both at the same good level (a mix of skill 0.5, 0.75 and 1), 400 fights a pair, so luck alone moves a number by about 2.5. "mashing" is the same fighter against everybody else when two people just press whatever they like, "boxing" when both stand outside and throw one straight blow at a time. That last column has no goal: nothing is left to luck in such a fight, so every percent of power and chin counts. With Nathan or Truck, do something else.
 
-|  | everett | nathan | jonathan | billy | boone | truck | tizon | thicket | chupa | sabine | lechuza | jack | pumpjack | marfa | all | mashing | boxing |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **everett** | | 53 | 48 | 49 | 57 | 45 | 49 | 51 | 54 | 52 | 48 | 49 | 47 | 46 | **50** | 48 | 59 |
-| **nathan** | 47 | | 49 | 45 | 48 | 52 | 52 | 46 | 46 | 46 | 51 | 51 | 50 | 54 | **49** | 51 | 5 |
-| **jonathan** | 52 | 51 | | 49 | 48 | 51 | 50 | 52 | 50 | 50 | 49 | 44 | 51 | 49 | **50** | 51 | 40 |
-| **billy** | 51 | 55 | 51 | | 48 | 44 | 41 | 44 | 48 | 50 | 51 | 53 | 47 | 52 | **49** | 52 | 60 |
-| **boone** | 43 | 52 | 52 | 52 | | 51 | 53 | 46 | 56 | 48 | 53 | 56 | 48 | 51 | **51** | 48 | 33 |
-| **truck** | 55 | 48 | 49 | 56 | 49 | | 51 | 50 | 52 | 46 | 56 | 49 | 43 | 51 | **50** | 49 | 16 |
-| **tizon** | 51 | 48 | 50 | 59 | 47 | 49 | | 46 | 46 | 52 | 44 | 51 | 52 | 43 | **49** | 51 | 70 |
-| **thicket** | 49 | 54 | 48 | 56 | 54 | 50 | 54 | | 51 | 47 | 52 | 50 | 42 | 52 | **51** | 49 | 76 |
-| **chupa** | 46 | 54 | 50 | 52 | 44 | 48 | 54 | 49 | | 50 | 50 | 52 | 55 | 55 | **51** | 51 | 71 |
-| **sabine** | 48 | 54 | 50 | 50 | 52 | 54 | 48 | 53 | 50 | | 49 | 45 | 46 | 48 | **50** | 51 | 97 |
-| **lechuza** | 52 | 49 | 51 | 49 | 47 | 44 | 56 | 48 | 50 | 51 | | 49 | 50 | 53 | **50** | 49 | 25 |
-| **jack** | 51 | 49 | 56 | 47 | 44 | 51 | 49 | 50 | 48 | 55 | 51 | | 51 | 53 | **50** | 51 | 57 |
-| **pumpjack** | 53 | 50 | 49 | 53 | 52 | 57 | 48 | 58 | 45 | 54 | 50 | 49 | | 49 | **51** | 50 | 72 |
-| **marfa** | 54 | 46 | 51 | 48 | 49 | 49 | 57 | 48 | 45 | 52 | 47 | 47 | 51 | | **50** | 49 | 17 |
+|  | everett | nathan | jonathan | billy | raul | boone | truck | tizon | thicket | chupa | sabine | lechuza | jack | pumpjack | marfa | all | mashing | boxing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **everett** | | 53 | 49 | 50 | 47 | 56 | 46 | 51 | 45 | 54 | 51 | 52 | 50 | 49 | 47 | **50** | 49 | 56 |
+| **nathan** | 47 | | 48 | 44 | 52 | 49 | 50 | 48 | 46 | 51 | 46 | 56 | 52 | 48 | 54 | **49** | 51 | 5 |
+| **jonathan** | 51 | 52 | | 49 | 58 | 44 | 52 | 50 | 49 | 46 | 56 | 46 | 43 | 46 | 46 | **49** | 51 | 38 |
+| **billy** | 50 | 56 | 51 | | 51 | 47 | 45 | 46 | 46 | 53 | 43 | 48 | 52 | 46 | 51 | **49** | 53 | 58 |
+| **raul** | 53 | 48 | 42 | 49 | | 56 | 44 | 51 | 49 | 56 | 55 | 49 | 54 | 50 | 46 | **50** | 50 | 79 |
+| **boone** | 44 | 51 | 56 | 53 | 44 | | 49 | 48 | 48 | 51 | 48 | 55 | 56 | 47 | 51 | **50** | 50 | 30 |
+| **truck** | 54 | 50 | 48 | 55 | 56 | 51 | | 50 | 49 | 46 | 48 | 52 | 50 | 47 | 51 | **51** | 51 | 13 |
+| **tizon** | 49 | 52 | 50 | 54 | 49 | 52 | 50 | | 47 | 51 | 50 | 48 | 50 | 48 | 44 | **50** | 51 | 68 |
+| **thicket** | 55 | 54 | 51 | 54 | 51 | 52 | 51 | 53 | | 55 | 47 | 53 | 52 | 45 | 55 | **52** | 47 | 73 |
+| **chupa** | 46 | 49 | 54 | 47 | 44 | 49 | 54 | 49 | 45 | | 51 | 52 | 54 | 50 | 52 | **50** | 50 | 69 |
+| **sabine** | 49 | 54 | 44 | 57 | 45 | 52 | 52 | 50 | 53 | 49 | | 50 | 49 | 46 | 46 | **50** | 52 | 96 |
+| **lechuza** | 48 | 44 | 54 | 52 | 51 | 45 | 48 | 52 | 47 | 48 | 50 | | 56 | 52 | 47 | **50** | 48 | 25 |
+| **jack** | 50 | 48 | 57 | 48 | 46 | 44 | 50 | 50 | 48 | 46 | 51 | 44 | | 52 | 51 | **49** | 48 | 56 |
+| **pumpjack** | 51 | 52 | 54 | 54 | 50 | 53 | 53 | 52 | 55 | 50 | 54 | 48 | 48 | | 44 | **51** | 49 | 68 |
+| **marfa** | 53 | 46 | 54 | 49 | 54 | 49 | 49 | 56 | 45 | 48 | 54 | 53 | 49 | 56 | | **51** | 49 | 17 |
 
 - The table: `versus_fight_balance --table 240` (three to five minutes). `versus_fight_balance` alone takes about a minute and says which goal is missed: how even it is, how fights end, how far somebody with only one trick gets.
-- What makes a fighter himself are his numbers in `src/fight/versus_styles.cpp`. After a change there, or to a rule: `versus_fight_balance --trim src/fight/versus_styles.cpp 8` plays for eight minutes on two threads and writes better numbers into that file; then build. Once is enough. It only touches `trim` (how strong he is over all) and `EDGE` (what is left between two styles: a few percent more or less damage for that one pair).
+- What makes a fighter himself are his numbers in `src/fight/versus_styles.cpp`. After a change there, or to a rule: `versus_fight_balance --trim src/fight/versus_styles.cpp 8` plays for eight minutes on two threads and writes better numbers into that file; then build. Once is enough. With a name after the minutes (`… 6 raul`) it leaves everybody else alone: for a new fighter. It only touches `trim` (how strong he is over all) and `EDGE` (what is left between two styles: a few percent more or less damage for that one pair).
 - `TAKES` in `src/fight/versus_tuning.h` is the one number for longer or shorter fights.
 - `versus_fight_test` plays 1500 fights and checks every step: no jumps, nobody stuck, no button lost, every signature move can be stopped. `versus_fight_watch everett billy 5 0.5` tells one fight in words; add `--mash` for two people mashing.
 
@@ -121,8 +122,9 @@ A fighter looks for a clip in this order: `<id>/` , `vs/`, then `boone/` (people
 
 **Common, `vs/`** (made on Boone's body; start and end in `boone/stance`): `hook`, `overhand`, `upper`, `body_l`, `body_r`, `low_kick`, `body_kick`, `high_kick` (each with a `hit` event; the game stretches them so that it falls on the right frame), `hit_leg` (36 frames), `fall_back`, `fall_front` (72 frames, from the stance to lying still), `lie_back`, `lie_front` (loops, 3 s: groggy, trying to lift his head), `rise_back`, `rise_front` (66 frames, up to the stance), `win_1` to `win_4` (3 to 5 s, the end can be held). The jab and the straight right are Boone's.
 **Every fighter, `<id>/`**: `stance` (loop, 3 to 6 s: this is his character), `walk` (loop, coming forward), `taunt` (2 to 3 s, for the fighter screen), `win` (3 to 5 s), `sig` (the signature; events `hit`, `hit2`, `hit3` as many as it has).
-**More of their own**: the four friends, Boone and Truck have the common moves in their own version (made by `tools/anim/styles/striker.py`), and as many of these as they need: `guard`, `guard_hit`, `slip_l`, `slip_r`, `slip_b`, `step_f`, `step_b`, `step_l`, `step_r` (one step, pushed off with the far foot; the game goes through it as fast as he moves), `stance_tired`, `hit_l`, `hit_r`, `hit_f`, `hit_heavy_l`, `hit_heavy_r`, `hit_body`, `shoved`, `stagger`. In a kick the front foot lands at 0.4 of the way to the `hit`, and the kicking foot is down again after 0.6 of the way back.
-**For two, `pair/`**: as for Headlights (`_b` is the man who attacks or is on top, `_t` the other), plus `knee_l`, `knee_r` (34 frames, `hit` on frame 14, start and end in `clinch_loop`), `slam` (96 frames, `land` on frame 58, from `clinch_loop` to `mount_loop` with the anchor moved 0.60 m on). The two signatures that grab: `everett/sig_b`, `everett/sig_t`, `thicket/sig_b`, `thicket/sig_t` (numbers in `versus_styles.cpp`).
+**More of their own**: the five friends, Boone and Truck have the common moves in their own version (made by `tools/anim/styles/striker.py`), and as many of these as they need: `guard`, `guard_hit`, `slip_l`, `slip_r`, `slip_b`, `step_f`, `step_b`, `step_l`, `step_r` (one step, pushed off with the far foot; the game goes through it as fast as he moves), `stance_tired`, `hit_l`, `hit_r`, `hit_f`, `hit_heavy_l`, `hit_heavy_r`, `hit_body`, `shoved`, `stagger`. In a kick the front foot lands at 0.4 of the way to the `hit`, and the kicking foot is down again after 0.6 of the way back.
+**After the fight**: `<id>/party` (nine to twelve seconds, from standing in the ring to his last pose; its events start the sounds, things, light and cuts) and `<id>/party_loop` (what he goes on doing behind the menu) for the five friends; `vs/ruby`, `vs/della` and their `_loop` are Everett's company, in step with his.
+**For two, `pair/`**: as for Headlights (`_b` is the man who attacks or is on top, `_t` the other), plus `knee_l`, `knee_r` (34 frames, `hit` on frame 14, start and end in `clinch_loop`), `slam` (96 frames, `land` on frame 58, from `clinch_loop` to `mount_loop` with the anchor moved 0.60 m on). The three signatures that need two bodies: `everett/sig_b`, `everett/sig_t`, `thicket/sig_b`, `thicket/sig_t`, `raul/sig_b`, `raul/sig_t` (numbers in `versus_styles.cpp`).
 
 ## Sounds
 | Kind | Names |

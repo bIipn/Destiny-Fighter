@@ -102,4 +102,4 @@ python3 check.py party vs/ruby vs/della
 - **Clip names, and the names of the moments in them** (`hit`, `hit2`, `hit3`, `land`, `step`). The game stretches a blow until its `hit` falls on the picture where the rules count it, and draws the fist to the real target, so the `hit` belongs where the arm is longest.
 - **`everett/sig` at 0.40 s and `thicket/sig` at 0.43 s.** The throws for two (`sig_b`, `sig_t`) go on from exactly these poses.
 - **The clips of the story**, `boone/` and `truck/`: its scenes and its holds are timed to them.
-- **Nobody's gesture is borrowed.** If somebody who sees a stance, a taunt or a win says the name of a character from a film, a comic or a game, it has to change. The four friends are real people: they may be funny, they are never the joke.
+- **Nobody's gesture is borrowed.** If somebody who sees a stance, a taunt or a win says the name of a character from a film, a comic or a game, it has to change. The five friends are real people: they may be funny, they are never the joke.
