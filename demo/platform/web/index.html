@@ -86,17 +86,20 @@ async function files() {      // what the menu and the story need
   list = await (await fetch('packs.json')).json(); const all = first(list); let got = 0;
   await Promise.all(list.packs.map((p, i) => p.turn ? 0 : pack(i, n => { got += n; $('bar').firstChild.style.width = 100 * got / all + '%'; say(`Loading: ${(got / 1e6).toFixed(0)} of ${(all / 1e6).toFixed(0)} MB`); })));
 }
-async function later() {      // the fighters of Versus, one lot after the other, while the game runs
-  const lots = list.packs.map((p, i) => i).filter(i => list.packs[i].turn);
-  for (const i of lots) for (let go = 0; go < 4; go++) { try { await pack(i, () => {}); mod._webMore(0); break; } catch (e) { log.push('later: ' + (e && e.message)); await new Promise(r => setTimeout(r, 3000 * (go + 1))); } }
-  mod._webMore(1);
+// Everything else comes while the game runs, one lot after the other: the people of Versus, the creatures, the places.
+const lots = []; let busy = 0;
+async function bring(i) {
+  busy++; for (let go = 0; ; go++) { try { await pack(i, () => {}); break; } catch (e) { log.push('later: ' + (e && e.message)); await new Promise(r => setTimeout(r, 3000 * Math.min(go + 1, 5))); } }
+  busy--; mod._webMore(busy || lots.length ? 0 : 1);
 }
+async function later() { lots.push(...list.packs.map((p, i) => i).filter(i => list.packs[i].turn)); while (lots.length) await bring(lots.shift()); }
+function want(id) { const at = lots.findIndex(i => list.packs[i].place === id); if (at >= 0) bring(lots.splice(at, 1)[0]); }      // somebody chose this place: it need not queue
 
 async function play() {
   const b = $('play'); b.disabled = true; b.textContent = 'Loading'; $('bar').hidden = false;
   try {
     if (!document.createElement('canvas').getContext('webgl2')) throw Error('This browser cannot draw the game. Update it, or try Chrome or Safari.');
-    mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t), onThumbs: n => thumbs(n)}); await files();
+    mod = await Headlights({canvas: $('canvas'), print: t => log.push(t), printErr: t => log.push(t), onThumbs: n => thumbs(n), onWant: want}); await files();
     say('Setting up the lot'); await new Promise(r => setTimeout(r, 60)); size(); addEventListener('resize', size);
     const c = $('canvas'), from = location.hash.slice(1), args = ['--window', '--lite', '--size', c.width + 'x' + c.height, '--pictures', touch ? '512' : '1024']; if (/^(intro|fight|corner|won|failed|select|match|result)$/.test(from)) args.push('--from', from);
     mod.callMain(args); size(); document.body.classList.add('playing'); $('door').classList.add('gone'); $('thumbs').classList.add('on'); if (touch) mod._webPad(0, 0, 0, 1); c.focus(); mod._webMore(0); later();

@@ -63,6 +63,11 @@ tailgate         sfx/tailgate_1.ogg sfx/tailgate_2.ogg sfx/tailgate_3.ogg sfx/ta
 bottle           sfx/bottle_1.ogg sfx/bottle_2.ogg sfx/bottle_3.ogg  gain=0.45 near=4 far=25 bus=crowd vary=0.08
 truck_horn       sfx/truck_horn_1.ogg sfx/truck_horn_2.ogg sfx/truck_horn_3.ogg sfx/truck_horn_4.ogg  gain=0.72 near=8 far=160 bus=crowd vary=0.02
 money            sfx/money_1.ogg sfx/money_2.ogg  gain=0.71 near=2 far=14 vary=0.05
+cash_peel        sfx/cash_peel_1.ogg sfx/cash_peel_2.ogg sfx/cash_peel_3.ogg sfx/cash_peel_4.ogg sfx/cash_peel_5.ogg  gain=0.62 near=1.2 far=10 vary=0.08
+cash_tap         sfx/cash_tap_1.ogg sfx/cash_tap_2.ogg  gain=0.7 near=1.5 far=12 vary=0.05
+cash_slap        sfx/cash_slap.ogg  gain=2.1 near=2 far=20 vary=0.02
+cash_rake        sfx/cash_rake.ogg  gain=0.75 near=1.5 far=12
+press_stud       sfx/press_stud.ogg  gain=0.8 near=1.2 far=10
 
 # ---- The place
 night            sfx/night.ogg  gain=0.90 loop vary=0
@@ -209,3 +214,42 @@ versus_sting     music/versus_sting.ogg  gain=0.95 vary=0 bus=music
 versus_win       music/versus_win.ogg  gain=1.3 vary=0 bus=music
 heat_ready       sfx/heat_ready_1.ogg sfx/heat_ready_2.ogg  gain=0.75 vary=0.01 bus=ui
 combo            sfx/combo_1.ogg sfx/combo_2.ogg sfx/combo_3.ogg  gain=0.80 vary=0.02 bus=ui
+
+# ---- The places (each page loads only its own)
+# Under the feet: the same gains and the same reach as on the lot, so only the ground changes
+step_stone               places/step_stone_1.ogg places/step_stone_2.ogg places/step_stone_3.ogg places/step_stone_4.ogg places/step_stone_5.ogg places/step_stone_6.ogg  gain=0.68 near=2 far=22 vary=0.08 bus=body
+step_heavy_stone         places/step_heavy_stone_1.ogg places/step_heavy_stone_2.ogg places/step_heavy_stone_3.ogg places/step_heavy_stone_4.ogg  gain=0.79 near=2.5 far=30 vary=0.06 bus=body
+scuff_stone              places/scuff_stone_1.ogg places/scuff_stone_2.ogg places/scuff_stone_3.ogg places/scuff_stone_4.ogg  gain=0.71 near=2 far=20 vary=0.09 bus=body
+crunch_stone             places/crunch_stone_1.ogg places/crunch_stone_2.ogg places/crunch_stone_3.ogg  gain=1.45 near=4 far=60 vary=0.03 focus wet=0.3 bus=fight
+bodyfall_stone           places/bodyfall_stone_1.ogg places/bodyfall_stone_2.ogg places/bodyfall_stone_3.ogg  gain=0.90 near=3.5 far=70 vary=0.05 bus=fight
+bodyfall_heavy_stone     places/bodyfall_heavy_stone_1.ogg places/bodyfall_heavy_stone_2.ogg  gain=0.91 near=5 far=110 vary=0.04 bus=fight
+slam_stone               places/slam_stone_1.ogg places/slam_stone_2.ogg  gain=1.10 near=6 far=130 vary=0.04 bus=fight
+slap_gravel_stone        places/slap_gravel_stone_1.ogg places/slap_gravel_stone_2.ogg places/slap_gravel_stone_3.ogg  gain=1.13 near=3 far=50 vary=0.05 bus=fight
+step_carpet              places/step_carpet_1.ogg places/step_carpet_2.ogg places/step_carpet_3.ogg places/step_carpet_4.ogg places/step_carpet_5.ogg places/step_carpet_6.ogg  gain=0.68 near=2 far=22 vary=0.08 bus=body
+step_heavy_carpet        places/step_heavy_carpet_1.ogg places/step_heavy_carpet_2.ogg places/step_heavy_carpet_3.ogg places/step_heavy_carpet_4.ogg  gain=0.79 near=2.5 far=30 vary=0.06 bus=body
+scuff_carpet             places/scuff_carpet_1.ogg places/scuff_carpet_2.ogg places/scuff_carpet_3.ogg places/scuff_carpet_4.ogg  gain=0.71 near=2 far=20 vary=0.09 bus=body
+crunch_carpet            places/crunch_carpet_1.ogg places/crunch_carpet_2.ogg places/crunch_carpet_3.ogg  gain=1.45 near=4 far=60 vary=0.03 focus wet=0.3 bus=fight
+bodyfall_carpet          places/bodyfall_carpet_1.ogg places/bodyfall_carpet_2.ogg places/bodyfall_carpet_3.ogg  gain=0.90 near=3.5 far=70 vary=0.05 bus=fight
+bodyfall_heavy_carpet    places/bodyfall_heavy_carpet_1.ogg places/bodyfall_heavy_carpet_2.ogg  gain=0.91 near=5 far=110 vary=0.04 bus=fight
+slam_carpet              places/slam_carpet_1.ogg places/slam_carpet_2.ogg  gain=1.10 near=6 far=130 vary=0.04 bus=fight
+slap_gravel_carpet       places/slap_gravel_carpet_1.ogg places/slap_gravel_carpet_2.ogg places/slap_gravel_carpet_3.ogg  gain=1.13 near=3 far=50 vary=0.05 bus=fight
+# The plaza
+plaza_night              places/plaza_night.ogg  gain=0.40 loop vary=0
+plaza_day                places/plaza_day.ogg  gain=0.62 loop vary=0
+plaza_band               places/plaza_band.ogg  gain=0.30 near=9 far=130 loop vary=0 bus=music
+plaza_generator          places/plaza_generator.ogg  gain=0.80 near=3 far=60 loop vary=0
+plaza_rocket             places/plaza_rocket_1.ogg places/plaza_rocket_2.ogg places/plaza_rocket_3.ogg  gain=0.42 near=60 far=600 vary=0.03
+plaza_wheel              places/plaza_wheel.ogg  gain=0.32 near=15 far=160 vary=0.03
+plaza_bell               places/plaza_bell.ogg  gain=0.23 near=30 far=300 vary=0
+plaza_broom              places/plaza_broom.ogg  gain=0.33 near=12 far=90 vary=0.04
+plaza_knife              places/plaza_knife.ogg  gain=0.18 near=24 far=200 vary=0
+# The high yard
+zalbari_night            places/zalbari_night.ogg  gain=0.70 loop vary=0
+zalbari_day              places/zalbari_day.ogg  gain=0.54 loop vary=0
+zalbari_brook            places/zalbari_brook.ogg  gain=0.75 near=3 far=45 loop vary=0
+zalbari_bells            places/zalbari_bells_1.ogg places/zalbari_bells_2.ogg  gain=0.30 near=50 far=300 vary=0.02
+zalbari_dog              places/zalbari_dog_1.ogg places/zalbari_dog_2.ogg  gain=0.20 near=24 far=250 vary=0.03
+zalbari_hammer           places/zalbari_hammer_1.ogg places/zalbari_hammer_2.ogg  gain=0.26 near=30 far=200 vary=0.02
+zalbari_bird             places/zalbari_bird_1.ogg places/zalbari_bird_2.ogg  gain=0.23 near=24 far=200 vary=0.03
+zalbari_men              places/zalbari_men_1.ogg places/zalbari_men_2.ogg  gain=0.26 near=6 far=60 vary=0.02
+zalbari_tarp             places/zalbari_tarp_1.ogg places/zalbari_tarp_2.ogg  gain=0.23 near=8 far=80 vary=0.04

@@ -1,9 +1,8 @@
-// Everything the game loads once: clips, people and the arena.
+// Everything the game loads once: clips and people.
 #pragma once
 #include <string>
 #include <vector>
 #include "asset/formats.h"
-#include "asset/scene.h"
 
 namespace game {
 const Clip* clip(const char* path);                              // "boone/jab". Never null: a missing clip is logged once and stands still
@@ -16,9 +15,5 @@ bool fetch(const char* name);                                    // get him read
 void release(const char* name);                                  // gives his memory back. Nobody may be using him
 const Mesh& meshOf(int model);
 
-struct Arena { Scene scene; std::vector<int> models; bool ok = false; };
-bool loadLibrary();                                               // clips.txt, materials, the arena
-Arena& arena();
-int arenaModel(const char* name);                                 // a model named in scene.txt; -1 if there is none
-vec3 markPos(const char* name, vec3 fallback = {}); float markYaw(const char* name, float fallback = 0);
+bool loadLibrary();                                               // clips.txt and the materials
 }

@@ -1,0 +1,46 @@
+# Materials of the plaza in Tierra Quemada. Pictures are made by tools/env/places/plaza/pictures.py; paths are relative to this folder.
+
+# the ground: laid in a pattern, so each picture counts as it is
+pl_paving albedo=paving.jpg normal=paving_n.jpg orm=paving_orm.jpg metal=0 flags=floor,large
+pl_slab albedo=slab.jpg normal=slab_n.jpg orm=slab_orm.jpg metal=0 flags=floor
+pl_flags albedo=flags.jpg normal=flags_n.jpg orm=flags_orm.jpg metal=0 flags=floor
+pl_cobbles albedo=cobbles.jpg normal=cobbles_n.jpg orm=cobbles_orm.jpg metal=0 flags=floor
+
+# what the town is built of
+pl_stone albedo=stone.jpg normal=stone_n.jpg orm=stone_orm.jpg metal=0
+pl_cut albedo=slab.jpg normal=slab_n.jpg orm=slab_orm.jpg metal=0
+pl_slab_walk albedo=slab.jpg normal=slab_n.jpg orm=slab_orm.jpg metal=0 flags=noshadow
+pl_ochre albedo=ochre.jpg normal=ochre_n.jpg rough=0.93
+pl_rose albedo=rose.jpg normal=rose_n.jpg rough=0.93
+pl_blue albedo=blue.jpg normal=blue_n.jpg rough=0.93
+pl_white albedo=white.jpg normal=white_n.jpg rough=0.93
+pl_brickwall albedo=brickwall.jpg normal=brickwall_n.jpg rough=0.92
+pl_tiles albedo=tiles.jpg normal=tiles_n.jpg rough=0.88
+pl_wood albedo=wood.jpg normal=wood_n.jpg rough=0.84
+pl_door albedo=wood.jpg normal=wood_n.jpg tint=0.62,0.46,0.36 rough=0.58
+pl_green albedo=wood.jpg normal=wood_n.jpg tint=0.20,0.85,0.72 rough=0.55
+pl_tilefloor albedo=mosaic.jpg normal=mosaic_n.jpg rough=0.42
+
+# iron, tin, clay, cloth, fruit ...: one picture with a square for each. Painted signs and posters: another
+pl_props albedo=props.jpg orm=props_orm.jpg
+pl_signs albedo=signs.jpg rough=0.85 flags=large
+pl_leaf albedo=leaf.png rough=0.62 flags=alpha,twoside,thin
+pl_guest albedo=guests.jpg rough=0.82 flags=twoside
+
+# paper, string and wire. The shadow of the paper is cut by a second sheet that nobody sees
+pl_paper albedo=paper.png rough=0.9 flags=alpha,twoside,thin,noshadow
+pl_paper_shadow albedo=paper.png flags=alpha,twoside
+pl_twine tint=0.30,0.25,0.18 rough=0.95 flags=twoside,noshadow
+pl_cable tint=0.012,0.012,0.012 rough=0.6 flags=twoside,noshadow
+
+# reeds and peeled poles
+pl_reed albedo=wood.jpg normal=wood_n.jpg tint=2.0,1.62,0.98 rough=0.7
+
+# what shines by itself: lamps and flames; rooms behind doors and windows
+pl_lit albedo=lit.jpg glow=1,1,1 glowk=24 flags=noshadow
+pl_fire albedo=lit.jpg glow=1,1,1 glowk=10 flags=twoside,noshadow
+pl_room albedo=lit.jpg glow=1,1,1 glowk=1.5 flags=noshadow
+
+# far away
+pl_earth tint=0.20,0.12,0.07 rough=0.95
+pl_hill tint=0.060,0.066,0.045 rough=1

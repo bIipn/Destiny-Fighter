@@ -1,5 +1,6 @@
 // The screens of Versus: picking a fighter, face to face, the fight for two players, and who won.
 #include "game/hud_parts.h"
+#include "game/places.h"
 #include "game/roster.h"
 
 namespace game {
@@ -8,7 +9,7 @@ namespace {
 float mid() { return (left() + right()) * 0.5f; }
 // What a player can do about it, in as few words as there are.
 struct Row { Prompt p; const char* head; Btn icon; bool mash; };
-const Row kRows[] = {{PR_PEEL, "PULL FREE", BTN_CROSS, true}, {PR_BREAK, "BREAK IT", BTN_CIRCLE, true}, {PR_SPRAWL, "SPRAWL", BTN_CROSS, false}, {PR_BUCK, "THROW HIM OFF", BTN_CROSS, true}, {PR_GET_UP, "GET UP", BTN_CROSS, true}, {PR_LEAN, "LEAN", Btn(0), false}, {PR_ELBOW, "HIT HIM", BTN_SQUARE, false}, {PR_SLIP, "SLIP", BTN_CIRCLE, false}, {PR_GUARD, "HANDS UP", BTN_R2, false}, {PR_LET_GO, "LET GO", Btn(0), false}};
+const Row kRows[] = {{PR_PEEL, "PULL FREE", BTN_CROSS, true}, {PR_BREAK, "BREAK IT", BTN_CIRCLE, true}, {PR_SPRAWL, "SPRAWL", BTN_CROSS, false}, {PR_BUCK, "THROW HIM OFF", BTN_CROSS, false}, {PR_GET_UP, "GET UP", BTN_CROSS, true}, {PR_LEAN, "LEAN", Btn(0), false}, {PR_ELBOW, "HIT HIM", BTN_SQUARE, false}, {PR_SLIP, "SLIP", BTN_CIRCLE, false}, {PR_GUARD, "HANDS UP", BTN_R2, false}, {PR_LET_GO, "LET GO", Btn(0), false}};
 const char* kNumbers[] = {"", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"};
 // Where the words about a fighter go: on a TV, and on a phone, where small print cannot be read and there are no buttons to show.
 struct Sheet { float tag, tagY, name, nameY, room, kind, kindY, size, sizeY, stat, statY, step, bar, long_, thick, about, aboutY, wide; };
@@ -43,23 +44,57 @@ void Hud::fighters(const FighterScreen& s, float t, float a) {
     if (touch) { text(BOLD, 47, x, 794, st.sig.name, A(c, k), al, 1); continue; }
     button(BTN_L1, pad, x + sg * 30, 738, 46, k); text(BOLD, 34, x + sg * 72, 734, st.sig.name, A(c, k), al, 1); paragraph(TEXT, 25, x + sg * 72, 768, 380, e.special, A(DIM, k), al, 1.2f);
   }
-  // ---- the top: what to do, and two things to choose
+  // ---- the top: what to do, and how good the computer is
   text(BOLD, touch ? 42.0f : 34.0f, cx + 4, touch ? 80.0f : 84.0f, s.two ? "CHOOSE YOUR FIGHTERS" : s.turn ? "NOW PICK HIM SOMEBODY TO FIGHT" : "CHOOSE YOUR FIGHTER", A(PAPER, a), CENTER, 6);
-  static const char* const lights[3] = {"Night", "Sunset", "Day"}; static const char* const levels[3] = {"Computer: easy", "Computer: normal", "Computer: hard"}; const char* word[2] = {lights[s.light < 0 || s.light > 2 ? 0 : s.light], levels[s.level < 0 || s.level > 2 ? 1 : s.level]}; const Btn key[2] = {BTN_TRIANGLE, BTN_SQUARE}; const int chipsOn = s.two ? 1 : 2; const float z = touch ? 42.0f : 27.0f, icon = touch ? 0.0f : 46.0f;
-  float total = 0; for (int i = 0; i < chipsOn; i++) total += icon + width(BOLD, z, word[i]) + 44 + (i ? 18 : 0); float x = cx - total * 0.5f; chips[0] = chips[1] = {-1, -1, -1, -1};
-  for (int i = 0; i < chipsOn; i++) { const float cw = icon + width(BOLD, z, word[i]) + 44, ch = touch ? 84.0f : 50.0f, cy = touch ? 112.0f : 116.0f; panel(x, cy, cw, ch, {0.05f, 0.052f, 0.060f, 0.72f * a}, ch * 0.5f); outline(x, cy, cw, ch, {1, 1, 1, 0.20f * a}, ch * 0.5f); if (!touch) button(key[i], pad, x + 34, cy + ch * 0.5f, 34, a); text(BOLD, z, x + icon + 22, cy + ch * 0.5f + z * 0.34f, word[i], A(PAPER, a), LEFT, 0, 0); chips[i] = onPage(x, cy - 14, x + cw, cy + ch + 14); x += cw + 18; }
+  static const char* const levels[3] = {"Computer: easy", "Computer: normal", "Computer: hard"}; const char* word = levels[s.level < 0 || s.level > 2 ? 1 : s.level]; const float z = touch ? 42.0f : 27.0f, icon = touch ? 0.0f : 46.0f; chips[0] = chips[1] = {-1, -1, -1, -1};
+  if (!s.two) { const float cw = icon + width(BOLD, z, word) + 44, x = cx - cw * 0.5f, ch = touch ? 84.0f : 50.0f, cy = touch ? 112.0f : 116.0f; panel(x, cy, cw, ch, {0.05f, 0.052f, 0.060f, 0.72f * a}, ch * 0.5f); outline(x, cy, cw, ch, {1, 1, 1, 0.20f * a}, ch * 0.5f); if (!touch) button(BTN_SQUARE, pad, x + 34, cy + ch * 0.5f, 34, a); text(BOLD, z, x + icon + 22, cy + ch * 0.5f + z * 0.34f, word, A(PAPER, a), LEFT, 0, 0); chips[0] = onPage(x, cy - 14, x + cw, cy + ch + 14); }
   // ---- the bottom of the middle: the next thing to press
-  go = {-1, -1, -1, -1}; const float gy = y0 - 104; if (!touch) glow(cx - 260, gy - 40, 520, 84, {0, 0, 0, 0.42f * a}, 90); const bool all = s.side[0].ready && s.side[1].ready;
-  if (all) return; if (touch) { const char* b = s.turn ? "FIGHT" : "PICK"; const float bw = 330, bh = 92; panel(cx - bw / 2, gy - 58, bw, bh, A(mine(s.turn), 0.95f * a), bh / 2); text(HEAD, 54, cx, gy + 7, b, {0.05f, 0.05f, 0.06f, a}, CENTER, 3, 0); go = onPage(cx - bw / 2, gy - 74, cx + bw / 2, gy + 46); return; }
+  go = back = {-1, -1, -1, -1}; const float gy = y0 - 104; if (!touch) glow(cx - 260, gy - 40, 520, 84, {0, 0, 0, 0.42f * a}, 90); const bool all = s.side[0].ready && s.side[1].ready;
+  if (all) return; if (touch) { const char* b = s.turn ? "FIGHT" : "PICK"; const float bw = 330, bh = 92; panel(cx - bw / 2, gy - 58, bw, bh, A(mine(s.turn), 0.95f * a), bh / 2); text(HEAD, 54, cx, gy + 7, b, {0.05f, 0.05f, 0.06f, a}, CENTER, 3, 0); go = onPage(cx - bw / 2, gy - 74, cx + bw / 2, gy + 46); text(BOLD, 42, L + 76, 1028, "Back", A(SOFT, a)); back = onPage(L, 936, L + 300, H); return; }
   const bool wait = s.two && (s.side[0].ready || s.side[1].ready); const char* say = wait ? (s.side[0].ready ? "WAITING FOR PLAYER 2" : "WAITING FOR PLAYER 1") : "PICK"; const float tw = width(BOLD, 34, say, 3) + (wait ? 0.0f : 62.0f), px = cx - tw * 0.5f; if (!wait) button(BTN_CROSS, pad, px + 22, gy - 12, 46, a); text(BOLD, 34, px + (wait ? 0.0f : 62.0f), gy, say, A(PAPER, a * (wait ? 0.7f + 0.3f * sinf(t_ * 4) : 1)), LEFT, 3);
   if (!s.two && !s.turn) text(TEXT, 26, cx, gy + 38, "A second controller can join: press a button on it", A(DIM, a), CENTER); else if (!wait) { const char* back = "Back"; const float w2 = width(TEXT, 26, back) + 40; button(BTN_CIRCLE, pad, cx - w2 * 0.5f + 12, gy + 30, 30, 0.8f * a); text(TEXT, 26, cx - w2 * 0.5f + 40, gy + 39, back, A(DIM, a), LEFT); }
 }
+
+// ---------------------------------------------------------------- choosing the place: a picture of it all over the screen, its name, and the light
+void Hud::where(const PlaceScreen& s, float t, float going) {
+  const float L = left(), R = right(), cx = mid(), in = ease(t * 2.5f), gone = going < 0 ? 0 : ease(going * 2.2f), a = in * (1 - gone), turn = ease(s.t / 0.30f);
+  // ---- the picture: it comes in over the last one, and never stands quite still
+  auto card = [&](int place, int hour, float k, float slide) {
+    const std::string file = postcard(place, hour); const GLuint im = image(file.c_str()); const float grow = 1.05f + 0.012f * sinf(t_ * 0.21f), w = maxf(R - L, W) * grow, h = w * 9 / 16; fade({0, 0, 0, k}); if (!im) return;
+    const float dim = lerpf(1, 0.42f, gone); picture(im, cx - w * 0.5f + slide + 6 * sinf(t_ * 0.13f), H * 0.5f - h * 0.5f, w, h, {dim, dim, dim, k});
+  };
+  fade({0, 0, 0, 1}); if (turn < 1) card(s.was, s.wasHour, in, 0); card(s.at, s.hour, in * turn, s.push * (1 - turn) * 70);
+  for (int p = ANY; p < placeCount(); p++) for (int h = 0; h < 3; h++) if (const bool seen = (p == s.at && h == s.hour) || (p == s.was && h == s.wasHour && s.t < 0.5f); !seen) ui::forget(postcard(p, h).c_str());      // one picture at a time is enough to keep
+  glow(L - 400, 830, R - L + 800, 600, {0, 0, 0, 0.72f * in}, 190); glow(L - 400, -420, R - L + 800, 470, {0, 0, 0, 0.66f * a}, 190);
+  // ---- what it is called
+  const std::string name = s.at == ANY ? "ANYWHERE" : placeAt(s.at).title, is = s.at == ANY ? "Let luck decide" : placeAt(s.at).where; const float big = touch ? 150.0f : 136.0f, low = touch ? 850.0f : 866.0f, k = in * turn;
+  text(HEAD, fit(HEAD, big, name.c_str(), R - L - 420, 1), cx, low, name.c_str(), A(PAPER, k), CENTER, 1, 0.85f); text(BOLD, touch ? 50.0f : 40.0f, cx, low + (touch ? 66.0f : 58.0f), is.c_str(), A(AMBER, k), CENTER, 1);
+  if (gone > 0) { const float z = touch ? 40.0f : 30.0f; const char* dots[4] = {"", ".", "..", "..."}; char m[16]; snprintf(m, sizeof m, "On the way%s", dots[int(t_ * 2.5f) & 3]); text(TEXT, z, cx - width(TEXT, z, "On the way") * 0.5f, low + (touch ? 130.0f : 112.0f), m, A(SOFT, gone)); }
+  for (vec4* q : {&go, &back, &chips[0], &chips[1], &lights[0], &lights[1], &lights[2]}) *q = {-1, -1, -1, -1};
+  if (gone > 0 && going > 3 && !placeHere(s.at)) { // a web page that is still fetching it: whoever does not want to wait goes back
+    if (touch) { text(BOLD, 42, L + 76, 1028, "Back", A(SOFT, gone)); back = onPage(L, 936, L + 300, H); } else { button(BTN_CIRCLE, pad, L + 92, 999, 34, 0.85f * gone); text(TEXT, 28, L + 124, 1009, "Back", A(SOFT, gone)); }
+  }
+  if (a < 0.01f) return;
+  // ---- the top: what to do, and night, sunset or day
+  text(BOLD, touch ? 42.0f : 34.0f, cx + 4, touch ? 80.0f : 84.0f, "CHOOSE THE PLACE", A(PAPER, a), CENTER, 6);
+  static const char* const hours[3] = {"Night", "Sunset", "Day"}; const float z = touch ? 42.0f : 27.0f, icon = touch ? 0.0f : 46.0f, ch = touch ? 84.0f : 50.0f, cy = touch ? 112.0f : 116.0f, pad0 = touch ? 34.0f : 24.0f; auto can = [&](int i) { return s.at == ANY || hourAt(s.at, i) == i; }; const int kinds = can(0) + can(1) + can(2); const bool keys = !touch && kinds > 1; float cw = keys ? icon : 0; for (int i = 0; i < 3; i++) if (can(i)) cw += width(BOLD, z, hours[i]) + pad0 * 2; float x = cx - cw * 0.5f;
+  panel(x, cy, cw, ch, {0.05f, 0.052f, 0.060f, 0.72f * a}, ch * 0.5f); outline(x, cy, cw, ch, {1, 1, 1, 0.20f * a}, ch * 0.5f); if (keys) { button(BTN_TRIANGLE, pad, x + 32, cy + ch * 0.5f, 34, a); x += icon; }
+  for (int i = 0; i < 3; i++) if (can(i)) { const float w = width(BOLD, z, hours[i]) + pad0 * 2; const bool on = s.hour == i; if (on) panel(x + 4, cy + 4, w - 8, ch - 8, A(AMBER, 0.95f * a), ch * 0.5f - 4); text(BOLD, z, x + w * 0.5f, cy + ch * 0.5f + z * 0.34f, hours[i], on ? vec4{0.05f, 0.05f, 0.06f, a} : A(PAPER, 0.85f * a), CENTER, 0, 0); lights[i] = onPage(x, cy - 14, x + w, cy + ch + 14); x += w; }
+  // ---- left and right, and where one is
+  for (int i = 0; i < 2; i++) { const float ax = i ? R - (touch ? 110.0f : 96.0f) : L + (touch ? 110.0f : 96.0f), ay = touch ? 540.0f : 520.0f, r = touch ? 66.0f : 44.0f, nudge = s.push == (i ? 1.0f : -1.0f) ? 10 * (1 - turn) : 0; panel(ax - r, ay - r, 2 * r, 2 * r, {0.05f, 0.052f, 0.060f, 0.60f * a}, r); arrow(ax + (i ? nudge : -nudge), ay, r * 0.72f, i ? 0 : PI, A(PAPER, a)); chips[i] = onPage(ax - r - 60, ay - 190, ax + r + 60, ay + 190); }
+  std::vector<int> row; for (int p = 0; p < placeCount(); p++) if (placeOffered(p)) row.push_back(p); row.push_back(ANY); const float dx = cx - float(row.size() - 1) * 14, dy = low - (touch ? 158.0f : 146.0f); for (size_t p = 0; p < row.size(); p++) panel(dx + float(p) * 28 - 5, dy - 5, 10, 10, A(row[p] == s.at ? AMBER : PAPER, (row[p] == s.at ? 1.0f : 0.35f) * a), 5);
+  // ---- the bottom: the next thing to press
+  if (touch) { const float bw = 420, bh = 92, by = 966; panel(cx - bw / 2, by, bw, bh, A(AMBER, 0.95f * a), bh / 2); text(HEAD, 54, cx, by + 65, "FIGHT HERE", {0.05f, 0.05f, 0.06f, a}, CENTER, 3, 0); go = onPage(cx - bw / 2 - 20, by - 14, cx + bw / 2 + 20, H); text(BOLD, 42, L + 76, by + 62, "Back", A(SOFT, a)); back = onPage(L, by - 30, L + 300, H); return; }
+  const char *yes = "FIGHT HERE", *no = "Back"; const float w1 = width(BOLD, 34, yes, 3) + 62, w2 = width(TEXT, 28, no) + 48, gap = 56, bx = cx - (w1 + gap + w2) * 0.5f, by = 1010; button(BTN_CROSS, pad, bx + 22, by - 12, 46, a); text(BOLD, 34, bx + 62, by, yes, A(PAPER, a), LEFT, 3); button(BTN_CIRCLE, pad, bx + w1 + gap + 16, by - 11, 34, 0.85f * a); text(TEXT, 28, bx + w1 + gap + 48, by - 1, no, A(SOFT, a));
+}
+void Hud::loading(float t) { const float k = ease((t - 0.5f) / 0.4f), x = right() - 110, y = H - 110; for (int i = 0; i < 3; i++) panel(x + float(i - 1) * 26 - 6, y - 6, 12, 12, A(PAPER, k * (0.25f + 0.6f * sat(sinf(t_ * 5 - float(i) * 0.9f)))), 6); }
 
 // ---------------------------------------------------------------- face to face
 void Hud::faceOff(const int who[2], float t, float a) {
   const float L = left(), R = right(), cx = mid(); glow(L - 100, 760, R - L + 200, 420, {0, 0, 0, 0.62f * a}, 200);
   for (int q = 0; q < 2; q++) { const float in = ease((t - 0.10f - 0.25f * float(q)) / 0.45f), x = q ? R - 90 + (1 - in) * 260 : L + 90 - (1 - in) * 260, room = (R - L) * 0.5f - 210; const std::string& n = nameOf(who[q]); const Align al = q ? RIGHT : LEFT; const float z = fit(HEAD, 170, n.c_str(), room, 1); text(HEAD, z, x, 930, n.c_str(), A(PAPER, in * a), al, 1, 0.9f); text(BOLD, touch ? 48.0f : 40.0f, x, touch ? 996.0f : 992.0f, kRoster[who[q]].kind, A(mine(q), in * a), al, 2); }
   const float k = ease((t - 0.45f) / 0.25f), z = 150 + 120 * (1 - k); text(HEAD, z, cx, 940, "VS", A(AMBER, k * a), CENTER, 2, 0.9f);
+  { const float m = ease((t - 0.30f) / 0.40f) * a, s1 = touch ? 46.0f : 34.0f, y = touch ? 1058.0f : 1046.0f, w1 = width(BOLD, s1, here[0].c_str(), 3), w2 = width(TEXT, s1 * 0.86f, here[1].c_str()), x = cx - (w1 + 26 + w2) * 0.5f; text(BOLD, s1, x, y, here[0].c_str(), A(PAPER, 0.92f * m), LEFT, 3); text(TEXT, s1 * 0.86f, x + w1 + 26, y, here[1].c_str(), A(SOFT, 0.85f * m)); }      // where it happens
   if (touch) return;      // his buttons have their names on them already
   // the buttons in one row, for whoever has just been handed a controller
   struct Key { Btn b; const char* word; }; static const Key keys[] = {{BTN_SQUARE, "Left"}, {BTN_TRIANGLE, "Right"}, {BTN_R1, "Kick"}, {BTN_CROSS, "Takedown"}, {BTN_CIRCLE, "Slip"}, {BTN_R2, "Guard"}, {BTN_L1, "Signature"}}; const float show = ease((t - 0.55f) / 0.35f) * a, size = 44, gap = 40; float room = -gap;
@@ -135,7 +170,7 @@ void Hud::moveList(const fight::Style* const* s, float a) {
     }
     return;
   }
-  const float x = 930, x2 = 1240; struct Line { Btn b; const char *plain, *more; }; const Line keys[] = {{BTN_SQUARE, "Left hand", "Stick at him: hook"}, {BTN_TRIANGLE, "Right hand", "Stick at him: overhand. After a slip: uppercut"}, {BTN_R1, "Kick", "Stick at him: high"}, {BTN_L2, "Hold: go low", "Any of the three, to the body"}, {BTN_CROSS, "Take him down", "Close up: grab him. When he shoots: sprawl"}, {BTN_CIRCLE, "Slip", "Then your next punch counts for more"}, {BTN_R2, "Guard (hold)", ""}, {BTN_L1, "Signature move", "When the bar is full"}};
+  const float x = 930, x2 = 1240; struct Line { Btn b; const char *plain, *more; }; const Line keys[] = {{BTN_SQUARE, "Left hand", "Stick at him: hook"}, {BTN_TRIANGLE, "Right hand", "Stick at him: overhand. After a slip: uppercut"}, {BTN_R1, "Kick", "Stick at him: high"}, {BTN_L2, "Hold: go low", "Any of the three, to the body"}, {BTN_CROSS, "Take him down", "Close up: grab him. When he shoots: sprawl"}, {BTN_CIRCLE, "Slip", "Then your next punch counts for more"}, {BTN_R2, "Guard (hold)", "Hit back the moment his blow is on your arms"}, {BTN_L1, "Signature move", "When the bar is full"}};
   float y = 150; text(BOLD, 26, x - 26, 92, "THE BUTTONS", A(AMBER, a), LEFT, 3); for (auto& k : keys) { button(k.b, pad, x, y - 10, 44, a); text(BOLD, 29, x + 52, y, k.plain, A(PAPER, a)); text(TEXT, 26, x2 + 60, y, k.more, A(DIM, a)); y += 51; }
   for (int i = 0; i < 2; i++) { const float cx = i ? 1400.0f : 904.0f; float cy = 620; text(BOLD, 26, cx, cy, names[i].c_str(), A(mine(i), a), LEFT, 3); cy += 50; for (const Combo& c : s[i]->combo) { if (!c.name || c.n < 1) continue; text(BOLD, 27, cx, cy, c.name, A(PAPER, a)); float px = cx + 14; const float iy = cy + 32; for (int j = 0; j < c.n; j++) { const Hand h = handOf(c.move[j]); button(h.b, pad, px + 12, iy, 32, a); px += 40; if (h.word[0]) { text(TEXT, 21, px - 6, iy + 8, h.word, A(DIM, a)); px += width(TEXT, 21, h.word) + 8; } } cy += 88; } }
 }

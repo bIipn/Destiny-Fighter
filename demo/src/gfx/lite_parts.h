@@ -14,7 +14,7 @@ constexpr int MASK = 512, LIGHT = 384, MAX_LAYERS = 6, LOSS = 512, CLOSE_LAMPS =
 struct View { const Frame* f = nullptr; float asp = 1, th = 1; vec3 eye, fwd, right, up, rayX, rayY, side[4], bounce; mat4 vp; int columns = 1280, lines = 720; vec2 use{1, 1}; };      // side: the four sides of the view, pointing outward. columns, lines: pixels; use: which part of the full-size pictures they fill
 bool inView(const View& v, vec3 middle, float r);
 bool inView(const View& v, vec3 lo, vec3 hi);
-struct Lamp { vec3 pos, dir, right, up, color; float power = 0, half = 0, width = 1; bool shadow = false; u64 key = 0; bool spot() const { return width < 0; } };      // one Light, ready to use. key: changes when it moves. spot: the round spotlight, the only one that moves all the time
+struct Lamp { vec3 pos, dir, right, up, color; float power = 0, half = 0, width = 1; bool shadow = false; u64 key = 0; bool spot() const { return width < 0; } };      // one Light, ready to use. right, up: shorter than one metre where its beam is spread wider. key: changes when it moves. spot: the round spotlight, the only one that moves all the time
 extern std::vector<Lamp> gLamps;
 float reach(const Lamp& l, vec3 p);                             // light of one lamp at a point, shadows aside
 void begin(Shader& s, const View& v, bool lamps);               // makes it the current shader and, once per picture, tells it about the camera, the air and all lamps
@@ -42,8 +42,8 @@ inline void step(const char*) {}
 // ---- pictures
 struct Pair { GLuint color = 0, relief = 0; };                  // colour with skin or cut-out in the fourth channel; normal, roughness and shade
 struct Stack {                                                  // many pictures of one size behind one name
-  int size = 256; bool color = true; GLuint id = 0; int used = 0, room = 0; std::vector<Image> waiting;
-  int add(Image&& im); void finish();
+  int size = 256; bool color = true; GLuint id = 0; int used = 0, room = 0; std::vector<std::pair<int, Image>> waiting; std::vector<int> spare;      // spare: layers nobody needs any more; they are filled again first
+  int add(Image&& im); void drop(int layer); void finish();
 };
 enum Use { USE_PERSON, USE_WORLD, USE_GROUND };
 struct Pictures { Image color, relief; };
@@ -56,7 +56,7 @@ extern GLuint gClouds;                                          // that picture
 
 // ---- people
 struct Part { GLuint vao = 0, buf[2] = {0, 0}; std::vector<Range> subs; Range group[3]; int count = 0; };                                              // group: what the crowd shader draws in one go. 0 large pictures, 1 small ones, 2 cut-outs
-struct Skin { MaterialDef d; Pair pics; GLuint emis = 0; float layer = 0, half = -1; int group = 0; bool tinted = true, cut = false; };                                   // half: of the wound map, see Mat
+struct Skin { MaterialDef d; Pair pics; GLuint emis = 0; float layer = 0, part = -1; int group = 0; bool tinted = true, cut = false; };                                   // part: of the wound map, see Mat
 struct Body { std::vector<Part> levels; Part shadow; vec3 posK, posB, eye; float uvK = 1; std::vector<Skin> skins; std::vector<Vertex> coarse; std::vector<u16> triangles; bool named = false, fighter = false; };      // coarse, triangles: the shadow body. named: has its own pictures and can be shown from close up
 struct Someone { const xform* bones = nullptr; int who = 0, model = 0, row = 0, level = 0, mapped = 0; float dist = 0; bool close = false, fading = false, visible = false; vec3 middle, head; float foot = 0; float pick[CLOSE_LAMPS][4]; };      // one person of this picture. mapped: which of the three shadow lamps count for them (bits)
 extern GLuint gPeople; extern std::vector<Someone> gCast; extern std::unordered_map<int, Body> gBodies;
@@ -71,7 +71,7 @@ void peopleAttribs(int stride);
 
 // ---- the world
 bool worldInit();
-void addThing(int model, SmallMesh&& s, const Defs& defs);
+void addThing(int model, SmallMesh&& s, const Defs& defs); void dropThing(int model);
 void prepareWorld(const Frame& f);                              // puts everything that never moves together, when it has changed
 void drawWorld(const View& v);
 void drawNeon(const View& v, GLuint scene, int w, int h, vec2 use);      // what shines all by itself, into the picture of what glows: scene is the finished picture, w and h the size of the small one

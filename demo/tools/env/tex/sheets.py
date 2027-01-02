@@ -448,55 +448,6 @@ def phone_art():
     return a.c
 
 
-def note_art(back):
-    """A worn banknote of nobody's money: line work, a pumpjack in an oval, a hundred of something."""
-    h, w = size = (272, 640)
-    ink, paper = srgb(38, 74, 50), srgb(172, 180, 146)
-    a = Art(size, paper)
-    y, x = np.mgrid[0:h, 0:w] + 0.5
-    wave = np.sin(x * 0.16 + 5 * np.sin(y * 0.045)) * np.sin(y * 0.30 + 4 * np.sin(x * 0.028))
-    a.put(step(0.35, 0.9, np.abs(wave)), srgb(116, 140, 104), 0.45)
-    lace = np.sin((x + y) * 0.42) * np.sin((x - y) * 0.42)
-    rim = frame(size, 8, 8, w - 8, h - 8, 6) - frame(size, 40, 34, w - 40, h - 34, 10)
-    a.put(rim * step(-0.5, 0.15, lace), ink, 0.95).put(frame(size, 8, 8, w - 8, h - 8, 6, 3) + frame(size, 40, 34, w - 40, h - 34, 10, 2), ink)
-    mid = 0.5 if back else 0.36
-    r = np.hypot((x - w * mid) / (128 if back else 92), (y - h / 2) / (84 if back else 90))
-    a.put(step(1.02, 0.99, r), srgb(150, 164, 128)).put(step(1.02, 0.99, r) * step(0.1, 0.6, np.sin(y * 1.5 + 1.2 * np.sin(x * 0.05))), ink, 0.55)
-    a.put(step(0.035, 0.015, np.abs(r - 1.0)), ink)
-    cx, cy = w * mid, h / 2 + 46  # the pumpjack
-    at = lambda *q: [(cx + u, cy + v) for u, v in q]
-    for part in (
-        ((-52, 0), (52, 0), (52, 8), (-52, 8)),
-        ((-26, 0), (-4, -66), (4, -66), (26, 0), (18, 0), (0, -52), (-18, 0)),
-        ((-58, -44), (50, -78), (52, -69), (-56, -35)),
-        ((50, -90), (66, -84), (66, -54), (54, -58)),
-        ((-66, -34), (-44, -42), (-38, -12), (-60, -6)),
-        ((60, -60), (62, -60), (62, 0), (60, 0)),
-    ):
-        a.put(shape(size, at(*part)) * step(1.0, 0.98, r), srgb(20, 42, 28))
-    if back:
-        for u in (116, w - 116):
-            a.words("100", "slab", 44, u, h / 2, ink)
-    else:
-        a.words("100", "slab", 66, 460, 116, ink).words("ONE HUNDRED", "narrow", 25, 460, 176, ink, spacing=3, fit=200)
-        a.put(frame(size, 362, 198, 558, 201), ink)
-    for u, v in ((62, 28), (w - 62, 28), (62, h - 28), (w - 62, h - 28)):
-        a.put(frame(size, u - 34, v - 18, u + 34, v + 18, 8), paper).words("100", "slab", 25, u, v, ink)
-    # Years in pockets: folds, soft corners, grease.
-    fold = sum(np.exp(-(((x - w * k + 3 * np.sin(y * 0.05 + k * 9)) / 2.2) ** 2)) for k in (0.26, 0.5, 0.735)) + np.exp(-(((y - h * 0.5) / 2.0) ** 2))
-    cloud, crease = noise(size, (4, 9), 91 + back, 5, 0.65), step(1.6, 0.3, cells(size, 130, 5 + back)[0])
-    a.c = mix(a.c, srgb(196, 194, 166), clamp(fold * 0.5 + crease * 0.22)) * (0.62 + 0.62 * cloud)[..., None]
-    return mix(a.c, srgb(84, 78, 56), 0.5 * step(0.62, 0.85, noise(size, (3, 6), 71 + back, 4)))
-
-
-def edge_art():
-    """The side of a stack of notes."""
-    y, x = np.mgrid[0:64, 0:640] + 0.5
-    k = noise((64, 640), (40, 3), 12, 2, 0.8)
-    c = np.ones((64, 640, 3), np.float32) * srgb(150, 154, 124)
-    return c * (0.25 + 0.95 * k * (0.7 + 0.3 * np.sin(y * 1.9)))[..., None]
-
-
 def call_art():
     """A phone with somebody on the line."""
     size = (272, 128)
@@ -616,9 +567,6 @@ def props():
             col, kind = SWATCHES[name]
             c[at], rough[at], metal[at] = swatch(srgb(*col), i * 7, kind)
     for name, art, r in (
-        ("note", note_art(False), 0.80),
-        ("note_back", note_art(True), 0.80),
-        ("note_edge", edge_art(), 0.90),
         ("call", call_art(), 0.10),
         ("case_back", case_art(), 0.55),
     ):

@@ -1,13 +1,21 @@
 """What hits whom, and what his body does about it: the simulations behind the hits and knockouts (see physics.py)."""
 
+import importlib
+
 import boone
 import truck
 from fighter import head_space
 from physics import Body
+from styles import striker
 
 HOME = {"boone": boone.home, "truck": truck.home}
 WEIGHT = {"boone": 77, "truck": 127}  # kilos
 HEFT = {"boone": 1.0, "truck": 1.35}  # how much harder he has to be hit for the same effect
+BOXERS = [who for who in ("everett", "nathan", "jonathan", "billy") if hasattr(importlib.import_module("styles." + who), "me")]
+for _who in BOXERS:  # the fighters of styles/striker.py: a fit man of that height
+    HOME[_who] = importlib.import_module("styles." + _who).me
+    WEIGHT[_who] = 25 * striker.m_tall(HOME[_who]) ** 2
+    HEFT[_who] = WEIGHT[_who] / 77
 JAW = {1: (0.04, 0.08, 0.05), -1: (0.04, 0.08, -0.05), 0: (0.05, 0.11, 0.0)}  # up, forward and to his left of the top of his neck
 
 
@@ -100,9 +108,9 @@ def punch(side, push, chest, big=False):
 
 def light(who, side):
     """Mostly his head, but his shoulders go with it and he rocks back on his heels: it has to be seen from across a room."""
-    e, give = 0.62, 0.13 if who == "boone" else 0.10
+    e, give, k = 0.62, 0.10 if who == "truck" else 0.13, HEFT[who]
     way = lambda v: [(0, 0), (0.14, v), (e, 0)]
-    push, chest, soft = (25, 24, 0.36) if who == "boone" else (31, 30, 0.46)
+    push, chest, soft = (31, 30, 0.46) if who == "truck" else (25 * k, 24 * k, 0.36)
     return shaken(
         who,
         e,
@@ -117,9 +125,9 @@ def light(who, side):
 
 def heavy(who, side):
     """The head goes, the back follows it, and then he's hurt: chin down, shoulders up, finding his hands."""
-    e, give = 1.05, 0.23 if who == "boone" else 0.16
+    e, give, k = 1.05, 0.16 if who == "truck" else 0.23, HEFT[who]
     way = lambda v: [(0, 0), (0.03, v * 0.02), (0.24, v), (0.56, v * 0.85), (e, 0)]
-    push, chest, soft = (30, 46, 0.26) if who == "boone" else (38, 36, 0.44)
+    push, chest, soft = (38, 36, 0.44) if who == "truck" else (30 * k, 46 * k, 0.26)
     hips = {
         "x": way(-side * give * 0.42),
         "z": way(-give * 1.12),
@@ -138,9 +146,9 @@ def heavy(who, side):
 def stagger(who):
     """His legs stop taking orders and his guard falls. For a moment he is out on his feet, his arms feeling for something to
     hold."""
-    e = 1.40
-    push, chest, soft = (30, 44, 0.26) if who == "boone" else (42, 54, 0.36)
-    wide, low, ahead, nod = (0.40, 0.30, 0.32, 16) if who == "boone" else (0.56, 0.40, 0.30, 18)  # where his hands go
+    e, k = 1.40, HEFT[who]
+    push, chest, soft = (42, 54, 0.36) if who == "truck" else (30 * k, 44 * k, 0.26)
+    wide, low, ahead, nod = (0.56, 0.40, 0.30, 18) if who == "truck" else (0.40, 0.30, 0.32, 16)  # where his hands go
     hips = {
         "x": [(0, 0), (0.18, -0.05), (0.45, 0.08), (0.78, -0.05), (e, 0)],
         "z": [(0, 0), (0.05, -0.02), (0.36, -0.25), (0.72, -0.27), (1.10, -0.09), (e, 0)],
@@ -161,7 +169,7 @@ def to_body(who):
     """The air goes out of him: he folds over it, elbows in."""
     e, k = 0.70, HEFT[who]
     way = lambda v: [(0, 0), (0.12, v), (0.28, v * 0.85), (e, 0)]
-    fold, dip = (30, 0.05) if who == "boone" else (42, 0.08)
+    fold, dip = (42, 0.08) if who == "truck" else (30, 0.05)
     curl = HOME[who](e)
     w = curl.c(way(1.0))
     curl.torso(nod=fold * w, turn=6 * w)
@@ -201,16 +209,23 @@ def from_behind(who):
     )
 
 
-def on_the_guard():
-    """Boone takes it on the forearms: his own gloves come back at him and it moves all of him, but his chin stays covered."""
-    e = 0.55
+def to_leg(who):
+    """The front leg is kicked away to the inside. He drops onto it, and the rest of him comes after."""
+    e = 0.70
+    way = lambda v: [(0, 0), (0.13, v), (0.26, v * 0.85), (e, 0)]
+    return shaken(who, e, [], {"x": way(-0.05), "y": way(-0.075), "z": way(-0.02), "tilt": way(-8), "nod": way(7), "turn": way(-8)}, soft=0.45, neck=0.4, arms=0.25, back=0.5)
+
+
+def on_the_guard(who="boone", stance=boone.shell):
+    """He takes it on the forearms: his own gloves come back at him and it moves all of him, but his chin stays covered."""
+    e, k = 0.55, HEFT[who]
     way = lambda v: [(0, 0), (0.10, v), (e, 0)]
-    blows = [(f"{s} forearm", 0.0, 0.03, (0, 0.5, -5), (0.20, 0, 0)) for s in "LR"] + [
-        ("head", 0.012, 0.03, (0, 1, -5), JAW[0]),
-        ("chest", 0.01, 0.05, (0, 0, -34), (0.08, 0.05, 0)),
+    blows = [(f"{s} forearm", 0.0, 0.03, (0, 0.5 * k, -5 * k), (0.20, 0, 0)) for s in "LR"] + [
+        ("head", 0.012, 0.03, (0, 1 * k, -5 * k), JAW[0]),
+        ("chest", 0.01, 0.05, (0, 0, -34 * k), (0.08, 0.05, 0)),
     ]
     return shaken(
-        "boone",
+        who,
         e,
         blows,
         {"z": way(-0.09), "y": way(-0.03), "nod": way(-3)},
@@ -218,7 +233,7 @@ def on_the_guard():
         neck=0.8,
         arms=1.3,
         back=0.45,
-        stance=boone.shell,
+        stance=stance,
         gloves=True,
     )
 
@@ -239,3 +254,8 @@ for _who in HOME:
             for n, f in (("stagger", stagger), ("hit_body", to_body), ("shoved", from_behind))
         }
     )
+for _who in BOXERS:
+    KNOCKS[f"{_who}_hit_leg"] = lambda w=_who: to_leg(w)
+    KNOCKS[f"{_who}_guard_hit"] = lambda w=_who: on_the_guard(w, striker.covered(HOME[w]))
+KNOCKS["truck_hit_leg"] = lambda: to_leg("truck")
+KNOCKS["truck_guard_hit"] = lambda: on_the_guard("truck", striker.covered(importlib.import_module("styles.truck").him))

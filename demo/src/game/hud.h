@@ -20,8 +20,9 @@ struct Picker {
   bool here = false, ready = false;                              // a player holds this side (otherwise it is the computer); he has made up his mind
   float shown = 0, rest = 0, held = 0, bump = 0, hello = 0; int lastDir = 0;      // hello: seconds until he answers to his name
 };
-struct FighterScreen { Picker side[2]; int turn = 0; int light = 0, level = 1; bool two = false; };      // turn: with one player, whose fighter he is choosing. two: a second controller is there
-
+struct FighterScreen { Picker side[2]; int turn = 0; int level = 1; bool two = false; };      // turn: with one player, whose fighter he is choosing. two: a second controller is there
+// The place they are looking at, and the one before it. Both count along the list in places.h, -1 is ANY.
+struct PlaceScreen { int at = 0, was = 0, hour = 0, wasHour = 0; float t = 9, push = 1; };      // t: seconds since it changed, push: which way
 class Hud {
  public:
   bool waiting = false;                                        // the pause menu is up: nothing asks for a button behind it
@@ -38,14 +39,17 @@ class Hud {
   void title(const Menu& m, const std::vector<std::string>& notes, float t, float alpha);      // the main menu. notes: a few words beside each item
   // Versus (hud_versus.cpp)
   void fighters(const FighterScreen& s, float t, float alpha);
+  void where(const PlaceScreen& s, float t, float going);      // choosing the place. going: seconds since it was picked, while it is put up; below 0 not yet
+  void loading(float t);                                       // on a dark screen
   void faceOff(const int who[2], float t, float alpha);
+  std::string here[2];                                         // the place they stand in, for the face-off: its name, and where that is
   void match(const fight::Versus& f, const CameraRig& rig, const bool human[2], float show, float dt);
   void roundOver(const fight::Versus& f, const int wins[2], float t, float alpha);
   void result(const fight::Versus& f, const Menu& m, const int score[2], float t);
   void call(const char* big, const char* small, float seconds, int side = -1);       // across the middle for a moment. side: in that player's colour
   void landed(int side, const char* combo) { chain_[side] = combo; chainT_[side] = 1.9f; }
   void clear() { callT_ = 0; chainT_[0] = chainT_[1] = 0; for (auto& p : ask_) p = Ask(); }
-  std::vector<vec4> tiles; vec4 chips[2], go;                    // where the fighter screen drew things, for fingers: the pictures, the two settings, the big button
+  std::vector<vec4> tiles; vec4 chips[2], lights[3], go, back;   // where the last screen drew things, for fingers: the pictures, the setting or the two arrows, the three hours, the big button, the way back
   void place(const char* a, const char* b, float t);              // where and when, over the first shot
   void skipHint(float alpha);
   void pause(const Menu& m, const char* speed, float alpha, const fight::Style* const* moves = nullptr);      // moves: Versus: both fighters' lists of combinations. Otherwise the story's buttons

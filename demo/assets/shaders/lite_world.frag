@@ -9,16 +9,23 @@ void main() {
 #else
   vec4 q = texture(uNrm, uv);        // normal, roughness, metal
 #endif
-  vec3 al = t.rgb * vPaint.rgb; float rough = q.z, metal = q.w * (1.0 - vCol.y), ao = vCol.x;
-  if (vMisc.y > 1.5 && vMisc.z > 0.05) { // a lamp that is on
+  vec3 al = t.rgb * vPaint.rgb; float rough = q.z, metal = q.w * (1.0 - vCol.y), ao = vCol.x; bool thin = vMisc.y > 3.5;
+  if (vMisc.y > 2.5 && !thin) { // painted far things: light and haze are in the picture already
+    o = develop(al * vMisc.z, vP.w);
+#ifdef ALPHA
+    o.a = cover;
+#endif
+    return;
+  }
+  if (vMisc.y > 1.5 && vMisc.z > 0.05 && !thin) { // a lamp that is on
     vec3 c = al * vMisc.z; float m = max(c.r, max(c.g, c.b)); o = develop(c * min((1.5 + 0.08 * m) / max(m, 1e-3), 1.0), vP.w);      // held back so that red stays red and does not burn out to white
 #ifdef ALPHA
     o.a = cover;
 #endif
     return;
   }
-  if (vMisc.y > 1.5) { al = t.rgb * 0.5; rough = 0.15; } else if (vMisc.y > 0.5) { rough = 0.09; al *= 0.25; }
-  highp vec3 V = normalize(uEye - vP.xyz), g = normalize(vN), n; vec3 b = cross(g, vT.xyz) * vT.w; vec2 xy = q.xy * 2.0 - 1.0; n = normalize(vT.xyz * xy.x - b * xy.y + g * sqrt(max(1.0 - dot(xy, xy), 0.05))); if (!gl_FrontFacing) { n = -n; g = -g; }
+  if (vMisc.y > 1.5 && !thin) { al = t.rgb * 0.5; rough = 0.15; } else if (vMisc.y > 0.5 && !thin) { rough = 0.09; al *= 0.25; }
+  highp vec3 V = normalize(uEye - vP.xyz), g = normalize(vN), n; vec3 b = cross(g, vT.xyz) * vT.w; vec2 xy = q.xy * 2.0 - 1.0; n = normalize(vT.xyz * xy.x - b * xy.y + g * sqrt(max(1.0 - dot(xy, xy), 0.05))); if (!gl_FrontFacing && !thin) { n = -n; g = -g; }
   al = mix(al, vec3(0.44, 0.37, 0.28), vCol.y * 0.85); rough = max(mix(rough, 0.95, vCol.y), 0.09);
   vec3 F0 = mix(vec3(0.04), al, metal), L = normalize(vToward.xyz + 1e-4), col = vLight.rgb / max(luma(vLight.rgb), 1e-3), up = uBounce * vCol.w; float nv = max(dot(n, V), 0.02), nl = max(dot(n, L), 0.0), a = rough * rough, relief = clamp(1.0 + 1.1 * (dot(n, L) - dot(g, L)), 0.25, 1.9); al *= 1.0 - metal;
   vec3 c = (al * (vLight.rgb * relief + ambient(n.y, up)) + shine(n, V, L, F0, nl, nv, a) * vToward.w * mix(vec3(1.0), min(col, vec3(1.6)), 0.7) + around(2.0 * nv * n.y - V.y, up, vCol.z, rough) * (F0 + max(vec3(1.0 - rough) - F0, 0.0) * fifth(1.0 - nv))) * ao;

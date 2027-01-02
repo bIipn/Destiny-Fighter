@@ -2,13 +2,17 @@
 #include "lite_common.glsl"
 #include "lite_lamps.glsl"
 #include "lite_people.glsl"
+#ifdef NEAR
+#define CORNERS
+#include "wear.glsl"
+#endif
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUv; layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights; layout(location=6) in vec4 aCol; layout(location=7) in vec3 aFace; layout(location=12) in vec3 aFaceN; layout(location=9) in float aPart;
 uniform mat4 uVP; uniform vec3 uPosK, uPosB; uniform float uUvK; uniform int uRow;
 out vec3 vN; out vec2 vUv; out vec4 vCol; out vec3 vAmb; out vec4 vP; flat out vec4 vTint;
 #ifdef NEAR
 uniform vec4 uPick[6];             // for the lamps that matter most to this person: number, how much gets past the crowd at the feet, the chest and the head
-uniform vec3 uFace;                // half the head's width at the temples, height of the ears
-out vec4 vT; out vec3 vBind; out vec4 vE0; out vec2 vE1; flat out vec4 vFacts;
+uniform vec3 uFace;                // the left eye of the resting body
+out vec4 vT; out vec3 vBind; out vec4 vE0; out vec3 vE1; flat out vec4 vFacts;
 #else
 uniform float uLayer[12];         // which picture each material uses
 out vec4 vLight; flat out float vLayer;
@@ -23,7 +27,7 @@ void main() {
   vT = vec4(dot(r0.xyz, aTan.xyz), dot(r1.xyz, aTan.xyz), dot(r2.xyz, aTan.xyz), sign(aTan.w)); vBind = p.xyz; float ear = smoothstep(uFace.x + 0.030, uFace.x + 0.044, abs(p.x)) * (1.0 - smoothstep(0.045, 0.075, abs(p.y - uFace.y + 0.015))); vCol = vec4(aCol.r, up, aCol.b * (0.04 + 0.70 * ear), ring); vFacts = vec4(f1.w, f2.xyz);
   float E[6]; vec3 L; float h = P.y - f2.z, low = sat(h / 0.9), high = sat((h - 0.9) / 0.75);
   for (int i = 0; i < 6; i++) E[i] = uPick[i].x < 0.0 ? 0.0 : reach(int(uPick[i].x), P, L) * mix(mix(uPick[i].y, uPick[i].z, low), uPick[i].w, high);
-  vE0 = vec4(E[0], E[1], E[2], E[3]); vE1 = vec2(E[4], E[5]);
+  vE0 = vec4(E[0], E[1], E[2], E[3]); vE1 = vec3(E[4], E[5], drySpell(p.xyz, uFace.y));
 #else
   int part = int(aPart + 0.5); vLayer = uLayer[part]; float low = sat(1.0 - p.y / 1.1); vCol = vec4(aCol.r, f2.x * sat(low * 0.8 + 0.35), up, f2.y);
   vec3 sum = vec3(0.0); float rim = 0.0;

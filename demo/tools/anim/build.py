@@ -12,10 +12,12 @@ import sys
 import time
 import traceback
 import boone
+import payoff
 import scene
 import truck
 from crowd import dangle, filming, fist_pump, hang, holding_drink, loop, on_his_hands, pockets, shove, sitting, slouch, wince
 from sources import DEMO
+from styles import boone as fists
 
 OUT = os.environ.get("DF_ANIM_OUT", os.path.join(DEMO, "assets", "anim"))
 
@@ -66,12 +68,12 @@ CLIPS = {
     "boone/stance": (True, boone.stance),
     "boone/stance_tired": (True, boone.stance_tired),
     "boone/guard": (True, boone.guard_loop),
-    "boone/jab": (False, boone.jab),
-    "boone/right": (False, boone.right),
+    "boone/jab": (False, fists.jab),
+    "boone/right": (False, fists.right),
     "boone/guard_hit": (False, boone.guard_hit),
-    "boone/slip_l": (False, boone.slip_l),
-    "boone/slip_r": (False, boone.slip_r),
-    "boone/slip_b": (False, boone.slip_b),
+    "boone/slip_l": (False, fists.slip_l),
+    "boone/slip_r": (False, fists.slip_r),
+    "boone/slip_b": (False, fists.slip_b),
     "boone/hit_l": (False, lambda: boone.hit("l")),
     "boone/hit_r": (False, lambda: boone.hit("r")),
     "boone/hit_f": (False, lambda: boone.hit("f")),
@@ -128,8 +130,17 @@ CLIPS = {
     ),  # in the corner, one minute, everything at once
     "scene/lonnie_listen": (True, lambda: scene.lonnie("rbx/m_gestic_listen_angry_01", 6.0, 6.0, hands=("half", "half"), k=1.0)),
     "scene/lonnie_tape": (True, scene.lonnie_tape),
-    "scene/lonnie_count": (True, scene.lonnie_count),
-    "scene/lonnie_snap": (False, scene.lonnie_snap),
+    # the pay-off on the hood, in its order
+    "scene/lonnie_count": (True, payoff.lonnie_count),
+    "scene/lonnie_pay": (False, payoff.lonnie_pay),
+    "scene/boone_take": (False, payoff.boone_take),
+    "scene/lonnie_minus": (False, payoff.lonnie_minus),
+    "scene/lonnie_rest": (False, payoff.lonnie_rest),
+    "scene/lonnie_tithe": (False, payoff.lonnie_tithe),
+    "scene/lonnie_lean": (True, payoff.lonnie_lean),
+    "scene/lonnie_snap": (False, payoff.lonnie_snap),
+    "scene/boone_cash": (True, payoff.boone_cash),
+    "scene/boone_look": (False, payoff.boone_look),
     "scene/boone_sit_tape": (True, scene.boone_sit_tape),
     "scene/boone_sit_ice": (True, scene.boone_sit_ice),
     "scene/boone_stand": (True, scene.boone_stand),

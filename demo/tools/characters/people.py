@@ -4,6 +4,8 @@ import sys
 
 import numpy as np
 
+import cloth
+import faceblend
 import faces
 import hair
 import hands
@@ -54,14 +56,18 @@ def cauliflower(p, side=1, swell=0.0042):
     lump = pt.noise3(s, 0.011, 2, 4); s += np.array([side, 0.10, 0.25]) * (kw * swell * (0.8 + 0.7 * lump))[:, None]; mx.move(m, s[w])
 
 
+def loose(p, rgb, shade=0.45):
+    """The loose strands of a photographed hairdo get the one brown of the hair around them and little light: they would hang there in pale bands."""
+    m = p.m; c = p.t["hair"]["color"]; on = (c[..., 3] > 0.5).astype(np.float32); light = pt.luma(c[..., :3]); k = np.clip(0.45 + 0.55 * light / np.maximum(pt.blur_in(light, on, 10), 0.02), 0.5, 1.7); c[..., :3] = np.clip(np.array(rgb, np.float32) / 255 * np.where(on > 0, k, 1)[..., None], 0, 1)
+    ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * shade
+
 def round_tail(p, rgb=(38, 30, 25)):
     """Light a ponytail like a round, dull bundle of hair: its few flat sides would flash white one at a time in the headlights. Call it last: chains and collars feel their way along the old surface.
     rgb: the one brown of the loose hair around it, which would otherwise hang there in pale bands."""
     m = p.m; T = mx.tris(m, "_head").astype(int); ids = np.unique(T[skin.head_parts(p) == 4]); q = m.verts["pos"][ids].astype(float); y = np.linspace(q[:, 1].min(), q[:, 1].max(), 9); mid = np.array([q[np.argsort(np.abs(q[:, 1] - v))[:max(len(q) // 6, 4)]].mean(0) for v in y]); c = np.stack([np.interp(q[:, 1], y, mid[:, k]) for k in range(3)], 1); n = (q - c) * [1, 0.15, 1]
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); n = 0.75 * n + 0.25 * m.verts["normal"][ids]; m.verts["normal"][ids] = n / np.linalg.norm(n, axis=1, keepdims=True)
     t = p.t["head"]; k = pt.blur(p.head["tail"], 2); t["rough"] = np.maximum(t["rough"], k); t["cavity"] = t.get("cavity", 1.0) * (1 - 0.42 * k)
-    c = p.t["hair"]["color"]; on = (c[..., 3] > 0.5).astype(np.float32); light = pt.luma(c[..., :3]); k = np.clip(0.45 + 0.55 * light / np.maximum(pt.blur_in(light, on, 10), 0.02), 0.5, 1.7); c[..., :3] = np.clip(np.array(rgb, np.float32) / 255 * np.where(on > 0, k, 1)[..., None], 0, 1)
-    ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * 0.45
+    loose(p, rgb)
 
 
 def belly(p, at, size, softness=0.9):
@@ -190,6 +196,161 @@ CROWD = {
     14: dict(body="Construction_Male_01", head="Male_Adult_11", tone=(208, 150, 122), scale=1.005, stubble=0.35),
 }
 
+# ---------------------------------------------------------------- neighbours of the plaza (15 to 19) and of the high yard (20 to 24)
+WHITE = [(128, 122, 114), (184, 178, 168), (230, 226, 218)]
+
+def regrow(p, tones, low=0.50, but=0):
+    """A new colour for all the hair of a head, every texel by how much hair it shows: hairline, nape and temples stay as soft as they were photographed. but: mask of what is left alone."""
+    s = p.size["head"]; off = np.maximum.reduce([skin.blob(s, (0.5, 0.36), 0.205, 0.22, 0.12), *(skin.blob(s, e, 0.040, 0.066, 0.3) for e in skin.EARS)]); skin.rehair(p, tones, ((1 - off) * (1 - but) * pt.smooth(low, low - 0.03, skin.grid(s)[1]) * p.head["face"]).astype(np.float32))
+
+def crowd15():
+    """The plaza's oldest brickmaker: a pressed white shirt, a working hat of palm straw, a white moustache."""
+    p = Person("crowd15", "Male_Adult_14", "Medical_Male_03", hair=False); s = 1024; skin.basic(p, (146, 101, 74)); regrow(p, WHITE); skin.rehair(p, WHITE, np.maximum(skin.moustache_zone(s), skin.brow_area(s, 0.010))); skin.brows(p, WHITE[2], 0.7, length=17); skin.alive(p, 0.8); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FOLDS, skin.NECK], 0.95); skin.stubble(p, WHITE[2], 0.30, 3, per=9); skin.eyes(p, ((40, 24, 14), (84, 52, 28)))
+    crop(p, WHITE, root_tone=1.0, strips=False); hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3640, 0.007, 30), (0.3690, 0.011, 30), (0.3745, 0.012, 28), (0.3800, 0.010, 24)), wide=0.058, long=0.008, width=0.0080, shade=0.95); smaller(p, "hair"); p.add(props.palm_hat(p, cols=40), "hat", props.palm_pictures()); props.press(p, "hat", 0.005); props.tuck_hair(p, "hat")
+    belt = p.where("legs") * (skin.grid(s)[1] < 0.030) * pt.smooth(0.44, 0.36, pt.luma(p.t["body"]["color"])); wear.even(p, ["torso", "sleeves"], 0.75); [p.dye(k, (236, 233, 225), 0.05, 0.7) for k in ("torso", "sleeves")]; p.dye(p.where("legs") * (1 - belt), (66, 54, 46), 0.15); p.dye(belt, (44, 30, 22), 0.2); wear.fabric(p, ["torso", "sleeves"], 0.82, weave=0.15, fade=0.05); wear.folds(p, amount=0.5); wear.crease(p, 0.05); skin.arms(p, (150, 140, 130), 0.1, 1.2); hands.knuckles(p, 0.5); wear.dust(p, 0.12, knees=0.0)
+    smaller(p, "hair", 256)                                          # most of it is under the hat
+    return p.finish(build(Spine=(1.06, 1.0), Spine1=(1.04, 1.0), X_UpperArm=(.92, .92), X_Forearm=(.92, .92), X_Thigh=(.92, .92), Neck=(.94, .94)), 0.935, quality=FAR)
+
+
+def smaller(p, part, size=512):
+    """A smaller picture for a part that covers little: lashes and a moustache need no more."""
+    p.t[part] = {k: pt.cv2.resize(v, (size, size), interpolation=pt.cv2.INTER_AREA) for k, v in p.t[part].items()}
+
+def features(p, own, sources, skull=None):
+    """Another face on the same neck, mixed from several heads; own: the avatar whose head it was. skull: whose skull and hair."""
+    faceblend.give_face(p.m, sources, skull); p.t["head"].update(faceblend.face_pictures(own, sources[0][0], p.size["head"], skull)); p.changed()
+
+def friendly(p, **look):
+    """A look for good, for people who carry no face shapes: here to see something, glad to be here. The lips close, the shapes go."""
+    p.settle(**look); faces.close_lips(p.m); p.m.morphs.clear(); p.changed()
+
+def locks(p, half, ear, rx=0.032, ry=0.056):
+    """Fair hair is taken for skin and dark ears for hair. half: outline on the left half of the head picture (fractions), mirrored to the right, inside which everything is hair; ear: middle of the left ear. Comes after skin.basic. Returns the mask of the outline."""
+    s = p.size["head"]; both = lambda f: np.maximum(f(lambda x: x), f(lambda x: 1 - x)); k = both(lambda u: pt.region(s, [(u(x), y) for x, y in half], 0.006)) * p.head["face"]; e = both(lambda u: skin.blob(s, (u(ear[0]), ear[1]), rx, ry, 0.15))
+    p.head["hair"] = np.maximum(p.head["hair"] * (1 - e), k); p.head["skin"] = np.maximum(p.head["skin"], e) * (1 - k); p.t["head"]["skin"] = np.maximum(p.t["head"]["skin"], e) * (1 - k); return k
+
+def dull(p, rgb, round=0.65, shade=0.8):
+    """Long hair made of a few flat flaps flashes white one flap at a time. Light it like one round, dull bundle round head and neck instead, loose strands included. rgb: the colour of the strands."""
+    t = p.t["head"]; s = p.size["head"]; hair = np.clip(p.head["hair"] + p.head["other"], 0, 1); t["rough"] = np.maximum(t["rough"], hair); t["cavity"] = t.get("cavity", 1.0) * (1 - 0.30 * hair); hair = pt.cv2.dilate(hair.astype(np.float32), np.ones((9, 9), np.uint8)); m = p.m; ids = np.unique(mx.tris(m, "_head").astype(int)); q = np.clip((m.verts["uv"][ids] * s).astype(int), 0, s - 1); cards = np.unique(mx.tris(m, "_hair").astype(int))
+    for ids, round in ((ids[hair[q[:, 1], q[:, 0]] > 0.6], round), (cards[m.verts["pos"][cards, 2] < 0.06], 0.95)): x = m.verts["pos"][ids].astype(float); d = (x - [0, 1.70, -0.02]) * [1, 0.6, 1]; d[:, 1] = np.maximum(d[:, 1], 0); n = round * mx.unit(d) + (1 - round) * m.verts["normal"][ids]; m.verts["normal"][ids] = mx.unit(n)
+    loose(p, rgb, shade); p.t["hair"]["rough"] = np.ones(p.t["hair"]["color"].shape[:2], np.float32); q = m.verts["pos"][cards].astype(float); m.verts["color"][cards, 0] = m.verts["color"][cards, 0] * np.interp(q[:, 1], [1.28, 1.42], [0.62, 1])
+    ids = np.unique(mx.tris(m, "_head").astype(int)); k = ids[mx.cKDTree(m.verts["pos"][ids]).query(q)[1]]; d = ((q - m.verts["pos"][k]) * m.verts["normal"][k]).sum(1); up = (q[:, 1] > 1.75) & (d > 0.005); q[up] -= m.verts["normal"][k[up]] * (d[up, None] - 0.003); m.verts["pos"][cards] = q          # no flap stands up from the crown
+
+def hairline(p, half, rgb, length=26, per=5.0, seed=8):
+    """Single dark hairs over a fair, photographed hairline, combed up and back from the forehead. half: outline on the left half of the head picture, mirrored to the right."""
+    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = skin.grid(s); k = np.maximum(pt.region(s, half, 0.010), pt.region(s, [(1 - a, b) for a, b in half], 0.010)); c, tone = pt.strokes(k, -np.pi / 2 + (x - 0.5) * 5, length * z, 0.6 * max(z, 0.7), per * z * z, seed, 0.18); t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * tone[..., None], c); t["rough"] = np.maximum(t["rough"], c * 0.9); t["skin"] = t["skin"] * (1 - c)
+
+def greying(p, rgb, amount=0.55, seed=12):
+    """The first grey: single pale hairs combed back from the forehead, most of them at the temples."""
+    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = skin.grid(s); k = p.head["hair"] * p.head["face"]; temples = np.maximum(skin.blob(s, (0.33, 0.22), 0.10, 0.13, 0.8), skin.blob(s, (0.67, 0.22), 0.10, 0.13, 0.8)); c, tone = pt.strokes(k * (0.25 + 0.75 * temples), np.arctan2(y - 0.33, x - 0.5), 90 * z, 0.5 * max(z, 0.7), 110 * z * z, seed, 0.05); t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * tone[..., None], c * amount)
+
+def cropped(p, tones, area, seed=15, per=26):
+    """Short hair painted from nothing on a shaved head: an even undertone with a soft edge, and over it single hairs in all tones, lying back and down. area: the hairline, one of those in whiskers."""
+    import whiskers
+    t = p.t["head"]; s = p.size["head"]; z = s / 2048; x, y = skin.grid(s); k = whiskers.edge(s, area, 0.014, 0.007, seed) * (1 - np.maximum(*(skin.blob(s, e, 0.042, 0.050, 0.3) for e in skin.EARS))); dark, mid = (np.array(a, np.float32) / 255 for a in tones[:2]); t["color"] = pt.mix(t["color"], (dark * 0.45 + mid * 0.55) * (1 + 0.06 * pt.noise(s, s / 60, seed, 3))[..., None], k * 0.88); way = np.arctan2(np.maximum(y - 0.10, 0.02) + 0.12, x - 0.5)
+    for i, (rgb, share) in enumerate(zip(tones, (0.7, 1.0, 0.8))): c, tone = pt.strokes(k, way, 24 * z, 0.62 * max(z, 0.62), per * z * z / share, seed + i, 0.22); t["color"] = pt.mix(t["color"], np.array(rgb, np.float32) / 255 * tone[..., None], c * 0.8); t["normal"] = pt.add_normal(t["normal"], pt.bump(c * 0.7, 1.0), k)
+    t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.82, np.float32), k); t["skin"] = t["skin"] * (1 - k); p.head["hair"] = np.maximum(p.head["hair"], k).astype(np.float32); p.head["skin"] = np.minimum(p.head["skin"], 1 - k)
+
+def taper(p, share=0.45, tip=0.22):
+    """A ponytail that ends in a straight cut runs out into a tip like a brush."""
+    m = p.m; ids = np.unique(mx.tris(m, "_head").astype(int)[skin.head_parts(p) == 4]); q = m.verts["pos"][ids].astype(float); y = q[:, 1]; low, high = y.min(), y.max(); k = np.clip((low + (high - low) * share - y) / ((high - low) * share), 0, 1); mid = q[np.argsort(y)[:max(len(q) // 5, 6)]].mean(0); f = (1 - (1 - tip) * k ** 1.6)[:, None]; q[:, [0, 2]] = mid[[0, 2]] + (q[:, [0, 2]] - mid[[0, 2]]) * f; m.verts["pos"][ids] = q
+
+def beside(p, kind, start, end):
+    """Two pieces of different avatars share a strip of the picture. Squeeze the texture places of `kind` a little, so that they end at `end` instead of beyond it (left half; the right half the same way mirrored). Comes right after p.wear."""
+    m = p.m; ids = np.unique(mx.tris(m, "_body")[p.kind == ["skin", "sleeves", "torso", "legs", "shoes"].index(kind)]); u = m.verts["uv"][ids, 0].astype(float); left = np.where(u < 0.5, u, 1 - u); far = left[left < 0.45].max(); v = np.where(left > start, start + (left - start) * (end - start) / (far - start), left); m.verts["uv"][ids, 0] = np.where(u < 0.5, v, 1 - v)
+
+def hide(p, test):
+    """Take away what nobody can see under a skirt or a coat. test(middles of the triangles, their bone weights): true for what goes."""
+    m = p.m; T = mx.tris(m, "_body").astype(int); gone = test(m.verts["pos"][T].mean(1), mx.weights(m)[T].mean(1)); parts = {s[0]: mx.tris(m, s[0]) for s in m.subs}; parts[f"{p.name}_body"] = T[~gone]; p.m = mx.with_tris(m, parts); p.sort_islands()
+
+def unchain(p, half, width=0.012, *spots):
+    """Take a painted necklace off. half: its way over the left half of the head picture, mirrored to the right; spots: pendants (x, y, radius)."""
+    t = p.t["head"]; s = p.size["head"]; k = np.clip(np.maximum.reduce([pt.line(s, half, width, 0.4), pt.line(s, [(1 - x, y) for x, y in half], width, 0.4), *(skin.blob(s, (x, y), r, r, 0.3) for x, y, r in spots)]) * 2, 0, 1); keep = (k < 0.05) * p.canvas("head").on
+    for a in ("color", "normal"): t[a] = pt.mix(t[a], pt.blur_in(t[a], keep, s / 60), k)
+
+def sleeved(p):
+    """A rose jacket is not skin: pieces that follow the arms more than the hands are sleeves."""
+    T = mx.tris(p.m, "_body").astype(int); lab = mx.islands(p.m, "_body"); w = mx.weights(p.m)[T].mean(1); share = lambda names: w[:, [mx.B[b] for b in names]].sum(1)
+    hand, arm = share([b for b in mx.BONES if "Hand" in b or "Finger" in b]), share([a + " " + b for a in "LR" for b in ("UpperArm", "Forearm")])
+    for i in range(lab.max() + 1): f = lab == i; p.kind[f] = 1 if arm[f].mean() > max(0.5, hand[f].mean()) else p.kind[f]
+    p.changed()
+
+INKY = [(20, 16, 15), (36, 29, 26), (56, 46, 41)]
+GREY = [(78, 75, 72), (134, 130, 125), (190, 186, 180)]
+
+def crowd16():
+    """Plays on Sundays: the shirt of a team that does not exist, washed-out jeans, white trainers, freshly cut black hair."""
+    import whiskers
+    p = Person("crowd16", "Sports_Male_02", faces=True, hair=False); features(p, "Sports_Male_02", [("Male_Adult_02", 0.65), ("Male_Adult_10", 0.35)], "Sports_Male_02"); friendly(p, MouthSmile=0.35, CheekSquint=0.25, BrowInnerUp=0.10); wear.legs_only(p); p.wear("Male_Adult_12", ["legs", "shoes"]); beside(p, "legs", 0.20, 0.261); [p.scrub(b) for b in ((0.074, 0.068, 0.122, 0.104), (0.878, 0.068, 0.926, 0.104))]; skin.basic(p, (152, 102, 73))
+    skin.scalp(p, INKY[0]); whiskers.tidy(p); whiskers.sideburns(p); whiskers.thatch(p, INKY, whiskers.NATHAN, thinner=0.45, seed=43); whiskers.faded(p, 0.65); skin.alive(p, 0.5); skin.stubble(p, INKY[0], 0.30, 5, zone=skin.moustache_zone(1024), per=20); skin.brows(p, INKY[0], 0.8); skin.eyes(p, ((36, 22, 14), (78, 48, 28))); whiskers.cut(p, whiskers.calm(INKY), top=0.034, sides=0.014, messy=0.35, up=0.05, spacing=0.0078, wide=1.7, lie=11); smaller(p, "hair")
+    wear.longer(p, 0.085); wear.jersey(p); wear.fabric(p, ["torso", "sleeves"], 0.66, weave=0.08, fade=0.0); wear.folds(p, amount=1.2, deep=0.0045); wear.light(p, ["torso", "sleeves"]); wear.fabric(p, ["legs"]); skin.arms(p, INKY[1], 0.25, 0.9); hands.knuckles(p, 0.5); wear.dust(p, 0.15, knees=0.0)
+    return p.finish(build(Spine=(.95, .95), Spine1=(.96, .96), X_UpperArm=(.94, .94), Neck=(.96, .96)), 0.97, quality=FAR)
+
+
+def crowd17():
+    """Carries bricks all week, and it shows in his arms: a clean checked shirt with the sleeves rolled up, dark jeans, a moustache."""
+    import whiskers
+    p = Person("crowd17", "Male_Adult_08", faces=True, hair=False); features(p, "Male_Adult_08", [("Male_Adult_15", 1.0)], "Male_Adult_13"); friendly(p, MouthSmile=0.30, CheekSquint=0.30, EyeSquint=0.20); skin.basic(p, (140, 90, 62)); s = 1024
+    skin.clean(p, skin.beard_zone(s)); skin.scalp(p, INKY[0]); whiskers.tidy(p); whiskers.thatch(p, INKY, whiskers.EVERETT, thinner=0.40, seed=51); whiskers.faded(p, 0.45); skin.alive(p, 0.9); skin.stubble(p, INKY[0], 0.40, 4, 7, per=9); skin.stubble(p, INKY[0], 1.0, 16, 8, zone=skin.moustache_zone(s), per=3); skin.lines(p, [skin.CROW, skin.FOREHEAD, skin.FOLDS], 0.5); skin.brows(p, INKY[0], 0.7); skin.eyes(p, ((34, 20, 12), (72, 44, 24))); whiskers.cut(p, whiskers.calm(INKY), top=0.030, sides=0.012, messy=0.3, up=0.05, spacing=0.0087, wide=1.75, lie=12)
+    hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3640, 0.007, 26), (0.3690, 0.011, 26), (0.3745, 0.012, 24), (0.3800, 0.010, 20)), wide=0.054, long=0.008, width=0.0075, shade=0.8); smaller(p, "hair")
+    wear.checks(p, [(0.34, (146, 98, 54)), (0.05, (222, 210, 184)), (0.10, (146, 98, 54)), (0.05, (222, 210, 184)), (0.34, (92, 42, 30)), (0.12, (176, 140, 94))], 0.076); p.dye("legs", (44, 52, 70), 0.2); p.dye("shoes", (70, 44, 29), 0.1, 0.55); wear.fabric(p, ["torso", "sleeves"], 0.86, weave=0.2, fade=0.05); wear.folds(p, amount=0.8); wear.fabric(p, ["legs"]); skin.arms(p, INKY[1], 0.45, 1.5); hands.knuckles(p, 0.8, 1.2); wear.dust(p, 0.2, knees=0.0)
+    return p.finish(build(Spine=(1.08, 1.04), Spine1=(1.08, 1.05), Spine2=(1.09, 1.06), X_Clavicle=(1.10, 1.06), X_UpperArm=(1.22, 1.22), X_Forearm=(1.24, 1.24), X_Hand=(1.10, 1.06), Neck=(1.14, 1.15), X_Thigh=(1.04, 1.04)), 0.972, quality=FAR)
+
+
+def crowd18():
+    """Somebody's mother, fifty, in her feast-day dress: dark cotton with flowers, a violet shawl over the shoulders, black hair in a bun with the first grey."""
+    p = Person("crowd18", "Female_Party_02", "Female_Adult_11", faces=True); friendly(p, MouthSmile=0.5, CheekSquint=0.35, BrowInnerUp=0.2); skin.basic(p, (158, 108, 78)); t = p.t["head"]; clip = pt.smooth(0.05, 0.12, t["color"][..., 0] - t["color"][..., 2]) * (skin.grid(1024)[1] < 0.11) * (1 - p.head["face"]); t["color"] = pt.mix(t["color"], np.array(INKY[1], np.float32) / 255, clip); greying(p, (168, 160, 152)); skin.eyes(p, ((40, 24, 14), (84, 52, 30)))
+    skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FOLDS], 0.8); cotton = wear.blossom(); wear.printed(p, cotton); hide(p, lambda q, w: (q[:, 1] < 1.02) & (q[:, 1] > 0.60) & (np.abs(q[:, 0]) < 0.24)); cloth.skirt(p, lambda x, y: wear.lay(cotton, x, y)); cloth.shawl(p)
+    return p.finish(None, 0.94, quality=(76, 80, 78, 2))
+
+def crowd19():
+    """Came straight from the dance: a red blouse, pale jeans, long black hair."""
+    p = Person("crowd19", "Female_Adult_15", faces=True); p.drop((0.0, 0.0, 0.12, 0.07), k="head"); friendly(p, MouthSmile=0.45, CheekSquint=0.25, BrowInnerUp=0.15); wear.legs_only(p); p.wear("Female_Adult_17", ["legs", "shoes"]); skin.basic(p, (170, 118, 88)); unchain(p, [(0.0, 0.567), (0.085, 0.567), (0.22, 0.612), (0.331, 0.656), (0.37, 0.690), (0.43, 0.735), (0.5, 0.755)], 0.022)
+    solid = locks(p, [(0.0, 0.50), (0.0, 0.0), (0.38, 0.0), (0.45, 0.085), (0.39, 0.115), (0.34, 0.155), (0.30, 0.205), (0.27, 0.265), (0.23, 0.285), (0.20, 0.335), (0.165, 0.385), (0.14, 0.44), (0.09, 0.495)], (0.236, 0.352)); skin.dye_hair(p, INKY); regrow(p, INKY, but=solid); [skin.clean(p, skin.blob(1024, (a, 0.402), 0.017, 0.020, 0.5)) for a in (0.214, 0.786)]; hairline(p, [(0.5, 0.055), (0.42, 0.075), (0.36, 0.115), (0.33, 0.160), (0.36, 0.150), (0.40, 0.126), (0.44, 0.112), (0.5, 0.106)], INKY[0]); skin.brows(p, INKY[0], 0.5, shape=skin.BROW_THIN); skin.eyes(p, ((40, 24, 14), (84, 52, 30))); skin.flush(p, 0.8, (1.0, 0.70, 0.72), ((0.5, 0.404, 0.050, 0.020),))
+    wear.even(p, ["torso", "sleeves"], 0.6)
+    for k in ("torso", "sleeves"): p.dye(k, (136, 26, 28), 0.0, 0.85)
+    wear.fabric(p, ["torso", "sleeves"], 0.80, weave=0.1, fade=0.06); wear.folds(p, amount=0.5); wear.fabric(p, ["legs"]); dull(p, (50, 37, 30))
+    return p.finish(None, 0.965, quality=FAR)
+
+def crowd20():
+    """The oldest man of the village: a flat cap of dark tweed, a dark wool jacket over a pullover his wife knitted, a grey moustache."""
+    import whiskers
+    p = Person("crowd20", "Male_Adult_07", "Business_Male_04", faces=True, hair=False); friendly(p, MouthSmile=0.35, CheekSquint=0.35, EyeSquint=0.2); wear.legs_only(p); p.wear("Male_Adult_02", ["legs"]); p.wear("Male_Adult_08", ["shoes"]); s = 1024; skin.basic(p, (196, 142, 116)); cropped(p, GREY, whiskers.EVERETT); skin.alive(p, 1.0); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FOLDS, skin.NECK], 1.0); skin.stubble(p, GREY[2], 0.45, 4, per=8); skin.stubble(p, GREY[1], 0.9, 14, 9, zone=skin.moustache_zone(s), per=4); skin.brows(p, GREY[1], 0.9, length=17); skin.eyes(p, ((58, 66, 70), (112, 124, 126)))
+    crop(p, GREY, root_tone=1.0, strips=False); hair.moustache(p, "hair", (4, 2), range(4), rows=((0.3640, 0.008, 34), (0.3680, 0.012, 36), (0.3720, 0.014, 36), (0.3765, 0.013, 32), (0.3805, 0.011, 26)), wide=0.060, long=0.010, width=0.0080, shade=0.9); smaller(p, "hair"); p.add(props.flat_cap(p), "hat", props.tweed()); props.press(p, "hat", 0.005); props.tuck_hair(p, "hat")
+    knit = wear.pullover(p); [p.dye(p.where(k) * (1 - knit), (43, 42, 43), 0.05) for k in ("torso", "sleeves")]; p.dye("legs", (62, 56, 50), 0.15); p.dye("shoes", (40, 31, 26), 0.1); wear.fabric(p, ["legs"]); wear.folds(p, ["sleeves"], amount=0.5); skin.arms(p, (150, 146, 140), 0.15, 1.4); hands.knuckles(p, 0.8, 1.2); wear.dust(p, 0.15, knees=0.0)
+    smaller(p, "hair", 256)                                          # most of it is under the hat
+    return p.finish(build(Spine=(1.05, 1.04), Spine1=(1.02, 1.0), X_UpperArm=(.94, .94), X_Thigh=(.94, .94), Neck=(.97, .97)), 0.95, quality=(78, 82, 78, 2))
+
+def crowd21():
+    """Twenty, wrestles every evening: a plain blue track suit top, black trousers, short dark hair, a neck like a tree."""
+    p = Person("crowd21", "Male_Adult_10", "Police_Male_06", faces=True); friendly(p, MouthSmile=0.25, CheekSquint=0.15); cauliflower(p, 1, 0.0036); cauliflower(p, -1, 0.0030); skin.basic(p, (198, 144, 116)); skin.eyes(p, ((58, 42, 24), (112, 84, 50)))
+    pale = lambda c: pt.smooth(0.24, 0.16, np.ptp(c, axis=-1)) * pt.smooth(0.16, 0.24, pt.luma(c)); x, y = skin.grid(1024); stripe = ((np.abs(np.abs(x - 0.5) - 0.351) < 0.030) & (y > 0.43) & (y < 0.79)) | ((np.abs(x - 0.5) < 0.140) & (np.abs(y - 0.456) < 0.022)) | ((np.abs(np.abs(x - 0.5) - 0.360) < 0.030) & (y < 0.42)); p.scrub((pt.blur((pale(p.t["body"]["color"]) * stripe).astype(np.float32), 2.5) > 0.10).astype(np.float32))
+    zips = pt.blur(np.clip(pale(p.t["body"]["color"]) * 1.5, 0, 1).astype(np.float32), 0.8)
+    for k in ("torso", "sleeves"): p.dye(p.where(k) * (1 - zips), (30, 52, 92), 0.0)
+    p.dye("shoes", (196, 194, 188), 0.05); wear.fabric(p, ["torso", "sleeves"], 0.80, weave=0.05, fade=0.04); wear.folds(p, amount=0.8); skin.arms(p, DARK[1], 0.3, 1.3); hands.knuckles(p, 0.7); wear.dust(p, 0.12, knees=0.0); cloth.towel(p)
+    return p.finish(build(Spine2=(1.07, 1.05), X_Clavicle=(1.10, 1.06), X_UpperArm=(1.10, 1.10), X_Forearm=(1.06, 1.06), Neck=(1.20, 1.24), X_Thigh=(1.07, 1.07)), 0.985, quality=FAR)
+
+def crowd22():
+    """Works in metal, forty, wide shoulders: a full dark beard, a leather apron over a checked shirt. He only left the workshop for a moment."""
+    import whiskers
+    p = Person("crowd22", "Delivery_Male_01", "Police_Male_07", faces=True); friendly(p, MouthSmile=0.30, CheekSquint=0.25, EyeSquint=0.10); skin.basic(p, (190, 136, 110)); skin.alive(p, 0.9); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD], 0.7); skin.eyes(p, ((44, 30, 18), (92, 64, 38))); skin.brows(p, INKY[0], 0.6); whiskers.beard(p, [(32, 26, 23), (60, 49, 42), (104, 92, 82)], spacing=0.0062); smaller(p, "beard")
+    wear.checks(p, [(0.30, (36, 62, 50)), (0.06, (14, 18, 18)), (0.16, (36, 62, 50)), (0.035, (176, 164, 132)), (0.38, (18, 26, 25)), (0.06, (74, 46, 38))], 0.082); p.dye("legs", (52, 50, 50), 0.15); p.dye("shoes", (34, 29, 27), 0.1); wear.fabric(p, ["torso", "sleeves"], 0.88, weave=0.25, fade=0.05); wear.folds(p, amount=0.7); wear.fabric(p, ["legs"]); skin.arms(p, INKY[1], 0.5, 1.4); hands.knuckles(p, 0.9, 1.3); wear.dust(p, 0.15, knees=0.0); cloth.apron(p)
+    return p.finish(build(Spine=(1.06, 1.04), Spine1=(1.07, 1.05), Spine2=(1.09, 1.06), X_Clavicle=(1.08, 1.05), X_UpperArm=(1.14, 1.14), X_Forearm=(1.12, 1.12), X_Hand=(1.06, 1.04), Neck=(1.10, 1.12), X_Thigh=(1.05, 1.05)), 0.985, quality=(76, 80, 76, 2))
+
+def crowd23():
+    """Somebody's grandmother: a dark wool scarf, a long cardigan she knitted herself over a dark flowered house dress, flat shoes. She comes to every fight and says she doesn't like them."""
+    p = Person("crowd23", "Female_Adult_09", faces=True, hair=False); features(p, "Female_Adult_09", [("Female_Adult_02", 0.70)]); friendly(p, MouthSmile=0.95, CheekSquint=0.55, EyeSquint=0.45, BrowInnerUp=0.45); skin.basic(p, (190, 142, 116)); skin.alive(p, 0.6); skin.lines(p, [skin.CROW, skin.BAGS, skin.FOREHEAD, skin.FOLDS, skin.NECK], 1.15); skin.tired(p, 0.30); skin.freckles(p, 0.30, (122, 80, 58)); skin.brows(p, GREY[0], 0.6, 9, shape=skin.BROW_THIN); skin.eyes(p, ((62, 70, 62), (118, 126, 112)))
+    c = p.t["body"]["color"]; blouse = pt.blur((pt.smooth(0.10, 0.05, np.ptp(c, axis=-1)) * pt.smooth(0.30, 0.40, pt.luma(c)) * p.where("torso")).astype(np.float32), 0.8); sprigs = wear.blossom(512, (40, 42, 47), ((128, 122, 116), (104, 100, 108), (118, 92, 92)), ((66, 74, 68), (74, 82, 76)), 15, 9); [p.dye(p.where(k) * (1 - blouse), (80, 41, 44), 0.05, 0.8) for k in ("torso", "sleeves")]; wear.printed(p, sprigs, ("torso",), 0.20, 1.0, 1 - blouse); p.dye("legs", (34, 33, 36), 0.0, 0.5); wear.printed(p, sprigs, ("legs",), 0.20, 1.0, pt.smooth(0.76, 0.72, p.canvas().pos[..., 1])); p.dye("shoes", (46, 34, 28), 0.1)
+    wear.knitted(p, but=blouse); wear.fabric(p, ["legs"], 0.96); skin.arms(p, GREY[1], 0.05, 1.3); hands.knuckles(p, 0.9, 1.2); wear.dust(p, 0.10, knees=0.0); cloth.skirt(p, lambda x, y: wear.lay(sprigs, x, y, 0.20), top=0.865, tilt=0.0, hem=0.26, full=1.70, gather=1.0, waves=9, under="legs"); hide(p, lambda q, w: (p.kind == 3) & (q[:, 1] > 0.42) & (q[:, 1] < 0.78)); cloth.headscarf(p)
+    return p.finish(build(Spine=(1.38, 1.30), Spine1=(1.26, 1.20), Spine2=(1.08, 1.08), Pelvis=(1.15, 1.14), X_Thigh=(1.10, 1.10), X_Calf=(.82, .82), X_UpperArm=(1.08, 1.08), X_Forearm=(1.04, 1.04)), 0.925, quality=(72, 76, 76, 2))
+
+def crowd24():
+    """Studies in the city, home for the holidays: a light jacket, blue jeans, brown hair tied back."""
+    p = Person("crowd24", "Female_Adult_05", "Business_Female_04", faces=True); friendly(p, MouthSmile=0.45, CheekSquint=0.20, BrowInnerUp=0.15); p.wear("Female_Adult_12", ["shoes"]); sleeved(p); skin.basic(p, (214, 162, 136)); unchain(p, [(0.17, 0.600), (0.21, 0.603), (0.34, 0.633), (0.42, 0.659), (0.5, 0.680)], 0.016, (0.5, 0.69, 0.032)); locks(p, [(0.0, 0.50), (0.0, 0.0), (0.44, 0.0), (0.44, 0.10), (0.36, 0.16), (0.32, 0.27), (0.20, 0.27), (0.12, 0.42)], (0.256, 0.358), 0.030, 0.056); skin.dye_hair(p, [(40, 27, 20), (68, 47, 34), (98, 70, 50)]); skin.eyes(p, ((62, 52, 30), (122, 104, 62)))
+    c = p.t["body"]["color"]; rose = pt.smooth(-0.02, 0.03, c[..., 0] - c[..., 2]) * pt.smooth(0.20, 0.30, pt.luma(c)); [p.dye(p.where(k) * rose, (186, 166, 132), 0.05, 1.0) for k in ("torso", "sleeves")]; p.dye(p.where("shoes") * pt.smooth(0.62, 0.45, pt.luma(c)), (74, 80, 94), 0.15); wear.fabric(p, ["torso", "sleeves"], 0.85, weave=0.15, fade=0.06); wear.folds(p, amount=0.6); wear.fabric(p, ["legs"]); wear.dust(p, 0.12, knees=0.0); taper(p); round_tail(p, (46, 32, 24))
+    return p.finish(None, 0.98, quality=FAR)
+
+
 def solid_parts(p):
     """Refine everything except hair cards, which are flat on purpose."""
     m = p.m; ok = np.ones(len(m.indices) // 3, bool)
@@ -199,7 +360,8 @@ def solid_parts(p):
 
 
 NAMED = {f.__name__: f for f in (boone, truck, lonnie, strother, wyatt, ofelia)}
-ALL = {**NAMED, **{f"crowd{n:02d}": (lambda n=n: crowd(n, **CROWD[n])) for n in CROWD}}
+NEIGHBOURS = {f.__name__: f for f in (crowd15, crowd16, crowd17, crowd18, crowd19, crowd20, crowd21, crowd22, crowd23, crowd24)}
+ALL = {**NAMED, **{f"crowd{n:02d}": (lambda n=n: crowd(n, **CROWD[n])) for n in CROWD}, **NEIGHBOURS}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(ALL)

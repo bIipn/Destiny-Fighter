@@ -2,16 +2,14 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <unordered_map>
 #include "anim/skin.h"
+#include "game/ease.h"
 #include "game/library.h"
 #include "platform/platform.h"
 
 namespace game {
 namespace {
-// A spring that settles without overshoot; `life` is about how long half of the way takes.
-void settle(vec3& x, vec3& v, float life, float dt) { float y = 1.386294f / (life + 1e-5f); vec3 j = v + x * y; float e = expf(-y * dt); x = (x + j * dt) * e; v = (v - j * (y * dt)) * e; }
-vec3 clampLen(vec3 v, float m) { float l = length(v); return l > m ? v * (m / l) : v; }
-
 constexpr size_t R_EYE = 53, L_EYE = 54;                       // the bones that the eyeballs hang on, see tools/dfio.py
 
 // Face shapes by feeling: name fragments and strengths, matched against the shapes the mesh carries.
@@ -45,11 +43,27 @@ bool Actor::create(const char* name, float sc) {
     }
     for (int t = 0; t < 2; t++) for (int d = 0; d < 14; d++) if (most[t][d] > -1e8f) sole_[i].push_back(at[t][d]);
   }
-  return true;
+  landing(w); return true;
 }
-float Actor::soleOf(int i, const xform& foot, const xform& toes) const { float y = 9; for (const Sole& s : sole_[i]) y = minf(y, lerpf((toes * s.toes).y, (foot * s.foot).y, s.w)); return y; }
+// The skin that lands blows and the skin that takes them, a dot for every two or three centimetres, and the size of his head.
+void Actor::landing(const std::vector<xform>& w) {
+  std::vector<u8> use(mesh->verts.size(), 1); for (auto& s : mesh->subs) for (const char* n : {"hair", "beard", "eye", "teeth", "lash", "brow", "tongue", "cap", "hat"}) if (s.material.find(n) != std::string::npos) for (u32 i = 0; i < s.count; i++) use[mesh->indices[s.first + i]] = 0;
+  std::vector<vec3> head; struct Cell { float far; Dot d; }; std::unordered_map<u32, Cell> cells[8];
+  for (size_t i = 0; i < mesh->verts.size(); i++) {
+    if (!use[i]) continue; const Vertex& v = mesh->verts[i]; int k = 0; for (int j = 1; j < 4; j++) if (v.weights[j] > v.weights[k]) k = j; int b = v.joints[k]; const vec3 p{v.pos[0], v.pos[1], v.pos[2]};
+    const int part = b == B_L_HAND || (b >= B_L_FINGER0 && b < B_R_FINGER0) ? LEFT_ARM : b == B_R_HAND || (b >= B_R_FINGER0 && b < B_FACE0) ? RIGHT_ARM : b == B_HEAD || b >= B_FACE0 ? HEAD : b == B_L_THIGH || b == B_L_CALF ? LEFT_LEG_ALL : b == B_R_THIGH || b == B_R_CALF ? RIGHT_LEG_ALL : b <= B_NECK || b == B_L_CLAV || b == B_R_CLAV ? TRUNK : -1; if (part < 0) continue;
+    if (part == HEAD) { head.push_back(rotate(conj(w[B_HEAD].q * headFwd_), p - w[B_HEAD].p) * scale); b = B_HEAD; }
+    const Dot d{b, (inverse(w[size_t(b)]) * p) * scale}; const float cell = part <= RIGHT_ARM || part == HEAD ? 0.02f : 0.03f, far = part == TRUNK ? length(flat(p - w[size_t(b)].p)) : length(d.rest); const u32 key = u32(b) << 24 | u32(int(floorf(p.x / cell)) & 255) << 16 | u32(int(floorf(p.y / cell)) & 255) << 8 | u32(int(floorf(p.z / cell)) & 255);
+    auto put = [&](int to) { const auto at = cells[to].find(key); if (at == cells[to].end()) cells[to][key] = {far, d}; else if (far > at->second.far) at->second = {far, d}; };
+    put(part); if ((b == B_L_CALF || b == B_R_CALF) && fabsf(length(d.rest) - 0.74f * scale * length(w[size_t(b + 1)].p - w[size_t(b)].p)) < 0.07f) put(b == B_L_CALF ? LEFT_LEG : RIGHT_LEG);      // the part of a shin that one kicks with
+  }
+  for (int i = 0; i < 8; i++) for (auto& c : cells[i]) dots_[i].push_back(c.second.d);
+  if (head.size() > 30) { vec3 lo, hi; for (int a = 0; a < 3; a++) { std::vector<float> x; for (const vec3& h : head) if (a == 1 || h.y > 0.0f) x.push_back(h[a]); std::sort(x.begin(), x.end()); lo[a] = x[x.size() / 50]; hi[a] = x[x.size() - 1 - x.size() / 50]; } skull_ = (lo + hi) * 0.5f; skullR_ = vmax((hi - lo) * 0.5f, vec3{1, 1, 1} * (0.06f * scale));
+    std::vector<float> jaw; for (const vec3& h : head) if (const vec3 d = h - skull_; d.z > 0 && d.y < 0) jaw.push_back(length(vec3{d.x / skullR_.x, d.y / skullR_.y, d.z / skullR_.z})); if (jaw.size() > 20) { std::sort(jaw.begin(), jaw.end()); skullR_ = skullR_ * clampf(jaw[jaw.size() * 9 / 10], 1, 1.25f); } }      // a face is broader at the jaw than an egg is
+}
 
-void Actor::snap() { loose.forget(); fresh_ = true; feetSet_ = holding_ = false; bellySet_ = false; neck_ = spine_ = Spring3(); lookK_ = 0; bend = {}; sink = 0; for (auto& b : blow_) b.clip = nullptr; }
+void Actor::snap() { loose.forget(); fresh_ = true; feetSet_ = holding_ = false; bellySet_ = false; neck_ = spine_ = chest_ = waist_ = cover_ = Spring3(); knees_ = Spring1(); loose_ = loosen_ = upK_ = 0; lookK_ = 0; bend = {}; sink = 0; for (auto& b : blow_) b.clip = nullptr; for (auto& j : jolt_) j.in = -1; for (auto& t : thrown) t = Thrown(); for (auto& f : face_) f = {}; }
+float Actor::melts(float t) const { const float y = 1.386294f / (maxf(offLifeP_, maxf(offLife_[0], offLife_[B_SPINE1])) + 1e-5f); return (1 + y * (joinT_ + t)) * expf(-y * t) / (1 + y * joinT_); }
 void Actor::again(const Clip* c, float blend, float start, float sp) { clip_ = c; time = start; speed = sp; blendLife = maxf(blend * 0.27f, 0.008f); joined_ = true; }
 void Actor::play(const Clip* c, float blend, float start, float sp) { if (c == clip_) { speed = sp; return; } again(c, blend, start, sp); }
 void Actor::update(float dt) { updateAt(time + dt * speed, dt); }
@@ -77,17 +91,11 @@ void Actor::turnFrom(int b, quat q) {
 }
 
 // Bend a two-part limb so its end lands on the target.
-void Actor::reach(int a, int b, int c, vec3 target, vec3 pole) {
-  vec3 A = bones[size_t(a)].p, B = bones[size_t(b)].p, C = bones[size_t(c)].p; float l1 = length(B - A), l2 = length(C - B); vec3 d = target - A; float L = clampf(length(d), fabsf(l1 - l2) + 0.01f, (l1 + l2) * 0.9985f); d = normalize(d);
+void Actor::reach(int a, int b, int c, vec3 target, vec3 pole, float most) {
+  vec3 A = bones[size_t(a)].p, B = bones[size_t(b)].p, C = bones[size_t(c)].p; float l1 = length(B - A), l2 = length(C - B); vec3 d = target - A; float L = clampf(length(d), fabsf(l1 - l2) + 0.01f, (l1 + l2) * most); d = normalize(d);
   vec3 side = pole - d * dot(pole, d); if (length2(side) < 1e-6f) side = cross(d, {1, 0, 0}); side = normalize(side);
   float ca = clampf((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), sa = sqrtf(1 - ca * ca); vec3 knee = A + d * (l1 * ca) + side * (l1 * sa), end = A + d * L;
   turnFrom(a, fromTo(normalize(B - A), normalize(knee - A))); turnFrom(b, fromTo(normalize(bones[size_t(c)].p - bones[size_t(b)].p), normalize(end - bones[size_t(b)].p)));
-}
-
-// Which way a foot points, also when he stands on his toes or the foot hangs: the line from ankle to toes alone turns right round when it passes the vertical, and the knee with it.
-static float footYaw(const Mesh& m, int F, quat q) {
-  const xform a = inverse(m.invBind[size_t(F)]), b = inverse(m.invBind[size_t(F + 1)]); const vec3 rest = flat(b.p - a.p); const quat r = q * conj(a.q);
-  const vec3 fw = rotate(r, length2(rest) > 1e-4f ? normalize(rest) : vec3{0, 0, 1}), up = rotate(r, {0, 1, 0}), way = flat(fw * up.y - up * fw.y); return yawOf(length2(way) > 1e-4f ? way : flat(fw));
 }
 
 void Actor::pose(float dt) {
@@ -97,33 +105,43 @@ void Actor::pose(float dt) {
   if (fresh_) { offP_ = offPV_ = {}; for (int i = 0; i < NUM_BODY_BONES; i++) { off_[i] = offV_[i] = {}; base_[i] = basePrev_[i] = Q[i]; } baseP_ = basePrevP_ = P; joined_ = false; }
   else if (joined_) {   // a new clip: remember how far we are from it and let that difference melt away
     offP_ = baseP_ - P; offPV_ = clampLen((baseP_ - basePrevP_) * (1 / lastDt_) - vel, 3); for (int i = 0; i < NUM_BODY_BONES; i++) { off_[i] = toRotVec(normalize(base_[i] * conj(Q[i]))); offV_[i] = clampLen(toRotVec(normalize(base_[i] * conj(basePrev_[i]))) * (0.6f / lastDt_), 12); } joined_ = false;
+    offLifeP_ = maxf(blendLife, fitted ? 0 : 0.19f * length(offP_)); for (int i = 0; i < NUM_BODY_BONES; i++) offLife_[i] = fitted ? blendLife : i >= B_L_ARM && i <= B_R_HAND && i != B_R_CLAV ? 0.7f * blendLife : maxf(blendLife, 0.085f * length(off_[i]));      // a body has weight: the further it is from where the new clip wants it, the longer it takes; an arm is quick
   }
-  settle(offP_, offPV_, blendLife, dt); basePrevP_ = baseP_; baseP_ = P + offP_; for (int i = 0; i < NUM_BODY_BONES; i++) { settle(off_[i], offV_[i], blendLife, dt); basePrev_[i] = base_[i]; base_[i] = length2(off_[i]) > 1e-8f ? normalize(fromRotVec(off_[i]) * Q[i]) : Q[i]; } lastDt_ = dt;
+  // ...and when the new clip has shown how fast it sets off, he does not set off like that from one picture to the next (somebody who is hit does)
+  if (starts_ && dt > 0.004f && !fitted) { const float own = 1 - sat(upright); offPV_ -= clampLen((P - pos - clipHip_) * (own / dt), 4); for (int i = 0; i < NUM_BODY_BONES; i++) offV_[i] -= clampLen(toRotVec(normalize(Q[i] * conj(clipQ_[i]))) * (own / dt), 20); }
+  starts_ = joined && !fresh_; if (starts_) { clipHip_ = P - pos; for (int i = 0; i < NUM_BODY_BONES; i++) clipQ_[i] = Q[i]; }
+  settle(offP_, offPV_, offLifeP_, dt); basePrevP_ = baseP_; baseP_ = P + offP_; for (int i = 0; i < NUM_BODY_BONES; i++) { settle(off_[i], offV_[i], offLife_[i], dt); basePrev_[i] = base_[i]; base_[i] = length2(off_[i]) > 1e-8f ? normalize(fromRotVec(off_[i]) * Q[i]) : Q[i]; } lastDt_ = dt;
   // ---- bones, with the last blow or two still in them
-  const float quickDt = quick > 0 ? quick : dt; quat N[NUM_BODY_BONES]; for (int i = 0; i < NUM_BODY_BONES; i++) N[i] = base_[i]; for (int i = 0; i < 15; i++) { const int p = mesh->parent[size_t(i)]; plain[i] = p < 0 ? xform{base_[i], baseP_} : plain[p] * xform{base_[i], mesh->bindLocal[size_t(i)].p * scale}; }
-  vec3 hipAt = baseP_; hipAt.y -= sink; blows(N, hipAt, turn, hipH, quickDt, dt);
+  const float quickDt = quick > 0 ? quick : dt; quat N[NUM_BODY_BONES]; for (int i = 0; i < NUM_BODY_BONES; i++) N[i] = base_[i]; for (int i = 0; i <= B_R_TOE; i++) { const int p = mesh->parent[size_t(i)]; plain[i] = p < 0 ? xform{base_[i], baseP_} : plain[p] * xform{base_[i], mesh->bindLocal[size_t(i)].p * scale}; }
+  joinT_ = joined ? 0 : joinT_ + dt; for (Thrown& h : thrown) if (h.k > 0 && h.limb >= 0) { const int end = (h.limb < LEFT_LEG ? (h.limb == LEFT_ARM ? B_L_ARM : B_R_ARM) : (h.limb == LEFT_LEG ? B_L_THIGH : B_R_THIGH)) + 2; vec3 at{0, 0, 0}; for (int b = end; b >= 0; b = mesh->parent[size_t(b)]) at = mesh->parent[size_t(b)] < 0 ? P + rotate(Q[b], at) : mesh->bindLocal[size_t(b)].p * scale + rotate(Q[b], at); h.late = plain[end].p - at; }      // how far the last clip still holds back the fist
+  jolts(quickDt); upK_ += (upright - upK_) * damp(25, dt); vec3 hipAt = baseP_, lean = bend; hipAt.y -= sink + knees_.x; blows(N, hipAt, turn, hipH, quickDt, dt);
+  for (const Thrown& h : thrown) if (h.k > 0) { hipAt += rotate(turn, h.s.shift) * h.k; N[0] = yawQuat(h.s.hips * h.k) * N[0]; lean += rotate(turn, h.s.trunk) * h.k; }      // a blow of his own: hips and back help to get it there
   for (int i = 0; i < NUM_BONES; i++) { int p = mesh->parent[size_t(i)]; quat q = i < NUM_BODY_BONES ? N[i] : mesh->bindLocal[size_t(i)].q; bones[size_t(i)] = p < 0 ? xform{q, hipAt} : bones[size_t(p)] * xform{q, mesh->bindLocal[size_t(i)].p * scale}; }
   // ---- breathing: the chest lifts, the shoulders follow
   breathT_ += dt * breathRate; float br = sinf(breathT_ * TAU); vec3 r = rotate(yawQuat(yaw), {1, 0, 0}); if (breathDepth > 0.01f) { turnFrom(B_SPINE2, axisAngle(r, -0.035f * breathDepth * br)); turnFrom(B_NECK, axisAngle(r, 0.030f * breathDepth * br)); for (int c : {int(B_L_CLAV), int(B_R_CLAV)}) turnFrom(c, axisAngle(rotate(yawQuat(yaw), {0, 0, 1}), (c == B_L_CLAV ? 1 : -1) * 0.05f * breathDepth * br)); }
   // ---- leaning, straining, turning toward somebody
-  if (length2(bend) > 1e-6f) { quat q = fromRotVec(bend * 0.34f); for (int b : {int(B_SPINE), int(B_SPINE1), int(B_SPINE2)}) turnFrom(b, q); }
+  stayUpright(turn, dt); if (length2(lean) > 1e-6f) { quat q = fromRotVec(lean * (1 / 3.0f)); for (int b : {int(B_SPINE), int(B_SPINE1), int(B_SPINE2)}) turnFrom(b, q); }
+  for (const Thrown& h : thrown) if (h.k > 0 && h.limb >= 0 && h.limb < LEFT_LEG) { const quat q = fromRotVec(rotate(turn, h.s.trunk) * (-0.38f * h.k)); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }      // and his eyes stay on the other man
   // ---- being hit: neck and spine whip and settle
-  neck_.step({}, 3.4f, 0.34f, quickDt); spine_.step({}, 2.6f, 0.42f, quickDt); if (length2(spine_.x) > 1e-7f) { quat q = fromRotVec(clampLen(spine_.x, 0.55f) * 0.5f); turnFrom(B_SPINE, q); turnFrom(B_SPINE2, q); } if (length2(neck_.x) > 1e-7f) { quat q = fromRotVec(clampLen(neck_.x, 0.9f) * 0.5f); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }
+  if (length2(spine_.x) > 1e-7f) { quat q = fromRotVec(clampLen(spine_.x, 0.55f) * 0.5f); turnFrom(B_SPINE, q); turnFrom(B_SPINE2, q); } if (length2(waist_.x) > 1e-7f) turnFrom(B_SPINE, fromRotVec(soften(waist_.x, 0.30f))); if (length2(chest_.x) > 1e-7f) { quat q = fromRotVec(soften(chest_.x, 0.40f) * 0.5f); turnFrom(B_SPINE1, q); turnFrom(B_SPINE2, q); } if (length2(neck_.x) > 1e-7f) { quat q = fromRotVec(clampLen(neck_.x, 0.9f) * 0.5f); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }
   // ---- eyes on something
   if (watching && watching->ok() && !watching->bones.empty()) lookAt = watching->headCenter();
   lookK_ += (look - lookK_) * damp(lookFade, dt); if (lookK_ > 0.01f) {
     quat hf = bones[B_HEAD].q * headFwd_; vec3 f = rotate(hf, {0, 0, 1}), want = normalize(lookAt - bones[B_HEAD].p); if (fresh_) lookDir_ = want; lookDir_ = normalize(lerp(lookDir_, want, damp(9, dt))); float ang = acosf(clampf(dot(f, lookDir_), -1, 1)), lim = 1.05f; quat q = scaleRot(fromTo(f, lookDir_), lookK_ * (ang > lim ? lim / ang * sat((2.6f - ang) / (2.6f - lim)) : 1.0f)); turnFrom(B_NECK, scaleRot(q, 0.45f)); turnFrom(B_HEAD, scaleRot(q, 0.55f));
   }
   neckLimit(); eyes(dt);
-  // ---- hands to where the punch lands
-  for (int h = 0; h < 2; h++) if (fistK[h] > 0.005f) { int a = h ? B_R_ARM : B_L_ARM, e = h ? B_R_FORE : B_L_FORE, w = h ? B_R_HAND : B_L_HAND; vec3 to = bones[size_t(w)].p + clampLen(fist[h] - bones[size_t(w)].p, 0.42f) * fistK[h]; vec3 d = normalize(to - bones[size_t(a)].p); float over = length(to - bones[size_t(a)].p) - (length(bones[size_t(e)].p - bones[size_t(a)].p) + length(bones[size_t(w)].p - bones[size_t(e)].p)); if (over > 0) { vec3 ax = cross(bones[size_t(a)].p - bones[B_SPINE].p, d); turnFrom(B_SPINE, fromRotVec(clampLen(ax, 1) * minf(over * 1.6f, 0.35f))); } quat keep = bones[size_t(w)].q; reach(a, e, w, to, bones[size_t(e)].p - bones[size_t(a)].p + vec3{0, -0.05f, 0}); quat fix = normalize(keep * conj(bones[size_t(w)].q)); turnFrom(w, scaleRot(fix, 0.6f)); }
+  // ---- feet, then hands: to where a punch lands, and out of his own face
+  for (const Thrown& h : thrown) if (h.k > 0 && h.limb >= LEFT_LEG) swingLimb(h, turn);
   if (hold && plant < 0.01f) { plantK_ = 0; standing(dt, leg, joined); } else feet(dt);
-  // ---- and the shin to where a kick lands
-  for (int i = 0; i < 2; i++) if (bootK[i] > 0.005f) { const int T = i ? B_R_THIGH : B_L_THIGH, C = i ? B_R_CALF : B_L_CALF, F = i ? B_R_FOOT : B_L_FOOT; const vec3 knee = bones[size_t(C)].p, ankle = bones[size_t(F)].p, shin = lerp(knee, ankle, 0.72f), to = ankle + clampLen(boot[i] - shin, 0.45f) * bootK[i]; const quat keep = bones[size_t(F)].q; reach(T, C, F, to, knee - (bones[size_t(T)].p + ankle) * 0.5f); turnFrom(F, scaleRot(normalize(keep * conj(bones[size_t(F)].q)), 0.7f)); }
-  for (int i = 0; i < 2; i++) { const int F = i ? B_R_FOOT : B_L_FOOT; shown_[i] = bones[size_t(F)].p; shownBall_[i] = bones[size_t(F + 1)].p; const vec3 toe = flat(shownBall_[i] - shown_[i]); if (fresh_ || length2(toe) > 0.0036f) shownYaw_[i] = yawOf(toe); }
+  for (const Thrown& h : thrown) if (h.k > 0 && h.limb >= 0 && h.limb < LEFT_LEG) swingLimb(h, turn);
+  for (int h = 0; h < 2; h++) if (fistK[h] > 0.005f) { int a = h ? B_R_ARM : B_L_ARM, e = h ? B_R_FORE : B_L_FORE, w = h ? B_R_HAND : B_L_HAND; vec3 to = bones[size_t(w)].p + clampLen(fist[h] - bones[size_t(w)].p, 0.42f) * fistK[h]; vec3 d = normalize(to - bones[size_t(a)].p); float over = length(to - bones[size_t(a)].p) - (length(bones[size_t(e)].p - bones[size_t(a)].p) + length(bones[size_t(w)].p - bones[size_t(e)].p)); if (over > 0) { vec3 ax = cross(bones[size_t(a)].p - bones[B_SPINE].p, d); turnFrom(B_SPINE, fromRotVec(clampLen(ax, 1) * minf(over * 1.6f, 0.35f))); } quat keep = bones[size_t(w)].q; reach(a, e, w, to, bones[size_t(e)].p - bones[size_t(a)].p + vec3{0, -0.05f, 0}); quat fix = normalize(keep * conj(bones[size_t(w)].q)); turnFrom(w, scaleRot(fix, 0.6f)); }
+  if (thrown[0].k > 0 && thrown[0].limb >= 0) drifts(thrown[0], turn); armsGive(dt); if (!fitted) ownFace(dt);
+  for (int i = 0; i < 2; i++) { const int F = i ? B_R_FOOT : B_L_FOOT; shown_[i] = bones[size_t(F)].p; const vec3 ball = bones[size_t(F + 1)].p; if (dt > 0.004f) ballV_[i] = fresh_ ? vec3{} : (ball - shownBall_[i]) * (1 / dt); shownBall_[i] = ball; shownFoot_[i] = bones[size_t(F)].q; shownKnee_[i] = bones[size_t(F - 1)].p - (bones[size_t(F - 2)].p + bones[size_t(F)].p) * 0.5f; const vec3 toe = flat(shownBall_[i] - shown_[i]); if (fresh_ || length2(toe) > 0.0036f) shownYaw_[i] = yawOf(toe); }
   // ---- the belly lags behind the body
   vec3 b = bones[B_SPINE].p; if (!bellySet_ || dt > 0.2f) { bellyWorld_ = b; bellyVel_ = {}; bellySet_ = true; } { int n = 1 + int(dt * 240); float hh = dt / n, w = TAU * 3.1f; for (int i = 0; i < n; i++) { bellyVel_ += ((b - bellyWorld_) * (w * w) - bellyVel_ * (2 * 0.22f * w)) * hh; bellyWorld_ += bellyVel_ * hh; } if (length(bellyWorld_ - b) > 0.35f) { bellyWorld_ = b; bellyVel_ = {}; } }
   faceUpdate(dt); loose.update(bones, *mesh, scale, dt); fresh_ = false;
+  // ---- a fight asks for these anew for every picture; without one they melt away
+  for (Thrown& h : thrown) { h.k *= expf(-13 * dt); h.wrist *= expf(-13 * dt); if (h.k < 0.004f) h.k = 0; } for (Tread& t : tread) t = {}; stands = nullptr; brace = due = {}; upright = 0;
 }
 
 // What being hit adds: how far the reaction clip has moved from where it began, on top of the pose. It comes up at once and goes slowly.
@@ -155,63 +173,6 @@ void Actor::moveHead(vec3 by) {
 
 void Actor::moveArm(int h, vec3 elbow, vec3 wrist) {
   int a = h ? B_R_ARM : B_L_ARM, e = h ? B_R_FORE : B_L_FORE, w = h ? B_R_HAND : B_L_HAND; quat keep = bones[size_t(w)].q; reach(a, e, w, wrist, elbow - bones[size_t(a)].p); turnFrom(w, normalize(keep * conj(bones[size_t(w)].q)));
-}
-
-// In a hold the clip says where a foot belongs. One that it has standing still stays on its spot in the world, even when the two men sway.
-// When a new clip wants it somewhere else, or the spot has drifted too far off, the foot is picked up and put down there: never dragged. What counts is the ball of the foot: the heel may be up.
-void Actor::standing(float dt, const xform* leg, bool joined) {
-  const int T[2] = {B_L_THIGH, B_R_THIGH}, C[2] = {B_L_CALF, B_R_CALF}, F[2] = {B_L_FOOT, B_R_FOOT}; const quat back = conj(yawQuat(yaw)); landed[0] = landed[1] = false; const bool first = !holding_; since_ = first || joined ? 0 : since_ + dt;
-  vec3 to[2], toe[2]; float toYaw[2], err[2], clear[2]; bool down[2];
-  for (int i = 0; i < 2; i++) {
-    Foot& f = foot_[i]; to[i] = leg[F[i] + 1].p; toe[i] = bones[size_t(F[i] + 1)].p - bones[size_t(F[i])].p; const vec3 own = rotate(back, to[i] - pos), aims = flat(to[i] - leg[F[i]].p); const float v = first || joined ? 0 : length(flat(own - clipFoot_[i])) / dt; clipFoot_[i] = own; toYaw[i] = length2(aims) > 0.0036f ? yawOf(aims) : shownYaw_[i];
-    clear[i] = soleOf(i, leg[F[i]], leg[F[i] + 1]); down[i] = (to[i].y < 0.045f * scale || leg[F[i]].p.y < 0.115f * scale || clear[i] < (low ? 0.035f : 0.012f)) && v < (with_[i] ? 0.35f : low ? 1.6f : 0.60f);
-    if (fresh_) { f = Foot(); f.pos = flat(to[i]); f.yaw = toYaw[i]; with_[i] = !down[i]; rise_[i] = riseV_[i] = {}; }
-    else if (first || (joined && length(flat(shownBall_[i] - to[i])) > 0.015f)) {       // from where it is now
-      const bool air = f.stepping || shownBall_[i].y > 0.07f * scale; f.pos = flat(shownBall_[i]); f.yaw = shownYaw_[i]; with_[i] = false; rise_[i] = {0, shownBall_[i].y - to[i].y, 0}; riseV_[i] = {}; f.stepping = false; if (air) lift(i, to[i], toYaw[i]);
-    }
-    if (with_[i]) { f.pos = flat(to[i]); f.yaw = toYaw[i]; if (down[i]) with_[i] = false; }
-    err[i] = length(flat(to[i]) - f.pos) + fabsf(wrapPi(toYaw[i] - f.yaw)) * 0.10f;
-  }
-  for (int k = 0; k < 2; k++) {
-    const int i = err[0] >= err[1] ? k : 1 - k, o = 1 - i; if (with_[i] || foot_[i].stepping) continue; const bool other = foot_[o].stepping && foot_[o].s < 0.55f;
-    const vec3 hip = bones[size_t(T[i])].p, at = vec3{foot_[i].pos.x, to[i].y, foot_[i].pos.z} - toe[i]; const float full = length(bones[size_t(C[i])].p - hip) + length(bones[size_t(F[i])].p - bones[size_t(C[i])].p); const bool shortLeg = err[i] > 0.03f && length(at - hip) > full * 0.99f;
-    if (!down[i] && err[i] < 0.015f) { with_[i] = true; continue; }
-    if (!down[i] || shortLeg || err[i] > 0.42f || (err[i] > (low ? 0.20f : since_ < 0.35f ? 0.045f : 0.11f) && !other)) lift(i, to[i], toYaw[i]);
-  }
-  for (int i = 0; i < 2; i++) {
-    Foot& f = foot_[i]; float up = 0;
-    if (f.stepping) { f.s += dt / f.dur; const float u = sat(f.s), e = u * u * u * (u * (u * 6 - 15) + 10); f.pos = lerp(f.from, flat(to[i]), e); f.yaw = f.fromYaw + wrapPi(toYaw[i] - f.fromYaw) * e; up = sinf(u * PI) * f.lift * (1 - sat(clear[i] / 0.06f)); if (f.s >= 1) { f.stepping = false; f.s = 1; landed[i] = down[i] && !low; with_[i] = !down[i]; } }
-    settle(rise_[i], riseV_[i], 0.05f, dt); const float level = length(flat(toe[i])), turn = clampf(wrapPi(f.yaw - yawOf(level > 1e-3f ? flat(toe[i]) : yawDir(f.yaw))), -0.9f, 0.9f) * smoothstepf(0.05f, 0.09f, level); const quat q = yawQuat(turn) * bones[size_t(F[i])].q;
-    vec3 at = vec3{f.pos.x, maxf(to[i].y + rise_[i].y, 0) + up, f.pos.z} - rotate(yawQuat(turn), toe[i]); at.y = maxf(at.y, 0.05f * scale);
-    const vec3 pole = rotate(yawQuat(turn * 0.5f), bones[size_t(C[i])].p - (bones[size_t(T[i])].p + bones[size_t(F[i])].p) * 0.5f + rotate(bones[size_t(T[i])].q * thighFwd_[i], vec3{0, 0, 0.03f})); reach(T[i], C[i], F[i], at, pole); turnFrom(F[i], normalize(q * conj(bones[size_t(F[i])].q)));
-  }
-  holding_ = true; feetSet_ = false;
-}
-void Actor::lift(int i, vec3 to, float toYaw) { Foot& f = foot_[i]; const float far = length(flat(to) - f.pos) + fabsf(wrapPi(toYaw - f.yaw)) * 0.10f; f.from = f.pos; f.fromYaw = f.yaw; f.s = 0; f.dur = clampf(0.11f + far * 0.28f, 0.11f, 0.22f); f.lift = clampf(0.02f + far * 0.16f, 0.02f, 0.085f); f.stepping = true; }
-
-void Actor::feet(float dt) {
-  landed[0] = landed[1] = false;
-  const bool over = holding_ && !fresh_; holding_ = false; plantK_ += (plant - plantK_) * damp(14, dt); if (fresh_) plantK_ = plant; if (over) plantK_ = 1; if (plant < 0.01f && plantK_ < 0.03f) { feetSet_ = false; return; }
-  const int T[2] = {B_L_THIGH, B_R_THIGH}, C[2] = {B_L_CALF, B_R_CALF}, F[2] = {B_L_FOOT, B_R_FOOT}; vec3 want[2], knee[2], toes[2], ball[2]; float wantYaw[2]; quat rot[2];      // he stands on the balls of his feet: a heel may lift, the toes stay where they are
-  for (int i = 0; i < 2; i++) { const xform& a = bones[size_t(F[i])]; toes[i] = bones[size_t(F[i] + 1)].p - a.p; want[i] = a.p + vec3{0, sink, 0}; wantYaw[i] = footYaw(*mesh, F[i], a.q); rot[i] = a.q; vec3 hip = bones[size_t(T[i])].p; knee[i] = bones[size_t(C[i])].p - (hip + a.p) * 0.5f; vec3 fw = yawDir(wantYaw[i]); knee[i] += fw * maxf(0.04f - dot(knee[i], fw), 0); ball[i] = flat(want[i] + toes[i]); }
-  if (!feetSet_) { for (int i = 0; i < 2; i++) { foot_[i] = Foot(); foot_[i].pos = flat(fresh_ || (!over && length(flat(shown_[i] - want[i])) > 0.3f) ? ball[i] : shownBall_[i]); foot_[i].yaw = over ? shownYaw_[i] : wantYaw[i]; rise_[i] = {0, over ? shown_[i].y - maxf(want[i].y, 0.07f * scale) : 0.0f, 0}; riseV_[i] = {}; } feetSet_ = true; }
-  float sp = length(flat(vel)), dur = clampf(stepTime - sp * 0.045f, 0.13f, 0.32f); vec3 v = flat(vel);
-  float err[2]; for (int i = 0; i < 2; i++) err[i] = length(ball[i] + v * (dur * 0.5f) - foot_[i].pos) + fabsf(wrapPi(wantYaw[i] - foot_[i].yaw)) * 0.16f;
-  for (int k = 0; k < 2; k++) { int i = err[0] >= err[1] ? k : 1 - k, o = 1 - i; Foot& f = foot_[i]; if (f.stepping) continue; float gate = sp > 0.3f ? 0.10f : 0.085f; bool other = foot_[o].stepping && foot_[o].s < 0.72f; if ((err[i] > gate && !other) || err[i] > 0.52f) { f.stepping = true; f.s = 0; f.from = f.pos; f.fromYaw = f.yaw; f.dur = maxf(dur, clampf(err[i] * 0.30f, 0.13f, 0.19f)); f.lift = clampf(0.035f + err[i] * 0.13f, 0.03f, 0.10f); } }
-  float drop = 0; vec3 shift;
-  for (int i = 0; i < 2; i++) {
-    Foot& f = foot_[i]; if (f.stepping) { f.s += dt / f.dur; float left = maxf(1 - f.s, 0) * f.dur; f.to = ball[i] + v * (left + dur * 0.5f); f.toYaw = wantYaw[i]; const float u = sat(f.s), e = u * u * u * (u * (u * 6 - 15) + 10); f.pos = lerp(f.from, f.to, e); f.yaw = f.fromYaw + wrapPi(f.toYaw - f.fromYaw) * e; float b = sinf(sat(f.s) * PI); drop = maxf(drop, b * 0.012f); shift += flat(foot_[1 - i].pos - f.pos) * (0.045f * b); if (f.s >= 1) { f.stepping = false; f.s = 1; landed[i] = plantK_ > 0.5f; } }
-  }
-  if (plantK_ > 0.02f) { vec3 mv = (shift + vec3{0, -drop, 0}) * plantK_; for (auto& b : bones) b.p += mv; }
-  for (int i = 0; i < 2; i++) {
-    Foot& f = foot_[i]; const float heel = f.stepping ? 0.35f * sinf(sat(f.s) * PI) * (1 - 1.6f * sat(f.s)) : 0, up = f.stepping ? sinf(sat(f.s) * PI) * f.lift : 0, by = wrapPi(f.yaw - wantYaw[i]) * plantK_; settle(rise_[i], riseV_[i], 0.05f, dt);
-    const quat lean = axisAngle(rotate(yawQuat(f.yaw), {1, 0, 0}), heel * plantK_), r = lean * yawQuat(by) * rot[i]; const vec3 toe = rotate(lean * yawQuat(by), toes[i]);
-    vec3 at = lerp(want[i], vec3{f.pos.x - toe.x, maxf(want[i].y, 0.07f * scale) + rise_[i].y + up, f.pos.z - toe.z}, plantK_);
-    const xform foot{r, at}; at.y += maxf(up * 0.6f - soleOf(i, foot, foot * (inverse(bones[size_t(F[i])]) * bones[size_t(F[i] + 1)])), 0) * plantK_;      // whatever his foot is like, boot, hoof or claw: nothing of it drags while it steps
-    // never stretch: let the hips sink a little instead
-    float full = length(bones[size_t(C[i])].p - bones[size_t(T[i])].p) + length(bones[size_t(F[i])].p - bones[size_t(C[i])].p); vec3 hip = bones[size_t(T[i])].p; float need = length(at - hip); if (need > full * 0.995f) { vec3 fl = flat(at - hip); float h2 = full * full * 0.99f - dot(fl, fl), h = h2 > 0 ? sqrtf(h2) : 0.3f, dy = clampf((hip.y - at.y) - h, 0, 0.12f); for (auto& b : bones) b.p.y -= dy * plantK_; }
-    vec3 pole = rotate(yawQuat(by * 0.6f), knee[i]); reach(T[i], C[i], F[i], at, pole); turnFrom(F[i], normalize(r * conj(bones[size_t(F[i])].q)));
-  }
 }
 
 // Eyes find somebody before the head does. They are never quite still: they go from one eye of the other to his other eye and his mouth, and now and then away for a moment. The lids go with them.

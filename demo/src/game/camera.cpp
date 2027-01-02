@@ -48,7 +48,7 @@ void CameraRig::square(const Duel& d, const Bout& f, float dt) {
   auto top = [&](const Actor& x) { const float head = x.headCenter().y + 0.16f; return tied ? maxf(head, maxf(x.bone(B_PELVIS).y + 0.24f, maxf(x.footPos(0).y, x.footPos(1).y) + 0.16f)) : head; };      // a man who is being thrown may have his feet above his head
   const float tall = maxf(maxf(top(d.a[0]), top(d.a[1])), 1.0f), apart = fabsf(dot(pb - pa, yawDir(line_))), show = ground ? 1.75f : maxf(tall / (neck ? 0.80f : 0.755f), (apart + 1.75f) / 1.72f);
   aim_ += (show - aim_) * damp(show > aim_ ? (s == P_SIGNATURE || s == P_SLAM ? 9.0f : 5.0f) : 2.4f, dt); high_ += ((ground ? 1.00f : 1.42f) - high_) * damp(2.6f, dt);
-  float room = aim_ / (2 * tanf(17 * DEG)); while (room > 2.3f && length(spot(mid_, az_, room)) > RING + 0.75f) room -= 0.05f; dist_ += (room - dist_) * damp(4, dt); fov_ = clampf(2 * atanf(aim_ * 0.5f / dist_), 26 * DEG, 58 * DEG);       // people standing in the way step out of the picture
+  float room = aim_ / (2 * tanf(17 * DEG)); while (room > 2.3f && length(spot(mid_, az_, room)) > (ring > 0 ? ring : RING + 0.75f)) room -= 0.05f; dist_ += (room - dist_) * damp(4, dt); fov_ = clampf(2 * atanf(aim_ * 0.5f / dist_), 26 * DEG, 58 * DEG);       // people standing in the way step out of the picture
   eye_ = spot(mid_, az_, dist_); eye_.y = high_; at_ = {mid_.x, aim_ * 0.445f, mid_.z}; focus_ += (dist_ - focus_) * damp(6, dt); cam.eye = eye_; cam.at = at_; cam.fov = fov_; cam.roll = 0; cam.focus = focus_; cam.aperture = 0.0028f; finish(dt, 0.6f);
 }
 

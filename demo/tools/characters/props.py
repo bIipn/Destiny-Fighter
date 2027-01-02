@@ -86,6 +86,51 @@ def hat_pictures(size=1024, felt=(212, 201, 184), ribbon=(92, 76, 62), seed=3, s
     return {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(h.astype(np.float32), 0.5), "rough": np.clip(rough, 0, 1).astype(np.float32), "skin": np.zeros((size, size), np.float32)}
 
 
+def palm_hat(p, sit=1.742, lean=-3.0, cols=48):
+    """The plain working hat of the highlands, sewn from braided palm: a round crown with one long dent and a light pinch in front, an almost flat brim that dips a little over the eyes, a narrow dark band. Laid out like the cowboy hat; its pictures: palm_pictures."""
+    a = np.arange(cols) * 2 * np.pi / cols; s, c = np.sin(a), np.cos(a); hw, hl, mid = skull(p, sit, np.tan(np.radians(-lean))); oval = lambda grow: np.stack([(hw + grow) * s, np.zeros(cols), (hl + grow) * c], 1); H = 0.104; crown = []
+    for r, h in [(0.03, 1.0), (0.20, 1.0), (0.36, 0.995), (0.50, 0.98), (0.63, 0.945), (0.74, 0.89), (0.83, 0.81), (0.895, 0.70), (0.935, 0.57), (0.96, 0.42), (0.977, 0.27), (0.990, 0.13), (1.0, 0.0)]:
+        q = np.stack([hw * r * s, np.full(cols, H * h), hl * r * c], 1); x, z = q[:, 0], q[:, 2]; top = np.clip((h - 0.30) / 0.55, 0, 1); q[:, 1] += top * 0.007 * z / hl                   # a little higher in front
+        q[:, 1] -= 0.021 * np.exp(-(x / (0.020 + 0.010 * pt.smooth(0.03, -0.06, z))) ** 2) * pt.smooth(-0.80, -0.45, z / hl) * pt.smooth(0.98, 0.55, z / hl) * top
+        for side in (-1, 1): d = np.exp(-(((x - side * 0.050) / 0.024) ** 2 + ((z - 0.050) / 0.034) ** 2)); q[:, 1] -= 0.010 * d * top; q[:, 0] -= side * 0.008 * d * top
+        crown.append(q)
+    side = np.abs(s) ** 1.5; width = 0.080 + 0.005 * np.abs(c); leaf = lambda t, under=0.0: oval(width * t) + np.stack([0 * s, 0.016 * side * t ** 2 - 0.013 * (1 - side) * t ** 1.3 - 0.002 * t + 0.0022 * np.sin(3 * a + 0.8) * t ** 2 - under, 0 * s], 1); thick = 0.0032
+    out, back = np.append(np.linspace(0.04, 0.94, 7), [0.985, 1]), np.append([1, 0.985], np.linspace(0.94, 0, 6)); brim = [leaf(t) for t in out]; below = [leaf(t, thick * min(1, (1 - t) * 12 + 0.45)) for t in back]; lip = (brim[-1] + below[0]) / 2 + np.stack([s, 0 * s, c], 1) * 0.0012
+    inner = [oval(g) + [0, h - thick, 0] for h, g in ((0.0, -0.002), (0.004, -0.0035), (0.022, -0.0060), (0.030, -0.0120))]; band = [oval(g) * [1 - 0.03 * h / 0.024, 1, 1] + [0, h, 0] for h, g in ((0.0166, -0.0010), (0.0160, 0.0016), (0.0016, 0.0026), (0.0012, 0.0004))]
+    S1, C1 = np.append(s, 0), np.append(c, 1); disc = lambda r, at: np.stack([at[0] + np.asarray(r)[:, None] * 0.23 * S1, at[1] + np.asarray(r)[:, None] * 0.23 * C1], -1); strip = lambda n, y0, y1: np.stack(np.meshgrid(np.linspace(0, 1, cols + 1), np.linspace(y0, y1, n)), -1)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(crown), axis=0), axis=-1).mean(1))]) + 0.002; far = lambda t: (hl + t * 0.085) / (hl + 0.085)
+    sheets = [surface(crown, disc(run / run[-1], (0.24, 0.24))), surface(brim, disc(far(out), (0.74, 0.24))), surface([brim[-1], lip, below[0]], disc([1, 1, 1], (0.74, 0.24))), surface(below, disc(far(back), (0.24, 0.74))), surface(inner, strip(4, 0.945, 0.995) * [0.46, 1] + [0.53, 0]), surface(band, strip(4, 0.51, 0.55) * [0.48, 1] + [0.51, 0])]
+    at = np.array([0, sit, mid]); return solid(p.m, [(turn(v + at, at, x=lean), t, i) for v, t, i in sheets], bone="Head")
+
+def palm_pictures(size=512, straw=(226, 205, 162), ribbon=(58, 42, 32), seed=5, braid=0.0085):
+    """Palm straw, sewn round and round in strips of `braid` metres, each one a flat plait; paler where the sun has been, darker where a hand takes hold of it. Same layout as hat_pictures."""
+    x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); cx, cy = np.where(x < 0.49, 0.24, 0.74), np.where(y < 0.49, 0.24, 0.74); r = np.hypot(x - cx, y - cy) / 0.23; an = np.arctan2(x - cx, y - cy); ring = r * 0.195 / braid; n = np.floor(ring); k = ring - n
+    count = np.round(2 * np.pi * (n + 0.5) * braid / 0.0075); plait = np.sin(an * count + n * 2.4 + np.abs(k - 0.5) * 7.5); ridge = np.sin(np.pi * np.clip(k, 0, 1)) ** 0.5; each = np.random.default_rng(seed).normal(size=64)[n.astype(int) % 64]; soft, g = pt.noise(size, 110, seed, 3), pt.grain(size, seed, 0.6, 1.6)
+    c = np.array(straw, np.float32) / 255 * ((0.74 + 0.26 * ridge) * (0.95 + 0.06 * plait) * (1 + 0.022 * each + 0.045 * soft + 0.02 * g))[..., None]; crown, rim = (x < 0.49) & (y < 0.49), np.where((x < 0.49) & (y < 0.49), 0, r)
+    worn = pt.smooth(0.955, 0.985, rim) * 0.55 + crown * (np.exp(-(((x - 0.24) / 0.05) ** 2 + ((y - 0.34) / 0.045) ** 2)) * 0.28 + pt.smooth(0.84, 1.0, r) * 0.25); c = pt.mix(c, c * np.array([0.72, 0.62, 0.50], np.float32), np.clip(worn * (1 + soft), 0, 1)); rough, h = 0.80 + 0.04 * soft, (ridge * 1.3 + plait * 0.45).astype(np.float32)
+    band, sweat = (x > 0.5) & (y > 0.5) & (y < 0.57), (x > 0.5) & (y >= 0.93); weave = 0.5 + 0.5 * np.sin(y * size * 1.3)
+    for area, rgb, rr, shade in ((band, ribbon, 0.70, 0.88 + 0.2 * weave), (sweat, (104, 72, 46), 0.5, 1 + 0.12 * pt.noise(size, 14, seed + 5, 4))): c[area] = (np.array(rgb) / 255 * shade[..., None])[area]; rough[area] = rr; h[area] = (weave * 0.6)[area]
+    return {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(h, 0.8), "rough": np.clip(rough, 0, 1).astype(np.float32), "skin": np.zeros((size, size), np.float32)}
+
+
+def flat_cap(p, sit=1.738, lean=3.0, cols=40):
+    """A flat cap of tweed: one soft, low crown, highest behind the middle, that slopes forward and lies on a short stiff brim. lean: degrees the front is pulled down. Its pictures: tweed."""
+    a = np.arange(cols) * 2 * np.pi / cols; s, c = np.sin(a), np.cos(a); hw, hl, mid = skull(p, sit, 0.0, 0.003); ring = np.stack([hw * s, hl * c], 1); front = np.clip(c, 0, 1) ** 1.5; edge = np.stack([(hw + 0.014) * s, (hl + 0.012 + 0.030 * front) * c], 1); low = 0.019 + 0.002 * np.clip(-c, 0, 1) - 0.011 * front; k = 1.6; rng = np.random.default_rng(3)
+    top = lambda z: np.interp(z, [-0.115, -0.09, -0.06, -0.02, 0.02, 0.06, 0.10, 0.145], [0.034, 0.056, 0.071, 0.077, 0.073, 0.060, 0.041, 0.021]); crown = []
+    for r in (0.0, 0.25, 0.46, 0.64, 0.79, 0.90, 0.97, 1.0): z = edge[:, 1] * r; h = low + (top(z) - low) * (1 - r ** 2.4) ** (1 / 2.4); sag = 0.0035 * np.sin(5 * a + 1.0) * np.clip(r * 1.4 - 0.3, 0, 1) * (1 - r ** 6) + 0.0025 * np.sin(z * 95 + 0.6 * np.sin(a * 2)) * pt.smooth(0.0, 0.05, z) * (1 - r ** 4); crown.append(np.stack([edge[:, 0] * r, h + sag, z], 1))
+    under = lambda f, h: np.stack([edge[:, 0] + (ring[:, 0] - edge[:, 0]) * f, h, edge[:, 1] + (ring[:, 1] - edge[:, 1]) * f], 1); crown += [under(0.10, low - 0.006), under(0.55, low * 0.50), under(0.92, low * 0 + 0.002), under(1.0, low * 0)]; inner = [under(1.0, low * 0), under(1.06, low * 0 + 0.002), under(1.10, low * 0 + 0.020), under(1.35, low * 0 + 0.026)]
+    run = np.concatenate([np.zeros((1, cols)), np.cumsum(np.linalg.norm(np.diff(np.array(crown), axis=0), axis=-1), 0)]) + 0.003; S1, C1 = np.append(s, 0), np.append(c, 1); run = np.concatenate([run, run[:, :1]], 1); uv = np.stack([0.34 + run * k * S1, 0.34 + run * k * C1], -1); at = np.array([0, sit, mid]); strip = np.stack(np.meshgrid(np.linspace(0.01, 0.66, cols + 1), np.linspace(0.93, 0.99, 4)), -1)
+    n = 17; b = np.radians(np.linspace(-64, 64, n)); bs, bc = np.sin(b), np.cos(b); deep = 0.064 * np.maximum(1 - (np.abs(b) / b[-1]) ** 2.6, 0) ** 0.75; rows = lambda f, lift: np.stack([(hw - 0.001) * bs + bs * deep * f * 0.55, 0.004 - 0.020 * f ** 1.4 * bc * deep / 0.064 - 0.010 * bs ** 2 * f * deep / 0.064 + lift, (hl - 0.001) * bc + deep * f], 1)
+    over, below = [rows(f, 0.0) for f in (0, 0.35, 0.7, 0.93, 1.0)], [rows(f, h) for f, h in ((1.0, -0.0018), (0.93, -0.0036), (0.5, -0.0038), (0.0, -0.0038))]; place = lambda q, y: np.stack([np.array(q)[..., 0] * k + 0.84, (np.array(q)[..., 2] - 0.06) * k + y], -1)
+    sheets = [surface(crown, uv), surface(inner, strip), surface(over, place(over, 0.03), closed=False), surface([over[-1], *below], place([over[-1], *below], 0.27), closed=False)]; return solid(p.m, [(turn(v + at, at, x=lean), t, i) for v, t, i in sheets], bone="Head")
+
+def tweed(size=512, rgb=(62, 60, 58), fleck=(128, 124, 116), seed=6):
+    """Dark tweed in a fine herringbone for the flat cap: the seams of the crown, a stitched edge round the brim, a dark lining."""
+    x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); k = 1.6; u, v = x / k, y / k; zig = np.abs((u / 0.011) % 2 - 1); bone = np.sin((v + zig * 0.011) / 0.0052 * 2 * np.pi); g, soft = pt.grain(size, seed, 0.6, 1.3), pt.noise(size, 70, seed + 1, 3); spots = pt.smooth(1.5, 2.4, pt.grain(size, seed + 2, 0.7, 1.2)); crown = (x < 0.68) & (y < 0.68); X, Z = (x - 0.34) / k, (y - 0.34) / k
+    seam = crown * np.exp(-((np.abs(X) - 0.060 - 0.16 * np.clip(Z, -0.1, 0.12) ** 2 / 0.01 * 0.05) / 0.0016) ** 2) * pt.smooth(-0.13, -0.10, Z); c = pt.mix(np.broadcast_to(np.array(rgb, np.float32) / 255, (size, size, 3)).astype(np.float32), np.array(fleck, np.float32) / 255, (spots * 0.5).astype(np.float32)) * (1 + 0.16 * bone + 0.06 * g + 0.07 * soft - 0.35 * seam)[..., None]; lining = (y > 0.92) & (x < 0.68); c[lining] = np.array([0.05, 0.045, 0.04]) * (1 + 0.1 * g[lining])[:, None]
+    return {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump((bone * 0.25 + g * 0.5 + soft * 1.5 - seam * 2.0).astype(np.float32), 0.9), "rough": np.full((size, size), 0.95, np.float32), "skin": np.zeros((size, size), np.float32)}
+
+
 def press(p, part, gap=0.004, slope=0.5):
     """Some heads carry a thick shell of hair. Press it in under a cap; below the cap's edge it swells out again, as hair does."""
     m = p.m; q = m.verts["pos"].astype(float); T = q[mx.tris(m, "_" + part).astype(int)]; w = np.array([[a, b, 6 - a - b] for a in range(7) for b in range(7 - a)]) / 6; cap = np.einsum("wk,nkj->nwj", w, T).reshape(-1, 3); ids = np.unique(mx.tris(m, "_head").astype(int)); c = np.array([0, 1.700, np.median(cap[:, 2])]); R = np.linalg.norm(cap - c, axis=1); cap, R = (cap - c) / R[:, None], R

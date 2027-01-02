@@ -86,6 +86,38 @@ def money(r):
         place(x, f * np.minimum(c / 0.63, 1) ** 1.5 * (1 - c) ** 0.47, t, r.uniform(0.5, 1)); place(x, tick / np.abs(tick).max(), t + 0.63 * d, r.uniform(0.35, 0.95)); t += 0.057 * r.uniform(0.8, 1.3)
     return x
 
+def _bend(d, r, lo=900, hi=5200):
+    """One worn bill: it bends and rubs, louder and louder, and lets go."""
+    c = np.arange(n_of(d)) / n_of(d); f = slivers(fabric(), d, r, 1.0, 0.24, (0.02, 0.05)); return band(0.6 * f / np.std(f) + 0.4 * white(d, r), lo, hi, 1) * np.minimum(c / 0.6, 1) ** 1.6 * (1 - c) ** 0.5
+
+def cash_peel(r):
+    """A thumb pushes a bill off the stack: it slides, snaps free and flutters once."""
+    d = r.uniform(0.085, 0.115); rub = _bend(d, r); tick = band(white(0.005, r), 1400, 8500, 1) * fall(0.005, 0.0016); flap = _bend(0.07, r, 600, 3000)[::-1]
+    return layers(0.26, (rub / np.abs(rub).max(), 0, 0.5), (tick / np.abs(tick).max(), 0.62 * d, r.uniform(0.55, 0.9)), (flap / np.abs(flap).max(), d + 0.012, 0.32))
+
+def cash_tap(r):
+    """The edge of a stack on the hood of a truck: paper first, and under it the sheet of steel."""
+    steel = low(hit(r, "panel", 1.15, 1.3), 1500, 1); edge = low(slap(r, 0.9), 2600); rub = _bend(0.05, r)
+    return layers(0.3, (edge / np.abs(edge).max(), 0, 0.8), (steel[:n_of(0.25)] / np.abs(steel).max(), 0.001, 0.42), (rub / np.abs(rub).max(), 0.03, 0.2))
+
+def cash_slap(r):
+    """Five hundred dollars into an open hand: skin, twenty-five sheets of paper giving way, and the fingers closing on them."""
+    skin = low(slap(r, 0.78), 4200, 1); weight = low(hit(r, "smack", 0.7, 0.8), 700, 1); leaves = np.zeros(n_of(0.5)); t = 0.004
+    while t < 0.07: b = _bend(0.03, r, 1200, 6500); place(leaves, b / np.abs(b).max(), t, r.uniform(0.3, 0.8)); t += r.uniform(0.006, 0.012)
+    for t in (0.20, 0.27, 0.35): b = _bend(0.09, r, 800, 4200); place(leaves, b / np.abs(b).max(), t, r.uniform(0.16, 0.3))
+    return layers(0.55, (skin / np.abs(skin).max(), 0, 1), (weight[:n_of(0.3)] / np.abs(weight).max(), 0, 0.7), (leaves, 0, 0.5))
+
+def cash_rake(r):
+    """A hand rakes what is left over the edge of the hood."""
+    T = 0.55; t = clock(T); f = slivers(fabric(), T, r, 1.0, 0.3, (0.03, 0.07)); x = band(f / np.std(f) + 0.35 * white(T, r), 700, 5000, 1) * np.interp(t, [0, 0.06, 0.30, 0.42, T], [0, 0.55, 1, 0.5, 0]) ** 1.3; x = x / np.abs(x).max()
+    for at in (0.07, 0.15, 0.21, 0.29, 0.33, 0.37): b = _bend(0.05, r, 1200, 6500); place(x, b / np.abs(b).max(), at, r.uniform(0.3, 0.6))
+    return x
+
+def press_stud(r):
+    """The snap on a shirt pocket: two small cups of brass, and the cloth behind them."""
+    cup = lambda f, d: struck(0.06, ((f, d, 1), (1.52 * f, 0.7 * d, 0.6), (2.31 * f, 0.5 * d, 0.45)), r, 0.02); click = band(white(0.003, r), 2000, 9000, 1) * fall(0.003, 0.0008)
+    return layers(0.16, (cup(3100, 0.0045), 0.004, 0.7), (click / np.abs(click).max(), 0.0035, 0.9), (cup(2500, 0.006), 0.019, 0.8), (click / np.abs(click).max(), 0.0185, 1), (low(slap(r, 0.6), 500), 0.017, 0.5))
+
 CRACKS = (("cracks1", 1.117), ("cracks1", 2.275), ("cracks2", 2.491), ("cracks1", 0.715))
 def seed_crack(r, k=iter(CRACKS)):
     """A sunflower seed between the teeth: the shell gives, then one small bite."""
@@ -129,7 +161,7 @@ def read_out(r):
 TABLE = {
     "night": (night, 1, -30, dict(loop=True, quality=5)), "flare": (flare, 1, -24, dict(loop=True, quality=3)), "neon": (neon, 1, -28, dict(loop=True, quality=3)), "engine_idle": (engine_idle, 1, -20, dict(loop=True, quality=4)),
     "engine_leave": (engine_leave, 1, -18, dict(quality=4)), "tire_gravel": (tire_gravel, 2, -20), "truck_horn": (truck_horn, 4, -14), "window_down": (window_down, 1, -26, dict(quality=4, picks=(18,))), "window_up": (window_up, 1, -26, dict(quality=4, picks=(4,))),
-    "bell": (bell_, 1, -17), "money": (money, 2, -24), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22), "phone_beep": (phone_beep, 1, -24),
+    "bell": (bell_, 1, -17), "money": (money, 2, -24), "cash_peel": (cash_peel, 5, -29), "cash_tap": (cash_tap, 2, -25), "cash_slap": (cash_slap, 1, -18), "cash_rake": (cash_rake, 1, -25), "press_stud": (press_stud, 1, -25), "seed_crack": (seed_crack, 4, -27), "can_open": (can_open, 2, -20), "ice": (ice, 3, -24), "tape_rip": (tape_rip, 3, -22), "finger_snap": (finger_snap, 2, -22), "phone_beep": (phone_beep, 1, -24),
     "ui_move": (ui_move, 3, -27), "ui_pick": (ui_pick, 2, -21), "ui_back": (ui_back, 2, -24), "read_in": (read_in, 1, -20, dict(floor=26)), "read_out": (read_out, 1, -13, dict(floor=24)),
 }
 

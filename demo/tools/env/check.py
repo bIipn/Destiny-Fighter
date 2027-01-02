@@ -16,7 +16,8 @@ ENV = os.path.join(ASSETS, "env")
 LIMITS = {"triangles": 1_200_000, "draws": 150, "megabytes": 35.5}  # draws: without the people, who take about 70 more
 MARKS = """boone_start truck_start cooler tape bumper ofelia wyatt strother driver corner_boone corner_lonnie corner_truck
 payoff_lonnie payoff_boone payoff_truck kid""".split()
-BY_NAME = {"ice_bag", "phone", "bills", "bills_two", "pebble_1", "pebble_2", "pebble_3"}  # the game places these itself
+BY_NAME = {"ice_bag", "phone", "pebble_1", "pebble_2", "pebble_3"}  # the game places these itself
+BY_NAME |= {"cash_" + n for n in ("note_1", "note_2", "heap", "heap_big", "stack", "wad", "500", "folded")}
 LATER = lambda i: i % 7 == 0  # the trucks still there an hour later, counted from 1
 
 

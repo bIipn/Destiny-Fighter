@@ -1,0 +1,49 @@
+# The high yard of Zalbari. Copied by build.sh from tools/env/places/zalbari/materials.txt: change that one.
+# picture names without a slash lie in this folder
+
+# under the feet
+zb_slabs albedo=slabs.jpg normal=slabs_n.jpg orm=slabs_orm.jpg metal=0 flags=floor
+zb_mats albedo=mats.jpg normal=mats_n.jpg orm=mats_orm.jpg metal=0 tint=0.56,0.55,0.53 flags=floor,large
+zb_carpets albedo=carpets.jpg normal=carpets_n.jpg rough=0.95 flags=twoside,large
+zb_tape albedo=tape.png rough=0.55 flags=floor,alpha,noshadow
+zb_ring albedo=ring.png rough=0.75 flags=floor,alpha,noshadow
+
+# stone, earth, wood
+zb_rock albedo=rock.jpg normal=rock_n.jpg rough=0.88
+zb_rubble albedo=rubble.jpg normal=rubble_n.jpg rough=0.90
+zb_ashlar albedo=ashlar.jpg normal=ashlar_n.jpg rough=0.88
+zb_trough albedo=rock.jpg normal=rock_n.jpg rough=0.55 tint=0.80,0.80,0.78
+zb_earth albedo=earth.jpg normal=earth_n.jpg rough=0.96
+zb_plaster albedo=plaster.jpg normal=plaster_n.jpg rough=0.93
+zb_slope albedo=slope.jpg normal=slope_n.jpg rough=0.96 tint=0.72,0.82,0.58
+zb_wood albedo=wood.jpg normal=wood_n.jpg rough=0.82
+
+# cloth, leaves, small things
+zb_tarp albedo=tarp.jpg normal=tarp_n.jpg rough=0.52 flags=twoside
+zb_cloth albedo=props.jpg orm=props_orm.jpg metal=0 flags=twoside,thin
+zb_leaves albedo=leaves.png rough=0.92 flags=alpha,twoside,thin
+zb_props albedo=props.jpg orm=props_orm.jpg
+zb_fruit albedo=fruit.jpg normal=fruit_n.jpg rough=0.55
+zb_signs albedo=signs.jpg rough=0.62
+zb_water tint=0.030,0.045,0.045 rough=0.04
+zb_stream tint=0.62,0.70,0.74 rough=0.05 flags=noshadow
+
+# light behind glass
+zb_hay albedo=hay.jpg normal=hay_n.jpg rough=0.95
+zb_pane albedo=panes.jpg rough=0.16
+zb_lit albedo=panes.jpg glow=1.0,0.86,0.66 glowk=1.5 flags=noshadow
+zb_room albedo=room.jpg glow=1.0,0.88,0.68 glowk=1.5 flags=noshadow
+zb_bulb glow=1.0,0.74,0.40 glowk=18 flags=noshadow
+zb_lamp glow=1.0,0.90,0.74 glowk=34 flags=noshadow
+zb_window glow=1.0,0.66,0.32 glowk=5 flags=noshadow
+
+# the painted view: one picture for each third of the horizon and each hour. glow: the light that white stands for (far.py)
+zb_far_night_a albedo=far_night_a.jpg glow=1,1,1 glowk=0.32 flags=painted,large
+zb_far_night_b albedo=far_night_b.jpg glow=1,1,1 glowk=0.32 flags=painted,large
+zb_far_night_c albedo=far_night_c.jpg glow=1,1,1 glowk=0.32 flags=painted,large
+zb_far_sunset_a albedo=far_sunset_a.jpg glow=1,1,1 glowk=1.30 flags=painted,large
+zb_far_sunset_b albedo=far_sunset_b.jpg glow=1,1,1 glowk=1.30 flags=painted,large
+zb_far_sunset_c albedo=far_sunset_c.jpg glow=1,1,1 glowk=1.30 flags=painted,large
+zb_far_day_a albedo=far_day_a.jpg glow=1,1,1 glowk=1.00 flags=painted,large
+zb_far_day_b albedo=far_day_b.jpg glow=1,1,1 glowk=1.00 flags=painted,large
+zb_far_day_c albedo=far_day_c.jpg glow=1,1,1 glowk=1.00 flags=painted,large

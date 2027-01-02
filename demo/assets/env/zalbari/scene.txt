@@ -1,0 +1,452 @@
+# The high yard of Zalbari, over the gorge. Written by tools/env/places/zalbari/scene.py: change that, not this.
+# +X is the gorge, -X the wrestling hall, -Z the village going up, +Z the lane, the spring and the mosque below. Metres, yaw in degrees.
+title "THE HIGH YARD" "Zalbari, Dagestan, Russia"
+under carpet dust=0.35 gravel=0 wet=0
+people crowd20 crowd21 crowd22 crowd23 crowd24 crowd06 crowd07 crowd08 crowd11 crowd13 crowd14
+
+hour night top=0.0050,0.0076,0.0165 horizon=0.0180,0.0235,0.0370 ground=0.20,0.20,0.20 moondir=-0.46,0.50,0.62 moon=3.4 stars=3 clouds=0.10 fill=2.0 lamps=1 glows=1 haze=0.05 beams=0.35 exposure=1.25
+hour sunset top=0.085,0.17,0.42 horizon=0.92,0.60,0.40 ground=0.34,0.29,0.22 sun=0.27,0.165,0.94 suncolor=1.0,0.476,0.176 sunpower=4.1 fill=0.80 lamps=0.05 glows=0.45 clouds=0.22 haze=0.05 exposure=1.08
+hour day top=0.11,0.26,0.62 horizon=0.60,0.74,0.92 ground=0.95,0.84,0.68 sun=0.30,0.66,-0.69 suncolor=1.0,0.935,0.82 sunpower=3.2 fill=1.30 lamps=0.0 glows=0.0 clouds=0.30 haze=0.05 exposure=1.22
+
+view -5 2.35 3.4  6 2.25 -2.75  48
+
+sounds hours=n bed=zalbari_night far=zalbari_dog every=45
+sounds hours=sd bed=zalbari_day far=zalbari_bird,zalbari_dog every=30
+sounds hours=sd far=zalbari_bells every=32 at=31,-16,58
+sounds hours=sd far=zalbari_hammer every=50 at=14,4,-30
+source zalbari_brook -5.3 0.9 9.6 gain=0.7
+source zalbari_tarp -10 4.5 -1.2 every=32
+source zalbari_men -8.1 0.9 5.2 every=42 hours=sd
+
+mesh floor floor.dfm
+mesh mats mats.dfm
+mesh tape tape.dfm
+mesh ring ring.dfm
+mesh carpets carpets.dfm
+mesh knee_wall knee_wall.dfm
+mesh hall hall.dfm phone=24000
+mesh lane lane.dfm
+mesh village village.dfm phone=31400
+mesh slopes slopes.dfm phone=27400
+mesh hall_room hall_room.dfm
+mesh village_lit village_lit.dfm
+mesh bulbs_lit bulbs_lit.dfm
+mesh far_night far_night.dfm
+mesh far_sunset far_sunset.dfm
+mesh far_day far_day.dfm
+mesh lamp_glass lamp_glass.dfm
+mesh walnut walnut.dfm
+mesh far_windows far_windows.dfm
+mesh poplar poplar.dfm
+mesh apricot_b apricot_b.dfm
+mesh apricot_a apricot_a.dfm
+mesh haystack haystack.dfm
+mesh sheep_b sheep_b.dfm
+mesh sheep_a sheep_a.dfm
+mesh grass grass.dfm
+mesh bush bush.dfm
+
+put floor 0 0 0 0
+put mats 0 0 0 0
+put tape 0 0 0 0
+put ring 0 0 0 0
+put carpets 0 0 0 0
+put knee_wall 0 0 0 0
+put hall 0 0 0 0
+put lane 0 0 0 0
+put village 0 0 0 0
+put slopes 0 0 0 0
+put hall_room 0 0 0 0 hours=ns
+put village_lit 0 0 0 0 hours=ns
+put bulbs_lit 0 0 0 0 hours=ns
+put far_night 0 0 0 0 hours=n
+put far_sunset 0 0 0 0 hours=s
+put far_day 0 0 0 0 hours=d
+put lamp_glass -6.25 -0.04 7.55 60 hours=ns
+put walnut -6.4 -1.2 15.6 0
+put far_windows 0 0 0 0 hours=n
+put poplar 1.9 -10.78 31 0 scale=1.00
+put poplar 0.3 -10.852 33.6 73 scale=0.90
+put poplar 19.5 -10.767 27.5 146 scale=1.05
+put poplar 17.6 -10.898 30.5 219 scale=0.92
+put poplar 21 -13.426 52 292 scale=1.00
+put poplar 23.4 -15.651 54.5 5 scale=0.90
+put poplar 9 -13.178 47 78 scale=1.05
+put poplar 38 -18.187 42 151 scale=1.00
+put poplar 40.5 -18.062 44.5 224 scale=0.90
+put poplar 57 -7.741 -24 297 scale=1.00
+put apricot_b 9 -3.392 -6.6 0 scale=1.45
+put apricot_a 12.2 -3.216 -8.4 77 scale=1.30
+put apricot_b 9.3 -3.811 6.4 154 scale=1.50
+put apricot_a 8.9 -3.775 10.8 231 scale=1.40
+put apricot_b 20.5 -3.398 -7.5 308 scale=1.00
+put apricot_a 23 -10.667 11 25 scale=1.10
+put apricot_b 15.5 -8.291 15.5 102 scale=1.10
+put apricot_a 12.4 -6.161 19.5 179 scale=1.00
+put apricot_b 19.5 -8.456 21.5 256 scale=1.10
+put apricot_a 27 -12.254 2 333 scale=1.10
+put apricot_b 10.6 0.994 -11.2 50 scale=1.50
+put apricot_a 13.6 1.055 -11.9 127 scale=1.35
+put apricot_b 17.2 -0.936 -11.4 204 scale=1.45
+put apricot_a 15.6 1.082 -15.8 281 scale=1.20
+put apricot_b 22.5 -0.922 -13.5 358 scale=1.30
+put apricot_a 26.5 -3.216 -9.5 75 scale=1.20
+put apricot_b 24.5 -0.961 -18.5 152 scale=1.25
+put apricot_a 31 -1.11 -14.5 229 scale=1.20
+put apricot_b 34 -7.742 -6 306 scale=1.15
+put apricot_a 29 -1.061 -24 23 scale=1.20
+put apricot_b 46 -7.966 -7 100 scale=1.20
+put apricot_a 50 -12.359 -3 177 scale=1.10
+put apricot_b 47 -18.23 6 254 scale=1.20
+put apricot_a 55 -17.972 10 331 scale=1.10
+put apricot_b 61 -7.876 -13 48 scale=1.20
+put apricot_a 64 -20.41 3 125 scale=1.10
+put apricot_b 72 -20.454 14 202 scale=1.20
+put apricot_a 78 -19.003 -6 279 scale=1.20
+put apricot_b 52 -17.928 24 356 scale=1.10
+put apricot_a 60 -18.232 33 73 scale=1.20
+put apricot_b 44 -20.259 38 150 scale=1.10
+put apricot_a 13.2 3.366 -18.3 227 scale=1.05
+put apricot_b 17.6 3.252 -17.6 304 scale=0.95
+put apricot_a 21.5 3.241 -21 21 scale=1.10
+put apricot_b 16 7.817 -27.5 98 scale=1.00
+put apricot_a 25.5 3.394 -25.5 175 scale=0.95
+put apricot_b 20.5 10.022 -36.5 252 scale=1.05
+put apricot_a 30.5 3.334 -29 329 scale=1.00
+put apricot_b 27.5 9.976 -41 46 scale=1.10
+put apricot_a 3.4 7.853 -28.6 123 scale=0.90
+put apricot_b 9.3 9.999 -31 200 scale=1.00
+put apricot_a -11.8 7.737 -24.5 277 scale=1.05
+put apricot_b -17.5 5.65 -21 354 scale=1.10
+put apricot_a -1.4 12.578 -43 71 scale=1.00
+put apricot_b 15.5 14.67 -45 148 scale=1.05
+put apricot_a 36 3.262 -37 225 scale=1.00
+put haystack 19.4 5.472 -24 0 scale=0.90
+put haystack 22.4 3.346 -23.4 50 scale=0.98
+put haystack 26 5.668 -30.5 100 scale=1.06
+put haystack 32.5 3.419 -33.5 150 scale=1.14
+put haystack 38 3.388 -42.5 200 scale=0.90
+put haystack 34.5 5.568 -41 250 scale=0.98
+put haystack -15 12.556 -38 300 scale=1.06
+put haystack 12.5 19.281 -57 350 scale=1.14
+put sheep_b 30 -18.002 57 0
+put sheep_a 32.5 -18.113 59.3 133
+put sheep_a 29.2 -18.009 59.6 266
+put sheep_b 33.6 -18.05 56.6 39
+put sheep_a 31.4 -18.107 60.4 172
+put sheep_a 27.6 3.417 -27 305
+put sheep_b 29.3 3.299 -26.6 78
+put sheep_a 28.4 3.481 -28.4 211
+put sheep_a 31.8 3.398 -31.6 344
+put sheep_b 24.1 5.67 -29 117
+put sheep_a 33.9 3.535 -36.3 250
+put sheep_a 23 5.568 -27.6 23
+put grass 6.2 -0.05 8.7 0 scale=0.80
+put grass -7.9 -0.05 8.75 67 scale=1.10
+put grass 1.9 -0.05 9.25 134 scale=0.90
+put grass -2.3 -0.05 9.6 201 scale=1.20
+put grass 6.25 -0.05 -9.2 268 scale=1.00
+put grass -7.95 -0.05 -9.3 335 scale=0.80
+put grass 7.25 -0.05 5 42 scale=1.10
+put grass 7.2 -0.05 6.6 109 scale=0.90
+put grass 2.2 -0.05 -9.35 176 scale=1.20
+put grass 4.2 -0.05 -9.35 243 scale=1.00
+put grass -6.9 -0.05 9.4 310 scale=0.80
+put grass 0.2 -0.05 9.5 17 scale=1.10
+put bush 10.6 1.15 -14.555 0 scale=0.75
+put bush 12.3 1.15 -15.152 97 scale=1.45
+put bush 13.2 1.15 -15.47 194 scale=1.17
+put bush 15.7 1.15 -15.709 291 scale=0.89
+put bush 18.1 1.15 -17.101 28 scale=1.59
+put bush 19 1.15 -17.817 125 scale=1.31
+put bush 22.6 1.15 -21.517 222 scale=1.03
+put bush 26.3 1.15 -23.308 319 scale=0.75
+put bush 11.5 3.4 -15.754 56 scale=1.45
+put bush 14.7 3.4 -16.749 153 scale=1.17
+put bush 17 3.4 -17.345 250 scale=0.89
+put bush 20.4 3.4 -20.011 347 scale=1.59
+put bush 24 3.4 -23.074 84 scale=1.31
+put bush 12.6 3.4 -20.751 181 scale=1.03
+put bush 16.2 3.4 -21.268 278 scale=0.75
+put bush 21.3 3.4 -25.008 15 scale=1.45
+put bush 25.2 3.4 -27.395 112 scale=1.17
+put bush 7.6 -0.55 9.9 0 scale=1.00
+put bush -2.2 -0.55 11.6 61 scale=0.80
+put bush 7.9 -0.55 13.6 122 scale=1.20
+put bush -1 -0.55 14.2 183 scale=1.00
+put bush 8.1 -0.55 -10.4 244 scale=1.10
+put bush 47.666 -3.576 -21.47 0 scale=0.89
+put bush 22.727 -0.976 -12.989 83 scale=0.93
+put bush 14.352 -6.259 2.785 166 scale=1.60
+put bush 9.321 -3.857 0.934 249 scale=1.24
+put bush 17.927 0.997 -12.664 332 scale=1.12
+put bush 30.782 -10.187 -0.362 55 scale=1.63
+put bush 17.913 -3.474 -6.724 138 scale=1.37
+put bush 21.778 -13.286 42.321 221 scale=1.58
+put bush 35.951 -1.295 -38.063 304 scale=1.35
+put bush 17.809 -8.451 17.679 27 scale=0.92
+put bush 27.981 -13.215 24.441 110 scale=1.48
+put bush 15.254 -3.35 -6.917 193 scale=1.46
+put bush 32.587 -1.201 -41.461 276 scale=0.84
+put bush 26.957 -13.152 7.261 359 scale=1.02
+put bush 37.701 -3.237 -24.976 82 scale=1.61
+put bush 29.403 -13.318 18.846 165 scale=1.41
+put bush 33.796 -15.833 5.642 248 scale=1.61
+put bush 19.531 -3.513 -6.624 331 scale=1.65
+put bush 15.625 -8.41 22.298 54 scale=1.50
+put bush 39.704 -18.184 30.923 137 scale=0.78
+put bush 18.385 -8.492 22.258 220 scale=1.15
+put bush 31.753 -15.581 16.803 303 scale=1.14
+put bush 48.027 -5.48 -16.765 26 scale=1.52
+put bush 22.353 0.921 -17.601 109 scale=1.46
+put bush 28.839 -15.763 40.919 192 scale=0.94
+put bush 22.486 -11.046 30.304 275 scale=0.77
+put bush 17.387 -3.282 -7.993 358 scale=0.78
+put bush 21.001 -8.614 8.432 81 scale=1.39
+put bush 35.353 -1.278 -34.492 164 scale=1.40
+put bush 27.015 -10.994 21.909 247 scale=1.16
+put bush 44.709 -3.468 -27.192 330 scale=0.85
+put bush 15.714 -8.031 0.019 53 scale=0.81
+put bush 40.722 -18.005 25.133 136 scale=1.16
+put bush 33.352 -17.949 31.705 219 scale=1.24
+put bush 18.244 -8.451 10.642 302 scale=0.85
+put bush 10.494 -5.673 -3.941 25 scale=0.77
+put bush 37.721 -18.105 30.063 108 scale=0.76
+put bush 35.595 -15.706 23.79 191 scale=1.38
+put bush 31.224 -12.467 2.5 274 scale=1.39
+put bush 39.833 -3.303 -18.237 357 scale=0.89
+put bush 33.539 -1.227 -40.014 80 scale=0.79
+put bush 12.322 -5.578 -5.085 163 scale=0.71
+put bush 39.798 -3.302 -32.839 246 scale=1.40
+put bush 10.979 -5.98 -2.184 329 scale=1.53
+put bush 108.432 -25.358 0.795 353 scale=3.33
+put bush 108.587 -25.402 7.95 26 scale=2.83
+put bush 107.715 -23.269 14.438 126 scale=2.91
+put bush 104.981 -22.986 19.311 285 scale=2.68
+put bush 51.864 -20.526 67.989 300 scale=3.45
+put bush 46.881 -20.543 70.785 146 scale=3.03
+put bush 40.52 -18.413 74.966 289 scale=2.30
+put bush 34.919 -18.382 76.379 84 scale=2.74
+put bush 44.248 -3.651 -13.991 67 scale=3.15
+put bush 45.25 -10.235 -5.699 13 scale=2.68
+put bush 45.814 -14.881 0.823 6 scale=2.47
+put bush 44.613 -17.164 4.324 132 scale=3.58
+put bush 75.284 -20.702 23.654 332 scale=2.80
+put bush 75.294 -22.955 29.88 353 scale=2.31
+put bush 73.691 -20.891 36.783 40 scale=3.39
+put bush 71.143 -20.748 41.812 92 scale=3.59
+put bush 78.484 -14.744 -73.5 272 scale=3.52
+put bush 81.219 -14.913 -70.412 93 scale=3.43
+put bush 85.343 -17.068 -63.624 294 scale=3.59
+put bush 89.243 -19.22 -58.205 8 scale=3.34
+put bush 66.93 -20.778 107.25 275 scale=2.35
+put bush 62.449 -20.666 110.927 244 scale=2.68
+put bush 56.058 -20.639 113.66 332 scale=3.11
+put bush 49.946 -20.838 116.759 324 scale=2.75
+put bush 64.522 -20.611 55.419 209 scale=3.43
+put bush 57.326 -18.409 60.41 80 scale=2.85
+put bush 54.478 -18.473 63.89 75 scale=2.52
+put bush 50.108 -20.575 66.52 4 scale=2.37
+put bush 72.957 -12.53 -89.094 342 scale=3.18
+put bush 80.104 -14.843 -84.031 201 scale=3.27
+put bush 82.924 -15.021 -80.143 174 scale=3.37
+put bush 87.64 -17.221 -72.698 284 scale=3.58
+put bush 74.455 -19.383 -3.623 57 scale=3.35
+put bush 75.064 -22.997 4.337 268 scale=3.59
+put bush 73.871 -20.766 11.302 11 scale=2.36
+put bush 71.911 -20.643 16.901 299 scale=2.41
+put bush 87.349 -20.881 58.41 243 scale=2.51
+put bush 81.177 -23.143 65.254 194 scale=3.23
+put bush 78.061 -23.067 69.266 231 scale=3.48
+put bush 72.177 -20.778 76.196 321 scale=2.36
+put bush 81.207 -20.807 19.064 176 scale=3.28
+put bush 79.681 -22.948 26.042 348 scale=2.86
+put bush 78.307 -23.046 31.655 133 scale=2.91
+put bush 74.955 -22.916 38.881 11 scale=3.50
+put bush 31.001 -18.111 38.925 168 scale=3.57
+put bush 26.284 -15.733 39.523 146 scale=2.75
+put bush 65.812 -20.59 10.14 154 scale=2.97
+put bush 64.115 -18.44 17.004 100 scale=3.43
+put bush 63.137 -18.319 21.93 307 scale=2.76
+put bush 59.851 -18.487 29.372 310 scale=3.25
+put bush 114.302 -25.396 -0.107 50 scale=2.80
+put bush 113.229 -25.464 6.823 233 scale=2.70
+put bush 114.442 -25.365 15.83 235 scale=2.37
+put bush 112.508 -23.228 21.023 274 scale=3.55
+put bush 43.189 -3.614 -31.805 200 scale=2.64
+put bush 45.914 -3.711 -23.748 211 scale=3.34
+put bush 48.885 -5.713 -20.527 232 scale=2.68
+put bush 48.297 -5.69 -14.376 308 scale=2.65
+put bush 56.995 -18.235 10.968 122 scale=2.98
+put bush 55.358 -18.124 17.88 335 scale=3.46
+put bush 53.289 -18.133 23.882 244 scale=2.49
+put bush 50.358 -18.385 28.873 75 scale=2.89
+put bush 97.339 -21.691 -40.879 338 scale=2.55
+put bush 98.41 -21.772 -36.383 103 scale=3.20
+put bush 99.003 -23.264 -29.635 323 scale=3.57
+put bush 101.469 -23.897 -23.966 195 scale=3.08
+put bush 82.42 -14.989 -55.925 48 scale=3.27
+put bush 85.807 -17.098 -50.671 108 scale=2.44
+put bush 87.788 -17.231 -45.953 265 scale=3.53
+put bush 92.052 -19.416 -40.514 141 scale=2.32
+put bush 64.578 -14.906 -4.763 34 scale=2.47
+put bush 62.825 -20.604 2.733 115 scale=2.70
+put bush 61.891 -20.513 8.203 293 scale=3.27
+put bush 62.406 -18.439 14.448 85 scale=2.74
+put bush 43.348 -18.397 27.099 101 scale=2.58
+put bush 37.267 -18.307 31.595 146 scale=2.41
+put bush 35.485 -18.234 36.65 69 scale=2.88
+put bush 28.763 -15.965 41.513 166 scale=2.56
+put bush 78.817 -20.828 46.924 72 scale=2.57
+put bush 76.904 -22.946 54.323 355 scale=3.00
+put bush 72.122 -20.821 57.862 110 scale=3.16
+put bush 69.929 -20.847 64.277 282 scale=2.31
+put bush 53.143 -5.884 -104.176 3 scale=3.14
+put bush 59.857 -8.072 -100.928 304 scale=2.52
+put bush 63.441 -8.244 -97.639 308 scale=2.52
+put bush 70.105 -10.481 -93.884 188 scale=3.39
+put bush 70.062 -10.479 -69.434 45 scale=2.77
+put bush 74.862 -12.639 -64.475 14 scale=3.00
+put bush 77.119 -12.772 -59.241 249 scale=2.57
+put bush 81.769 -14.947 -53.663 344 scale=3.36
+put bush 56.756 -20.562 103.257 325 scale=2.50
+put bush 49.128 -20.601 107.291 58 scale=2.82
+put bush 44.215 -20.701 109.048 285 scale=3.36
+put bush 38.226 -20.757 112.994 236 scale=2.64
+put bush 110.571 -25.611 -18.94 111 scale=2.42
+put bush 111.935 -23.288 -11.392 126 scale=2.97
+put bush 111.501 -25.317 -7.607 165 scale=2.93
+put bush 112.079 -25.449 1.808 339 scale=3.23
+put bush 101.61 -23.908 -39.092 330 scale=2.99
+put bush 102.881 -24.007 -31.33 342 scale=3.52
+put bush 105.306 -25.411 -26.695 79 scale=3.06
+put bush 105.496 -25.354 -18.497 91 scale=3.33
+put bush 29.419 -3.437 -8.602 0 scale=1.46
+put bush 10.575 -3.282 -7.862 131 scale=1.44
+put bush 24.562 -1.328 -9.906 262 scale=0.72
+put bush 21.789 -3.577 -6.973 33 scale=1.24
+put bush 12.43 -1.266 -9.13 164 scale=0.93
+put bush 27.389 -3.557 -7.453 295 scale=1.31
+put bush 24.021 -5.682 -5.601 66 scale=1.66
+put bush 8.889 0.973 -11.319 197 scale=1.70
+put bush 16.565 -3.374 -7.119 328 scale=1.08
+put bush 25.641 -5.472 -7.023 99 scale=1.00
+put bush 24.125 -1.12 -11.454 230 scale=0.75
+put bush 19.566 -5.483 -6.001 1 scale=1.70
+put bush 9.623 -1.163 -9.599 132 scale=0.83
+put bush 27.554 -3.349 -9.177 263 scale=1.02
+put bush 17.942 -1.267 -9.252 34 scale=1.23
+put bush 10.346 0.923 -11.023 165 scale=0.97
+put bush 11.216 -5.481 -5.699 296 scale=0.85
+put bush 27.667 -3.281 -9.762 67 scale=1.69
+put bush 11.767 -3.31 -8.084 198 scale=1.40
+put bush 9.17 -3.235 -8.251 329 scale=1.20
+put bush 25.806 -3.285 -9.358 100 scale=1.19
+put bush 9.146 -3.346 -7.377 231 scale=1.67
+put bush 38.25 -5.641 -9.17 0 scale=2.41
+put bush 33.764 -1.333 -26.179 67 scale=1.60
+put bush 35.642 -1.386 -18.104 134 scale=2.38
+put bush 23.643 -1.094 -15.756 201 scale=2.15
+put bush 22.508 -1.188 -11.513 268 scale=1.83
+put bush 31.104 -3.657 -7.977 335 scale=2.11
+put bush 18.226 0.893 -12.893 42 scale=2.59
+put bush 32.331 -7.842 -5.775 109 scale=2.28
+put bush 30.48 -3.46 -9.479 176 scale=1.62
+put bush 26.827 -1.161 -27.352 243 scale=2.48
+put bush 28.595 -1.201 -27.766 310 scale=1.52
+put bush 32.706 -7.967 -4.98 17 scale=2.10
+put bush 37.962 -10.256 -2.576 84 scale=2.14
+put bush 31.453 -5.898 -5.477 151 scale=1.84
+put bush 38.847 -5.73 -8.613 218 scale=2.24
+put bush 35.278 -1.375 -25.725 285 scale=2.47
+put bush 28.169 -1.191 -22.878 352 scale=2.20
+put bush 26.346 -1.15 -25.727 59 scale=1.60
+put bush 34.273 -3.438 -10.941 126 scale=2.56
+put bush 28.83 -1.207 -19.226 193 scale=2.38
+put bush 19.856 0.866 -16.782 260 scale=2.22
+put bush 31.019 -5.906 -5.134 327 scale=2.65
+put bush 30.712 -10.078 -1.979 34 scale=1.94
+put bush 34.331 -3.346 -11.573 101 scale=2.60
+put bush 32.875 -1.309 -26.638 168 scale=2.07
+put bush 25.816 -1.139 -16.262 235 scale=1.76
+put bush 32.017 -1.286 -21.973 302 scale=1.93
+put bush 36.123 -7.964 -5.406 9 scale=1.98
+put bush 30.395 -1.245 -16.958 76 scale=2.22
+put bush 19.802 -1.212 -10.762 143 scale=2.18
+put bush 32.67 -1.304 -21.398 210 scale=2.56
+put bush 25.865 -1.14 -15.026 277 scale=2.68
+put bush 38.001 -5.68 -8.807 344 scale=1.79
+put bush 34.678 -8.136 -4.184 51 scale=2.06
+
+light -5.95 4.21 7.27  0.20 1.05 -0.20  1.00 0.86 0.66 230.0 1.35 gap=0 spread=1.15 flicker=0.004 hours=ns
+light -0.30 5.00 -10.90  0.40 1.00 0.00  1.00 0.66 0.34 95.0 1.30 spread=1.3 flicker=0.01 hours=n
+light 17.50 13.20 -3.00  0.00 1.10 0.20  0.54 0.68 1.00 500.0 1.60 spread=1.0 flicker=0 shadow=0 hours=n
+light -7.60 2.75 -8.90  -3.60 0.00 -6.60  1.00 0.72 0.40 9.0 1.30 spread=2 flicker=0.01 shadow=0 hours=ns
+light -7.60 2.75 -2.00  -3.20 0.20 -1.60  1.00 0.72 0.40 9.0 1.30 spread=2 flicker=0.01 shadow=0 hours=ns
+light -7.60 2.75 4.40  -3.20 0.20 3.60  1.00 0.72 0.40 9.0 1.30 spread=2 flicker=0.01 shadow=0 hours=ns
+light -8.00 1.90 1.65  -2.00 0.00 1.80  1.00 0.78 0.48 12.0 1.00 spread=1.4 flicker=0.01 hours=ns
+light -2.00 6.20 -8.20  -2.00 3.60 -12.00  1.00 0.70 0.38 14.0 1.50 spread=2 flicker=0.01 shadow=0 hours=n
+light 6.20 5.00 -8.60  6.20 2.40 -13.00  1.00 0.76 0.50 11.0 1.50 spread=2 flicker=0.01 shadow=0 hours=n
+light 3.00 4.50 9.50  11.50 0.50 21.00  1.00 0.72 0.42 30.0 1.40 spread=1.6 flicker=0.01 shadow=0 hours=n
+
+glow -7.70 2.75 -9.00  1.00 0.72 0.40 2.6 hours=ns
+glow -7.70 2.75 -5.90  1.00 0.72 0.40 2.6 hours=ns
+glow -7.70 2.75 -2.60  1.00 0.72 0.40 2.6 hours=ns
+glow -7.70 2.75 0.60  1.00 0.72 0.40 2.6 hours=ns
+glow -7.70 2.75 3.90  1.00 0.72 0.40 2.6 hours=ns
+glow -7.70 2.75 7.00  1.00 0.72 0.40 2.6 hours=ns
+glow -8.60 1.20 1.65  1.00 0.76 0.46 2.2 hours=ns
+glow -2.10 4.90 -11.60  1.00 0.74 0.44 2.8 hours=ns
+glow 5.00 2.60 -13.00  1.00 0.78 0.50 2.4 hours=ns
+glow 11.50 1.60 20.00  1.00 0.72 0.42 3.0 hours=ns
+
+smoke 0.8 8.15 -14.1 0.51 2.6 0.8 0.66 0.66 0.68 
+smoke 11.6 10.0 -24.0 0.675 2.08 0.9 0.66 0.66 0.68 
+smoke -9.4 12.5 -23.5 0.675 1.8199999999999998 0.9 0.66 0.66 0.68 
+smoke 15.6 4.2 21.75 0.63 2.6 0.8 0.66 0.66 0.68 
+smoke -5.2 2.6 28.9 0.675 2.08 0.8 0.66 0.66 0.68 
+smoke -11.5 5.4 17.8 0.63 2.3400000000000003 0.8 0.66 0.66 0.68 
+
+seat stand -4.60 0.00 -4.15 40
+seat stand -3.35 0.00 -5.20 28
+seat stand -2.10 0.00 -5.85 25
+seat stand 1.95 0.00 -5.85 -17
+seat stand 3.30 0.00 -5.30 -39
+seat stand -3.35 0.00 5.20 146
+seat stand -2.20 0.00 5.80 159
+seat stand 2.15 0.00 5.85 -166
+seat stand 3.20 0.00 5.30 -145
+seat stand -5.55 0.00 2.85 110
+seat hood 6.70 -0.53 -7.80 -106
+seat hood 6.70 -0.53 -5.90 -102
+seat hood 6.70 -0.53 -4.95 -100
+seat hood 6.70 -0.53 -4.15 -98
+seat hood 6.70 -0.53 -2.55 -95
+seat hood 6.70 -0.53 -1.30 -93
+seat hood 6.70 -0.53 -0.45 -91
+seat hood 6.70 -0.53 1.00 -88
+seat hood 6.70 -0.53 1.85 -86
+seat hood 6.70 -0.53 2.65 -85
+seat hood 6.70 -0.53 3.45 -83
+seat hood 6.70 -0.53 4.90 -80
+seat hood 6.70 -0.53 5.80 -78
+seat hood 6.70 -0.53 7.10 -76
+seat hood 6.70 -0.53 8.00 -74
+seat hood -7.84 -0.49 3.35 98
+seat hood -7.84 -0.49 4.15 100
+seat hood -7.84 -0.49 5.50 103
+seat hood -7.84 -0.49 6.30 105
+seat hood -6.92 -0.51 -7.00 74
+seat hood -6.92 -0.51 -3.00 84
+seat hood -7.64 -0.09 -6.00 77
+seat hood -7.64 -0.09 -3.90 84
+seat stand -4.30 -0.05 8.80 158
+seat stand -4.80 -0.05 7.40 155
+seat stand 3.50 -0.05 8.90 -162
+seat stand -1.15 4.03 -11.72 8
+seat stand -3.45 4.03 -11.72 20
+seat hood -1.50 0.25 -9.60 2
+seat hood 3.20 -0.15 -10.60 -6
+
+mark corner_a 0 0 4.4 180
+mark corner_b 0 0 -4.4 0

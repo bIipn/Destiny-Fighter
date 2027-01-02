@@ -27,9 +27,6 @@ def cell(name, pad=0.06):
 
 # Bigger pieces in the lower part of the props sheet, in pixels of its 2048 x 2048.
 PIECES = {
-    "note": (0, 1280, 640, 1552),
-    "note_back": (640, 1280, 1280, 1552),
-    "note_edge": (0, 1552, 640, 1616),
     "call": (1280, 1280, 1408, 1552),
     "case_back": (1408, 1280, 1536, 1552),
     "felt": (1536, 1280, 1792, 1536),
@@ -43,6 +40,16 @@ PIECES = {
 def piece(name, pad=1.5):
     x0, y0, x1, y1 = PIECES[name]
     return (x0 + pad) / 2048, (y0 + pad) / 2048, (x1 - pad) / 2048, (y1 - pad) / 2048
+
+
+# cash.jpg: a banknote's front, its back at less than half the size, the side of a stack of them, and a rubber band. In pixels.
+CASH_SIZE = 1024, 720
+CASH = {"front": (0, 0, 1024, 436), "back": (0, 444, 640, 716), "side": (652, 444, 1024, 540), "band": (652, 560, 1024, 720)}
+
+
+def cash(name, pad=1.5):
+    (x0, y0, x1, y1), (w, h) = CASH[name], CASH_SIZE
+    return (x0 + pad) / w, (y0 + pad) / h, (x1 - pad) / w, (y1 - pad) / h
 
 
 # Signs: pixels on a 2048 x 2048 sheet, turned into 0..1 below.

@@ -8,29 +8,30 @@ namespace {
 struct WorldVertex { vec3 pos; u32 normal, tangent; float uv[2]; u8 color[4], paint[4], misc[4]; };                       // see lite_world.vert
 struct Lit { u8 beam[8], glow[4]; };                                                                                      // what such a corner knows about the lamps that never move, see settle: how much of eight beams gets there (square root); colour and strength (fourth root) of what neon, windows and bulbs give it
 enum { G_LARGE, G_SMALL, G_CUT, G_KINDS };                                                                                // pictures of 1024, of 512, and cut-outs (512)
-struct Place { int group = G_SMALL, ground = -1; float layer = 0, kind = 0, shine = 0; vec3 color{1, 1, 1}; float tile = 1; bool shadow = true; };      // where a material's pictures went, and how it is drawn
+struct Place { int group = G_SMALL, ground = -1, users = 0; float layer = 0, kind = 0, shine = 0; vec3 color{1, 1, 1}; float tile = 1; bool shadow = true, both = false, own = false; std::string pictures; };      // where a material's pictures went, and how it is drawn. users: how many things have it. both: it has two sides and no holes. own: it came with a place. pictures: their name in gLayers. kind: 0 plain, 1 glass, 2 a lamp, 3 painted, 4 thin
 struct GroundKind { MaterialDef d; Pair pics; float kind = 0; };                                                          // kind: 0 ground, 1 loose stones, 2 prints and wear painted on top
 struct Batch { u32 first = 0, count = 0, inner = 0; };                                                                    // inner: how many of them can be seen from inside the ring; those come first
 struct GroundPart { Batch part; int kind = 0; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}; };
 struct Sector { Batch part[2][G_KINDS]; std::vector<vec4> trucks; bool far = false; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}; std::vector<vec3> at, up; std::vector<float> light, gain, power; std::vector<u64> key, fixed; };      // part: all of it, once with the whole trucks and once with their second, much smaller mesh; trucks: where they stand, and how large; far: the second is drawn. at, up: some of its corners and which way they face; light: what every lamp gives each of them; gain: how much a lamp matters here; fixed: the lamps its corners know about, by their keys
-struct Moving { GLuint vao = 0; Batch part[G_KINDS]; };                                                                   // a thing that can move has its own buffers
+struct Layer { int at = 0, users = 0; };
+struct Moving { GLuint vao = 0, buf[2] = {0, 0}; Batch part[G_KINDS], lamps; };                                                                   // a thing that can move has its own buffers. lamps: what shines on it, once more for its glow
 struct Thing { SmallMesh mesh; std::vector<Place> places; Moving own; };
 
 Shaders sWorld, sWorldCut, sGround, sPainted; Shader sNeon; Stack gLarge{1024}, gLargeN{1024, false}, gMid{512}, gMidN{512, false}, gCut{512};
-std::unordered_map<int, Thing> gThings; std::unordered_map<std::string, int> gLayers; std::unordered_map<std::string, Place> gPlaces; std::vector<GroundKind> gKinds;
+std::unordered_map<int, Thing> gThings; std::unordered_map<std::string, Layer> gLayers; std::unordered_map<std::string, Place> gPlaces; std::vector<GroundKind> gKinds;
 std::vector<Sector> gSectors; std::vector<GroundPart> gGroundParts; Batch gNeon; GLuint gVao = 0, gVbo = 0, gIbo = 0; Still gStill; GLuint gStillVbo = 0, gLitVbo = 0; int gVersion = -1; size_t gStones = 0;
 std::vector<u64> gKnown; float gGlowSum = 0, gGlowTop = 1, gGlowK = 0; std::vector<Glow> gUnknown;      // the small lights the corners know about: which, how bright all of them were, the brightest a corner can get, and how bright they are now. gUnknown: the others, like the one a creature carries
 
 u8 byte(float x) { return u8(sat(x) * 255 + 0.5f); }
 Place place(const std::string& name, const Defs& defs) {
-  auto it = gPlaces.find(name); if (it != gPlaces.end()) return it->second;
-  MaterialDef d = findMaterial(defs, name); Place p; bool lit = d.glowK > 0 || d.glow.x + d.glow.y + d.glow.z > 0; p.color = d.tint; p.tile = d.tile; p.kind = d.flags & MAT_GLASS ? 1.0f : lit ? 2.0f : 0.0f; if (lit) { p.color = d.glow; p.shine = d.glowK > 0 ? d.glowK : 1; } p.shadow = !(d.flags & MAT_NOSHADOW);
-  bool cut = d.flags & MAT_ALPHA, onGround = (d.flags & MAT_GROUND) || name == "tracks" || name == "rock";
-  if (onGround) { GroundKind g; g.d = d; g.kind = cut ? 2.0f : name == "rock" ? 1.0f : 0.0f; int size = name == "rock" || name == "dirt" ? 512 : 1024; g.pics = uploadPair(readPictures(d, USE_GROUND, size, size)); p.ground = int(gKinds.size()); gKinds.push_back(g); return gPlaces[name] = p; }
-  p.group = cut ? G_CUT : name == "truck_paint" || name == "truck_parts" || name == "signs" || name == "props" ? G_LARGE : G_SMALL; int size = p.group == G_LARGE ? 1024 : 512;
-  std::string key = d.albedo + "|" + d.normal + "|" + d.orm + "|" + std::to_string(d.rough) + std::to_string(d.metal) + std::to_string(d.bump) + char('0' + p.group); auto l = gLayers.find(key);
-  if (l == gLayers.end()) { Pictures q = readPictures(d, USE_WORLD, size, size); int at; if (cut) at = gCut.add(std::move(q.color)); else { Stack &a = p.group == G_LARGE ? gLarge : gMid, &b = p.group == G_LARGE ? gLargeN : gMidN; at = a.add(std::move(q.color)); b.add(std::move(q.relief)); } l = gLayers.emplace(key, at).first; }
-  p.layer = float(l->second); return gPlaces[name] = p;
+  auto it = gPlaces.find(name); if (it != gPlaces.end()) { it->second.users++; return it->second; }
+  MaterialDef d = findMaterial(defs, name); Place p; p.users = 1; const bool lit = d.shines(); p.color = d.tint; p.tile = d.tile; p.kind = d.flags & MAT_GLASS ? 1.0f : lit ? 2.0f : 0.0f; if (lit) { p.color = d.glow; p.shine = d.glowK > 0 ? d.glowK : 1; } p.shadow = !(d.flags & (MAT_NOSHADOW | MAT_PAINTED)) && !lit; p.own = d.flags & MAT_OWN; if ((d.flags & MAT_THIN) && !lit) p.kind = 4; if (d.flags & MAT_PAINTED) { const vec3 c = (lit ? d.glow : d.tint) * (d.glowK > 0 ? d.glowK : 1.0f); p.kind = 3; p.shine = maxf(maxf(c.x, maxf(c.y, c.z)) * 0.5f, 1); p.color = c * (1 / p.shine); }
+  bool cut = d.flags & MAT_ALPHA; p.both = (d.flags & MAT_TWOSIDE) && !cut; bool onGround = (d.flags & MAT_GROUND) || name == "tracks" || name == "rock";
+  if (onGround) { GroundKind g; g.d = d; g.kind = cut ? 2.0f : name == "rock" ? 1.0f : 0.0f; int size = name == "rock" || name == "dirt" ? 512 : 1024; g.pics = uploadPair(readPictures(d, USE_GROUND, size, size)); for (size_t i = 0; i < gKinds.size() && p.ground < 0; i++) if (!gKinds[i].pics.color) p.ground = int(i); if (p.ground < 0) { p.ground = int(gKinds.size()); gKinds.emplace_back(); } gKinds[size_t(p.ground)] = g; return gPlaces[name] = p; }
+  p.group = cut ? G_CUT : name == "truck_paint" || name == "truck_parts" || name == "signs" || name == "props" || (d.flags & MAT_LARGE) ? G_LARGE : G_SMALL; int size = p.group == G_LARGE ? 1024 : 512;
+  std::string& key = p.pictures; key = d.albedo + "|" + d.normal + "|" + d.orm + "|" + std::to_string(d.rough) + std::to_string(d.metal) + std::to_string(d.bump) + char('0' + p.group); auto l = gLayers.find(key);
+  if (l == gLayers.end()) { Pictures q = readPictures(d, USE_WORLD, size, size); int at; if (cut) at = gCut.add(std::move(q.color)); else { Stack &a = p.group == G_LARGE ? gLarge : gMid, &b = p.group == G_LARGE ? gLargeN : gMidN; at = a.add(std::move(q.color)); b.add(std::move(q.relief)); } l = gLayers.emplace(key, Layer{at, 0}).first; }
+  l->second.users++; p.layer = float(l->second.at); return gPlaces[name] = p;
 }
 
 float speckle(float x, float y) {                               // vnoise in common.glsl
@@ -43,20 +44,43 @@ void attribs() {
 }
 // One submesh, set down in the world (or left where it is, with its tint still to come), added to a list of corners.
 void add(const Thing& t, size_t sub, const vec3& pos, const quat& rot, float scale, vec3 tint, float glow, bool moves, std::vector<WorldVertex>& verts, std::vector<u32>& idx, vec3* lo, vec3* hi, size_t level = 0) {
-  const Level& l = t.mesh.levels[level]; const Range& r = l.subs[sub]; const Place& pl = t.places[sub]; if (!r.count) return; std::vector<u32> at(l.numVerts, ~0u);
+  const Level& l = t.mesh.levels[level]; const Range& r = l.subs[sub]; const Place& pl = t.places[sub]; if (!r.count) return; std::vector<u32> at(l.numVerts, ~0u); const size_t first = idx.size(), corners = verts.size();
   for (u32 i = 0; i < r.count; i++) {
     u32 k = l.indices[r.first + i];
     if (at[k] == ~0u) {
       at[k] = u32(verts.size()); Vertex v = unpack(t.mesh, l, k); WorldVertex w{}; w.pos = pos + rotate(rot, vec3{v.pos[0], v.pos[1], v.pos[2]} * scale); w.normal = packDir(rotate(rot, {v.normal[0], v.normal[1], v.normal[2]}), 1); w.tangent = packDir(rotate(rot, {v.tangent[0], v.tangent[1], v.tangent[2]}), v.tangent[3]);
-      w.uv[0] = v.uv[0] * pl.tile; w.uv[1] = v.uv[1] * pl.tile; w.color[0] = v.color[0]; w.color[1] = pl.ground >= 0 || v.color[1] == 255 ? v.color[1] : byte(1 - sat(1 - float(v.color[1]) / 255) * (0.75f + 0.5f * speckle(w.pos.x * 3.1f + w.pos.z * 2.3f, w.pos.y * 3.1f + w.pos.z * 2.3f))); w.color[3] = moves ? v.color[2] : 0; vec3 c = pl.color; if (!moves) c = c * lerp(vec3{1, 1, 1}, tint, float(v.color[2]) / 255.0f);
-      for (int j = 0; j < 3; j++) w.paint[j] = byte(sqrtf(maxf(c[j], 0) * 0.5f)); w.misc[0] = u8(pl.layer); w.misc[1] = u8(pl.kind); w.misc[2] = byte(sqrtf(pl.shine * glow / 32)); if (lo) { *lo = vmin(*lo, w.pos); *hi = vmax(*hi, w.pos); } verts.push_back(w);
+      w.uv[0] = v.uv[0] * pl.tile; w.uv[1] = v.uv[1] * pl.tile; w.color[0] = v.color[0]; w.color[1] = pl.ground >= 0 || v.color[1] == 255 ? v.color[1] : byte(1 - sat(1 - float(v.color[1]) / 255) * (0.75f + 0.5f * speckle(w.pos.x * 3.1f + w.pos.z * 2.3f, w.pos.y * 3.1f + w.pos.z * 2.3f))); w.color[2] = v.color[3]; w.color[3] = moves ? v.color[2] : 0; vec3 c = pl.color; if (!moves) c = c * lerp(vec3{1, 1, 1}, tint, float(v.color[2]) / 255.0f);
+      for (int j = 0; j < 3; j++) w.paint[j] = byte(sqrtf(maxf(c[j], 0) * 0.5f)); w.misc[0] = u8(pl.layer); w.misc[1] = u8(pl.kind); w.misc[2] = byte(sqrtf(pl.shine * (pl.kind > 2.5f ? 1 : glow) / 32)); if (lo) { *lo = vmin(*lo, w.pos); *hi = vmax(*hi, w.pos); } verts.push_back(w);
     }
     idx.push_back(at[k]);
+  }
+  if (!pl.both) return; const u32 n = u32(verts.size() - corners); const size_t last = idx.size();      // cloth and sheets that one sees from behind too: once more, turned over
+  for (u32 i = 0; i < n; i++) { WorldVertex w = verts[corners + i]; w.normal = packDir(unpackDir(w.normal) * -1.0f, 1); w.tangent ^= 0x80000000u; verts.push_back(w); } for (size_t i = first; i < last; i += 3) for (size_t j : {0, 2, 1}) idx.push_back(idx[i + j] + n);
+}
+// Lamps light corners only. Where the light on an edge is not what its two ends say (a pool of light in the middle of a wall), it is cut in half, as often as that helps. The ends alone decide, so the triangle next door cuts it too and no gap opens.
+size_t gCuts = 0;
+void finer(std::vector<WorldVertex>& v, std::vector<u32>& list, size_t from) {
+  auto sum = [](vec3 p) { float s = 0; for (auto& l : gLamps) { Lamp one = l; one.power = maxf(l.power, 1); s += reach(one, p); } return s; }; std::unordered_map<u32, float> lit; auto at = [&](u32 i) { auto [it, fresh] = lit.emplace(i, 0.0f); if (fresh) it->second = sum(v[i].pos); return it->second; };
+  for (int turn = 0; turn < 4 && gCuts < 60000; turn++) {
+    std::unordered_map<u64, u32> halves; std::vector<u32> out; bool any = false;
+    auto half = [&](u32 a, u32 b) -> u32 { // the corner in the middle of an edge, or none
+      const vec3 p = v[a].pos, q = v[b].pos; const float l = length(p - q); if (l < 0.9f) return ~0u; const u64 key = a < b ? u64(a) << 32 | b : u64(b) << 32 | a; auto it = halves.find(key); if (it != halves.end()) return it->second;
+      const float x = at(a), y = at(b), m = sum((p + q) * 0.5f), most = maxf(m, maxf(x, y)); u32& to = halves[key]; to = ~0u; if (fabsf(m - (x + y) * 0.5f) < 0.10f * most + 0.006f && l < 6 + length(flat(p + q)) * 0.3f) return to;
+      const WorldVertex &A = v[a], &B = v[b]; WorldVertex w = A; w.pos = (p + q) * 0.5f; w.normal = packDir(normalize(unpackDir(A.normal) + unpackDir(B.normal)), 1); w.tangent = packDir(normalize(unpackDir(A.tangent) + unpackDir(B.tangent)), (A.tangent >> 30) == 1 ? 1.0f : -1.0f); for (int j = 0; j < 2; j++) w.uv[j] = (A.uv[j] + B.uv[j]) * 0.5f; for (int j = 0; j < 4; j++) { w.color[j] = u8((A.color[j] + B.color[j] + 1) / 2); w.paint[j] = u8((A.paint[j] + B.paint[j] + 1) / 2); }
+      to = u32(v.size()); v.push_back(w); lit[to] = m; return to;
+    };
+    for (size_t i = from; i < list.size(); i += 3) {
+      const u32 t[3] = {list[i], list[i + 1], list[i + 2]}; u32 h[3]; int n = 0; for (int k = 0; k < 3; k++) { h[k] = half(t[k], t[(k + 1) % 3]); n += h[k] != ~0u; } auto tri = [&](u32 a, u32 b, u32 c) { out.insert(out.end(), {a, b, c}); }; if (!n) { tri(t[0], t[1], t[2]); continue; } any = true; gCuts += size_t(n);
+      if (n == 3) { tri(t[0], h[0], h[2]); tri(h[0], t[1], h[1]); tri(h[2], h[1], t[2]); tri(h[0], h[1], h[2]); continue; }
+      for (int k = 0; k < 3; k++) { const u32 a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], ab = h[k], bc = h[(k + 1) % 3], ca = h[(k + 2) % 3]; if (n == 1 && ab != ~0u) { tri(a, ab, c); tri(ab, b, c); break; } if (n == 2 && ca == ~0u) { tri(a, ab, c); tri(ab, b, bc); tri(ab, bc, c); break; } }
+    }
+    if (!any) return; list.resize(from); list.insert(list.end(), out.begin(), out.end());
   }
 }
 void own(Thing& t) {
   std::vector<WorldVertex> v; std::vector<u32> idx; for (int g = 0; g < G_KINDS; g++) { t.own.part[g].first = u32(idx.size()); for (size_t s = 0; s < t.places.size(); s++) if (t.places[s].ground < 0 && t.places[s].group == g) add(t, s, {}, {}, 1, {1, 1, 1}, 1, true, v, idx, nullptr, nullptr); t.own.part[g].count = t.own.part[g].inner = u32(idx.size()) - t.own.part[g].first; }
-  GLuint b[2]; glGenBuffers(2, b); glGenVertexArrays(1, &t.own.vao); glBindVertexArray(t.own.vao); glBindBuffer(GL_ARRAY_BUFFER, b[0]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(WorldVertex)), v.data(), GL_STATIC_DRAW); attribs(); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b[1]); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(idx.size() * 4), idx.data(), GL_STATIC_DRAW); glBindVertexArray(0);
+  t.own.lamps.first = u32(idx.size()); for (size_t s = 0; s < t.places.size(); s++) if (t.places[s].own && t.places[s].kind == 2 && t.places[s].group == G_SMALL) add(t, s, {}, {}, 1, {1, 1, 1}, 1, true, v, idx, nullptr, nullptr); t.own.lamps.count = t.own.lamps.inner = u32(idx.size()) - t.own.lamps.first;
+  GLuint* b = t.own.buf; glGenBuffers(2, b); glGenVertexArrays(1, &t.own.vao); glBindVertexArray(t.own.vao); glBindBuffer(GL_ARRAY_BUFFER, b[0]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(WorldVertex)), v.data(), GL_STATIC_DRAW); attribs(); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b[1]); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(idx.size() * 4), idx.data(), GL_STATIC_DRAW); glBindVertexArray(0);
 }
 // Tells the shader about the lamps that light something the most, eight at the most; the last ones fade out, so that nothing jumps when two change places, and what is lost that way the others give. e: how much each lamp gives; have: what it gets already; least: not worth it below this
 void nearLamps(Shader& s, const std::vector<float>& e, size_t most = 8, float least = 0.0005f, float have = 0) {
@@ -94,30 +118,41 @@ const Still& stillShadows() { return gStill; }
 
 void addThing(int model, SmallMesh&& s, const Defs& defs) { Thing& t = gThings[model]; t.mesh = std::move(s); for (auto& n : t.mesh.materials) t.places.push_back(place(n, defs)); }
 
+void dropThing(int model) {                                      // and the pictures nobody else needs
+  auto it = gThings.find(model); if (it == gThings.end()) return; Thing& t = it->second; if (t.own.vao) { glDeleteVertexArrays(1, &t.own.vao); glDeleteBuffers(2, t.own.buf); }
+  for (auto& n : t.mesh.materials) {
+    auto p = gPlaces.find(n); if (p == gPlaces.end() || --p->second.users > 0) continue; const Place& pl = p->second;
+    if (pl.ground >= 0) { GroundKind& g = gKinds[size_t(pl.ground)]; glDeleteTextures(1, &g.pics.color); glDeleteTextures(1, &g.pics.relief); g = GroundKind(); }
+    else if (auto l = gLayers.find(pl.pictures); l != gLayers.end() && --l->second.users == 0) { const int at = l->second.at; if (pl.group == G_CUT) gCut.drop(at); else if (pl.group == G_LARGE) { gLarge.drop(at); gLargeN.drop(at); } else { gMid.drop(at); gMidN.drop(at); } gLayers.erase(l); }
+    gPlaces.erase(p);
+  }
+  gThings.erase(it); gVersion = -1;
+}
+
 void prepareWorld(const Frame& f) {
   gLarge.finish(); gLargeN.finish(); gMid.finish(); gMidN.finish(); gCut.finish(); size_t stones = 0; for (auto& s : gScatter) stones += s.at.size();
   auto name = [](const Glow& g) { u64 k = 7; for (float x : {g.pos.x, g.pos.y, g.pos.z, g.radius}) { u32 b; memcpy(&b, &x, 4); k = (k ^ b) * 1099511628211ull; } return k; }; auto bright = [](const Glow& g) { return g.color.x + g.color.y + g.color.z; };
   float now = 0, could = 0; gUnknown.clear(); for (auto& g : f.glows) { if (g.own < 0) could += bright(g); if (g.own < 0 && std::find(gKnown.begin(), gKnown.end(), name(g)) != gKnown.end()) now += bright(g); else gUnknown.push_back(g); } gGlowK = gGlowSum > 0 ? gGlowTop * now / gGlowSum : 0;
   if (gVersion == gStaticVersion && stones == gStones && (gGlowSum > 0 || could <= 0)) return;
-  double t0 = plat::seconds(); gVersion = gStaticVersion; gStones = stones; constexpr int SLICES = 12; struct Pile { std::vector<u32> part[G_KINDS], big[2][G_KINDS]; Sector s; }; std::vector<Pile> piles((SLICES + 4) * 2); std::vector<WorldVertex> v; { size_t room = 0; auto count = [&](int model, size_t n) { auto it = gThings.find(model); if (it != gThings.end()) for (auto& l : it->second.mesh.levels) room += l.numVerts * n; }; for (auto& p : gStatic) count(p.model, 1); for (auto& s : gScatter) count(s.model, s.at.size()); v.reserve(room); } std::vector<std::vector<u32>> ground(gKinds.size()); std::vector<vec4> still; std::vector<u32> neon;
+  double t0 = plat::seconds(); gVersion = gStaticVersion; gStones = stones; constexpr int SLICES = 12; gCuts = 0; struct Pile { std::vector<u32> part[G_KINDS], big[2][G_KINDS]; Sector s; }; std::vector<Pile> piles((SLICES + 4) * 2); std::vector<WorldVertex> v; { size_t room = 0; auto count = [&](int model, size_t n) { auto it = gThings.find(model); if (it != gThings.end()) for (auto& l : it->second.mesh.levels) room += l.numVerts * n; }; for (auto& p : gStatic) count(p.model, 1); for (auto& s : gScatter) count(s.model, s.at.size()); v.reserve(room); } std::vector<std::vector<u32>> ground(gKinds.size()); std::vector<vec4> still; std::vector<u32> neon;
   auto pileAt = [&](vec3 c, bool wide) -> Pile& { float a = (atan2f(c.x, c.z) + PI) / TAU; return piles[(length(flat(c)) > 32 ? size_t(SLICES + int(a * 4) % 4) : size_t(int(a * SLICES) % SLICES)) + (wide ? SLICES + 4 : 0)]; };      // the lot is cut like a cake, and what lies further out into four parts; once more for what lies all over it, or no slice behind the camera could be left out
-  auto put = [&](const Prop& p) {
-    auto it = gThings.find(p.model); if (it == gThings.end()) return; const Thing& t = it->second; const Model& m = gModels[size_t(p.model)]; vec3 c = p.pos + rotate(p.rot, m.center * p.scale); float d = length(flat(c)); bool wide = m.radius * p.scale > 9, two = !wide && t.mesh.levels.size() > 1; Pile& q = pileAt(c, false); if (two) q.s.trucks.push_back(V4(c, m.radius * p.scale));
-    for (size_t s = 0; s < t.places.size(); s++) { const Place& pl = t.places[s]; if (pl.ground >= 0) add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, ground[size_t(pl.ground)], nullptr, nullptr); else if (two) for (size_t k : {0, 1}) add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, q.big[k][pl.group], &q.s.lo, &q.s.hi, k); else if (!wide) add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, q.part[pl.group], &q.s.lo, &q.s.hi);
+  auto put = [&](const Prop& p) {      // fade 0: it is drawn elsewhere, because it moves, and only its shadow stands here
+    auto it = gThings.find(p.model); if (it == gThings.end()) return; const Thing& t = it->second; const Model& m = gModels[size_t(p.model)]; vec3 c = p.pos + rotate(p.rot, m.center * p.scale); float d = length(flat(c)); bool wide = m.radius * p.scale > 9, two = !wide && t.mesh.levels.size() > 1; Pile& q = pileAt(c, false); const bool drawn = p.fade > 0.5f; if (two && drawn) q.s.trucks.push_back(V4(c, m.radius * p.scale));
+    if (drawn) for (size_t s = 0; s < t.places.size(); s++) { const Place& pl = t.places[s]; if (pl.ground >= 0) add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, ground[size_t(pl.ground)], nullptr, nullptr); else if (two) for (size_t k : {0, 1}) add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, q.big[k][pl.group], &q.s.lo, &q.s.hi, k); else if (!wide) { std::vector<u32>& to = q.part[pl.group]; const size_t from = to.size(); add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, to, &q.s.lo, &q.s.hi); if (pl.own && pl.kind == 2 && pl.group == G_SMALL) neon.insert(neon.end(), to.begin() + long(from), to.end()); if (pl.own && pl.kind < 1.5f && pl.group != G_CUT) finer(v, to, from); }
       else { // litter all over the lot, the icehouse, the hills: every triangle goes where it lies
-        std::vector<u32> all; add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, all, nullptr, nullptr); if (pl.kind > 1.5f && pl.group == G_SMALL) neon.insert(neon.end(), all.begin(), all.end());
+        std::vector<u32> all; add(t, s, p.pos, p.rot, p.scale, p.tint, p.glow, false, v, all, nullptr, nullptr); if (pl.kind == 2 && pl.group == G_SMALL) neon.insert(neon.end(), all.begin(), all.end()); if (pl.own && pl.kind < 1.5f && pl.group != G_CUT) finer(v, all, 0);
         for (size_t i = 0; i < all.size(); i += 3) { vec3 e[3] = {v[all[i]].pos, v[all[i + 1]].pos, v[all[i + 2]].pos}; Pile& w = pileAt((e[0] + e[1] + e[2]) * (1 / 3.0f), true); for (size_t j = 0; j < 3; j++) { w.part[pl.group].push_back(all[i + j]); w.s.lo = vmin(w.s.lo, e[j]); w.s.hi = vmax(w.s.hi, e[j]); } }
       } }
-    if (p.shadow && d < 40) for (size_t s = 0; s < t.places.size(); s++) if (t.places[s].shadow && t.places[s].kind < 1.5f) { const Range& g = t.mesh.shadow.subs[s]; for (u32 i = 0; i < g.count; i++) { Vertex a = unpack(t.mesh, t.mesh.shadow, t.mesh.shadow.indices[g.first + i]); still.push_back(V4(p.pos + rotate(p.rot, vec3{a.pos[0], a.pos[1], a.pos[2]} * p.scale), float(p.light))); } }
+    if (p.shadow && d < 40) for (size_t s = 0; s < t.places.size(); s++) if (t.places[s].shadow) { const Range& g = t.mesh.shadow.subs[s]; for (u32 i = 0; i < g.count; i++) { Vertex a = unpack(t.mesh, t.mesh.shadow, t.mesh.shadow.indices[g.first + i]); still.push_back(V4(p.pos + rotate(p.rot, vec3{a.pos[0], a.pos[1], a.pos[2]} * p.scale), float(p.light))); } }
   };
-  for (auto& p : gStatic) if (p.fade > 0.5f) put(p);
+  for (auto& p : gStatic) put(p);
   for (auto& s : gScatter) { auto it = gThings.find(s.model); if (it != gThings.end()) for (auto& i : s.at) for (size_t b = 0; b < it->second.places.size(); b++) if (it->second.places[b].ground >= 0) add(it->second, b, i.pos, i.rot, i.scale, i.tint, 1, false, v, ground[size_t(it->second.places[b].ground)], nullptr, nullptr); }
-  std::vector<u32> idx; enum { TWO_SIDED, SOLID, STONES };
+  std::vector<u32> idx; enum { TWO_SIDED, SOLID, STONES }; auto lamplit = [](vec3 p) { for (auto& l : gLamps) if (reach(l, p) > 0.01f) return true; return false; };
   auto take = [&](const std::vector<u32>& from, int how) { Batch b{u32(idx.size()), u32(from.size()), 0}; for (bool ring : {true, false}) { for (size_t i = 0; i < from.size(); i += 3) if ((how == TWO_SIDED || facesRing(v, &from[i], how == STONES)) == ring) idx.insert(idx.end(), &from[i], &from[i] + 3); if (ring) b.inner = u32(idx.size()) - b.first; } return b; };
   gNeon = take(neon, TWO_SIDED); gSectors.clear(); for (auto& p : piles) { bool any = false; for (size_t k : {0, 1}) for (int g = 0; g < G_KINDS; g++) {
       if (k && p.s.trucks.empty()) { p.s.part[k][g] = p.s.part[0][g]; continue; } std::vector<u32> all = p.part[g]; all.insert(all.end(), p.big[k][g].begin(), p.big[k][g].end()); p.s.part[k][g] = take(all, g == G_CUT ? TWO_SIDED : SOLID); any |= !all.empty();
     } if (!any) continue;
-    std::vector<u32> lit; for (auto* k : {p.part, p.big[0]}) for (int g = 0; g < G_KINDS; g++) for (u32 c : k[g]) if (length(flat(v[c].pos)) < 22) lit.push_back(c);      // only where the lamps get to: most of a slice is far out in the dark
+    std::vector<u32> lit; for (auto* k : {p.part, p.big[0]}) for (int g = 0; g < G_KINDS; g++) for (u32 c : k[g]) if (length(flat(v[c].pos)) < 22 || lamplit(v[c].pos)) lit.push_back(c);      // only where the lamps get to: most of a slice is far out in the dark
     for (size_t k = 0; k < 128 && k < lit.size(); k++) { const WorldVertex& w = v[lit[lit.size() < 128 ? k : k * lit.size() / 128]]; p.s.at.push_back(w.pos); p.s.up.push_back(unpackDir(w.normal)); } gSectors.push_back(p.s); } 
   gGroundParts.clear(); for (size_t k = 0; k < ground.size(); k++) { // the ground itself in one piece, the thousands of small stones on it as a round middle and slices around that
     bool stones = gKinds[k].kind == 1; std::vector<u32> cut[SLICES + 1]; GroundPart part[SLICES + 1]; const std::vector<u32>& g = ground[k];
@@ -151,7 +186,7 @@ void prepareWorld(const Frame& f) {
   glBindVertexArray(gVao); glBindBuffer(GL_ARRAY_BUFFER, gVbo); attribs(); glBindBuffer(GL_ARRAY_BUFFER, gLitVbo); for (int k = 0; k < 3; k++) { glEnableVertexAttribArray(GLuint(7 + k)); glVertexAttribPointer(GLuint(7 + k), 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Lit), (void*)(size_t(k) * 4)); } glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(idx.size() * 4), idx.data(), GL_STATIC_DRAW);
   glBindVertexArray(gStill.vao); glBindBuffer(GL_ARRAY_BUFFER, gStillVbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(still.size() * 16), still.data(), GL_STATIC_DRAW); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 16, nullptr); glBindVertexArray(0); gStill.count = int(still.size()); gStill.version++;
   size_t inner = 0; for (auto& s : gSectors) for (int g = 0; g < G_KINDS; g++) inner += s.part[0][g].inner; for (auto& g : gGroundParts) inner += g.part.inner;
-  logf("lot put together: %zu triangles, %zu of them seen from inside the ring, %zu corners, %zu for shadows, %.2f s", idx.size() / 3, inner / 3, order.size(), still.size() / 3, plat::seconds() - t0);
+  logf("place put together: %zu triangles, %zu of them seen from inside the ring, %zu corners, %zu for shadows, %zu edges cut for the light, %.2f s", idx.size() / 3, inner / 3, order.size(), still.size() / 3, gCuts, plat::seconds() - t0);
 }
 
 void drawWorld(const View& v) {
@@ -172,9 +207,10 @@ void drawWorld(const View& v) {
 }
 
 void drawNeon(const View& v, GLuint scene, int w, int h, vec2 use) {
-  if (!gNeon.count) return;
+  std::vector<const Prop*> turning; for (auto& p : v.f->props) if (auto it = gThings.find(p.model); it != gThings.end() && p.fade >= 0.5f && it->second.own.vao && it->second.own.lamps.count) turning.push_back(&p); if (!gNeon.count && turning.empty()) return;
   Shader& s = sNeon; begin(s, v, false); s.tex("uAlb", 2, gMid.id, GL_TEXTURE_2D_ARRAY); s.tex("uTex", 0, scene); s.v2("uPx", {use.x / float(w), use.y / float(h)}); s.f("uBright", v.f->look.bloom * 1.85f); s.f("uDot", 2 * v.th / float(h));
-  glEnable(GL_BLEND); glBlendEquation(GL_MAX); glBlendFunc(GL_ONE, GL_ONE); glBindVertexArray(gVao); drawBatch(gNeon, true); glBlendEquation(GL_FUNC_ADD); glDisable(GL_BLEND);
+  glEnable(GL_BLEND); glBlendEquation(GL_MAX); glBlendFunc(GL_ONE, GL_ONE); vec4 id[3] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}; s.v4a("uRow", id, 3); s.f("uShine", 1); glBindVertexArray(gVao); drawBatch(gNeon, true);
+  for (const Prop* p : turning) { const Thing& t = gThings[p->model]; vec4 row[3]; rows(p->pos, p->rot, p->scale, &row[0].x, &row[1].x, &row[2].x); s.v4a("uRow", row, 3); s.f("uShine", p->glow); glBindVertexArray(t.own.vao); drawBatch(t.own.lamps, true); } glBlendEquation(GL_FUNC_ADD); glDisable(GL_BLEND);
 }
 
 void drawGround(const View& v) {
@@ -184,7 +220,7 @@ void drawGround(const View& v) {
     int last = -1; for (auto& part : gGroundParts) {
       const GroundKind& g = gKinds[size_t(part.kind)]; if ((g.kind > 1.5f) != (turn == 1) || !inView(v, part.lo, part.hi)) continue;
       if (!begun) { begun = true; begin(s, v, true); glows(s, gUnknown); s.f("uGlowK", gGlowK); s.i("uNumNear", n); if (n) glUniform1iv(s.loc("uNear"), n, soft); s.tex("uMarks", 2, gGround.color[0]); s.tex("uNoise", 3, gClouds); groundLight(s, v); if (turn) { glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); glDepthMask(GL_FALSE); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-3, -60); } }
-      if (last != part.kind) { last = part.kind; s.tex("uAlb", 0, g.pics.color); s.tex("uNrm", 1, g.pics.relief); s.f("uKind", g.kind); s.f("uBump", g.d.bump); } drawBatch(part.part, all);
+      if (last != part.kind) { last = part.kind; s.tex("uAlb", 0, g.pics.color); s.tex("uNrm", 1, g.pics.relief); s.f("uKind", g.kind); s.f("uBump", g.d.bump); s.f("uTwice", g.d.flags & MAT_LAID ? 0.0f : 1.0f); } drawBatch(part.part, all);
     }
     if (turn && begun) { glDisable(GL_BLEND); glDepthMask(GL_TRUE); glDisable(GL_POLYGON_OFFSET_FILL); }
   }

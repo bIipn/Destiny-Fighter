@@ -10,7 +10,7 @@ from PIL import Image
 import faces
 import mesh as mx
 
-HERE = os.path.dirname(os.path.abspath(__file__)); NAMED = ["boone", "truck", "lonnie", "strother", "wyatt", "ofelia"]; CAST = NAMED + [f"crowd{n:02d}" for n in range(1, 15)]; bad = []
+HERE = os.path.dirname(os.path.abspath(__file__)); NAMED = ["boone", "truck", "lonnie", "strother", "wyatt", "ofelia"]; NEIGHBOURS = [f"crowd{n}" for n in range(15, 25)]; CAST = NAMED + [f"crowd{n:02d}" for n in range(1, 15)] + NEIGHBOURS; bad = []
 
 
 def test(ok, what):
@@ -43,4 +43,4 @@ if __name__ == "__main__":
     # Fighters and creatures that somebody else makes share the folder; whoever has a line in another materials file is not ours to judge.
     others = {n.split("_")[0] for f in glob.glob(f"{root}/materials/*.txt") if not os.path.samefile(f, mine) for n in materials(f)} - set(CAST)     # the pickup's truck_paint is not Truck
     used = {os.path.basename(f) for m in mats.values() for k, f in m.items() if k in ("albedo", "normal", "orm")} | {n + ".dfm" for n in CAST} | {"LICENSE-rocketbox.md"}; there = {f for f in os.listdir(f"{root}/characters") if re.split("[_.]", f)[0] not in others}; test(there <= used, f"left over files: {sorted(there - used)[:6]}")
-    size = sum(os.path.getsize(f"{root}/characters/{f}") for f in there) / 1e6; test(size < 55, f"the cast is {size:.1f} MB, more than 55"); print(f"{size:.1f} MB in all, " + (f"{len(bad)} problems" if bad else "everything fine")); sys.exit(bool(bad))
+    new = {f for f in there if f[:7] in NEIGHBOURS}; size, more = (sum(os.path.getsize(f"{root}/characters/{f}") for f in some) / 1e6 for some in (there - new, new)); test(size < 55, f"the cast of the story is {size:.1f} MB, more than 55"); test(more < 16, f"the people of the other places are {more:.1f} MB, more than 16"); print(f"{size:.1f} and {more:.1f} MB, " + (f"{len(bad)} problems" if bad else "everything fine")); sys.exit(bool(bad))

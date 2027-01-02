@@ -13,5 +13,6 @@ namespace gfx::lite {
 bool init();
 int  addModel(const char* path, const std::unordered_map<std::string, MaterialDef>& defs);
 void dropModel(int model);
+std::vector<std::string> materialsOf(const char* model);        // the names of its materials, without reading all of it
 void draw(const Frame& f, int w, int h, GLuint target);
 }

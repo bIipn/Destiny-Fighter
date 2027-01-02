@@ -100,6 +100,63 @@ POSES = {
         (84, 96, 80, 0),
         (82, 98, 84, 0),
     ),  # thumb loaded against the middle finger
+    "stack": (
+        (17, 37, 21),
+        (8, 21),
+        (10, 35, 23, 3),
+        (21, 28, 21, 0),
+        (5, 38, 26, 1),
+        (-2, 31, 22, 3),
+    ),  # banknotes across the fingers, the thumb on top
+    "stack_push": (
+        (21, 63, 32),
+        (-9, 4),
+        (10, 35, 23, 3),
+        (21, 28, 21, 0),
+        (5, 38, 26, 1),
+        (-2, 31, 22, 3),
+    ),  # the same, the thumb pushes the top one off
+    "bill": (
+        (62, 42, -12),
+        (-7, -11),
+        (55, 33, 12, 0),
+        (56, 37, 13, 0),
+        (42, 40, 20, 1),
+        (34, 42, 24, 4),
+    ),  # one banknote between the pads of thumb and two fingers
+    "bill_open": (
+        (50, 30, -8),
+        (-4, -6),
+        (38, 28, 10, 2),
+        (42, 32, 12, 0),
+        (36, 36, 18, 1),
+        (30, 38, 22, 5),
+    ),  # just before, or just after
+    "pay": (
+        (36, 40, 12),
+        (6, 14),
+        (15, 20, 11, 2),
+        (15, 18, 11, 0),
+        (11, 20, 13, 1),
+        (22, 27, 17, 4),
+    ),  # a stack along the fingers, which lie on top, the thumb below
+    "pat": ((12, 4, 0), (4, 6), (15, 20, 11, 2), (15, 18, 11, 0), (11, 20, 13, 1), (22, 27, 17, 4)),  # the same without the thumb
+    "give_me": (
+        (22, 2, 4),
+        (4, 6),
+        (6, 14, 8, 4),
+        (10, 15, 8, 0),
+        (8, 18, 10, 2),
+        (6, 20, 12, 7),
+    ),  # an open palm, a little hollow
+    "lick": (
+        (8, 2, -6),
+        (2, 2),
+        (54, 64, 40, 1),
+        (60, 68, 42, 0),
+        (64, 72, 44, 1),
+        (66, 74, 46, 3),
+    ),  # the thumb stands up from a loose fist
 }
 TIPS = (0.090, 0.063, -0.028)  # where they meet, in metres from the wrist: along the hand, out of the palm, away from the thumb
 _ready = {}

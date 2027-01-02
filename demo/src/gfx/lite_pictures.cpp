@@ -52,17 +52,18 @@ Image crowdPicture(const Pictures& p, int size) {
   return c;
 }
 
-int Stack::add(Image&& im) { fit(im, size, size); waiting.push_back(std::move(im)); return used + int(waiting.size()) - 1; }
+int Stack::add(Image&& im) { fit(im, size, size); int at = used; if (spare.empty()) used++; else { at = spare.back(); spare.pop_back(); } waiting.push_back({at, std::move(im)}); return at; }
+void Stack::drop(int layer) { for (size_t i = 0; i < waiting.size(); i++) if (waiting[i].first == layer) { waiting.erase(waiting.begin() + long(i)); break; } spare.push_back(layer); }
 void Stack::finish() {
   if (waiting.empty()) return;
-  int need = used + int(waiting.size()); GLenum form = color ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+  const int need = used; GLenum form = color ? GL_SRGB8_ALPHA8 : GL_RGBA8;
   if (need > room) {                                            // make a taller stack and carry over what was in the old one
     GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D_ARRAY, t); int levels = 0; for (int s = size; s; s >>= 1) { glTexImage3D(GL_TEXTURE_2D_ARRAY, levels++, GLint(form), s, s, need, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr); }
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); if (maxAnisotropy() > 1) glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, minf(2, maxAnisotropy()));
-    if (id) { GLuint fb[2]; glGenFramebuffers(2, fb); for (int l = 0; l < used; l++) { glBindFramebuffer(GL_READ_FRAMEBUFFER, fb[0]); glFramebufferTextureLayer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, id, 0, l); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb[1]); glFramebufferTextureLayer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, t, 0, l); glBlitFramebuffer(0, 0, size, size, 0, 0, size, size, GL_COLOR_BUFFER_BIT, GL_NEAREST); } glDeleteFramebuffers(2, fb); glDeleteTextures(1, &id); }
+    if (id) { GLuint fb[2]; glGenFramebuffers(2, fb); for (int l = 0; l < room; l++) { glBindFramebuffer(GL_READ_FRAMEBUFFER, fb[0]); glFramebufferTextureLayer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, id, 0, l); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb[1]); glFramebufferTextureLayer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, t, 0, l); glBlitFramebuffer(0, 0, size, size, 0, 0, size, size, GL_COLOR_BUFFER_BIT, GL_NEAREST); } glDeleteFramebuffers(2, fb); glDeleteTextures(1, &id); }
     id = t; room = need;
   }
-  glBindTexture(GL_TEXTURE_2D_ARRAY, id); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); for (auto& im : waiting) glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, used++, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, im.px.data());
+  glBindTexture(GL_TEXTURE_2D_ARRAY, id); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); for (auto& [l, im] : waiting) glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, im.px.data());
   glGenerateMipmap(GL_TEXTURE_2D_ARRAY); waiting.clear(); waiting.shrink_to_fit();
 }
 

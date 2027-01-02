@@ -92,6 +92,15 @@ python versus_lines.py                               Lonnie calls the fights, th
 python versus_only.py                                last: writes down which files the page may fetch while the game already runs
 ```
 
+The places Versus can be fought in have theirs as well, in `assets/audio/places/`. A page loads only the sounds of the place that was chosen:
+
+```
+python places.py fetch                               the recordings only the places need
+python places.py                                     people, bells, rockets, wind, sheep, and stone and carpet underfoot. Then versus_only.py once more
+```
+
+`step_stone` is what `step` sounds like where `scene.txt` says `under stone`; the same goes for `scuff`, `crunch`, `slam` and the rest, and for `_carpet`. They are as loud as the ones on the lot, so a fight is as loud everywhere. What a place itself makes stays well under a jab: a bed arrives at about -35 LUFS, a single far sound at no more than -28.
+
 Add names to make only some of them: `python fight.py crunch punch_heavy`, `python voices.py lonnie`, `python voices.py in_16`.
 
 Some story lines keep an early performance that no newer one has beaten. For those only the tone was mended: `python finish.py <folder with the earlier files> 1 in_02 co_jab_1`. The number says how far to go, from 0 to 1. Their mouth movements stay as they are.
@@ -110,6 +119,7 @@ Some story lines keep an early performance that no newer one has beaten. For tho
 | `fit_voices.py` | Turns your recordings into finished lines |
 | `versus_clips.py` `versus_voices.py` | For Versus: its recordings with their licences, and the tools that turn an animal or a machine into somebody |
 | `versus_blows.py` `versus_men.py` `versus_beasts.py` `versus_things.py` `versus_crowd.py` `versus_music.py` `versus_lines.py` | The sounds of Versus themselves |
+| `places.py` | The sounds of the plaza and the high yard, and the ground under the feet there |
 | `versus_only.py` | Writes `assets/audio/versus_only.txt`, the files a phone can fetch after the first picture: all of Versus, and what the story plays once the fight is over |
 | `listen.py` | Two trained listeners that judge the results |
 
@@ -123,4 +133,4 @@ DF_ASSETS=assets build/audio_test night.wav
 
 ## Who made what
 
-`python versus_clips.py credits` prints the full list (`python fetch.py credits` only what the story uses). Everything outside is free to use in a game you sell. The recordings marked CC BY, and Pocket TTS, also ask to be named in the credits. `demo/THIRD_PARTY.md` does that.
+`python places.py credits` prints the full list (`python versus_clips.py credits` without the places, `python fetch.py credits` only what the story uses). Everything outside is free to use in a game you sell. The recordings marked CC BY, and Pocket TTS, also ask to be named in the credits. `demo/THIRD_PARTY.md` does that.

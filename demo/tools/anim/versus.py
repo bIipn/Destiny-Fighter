@@ -17,15 +17,17 @@ from functools import partial
 
 import numpy as np
 
-from build import OUT
+from build import CLIPS as STORY, OUT
 from motion import ease
-from styles import beast, common
+from styles import beast, common, striker
 from styles.kit import close
 
 WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
+FRIENDS = "everett nathan jonathan billy".split()
 BEASTS = "tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 THICK = "tizon thicket chupa sabine lechuza jack pumpjack".split()  # a hump, a long face, or a lot of him
+SPARE = ("hook", "overhand", "upper", "body_l", "body_r", "low_kick", "body_kick", "high_kick")  # Boone's blows lie in vs/, for everybody who has none of his own
 OWN = {"stance": (True, 30), "walk": (True, 30), "taunt": (False, 30), "win": (False, 30), "sig": (False, 60)}
 
 
@@ -60,14 +62,7 @@ def encore(his):
 
 # clip: (is it a loop, pictures a second, how to make it)
 CLIPS = {
-    "vs/hook": (False, 60, common.hook),
-    "vs/overhand": (False, 60, common.overhand),
-    "vs/upper": (False, 60, common.upper),
-    "vs/body_l": (False, 60, common.body_l),
-    "vs/body_r": (False, 60, common.body_r),
-    "vs/low_kick": (False, 60, common.low_kick),
-    "vs/body_kick": (False, 60, common.body_kick),
-    "vs/high_kick": (False, 60, common.high_kick),
+    **{f"vs/{clip}": (False, 60, getattr(FIGHTERS["boone"], clip)) for clip in SPARE},
     "vs/hit_leg": (False, 60, common.hit_leg),
     "vs/fall_back": (False, 60, common.fall_back),
     "vs/fall_front": (False, 60, common.fall_front),
@@ -81,7 +76,11 @@ CLIPS = {
     "vs/win_4": (False, 30, common.win_4),
     **{f"{who}/{clip}": (*how, his_own(who, clip)) for who in WHO for clip, how in OWN.items() if his_own(who, clip)},
     **{f"{who}/win": (True, 30, partial(encore, his)) for who, his in FIGHTERS.items() if who not in ("boone", "truck")},
-    # the four friends and the creatures throw and take the common blows in their own posture, except where they have something better
+    # the fighters of striker.py: everything they do is a recorded man's, set into their own stance
+    **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(striker.make, his.me, clip)) for who, his in FIGHTERS.items() if hasattr(his, "me") for clip, how in striker.MOVES.items()},
+    # Boone and Truck keep the clips of the story (build.py); what they have from striker.py beside them
+    **{f"{who}/{clip}": (*how, his_own(who, clip)) for who in ("boone", "truck") for clip, how in striker.MOVES.items() if clip not in OWN and his_own(who, clip) and f"{who}/{clip}" not in STORY and not (who == "boone" and clip in SPARE)},
+    # the creatures throw and take the common blows in their own posture, except where they have something better
     **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(beast.make, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.MOVES.items() if clip not in his.way.leave},
     # everybody gets up into his own stance; and the thick ones also fall and lie in their own way, or half of them would be under the ground
     **{f"{who}/{clip}": (*how, partial(beast.down, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.DOWN.items() if who in THICK or clip.startswith("rise")},
@@ -111,9 +110,11 @@ def build(words):
             traceback.print_exc()
             failed.append(clip)
             continue  # keep the old file and carry on with the rest
+        who, what = clip.split("/")
+        if who in FRIENDS:
+            striker.collarbones(m, hold=what in striker.TIMES)
         if not getattr(m, "touching", False) and not os.environ.get("DF_DRAFT"):
             m.off_body(wrap=loops)
-        who = clip.split("/")[0]
         if who in BEASTS and clip not in ("jack/sig", "thicket/sig_b"):  # he comes down on his hands there; and that one is the man he throws
             m.calm_wrists(bend=150 if who == "lechuza" else 100, wrap=loops)  # her hands are the ends of folded wings
         m.save(path, fps, loops)

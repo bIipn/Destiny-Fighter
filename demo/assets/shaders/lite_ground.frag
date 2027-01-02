@@ -3,7 +3,7 @@
 #define LOT 14.0
 in vec3 vN; in vec4 vT; in highp vec2 vUv; in float vShade; in highp vec4 vP; in vec3 vGlow; flat in vec3 vPaint; layout(location=0) out vec4 o;
 uniform mediump sampler2D uAlb, uNrm, uMarks, uNoise, uLoss, uMirror, uLot, uWays, uRest;
-uniform highp vec4 uLossAt, uMirrorUv; uniform float uKind, uBump, uWet; uniform highp float uTime; uniform vec2 uAcross, uAhead;      // uLossAt: middle and size of the fighters' shadow map. uKind: 0 ground, 1 loose stones, 2 painted on the ground. uMirrorUv: from pixels to places in what the water shows (lite_mirror.frag), and how far that goes. uAcross, uAhead: the camera's right and forward on the ground
+uniform highp vec4 uLossAt, uMirrorUv; uniform float uKind, uBump, uWet, uTwice; uniform highp float uTime; uniform vec2 uAcross, uAhead;      // uTwice 0: its picture lies there once, paving or mats. uLossAt: middle and size of the fighters' shadow map. uKind: 0 ground, 1 loose stones, 2 painted on the ground. uMirrorUv: from pixels to places in what the water shows (lite_mirror.frag), and how far that goes. uAcross, uAhead: the camera's right and forward on the ground
 void main() {
   highp vec2 at = vP.xz, g = at / (2.0 * LOT) + 0.5; vec3 V = normalize(uEye - vP.xyz); vec4 t = texture(uAlb, vUv), q = texture(uNrm, vUv, 0.6), rest = texture(uRest, g); vec3 al = t.rgb * vPaint; float ao = q.w, ao1 = ao, pool = 0.0, shiny = 1.0; vec2 xy = q.xy * 2.0 - 1.0;
   if (uKind != 1.0) {
@@ -11,7 +11,7 @@ void main() {
 #ifndef PAINTED
     // the same stones laid twice at different sizes and turns, so that no pattern repeats; then scuffs and blood
     highp vec2 uv2 = mat2(0.788, 0.616, -0.616, 0.788) * vUv * 0.63 + 0.37; vec4 a2 = texture(uAlb, uv2), q2 = texture(uNrm, uv2, 0.6); vec2 n2 = mat2(0.788, -0.616, 0.616, 0.788) * (q2.xy * 2.0 - 1.0);
-    float m = smoothstep(0.42, 0.58, nz.z * 0.65 + ao * 0.35); al = mix(al, a2.rgb * vPaint, m); xy = mix(xy, n2, m); ao = mix(ao, q2.w, m); al *= mix(0.72, 1.12, nz.x);
+    float m = uTwice * smoothstep(0.42, 0.58, nz.z * 0.65 + ao * 0.35); al = mix(al, a2.rgb * vPaint, m); xy = mix(xy, n2, m); ao = mix(ao, q2.w, m); al *= mix(0.72, 1.12, nz.x);
     vec4 d = texture(uMarks, at / 10.0 + 0.5) * step(max(abs(at.x), abs(at.y)), 4.98); al = mix(al, al * 1.16 + 0.012, d.g * 0.6); xy *= 1.0 - 0.45 * d.g; ao = mix(ao, 1.0, d.g * 0.4);
     float bl = smoothstep(0.04, 0.85, d.r + (ao1 - 0.5) * 0.25 * d.r); al = mix(al, vec3(0.17, 0.010, 0.008), bl * 0.90); xy *= 1.0 - 0.45 * bl; ao = mix(ao, 1.0, bl * 0.3); shiny = 1.0 - 0.70 * bl;      // blood soaks in from a soft edge: dark, the stones still show in it, and only a little shine
 #endif

@@ -1,8 +1,50 @@
-"""Billy, the counter-puncher: up on his toes, long left hand out in front like a question, never in the same place twice."""
+"""Billy, the counter-puncher: light on the balls of his feet, the front hand low, in and out, and never there when something lands. Quick
+hands, and a right that leaves the moment the other man has missed."""
 
-from styles import beast
-from styles.kit import *
+from styles import striker
+from styles.striker import *
 
+# how he stands: the guard of a recorded boxer, tall for his size and narrow, both heels up, the front hand low
+me = Boxer("billy", guard=("13_18", 23.1, 23.5), hips=0.965, weight=0.45, long=0.245, wide=0.13, toes=(-20, -52), heels=(14, 30), lean=11, turned=36, chin=10, hunch=(10, 15, 10), elbows=1.0,
+           lead=(0.07, -0.13, 0.24), rear=(-0.075, -0.02, 0.07), aim=1.29, cover=(0.08, -0.01, 0.15), snap=19)
+
+
+def stance():
+    """A small bounce that never stops, and a front hand that keeps asking."""
+    m = waiting(me, 3.2, ("13_17", 33.87), beats=7, bounce=0.014, sway=0.026, fore=0.020)
+    a = around(m, 2, 0.2)
+    ask = pulse(m, 1.95, 0.07, 0.0, 0.16) + 0.7 * pulse(m, 2.22, 0.06, 0.0, 0.16)
+    return close(feel(m, "L", np.stack([0.015 * np.sin(a), 0.018 * np.sin(a + 1.0) + 0.03 * ask, 0.022 * np.sin(a + 0.5) + 0.10 * ask], -1)))
+
+
+def step_f(): return step(me, "f", 0.44, 0.36, lift=0.030)
+def step_b(): return step(me, "b", 0.46, 0.36, lift=0.030)
+def step_l(): return step(me, "l", 0.42, 0.36, lift=0.030)
+def step_r(): return step(me, "r", 0.42, 0.36, lift=0.030)
+def walk(): return striker.walk(me, 1.6, 4, 1.94, lift=0.06)
+def stance_tired(): return spent(me, left=(-0.01, -0.07, -0.05), right=(-0.05, -0.18, 0.06), bow=11, heave=12)
+
+
+# his blows: the take, and the second in it when the fist is out
+def jab(): return blow(me, "jab", "14_02", 43.14, "m")
+def right(): return blow(me, "right", "14_03", 9.62, twist=(24, 14), early=0.04, pivot=(6, 28))
+def hook(): return blow(me, "hook", "17_10", 7.48, "m", swing=True, twist=(26, 32), early=0.03, bent=95, stride=0.15, pivot=(16, 34))
+def overhand(): return blow(me, "overhand", "13_18", 17.84, twist=(20, 12), early=0.03)
+def upper(): return blow(me, "upper", "14_03", 25.32, twist=(24, 12), early=0.04)
+def body_l(): return blow(me, "body_l", "15_13", 37.87, "m", swing=True, twist=(18, 24), early=0.03, bent=102, outside=0.16, stride=0.32, sit=0.08, pivot=(14, 28))
+def body_r(): return blow(me, "body_r", "14_03", 23.90, stride=0.25, sit=0.08)
+def low_kick(): return kick(me, "low_kick", tip=6, lean=8, fist=(-0.32, -0.34, -0.06))
+def body_kick(): return kick(me, "body_kick", lean=25, tip=33, fist=(-0.36, -0.36, -0.12))
+def high_kick(): return kick(me, "high_kick", lean=42, tip=50, fist=(-0.38, -0.34, -0.14))
+
+
+# out of the way: when he begins in the take, when his head is furthest off the line, and when he is back
+def slip_l(): return slip(me, "slip_l", "14_02", 20.02, 20.52, 21.00, "m", sink=0.02, far=0.22)
+def slip_r(): return slip(me, "slip_r", "77_09", 2.35, 2.68, 3.15, sink=0.02, far=0.22)
+def slip_b(): return slip(me, "slip_b", "13_18", 6.10, 6.42, 6.90, far=0.22)
+
+
+# ---------------------------------------------------------------- his show and NOW YOU DON'T: up on his toes, hands where he likes them
 home = Stance(
     body("billy"),
     hip=(0.0, 0.945, -0.02),
@@ -16,59 +58,6 @@ home = Stance(
     right=((-0.010, 0.030, 0.205), (-0.40, -0.75, 0.55), (0.35, -0.70, -0.62)),
     face=(0, 9, 0),
 )
-way = beast.Way(
-    home,
-    guard=beast.behind(  # small behind his gloves, chin behind the shoulder
-        home,
-        left=((0.12, 0.05, 0.21), (0.4, -1.0, 0.1), (-0.8, 0.0, -0.6)),
-        right=((-0.04, 0.06, 0.18), (-0.4, -1.0, 0.1), (0.8, 0.0, -0.6)),
-        hip=(0.0, 0.90, -0.03),
-        back=(18, 12, 0),
-        face=(0, 14, 0),
-    ),
-    rise=0.8,
-    kick=0.95,
-    knock=0.2,
-    follow=0.8,
-    load=0.8,
-    clear=True,
-)
-
-
-def bouncing(m, times, k=1.0):
-    """Both heels kiss the ground and he is up again. Every few bounces the feet switch places a little, in and out."""
-    a = around(m, times)
-    air = np.clip(np.sin(a), 0, 1) ** 0.8
-    down = np.clip(-np.sin(a), 0, 1)
-    m.move(waves(m, (0.045, 1, 0.0), (0.020, 2, 0.3)) * k, k * (0.032 * air - 0.030 * down), waves(m, (0.035, 1, 0.25), (0.02, 3, 0.0)) * k)
-    m.torso(nod=2.5 * k * np.sin(a - 0.9), tilt=waves(m, (4.0, 1, 0.5), (2.5, 2, 0.8)) * k, turn=waves(m, (5, 2, 0.1)) * k, eyes=0.5)
-    for s, x in (("L", 1), ("R", -1)):
-        m.bend(f"{s} Clavicle", tilt=3 * x * k * np.sin(a - 0.6))
-    roll = lambda p: np.stack([0.012 * np.sin(a / times * 4 + p), 0.020 * np.sin(a - 0.8 + p * 0.2), 0.030 * np.sin(a / times * 3 + p)], -1) * k
-    home.finish(m, roll(0.0), roll(2.0))
-    return a, air, down
-
-
-def stance():
-    m = home(3.2)
-    a, air, down = bouncing(m, 7)
-    flick = pulse(m, 1.95, 0.07, 0.0, 0.16) + 0.8 * pulse(m, 2.22, 0.06, 0.0, 0.16)
-    home.arm(m, "L", np.array([-0.05, 0.02, 0.17]) * flick[:, None] + np.stack([0 * a, 0.018 * np.sin(a - 0.8), 0.02 * np.sin(a / 7 * 3)], -1))
-    dance = waves(m, (0.045, 1, 0.25))
-    home.planted(m, L=dict(lift=0.024 * air, pitch=8 * air - 14 * down, z=dance), R=dict(lift=0.024 * air, pitch=8 * air - 14 * down, z=dance))
-    return close(m)
-
-
-def walk():
-    """He does not walk, he skips: both feet are off the ground between the steps, and the left hand asks at every one of them."""
-    m = home(1.6)
-    n = 4
-    a, air, down = bouncing(m, n, 0.9)
-    m.move(0, 0.022 * air - 0.012 * down)
-    ask = np.clip(np.sin(a + 0.5), 0, 1) ** 2 * m.c([(0, 0.6), (0.4, 1), (0.8, 0.6), (1.2, 1.3), (1.6, 0.6)])
-    home.arm(m, "L", np.stack([-0.03 * ask, 0.05 * ask, 0.11 * ask], -1))
-    f = {"L": (home.feet["L"], 0.0), "R": (home.feet["R"], 0.40)}
-    return close(gait(m, n, 1.94, f, duty=0.44, lift=0.085, heel=12, toe=0).hands("fist", "fist"))
 
 
 def taunt():
@@ -94,7 +83,8 @@ def taunt():
     arm(m, "R", [(0, *r), (0.22, *r), row(0.33, *out_r), (0.44, *r), (0.48, *r), row(0.58, *out_r), (0.72, *r), row(1.00, *finger), row(1.60, *finger), row(1.86, *palm_r), row(2.12, *palm_r), (2.42, *r), (e, *r)], carry=np.stack([0.030 * tap, -0.062 * tap, 0 * tap], -1))
     m.look(yaw=0, pitch=7 + 24 * watch * m.c([(0, 1), (1.40, 1), (1.58, 0), (e, 0)]) - 12 * shrug, tilt=-10 * shrug + 6 * watch)
     home.planted(m, L=dict(lift=0.022 * air, pitch=8 * air - 14 * down - (20 + 16 * (watch - tap)) * watch), R=dict(lift=0.022 * air, pitch=8 * air - 14 * down))
-    return m.hands([(0, "fist"), (1.64, "fist"), (1.84, "open"), (2.12, "open"), (2.35, "fist")], [(0, "fist"), (0.72, "fist"), (0.95, "point"), (1.62, "point"), (1.84, "open"), (2.12, "open"), (2.35, "fist")])
+    m.hands([(0, "fist"), (1.64, "fist"), (1.84, "open"), (2.12, "open"), (2.35, "fist")], [(0, "fist"), (0.72, "fist"), (0.95, "point"), (1.62, "point"), (1.84, "open"), (2.12, "open"), (2.35, "fist")])
+    return from_stance(me, m, home, (0.0, 0.14), (2.20, 2.58), L=((0.02, 0.16), (2.20, 2.40)), R=((0.10, 0.26), (2.36, 2.58)), lift=0.02)
 
 
 def win():
@@ -122,7 +112,7 @@ def win():
     toes = 26 * np.sin(np.pi * air) ** 0.5 * (air > 0)
     wide = np.clip(open_, 0, 1)
     home.planted(m, L=dict(lift=lift, pitch=toes - 16 * np.clip(squat, 0, 1), yaw=6, z=-0.08 * wide), R=dict(lift=lift, pitch=toes - 18 * np.clip(squat, 0, 1), z=0.10 * wide, yaw=20 * wide))
-    return m.hands("fist", "fist")
+    return from_stance(me, m.hands("fist", "fist"), home, (0.0, 0.30), (9, 10), L=((0.02, 0.18), (9, 10)), R=((0.14, 0.32), (9, 10)))
 
 
 def holding(m, t, w):
@@ -158,4 +148,5 @@ def sig():
     land(m, "L", (0.02, 1.52, 0.72), three, 0.07, 0.09)
     m.look(yaw=0, pitch=4 - 10 * duck, tilt=0, w=0.95)
     footwork(m, home, went, L=[(0.04, 0.17, 0.16, 0.42, -4, 14, 0.04), (0.22, 0.36, 0.12, 0.88, -8, 8, 0.05), (0.70, 0.95, 0.10, 0.90, -12, 18, 0.10)], R=[(0.12, 0.26, -0.18, 0.26, -36, 26, 0.04), (0.33, 0.46, -0.14, 0.58, -36, 26, 0.03), (0.71, 0.97, -0.14, 0.50, -44, 28, 0.10)])
-    return soften(m, 0.7).event(one, "hit").event(two, "hit2").event(three, "hit3").hands("fist", "fist")
+    soften(m, 0.7).event(one, "hit").event(two, "hit2").event(three, "hit3").hands("fist", "fist")
+    return from_stance(me, m, home, (0.0, 0.14), (0.94, 1.22), L=((0.04, 0.17), (0.70, 0.95)), R=((0.12, 0.26), (0.71, 0.97)), lift=0.0)

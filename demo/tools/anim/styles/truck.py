@@ -1,9 +1,40 @@
-"""Truck in Versus: what he needs besides his clips from the story."""
+"""Truck in Versus: what he needs besides his clips from the story. Two hundred and eighty pounds: slow, wide, all of it behind every
+blow, and the hands low until he means it."""
 
 import truck
 from styles.kit import *
+from styles.striker import Boxer, beast, blow, guard as covers, hurt, kick, slip, step
 
 home = Known("truck", truck.home, ("loose", "loose"))
+him = Boxer.standing("truck", truck.home(), 1.50, ("14_02", 39.8, 40.3, "m"), hunch=(4, 8, 4), fingers=("loose", "loose"), cover={"L": (0.13, -0.05, 0.18), "R": (-0.14, -0.10, 0.13)})
+
+
+def hits(clip, *take, **how):
+    """A recorded man's blow out of his stance (striker.py)."""
+    return him.at_home(blow(him, clip, *take, **how))
+
+
+def jab(): return hits("jab", "14_02", 43.14, "m", before=0.17)
+def right(): return hits("right", "14_01", 29.38, stride=0.10, twist=(14, 8), pivot=(0, 14))
+def overhand(): return hits("overhand", "13_17", 8.89, stride=0.14, bent=125)
+def upper(): return hits("upper", "14_03", 39.25, before=0.36, aim=(0, -0.08, 0))
+def body_l(): return hits("body_l", "15_13", 10.22, "m", before=0.40, swing=True, twist=(16, 22), early=0.03, bent=106, outside=0.18, stride=0.28, sit=0.06, pivot=(12, 25))
+def body_r(): return hits("body_r", "14_03", 27.36, before=0.35, stride=0.22, sit=0.06, twist=(14, 8), pivot=(8, 14), quick=(0.42, 3.0))
+def low_kick(): return him.at_home(kick(him, "low_kick", hips=46, chest=20, lean=7, tip=6, fist=(-0.32, -0.28, -0.04)))
+def body_kick(): return him.at_home(kick(him, "body_kick", hips=68, chest=34, lean=26, tip=30, fist=(-0.36, -0.30, -0.10)))
+def high_kick(): return him.at_home(kick(him, "high_kick", hips=80, lean=46, tip=46, fist=(-0.38, -0.30, -0.12)))
+def slip_l(): return him.at_home(slip(him, "slip_l", "13_18", 4.80, 5.15, 5.55))
+def slip_r(): return him.at_home(slip(him, "slip_r", "14_02", 20.12, 20.45, 20.90, sink=0.02))
+def slip_b(): return him.at_home(slip(him, "slip_b", "13_18", 6.10, 6.42, 6.90))
+def step_f(): return step(him, "f", 0.46, 0.50, lift=0.018, dip=0.016)
+def step_b(): return step(him, "b", 0.44, 0.50, lift=0.018, dip=0.016)
+def step_l(): return step(him, "l", 0.44, 0.50, lift=0.018, dip=0.016)
+def step_r(): return step(him, "r", 0.44, 0.50, lift=0.018, dip=0.016)
+def guard(): return covers(him)
+def guard_hit(): return hurt(him, "guard_hit")
+def hit_leg(): return hurt(him, "hit_leg")
+def rise_back(): return beast.down(beast.Way(him, him), "rise_back")
+def rise_front(): return beast.down(beast.Way(him, him), "rise_front")
 
 
 def walk():

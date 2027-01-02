@@ -416,6 +416,21 @@ class Motion:
                 Q[:, k] = qmul(Q[:, k], axis_angle(X, np.arctan2(h[1], -h[2])))
         return self.set_world(Q)
 
+    def collars(self, rise=30.0, ahead=16.0):
+        """Lay the collarbones where ours rest, and let them go up and forward with the arm, as a real shoulder does. A recorded take carries a
+        constant turn of both (26 to 46 degrees, another one for every man): the rest pose of its own skeleton, no movement, and on our bodies
+        it pulls the shoulders up to the ears. rise, ahead: degrees when the arm points straight up, and straight ahead. Arms and hands keep
+        their directions."""
+        P, Q = self.world()
+        chest = qmul(Q[:, B["Spine2"]], np.broadcast_to(qinv(self.rig.Q[B["Spine2"]]), (self.n, 4)))
+        for s, x in (("L", 1), ("R", -1)):
+            c, u, f, _ = ARM[s]
+            way = qrot(qinv(chest), unit(P[:, f] - P[:, u]))
+            up = np.clip((np.arccos(np.clip(-way[:, 1], -1, 1)) / DEG - 30) / 150, 0, 1)
+            turn = qmul(yaw_quat(-x * ahead * np.clip(way[:, 2], -0.6, 1) * DEG), axis_angle(Z, x * rise * up * DEG))
+            Q[:, c] = qmul(qmul(chest, turn), np.broadcast_to(self.rig.Q[c], (self.n, 4)))
+        return self.set_world(Q)
+
     # ---- bending the body
     def turns(self, nod=0, turn=0, tilt=0):
         a = [self.c(v) * DEG for v in (nod, turn, tilt)]

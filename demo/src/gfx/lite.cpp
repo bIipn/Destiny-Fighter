@@ -6,7 +6,7 @@
 namespace gfx::lite {
 std::vector<Lamp> gLamps; GLuint gClouds = 0; LastPicture gLast; bool gSunny = false;
 namespace {
-Shaders sSky; Shader sSprite, sHaze, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0; Target gScene, gHaze, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
+Shaders sSky; Shader sSprite, sDrop, sHaze, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0; Target gScene, gHaze, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
 std::unordered_map<const Shader*, int> gTold;
 
 void ensureSize(int w, int h) {
@@ -26,8 +26,8 @@ void takeLamps(const Frame& f) {
   gLamps.clear();
   for (auto& l : f.lights) {
     if (gLamps.size() >= MAX_LIGHTS) break;
-    Lamp o; o.pos = l.pos; o.dir = normalize(l.dir); o.right = normalize(cross(o.dir, vec3{0, 1, 0})); o.up = cross(o.dir, o.right); o.color = l.color; o.power = maxf(l.power, 0); o.half = l.gap * 0.5f; o.width = l.width; o.shadow = l.shadow; if (f.sky.sunPower > 1 && o.power < 6) o.power = 0;      // headlights left on at noon light nothing
-    o.key = 1469598103934665603ull; for (float x : {o.pos.x, o.pos.y, o.pos.z, o.dir.x, o.dir.y, o.dir.z, o.half, o.width}) { u32 b; memcpy(&b, &x, 4); o.key = (o.key ^ b) * 1099511628211ull; } gLamps.push_back(o);
+    Lamp o; o.pos = l.pos; o.dir = normalize(l.dir); o.right = rightOf(o.dir) * (1 / l.spread); o.up = cross(o.dir, o.right); o.color = l.color; o.power = maxf(l.power, 0); o.half = l.gap * 0.5f * l.spread; o.width = l.width; o.shadow = l.shadow; if (f.sky.sunPower > 1 && o.power < 6) o.power = 0;      // headlights left on at noon light nothing
+    o.key = 1469598103934665603ull; for (float x : {o.pos.x, o.pos.y, o.pos.z, o.dir.x, o.dir.y, o.dir.z, o.half, o.width, l.spread}) { u32 b; memcpy(&b, &x, 4); o.key = (o.key ^ b) * 1099511628211ull; } gLamps.push_back(o);
   }
 }
 
@@ -38,6 +38,12 @@ void sprites(const View& v) {
   std::vector<float> d; d.reserve(sp.size() * 12); for (auto& s : sp) for (float x : {s.pos.x, s.pos.y, s.pos.z, s.size, s.color.x, s.color.y, s.color.z, s.alpha, s.stretch.x, s.stretch.y, s.stretch.z, float(s.kind) + clampf(s.turn - floorf(s.turn), 0, 0.999f)}) d.push_back(x);
   glDepthMask(GL_FALSE); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); begin(sSprite, v, true); sSprite.v3("uCamR", v.right); sSprite.v3("uCamU", v.up); sSprite.f("uLines", float(v.lines)); sSprite.tex("uNoise", 3, gClouds);
   glBindVertexArray(gDots); glBindBuffer(GL_ARRAY_BUFFER, gDotBuf); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(d.size() * 4), d.data(), GL_STREAM_DRAW); glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(sp.size())); drawn(int(sp.size()) * 2); glDisable(GL_BLEND); glDepthMask(GL_TRUE);
+}
+
+void drops(const View& v) {                                     // blood and water in the air
+  const auto& d = v.f->drops; if (d.empty()) return;
+  glDepthMask(GL_FALSE); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); begin(sDrop, v, true); sDrop.f("uLines", float(v.lines));
+  glBindVertexArray(gDots); glBindBuffer(GL_ARRAY_BUFFER, gDotBuf); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(d.size() * sizeof(Drop)), d.data(), GL_STREAM_DRAW); glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(d.size())); drawn(int(d.size()) * 2); glDisable(GL_BLEND); glDepthMask(GL_TRUE);
 }
 
 // Everything that glows, in a small picture: bright spots, dust in the beams, the glare of lamps that look at the camera. Then that picture, spread out.
@@ -86,8 +92,8 @@ void softEdges(bool on) {
 }
 void howFar(const View& v, vec3 middle) { glBlendColor(0, 0, 0, 1 / (1 + 0.25f * maxf(dot(middle - v.eye, v.fwd), 0))); }
 void begin(Shader& s, const View& v, bool lamps) {
-  s.use(); int& told = gTold[&s]; if (told == gFrameNo) return; told = gFrameNo; const Frame& f = *v.f; vec3 fd = normalize(flat(f.flareDir));
-  s.m4("uVP", v.vp); s.f("uExposure", f.look.exposure); s.v3("uEye", v.eye); s.v3("uSky", {0.0045f, 0.0055f, 0.0090f}); s.v3("uBounce", v.bounce * vec3{1.0f, 0.90f, 0.74f}); s.v3("uFlareDir", normalize(f.flareDir)); s.v3("uFlareCol", f.flareColor); s.v3("uMoon", vec3{0.55f, 0.72f, 1.0f} * (0.024f * f.look.moon)); s.v3("uMoonDir", normalize(vec3{-fd.x, 0.95f, -fd.z})); sunLight(s, f); if (!lamps) return;
+  s.use(); int& told = gTold[&s]; if (told == gFrameNo) return; told = gFrameNo; const Frame& f = *v.f; const Night n0 = nightOf(f);
+  s.m4("uVP", v.vp); s.f("uExposure", f.look.exposure); s.v3("uEye", v.eye); s.f("uTime", f.time); s.v3("uSky", f.sky.over); s.v3("uBounce", v.bounce * n0.soil); s.v3("uFlareDir", normalize(f.flareDir)); s.v3("uFlareCol", f.flareColor); s.v3("uMoon", n0.moon); s.v3("uMoonDir", n0.moonDir); s.v3("uRim", f.sky.rim); s.v4("uMore", n0.more); s.v4("uFar", n0.far); sunLight(s, f); if (!lamps) return;
   vec4 a[MAX_LIGHTS], b[MAX_LIGHTS], c[MAX_LIGHTS], d[MAX_LIGHTS]; int n = 0; for (auto& l : gLamps) { a[n] = V4(l.pos, l.power); b[n] = V4(l.dir, l.half); c[n] = V4(l.right, l.width); d[n++] = V4(l.color, 0); } s.i("uNumLights", n); if (n) { s.v4a("uL0", a, n); s.v4a("uL1", b, n); s.v4a("uL2", c, n); s.v4a("uL3", d, n); }
 }
 
@@ -96,14 +102,21 @@ bool init() {
 #ifdef __EMSCRIPTEN__
   Shader::later = true;
 #endif
-  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
+  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sDrop.load("lite_drop") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
   gClouds = noisePicture(); GLuint* vao[2] = {&gDots, &gStars}; GLuint* buf[2] = {&gDotBuf, &gStarBuf};
   for (int i = 0; i < 2; i++) { glGenVertexArrays(1, vao[i]); glGenBuffers(1, buf[i]); glBindVertexArray(*vao[i]); glBindBuffer(GL_ARRAY_BUFFER, gQuad); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glBindBuffer(GL_ARRAY_BUFFER, *buf[i]); glBufferData(GL_ARRAY_BUFFER, 64, nullptr, GL_STREAM_DRAW); instanceAttribs(*buf[i], i ? 2 : 3, i ? 32 : 48); }
   glBindVertexArray(0); logf("phone renderer ready in %.2f s", plat::seconds() - t0); return glCheck("phone renderer start");
 }
 
+// assets/env/icehouse.dfm is drawn from assets/lite/icehouse.dfl, assets/env/plaza/church.dfm from assets/lite/plaza/church.dfl.
+static std::string smallFile(const std::string& model) { const std::string root = plat::assetRoot(); const size_t from = (model.compare(0, root.size(), root) == 0 ? model.find('/', root.size()) : model.rfind('/')) + 1; return root + "lite/" + model.substr(from, model.rfind('.') - from) + ".dfl"; }
+std::vector<std::string> materialsOf(const char* model) {
+  std::vector<std::string> out; FILE* f = fopen(smallFile(model).c_str(), "rb"); if (!f) return out; u32 h[8] = {}; char n[49] = {};
+  if (fread(h, 4, 8, f) == 8 && h[0] == DFL_MAGIC && h[4] <= 256 && fseek(f, 84, SEEK_SET) == 0) for (u32 i = 0; i < h[4] && fread(n, 48, 1, f) == 1; i++) out.push_back(n);      // in the order of loadSmall: 32 bytes of numbers, 52 of sizes, then the names
+  fclose(f); return out;
+}
 int addModel(const char* path, const Defs& defs) {
-  std::string p = path; size_t slash = p.rfind('/'), dot = p.rfind('.'); std::string small = std::string(plat::assetRoot()) + "lite/" + p.substr(slash + 1, dot - slash - 1) + ".dfl"; SmallMesh s;
+  const std::string small = smallFile(path); SmallMesh s;
   if (!loadSmall(small.c_str(), s)) { logf("no small mesh for %s (tools/phone/build.sh makes them)", path); return -1; }
 #ifndef __EMSCRIPTEN__
   if (u32 now = stampOf(path); now && now != s.stamp) logf("the small mesh for %s is older than the big one: run tools/phone/build.sh", path);
@@ -112,7 +125,7 @@ int addModel(const char* path, const Defs& defs) {
   Model m; m.mesh.flags = s.flags; m.mesh.bmin = s.bmin; m.mesh.bmax = s.bmax; m.mesh.parent = s.parent; m.mesh.bindLocal = s.bindLocal; m.mesh.invBind = s.invBind; m.mesh.morphs = s.morphs; m.center = (s.bmin + s.bmax) * 0.5f; m.radius = length(s.bmax - s.bmin) * 0.5f; bool person = m.mesh.skinned();
   if (person) { const Level& l = s.levels[0]; m.mesh.verts.reserve(l.numVerts); for (u32 i = 0; i < l.numVerts; i++) m.mesh.verts.push_back(unpack(s, l, i)); m.mesh.indices.assign(l.indices.begin(), l.indices.end()); }
   for (size_t i = 0; i < s.materials.size(); i++) {
-    const std::string& n = s.materials[i]; m.mesh.subs.push_back({n, s.levels[0].subs[i].first, s.levels[0].subs[i].count}); Mat mt; mt.d = findMaterial(defs, n); auto ends = [&](const char* e) { size_t l = strlen(e); return n.size() > l && n.compare(n.size() - l, l, e) == 0; }; mt.part = ends("_head") ? 1.0f : ends("_body") ? 0.0f : -1.0f; m.mats.push_back(int(gMats.size())); gMats.push_back(mt);
+    const std::string& n = s.materials[i]; m.mesh.subs.push_back({n, s.levels[0].subs[i].first, s.levels[0].subs[i].count}); Mat mt; mt.d = findMaterial(defs, n); mt.part = float(bodyPart(n)); m.mats.push_back(keepMaterial(std::move(mt)));
   }
   if (!m.mesh.morphs.empty()) {                                 // expressions, and what is needed to paint wounds
     glGenBuffers(1, &m.face); glBindBuffer(GL_ARRAY_BUFFER, m.face); m.faceD.assign(m.mesh.verts.size() * 2, vec3{}); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.faceD.size() * 12), m.faceD.data(), GL_DYNAMIC_DRAW);
@@ -121,7 +134,7 @@ int addModel(const char* path, const Defs& defs) {
   const int id = placeModel(std::move(m)); if (person) addPerson(id, s, defs); else addThing(id, std::move(s), defs); return id;
 }
 
-void dropModel(int id) { dropPerson(id); }                      // what render.cpp knows of it, it gives back itself
+void dropModel(int id) { dropPerson(id); dropThing(id); }                      // what render.cpp knows of it, it gives back itself
 
 void draw(const Frame& f, int w, int h, GLuint target) {
   double t0 = plat::seconds(); gTime = Timing(); gFrameNo++; gSunny = f.sky.sunPower > 0; float full = minf(1, float(gQ.mostLines) / float(h)), k = minf(gQ.scale, 1) * full; int FW = int(w * full + 0.5f), FH = int(h * full + 0.5f), W = maxf(float(int(w * k + 0.5f)), 64), H = maxf(float(int(h * k + 0.5f)), 64); if (FW < W) FW = W; if (FH < H) FH = H;
@@ -129,7 +142,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   step(nullptr); prepareWorld(f); step("world put together"); preparePeople(v); step("bones, picking lamps"); peopleShadows(); step("shadows on people"); lampMaps(); step("lamp maps"); lotLight(v); step("light on the lot"); closeShadows(); step("fighters' shadows"); puddleMirror(v, (FW + 2) / 3, (FH + 2) / 3); step("mirror"); sunShadows(f); step("sun's shadows");
   // ---- the picture itself, in one go
   glBindFramebuffer(GL_FRAMEBUFFER, gPaint); glViewport(0, 0, W, H); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
-  drawPeople(v); step("people"); drawWorld(v); step("world"); drawGround(v); step("ground"); sky(v); step("sky"); sprites(v); step("sprites");
+  drawPeople(v); step("people"); drawWorld(v); step("world"); drawGround(v); drawSpots(v.vp, v.lines, {0.52f, 0.155f, 0.13f}); step("ground"); sky(v); step("sky"); sprites(v); drops(v); step("sprites");
   glBindFramebuffer(GL_READ_FRAMEBUFFER, gPaint); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gScene.fbo); GLenum old[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT}; if (glInvalidateFramebuffer) glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, 1, old); glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST); if (glInvalidateFramebuffer) glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, old); step("resolve");
   gLast.tex = gScene.color[0]; gLast.eye = v.eye; gLast.x = v.rayX; gLast.y = v.rayY; gLast.z = v.fwd; gLast.use = v.use; gLast.px = {1.0f / FW, 1.0f / FH}; gLast.ok = true;
   // ---- glow, and the film

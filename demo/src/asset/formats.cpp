@@ -110,7 +110,8 @@ bool saveClip(const char* path, const Clip& c) {
 static quat unpackQ(const i16* s) { const float k = 1.0f / 32767.0f; return {s[0] * k, s[1] * k, s[2] * k, s[3] * k}; }
 
 void sampleClip(const Clip& c, float t, Pose& o) {
-  int n = int(c.frames.size()); float f = t * c.fps, laps = 0;
+  int n = int(c.frames.size()); if (!n) return;      // a clip that could not be read: whoever asked keeps his pose
+  float f = t * c.fps, laps = 0;
   if (n < 2) f = 0;
   else if (c.loop()) { float len = float(n - 1); laps = floorf(f / len); f -= laps * len; }
   f = clampf(f, 0, float(n - 1)); int i0 = int(f), i1 = i0 + 1 < n ? i0 + 1 : i0; float u = f - i0;

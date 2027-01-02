@@ -26,6 +26,11 @@ bool loadMaterials(const char* path, std::unordered_map<std::string, MaterialDef
         if (b.find("ground") != std::string::npos) m.flags |= MAT_GROUND;
         if (b.find("glass") != std::string::npos) m.flags |= MAT_GLASS;
         if (b.find("noshadow") != std::string::npos) m.flags |= MAT_NOSHADOW;
+        if (b.find("floor") != std::string::npos) m.flags |= MAT_GROUND | MAT_LAID;
+        if (b.find("laid") != std::string::npos) m.flags |= MAT_LAID;
+        if (b.find("painted") != std::string::npos) m.flags |= MAT_PAINTED | MAT_NOSHADOW;
+        if (b.find("large") != std::string::npos) m.flags |= MAT_LARGE;
+        if (b.find("thin") != std::string::npos) m.flags |= MAT_THIN;
       }
     }
     if (!hasOrm && line.find("metal=") == std::string::npos) m.metal = 0;   // plain materials are not metal unless they say so

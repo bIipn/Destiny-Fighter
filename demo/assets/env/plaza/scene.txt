@@ -1,0 +1,450 @@
+# The plaza of Tierra Quemada on the night of the feast. Written by tools/env/places/plaza/scene.py: change that, not this.
+# +X is the church, -X the bandstand, +Z the arcade, -Z the laurels and the street to the kilns. Metres, yaw in degrees.
+title "THE PLAZA" "Tierra Quemada, Jalisco, Mexico"
+under stone dust=0.25 gravel=0 wet=0
+people crowd15 crowd16 crowd17 crowd18 crowd19 crowd24 crowd06 crowd08 crowd11 crowd13
+
+# The three hours
+hour night top=0.004,0.006,0.013 horizon=0.020,0.014,0.012 glowcolor=1.0,0.50,0.20 glowdir=0.05,0.03,-1 moondir=-0.45,0.62,0.55 moon=0.9 stars=0.8 lamps=1 glows=1
+hour sunset top=0.050,0.100,0.340 horizon=0.76,0.40,0.30 ground=0.30,0.20,0.14 sun=-0.80,0.300,-0.45 suncolor=1.0,0.56,0.27 sunpower=3.35 fill=0.7 lamps=0.38 glows=0.8
+hour day top=0.045,0.150,0.500 horizon=0.40,0.58,0.86 ground=0.30,0.22,0.16 sun=-0.46,0.80,0.40 suncolor=1.0,0.95,0.86 sunpower=4.4 fill=0.72 clouds=0.35 lamps=0.05 glows=0.2
+
+# Models
+mesh floor floor.dfm
+mesh church church.dfm phone=12500
+mesh castillo castillo.dfm
+mesh castillo_fire_pig castillo_fire_pig.dfm
+mesh castillo_fire_flower castillo_fire_flower.dfm
+mesh castillo_wheel castillo_wheel.dfm
+mesh castillo_wheel_fire castillo_wheel_fire.dfm
+mesh castillo_small castillo_small.dfm
+mesh castillo_small_fire castillo_small_fire.dfm
+mesh kiosko kiosko.dfm
+mesh kiosko_post kiosko_post.dfm
+mesh kiosko_rail kiosko_rail.dfm
+mesh kiosko_lace kiosko_lace.dfm
+mesh arcade arcade.dfm phone=11500
+mesh town town.dfm phone=12000
+mesh laurel laurel.dfm
+mesh bench bench.dfm
+mesh balloons balloons.dfm
+mesh kilns kilns.dfm
+mesh hills hills.dfm
+mesh bulbs bulbs.dfm phone=5600
+mesh papel_b papel_b.dfm
+mesh papel_c papel_c.dfm
+mesh papel_d papel_d.dfm
+mesh papel_e papel_e.dfm
+mesh pole pole.dfm
+mesh worklamp worklamp.dfm
+mesh stand stand.dfm
+mesh litter litter.dfm
+mesh confetti confetti.dfm
+mesh guests_a guests_a.dfm phone=2000
+mesh guests_b guests_b.dfm phone=2000
+mesh guests_c guests_c.dfm phone=2000
+mesh guests_d guests_d.dfm phone=2000
+mesh guests_e guests_e.dfm phone=1200
+mesh guests_f guests_f.dfm phone=1200
+mesh guests_g guests_g.dfm phone=2000
+
+# The place
+put floor 0 0 0 0
+put town 0 0 0 0 hours=n
+put town 0 0 0 0 tint=0.75,0.75,0.75 hours=s
+put town 0 0 0 0 tint=0.16,0.16,0.16 hours=d
+put kilns 0 0 0 0 hours=n
+put kilns 0 0 0 0 tint=0.75,0.75,0.75 hours=s
+put kilns 0 0 0 0 tint=0.16,0.16,0.16 hours=d
+put hills 0 0 0 0 hours=n
+put hills 0 0 0 0 tint=0.75,0.75,0.75 hours=s
+put hills 0 0 0 0 tint=0.16,0.16,0.16 hours=d
+put bulbs 0 0 0 0 hours=n
+put bulbs 0 0 0 0 tint=0.8,0.8,0.8 hours=s
+put bulbs 0 0 0 0 tint=0.03,0.03,0.03 hours=d
+put arcade 0 0 14.4 180 hours=n
+put arcade 0 0 14.4 180 tint=0.75,0.75,0.75 hours=s
+put arcade 0 0 14.4 180 tint=0.16,0.16,0.16 hours=d
+put church 34 1.12 1.6 -90 hours=n
+put church 34 1.12 1.6 -90 tint=0.75,0.75,0.75 hours=s
+put church 34 1.12 1.6 -90 tint=0.35,0.35,0.35 hours=d
+put castillo 22.8 0 -8.2 -70.219
+put castillo_fire_pig 22.8 0 -8.2 -70.219 hours=n
+put castillo_fire_flower 22.8 0 -8.2 -70.219 hours=n
+put castillo_wheel 21.991 3.15 -7.909 -70.219
+put castillo_wheel_fire 21.991 3.15 -7.909 -70.219 hours=n
+put castillo_small 21.823 4.62 -9.676 -70.219
+put castillo_small_fire 21.823 4.62 -9.676 -70.219 hours=n
+put castillo_small 22.987 4.62 -6.439 -70.219
+put castillo_small_fire 22.987 4.62 -6.439 -70.219 hours=n
+put kiosko -11.9 0 0 0 hours=n
+put kiosko -11.9 0 0 0 tint=0.75,0.75,0.75 hours=s
+put kiosko -11.9 0 0 0 tint=0.05,0.05,0.05 hours=d
+put kiosko_post -9.082 1.12 1.167 0
+put kiosko_lace -9.907 3.85 1.993 45
+put kiosko_rail -9.907 1.12 1.993 45
+put kiosko_post -10.733 1.12 2.818 -45
+put kiosko_lace -11.9 3.85 2.818 0
+put kiosko_rail -11.9 1.12 2.818 0
+put kiosko_post -13.067 1.12 2.818 -90
+put kiosko_lace -13.893 3.85 1.993 -45
+put kiosko_rail -13.893 1.12 1.993 -45
+put kiosko_post -14.718 1.12 1.167 -135
+put kiosko_lace -14.718 3.85 0 -90
+put kiosko_rail -14.718 1.12 0 -90
+put kiosko_post -14.718 1.12 -1.167 -180
+put kiosko_lace -13.893 3.85 -1.993 -135
+put kiosko_rail -13.893 1.12 -1.993 -135
+put kiosko_post -13.067 1.12 -2.818 -225
+put kiosko_lace -11.9 3.85 -2.818 -180
+put kiosko_rail -11.9 1.12 -2.818 -180
+put kiosko_post -10.733 1.12 -2.818 -270
+put kiosko_lace -9.907 3.85 -1.993 -225
+put kiosko_rail -9.907 1.12 -1.993 -225
+put kiosko_post -9.082 1.12 -1.167 -315
+put kiosko_lace -9.082 3.85 -0 -270
+
+# The food
+put stand 8.406 0 5.777 -124.5 hours=n
+put stand 8.406 0 5.777 -124.5 tint=0.8,0.8,0.8 hours=s
+put stand 8.406 0 5.777 -124.5 tint=0.04,0.04,0.04 hours=d
+
+# Trees, benches, the man with the balloons
+put laurel -12.8 0 -10.9 0 hours=n scale=1
+put laurel -12.8 0 -10.9 0 tint=0.75,0.75,0.75 hours=s scale=1
+put laurel -12.8 0 -10.9 0 tint=0.02,0.02,0.02 hours=d scale=1
+put laurel -8.5 0 -10.6 67 hours=n scale=0.94
+put laurel -8.5 0 -10.6 67 tint=0.75,0.75,0.75 hours=s scale=0.94
+put laurel -8.5 0 -10.6 67 tint=0.02,0.02,0.02 hours=d scale=0.94
+put laurel -4.3 0 -11 134 hours=n scale=1.04
+put laurel -4.3 0 -11 134 tint=0.75,0.75,0.75 hours=s scale=1.04
+put laurel -4.3 0 -11 134 tint=0.02,0.02,0.02 hours=d scale=1.04
+put laurel 4.9 0 -10.8 201 hours=n scale=0.98
+put laurel 4.9 0 -10.8 201 tint=0.75,0.75,0.75 hours=s scale=0.98
+put laurel 4.9 0 -10.8 201 tint=0.02,0.02,0.02 hours=d scale=0.98
+put laurel 9.2 0 -11.1 268 hours=n scale=1.05
+put laurel 9.2 0 -11.1 268 tint=0.75,0.75,0.75 hours=s scale=1.05
+put laurel 9.2 0 -11.1 268 tint=0.02,0.02,0.02 hours=d scale=1.05
+put laurel 13.6 0 -10.7 335 hours=n scale=0.92
+put laurel 13.6 0 -10.7 335 tint=0.75,0.75,0.75 hours=s scale=0.92
+put laurel 13.6 0 -10.7 335 tint=0.02,0.02,0.02 hours=d scale=0.92
+put bench -10.6 0 -10.3 4
+put bench -6.4 0 -10.4 -5
+put bench 7.1 0 -10.6 3
+put bench 11.5 0 -10.5 -4
+put bench -14.9 0 6.6 118
+put bench 17.4 0 9.2 200
+put balloons 5.6 0 -8.1 20
+move balloons sway 3.5 5.5
+
+# Cut paper, poles
+put papel_b 4.191 3.78 7.882 -152 scale=0.767
+put papel_b 7.372 3.78 5.067 55.5 scale=0.741
+put papel_b 4.405 3.78 -7.786 -29.5 scale=0.741
+put papel_b -0.305 3.78 -8.744 -178 scale=0.98
+put papel_b -4.938 3.78 -7.46 33.5 scale=0.741
+put papel_b -7.687 3.78 -4.71 -121.5 scale=0.632
+put papel_b -8.645 3.78 0 90 scale=1.085
+put papel_b -7.632 3.78 4.769 -58 scale=0.66
+put papel_b -4.807 3.78 7.545 147.5 scale=0.741
+put papel_b -0.385 3.78 8.813 -2.5 scale=0.901
+put papel_c -0.028 4.56 0.075 159.5 scale=1
+put papel_d -0.028 4.56 0.075 159.5 scale=1
+put papel_e -0.028 4.56 0.075 159.5 scale=1
+put papel_c 0.027 4.46 0.076 19.5 scale=1
+put papel_d 0.027 4.46 0.076 19.5 scale=1
+put papel_e 0.027 4.46 0.076 19.5 scale=1
+put papel_c -0.23 4.62 -0.072 -107.5 scale=1
+put papel_d -0.23 4.62 -0.072 -107.5 scale=1
+put papel_e -0.23 4.62 -0.072 -107.5 scale=1
+put papel_c -0.46 4.5 0.141 -73 scale=0.999
+put papel_d -0.46 4.5 0.141 -73 scale=0.999
+put papel_e -0.46 4.5 0.141 -73 scale=0.999
+put papel_c 14.6 5.05 0.65 -90 scale=0.788
+put papel_d 14.6 5.05 0.65 -90 scale=0.788
+put papel_e 14.6 5.05 0.65 -90 scale=0.788
+put papel_c 21.2 5.45 2 90 scale=0.717
+put papel_d 21.2 5.45 2 90 scale=0.717
+put papel_e 21.2 5.45 2 90 scale=0.717
+put papel_b 3.563 4.02 11.603 -63.455 scale=1.032
+put papel_b 1.313 4.02 11.603 71.169 scale=0.975
+put papel_b -3.948 4.02 11.489 -108.844 scale=1.017
+put papel_b 0.6 4.2 -18.45 -2.684 scale=1.105
+put papel_b 0.6 4.4 -24.85 -2.684 scale=1.105
+put papel_b 0.6 4.6 -32.45 -2.684 scale=1.105
+put pole 2.226 0 8.927 -106
+put pole 6.156 0 6.837 -1
+put pole 8.589 0 3.297 103
+put pole 8.699 0 -2.995 220
+put pole 6.274 0 -6.728 325
+put worklamp 6.274 4.28 -6.728 -43 hours=n
+put worklamp 6.274 4.28 -6.728 -43 tint=0.75,0.75,0.75 hours=s
+put worklamp 6.274 4.28 -6.728 -43 tint=0.02,0.02,0.02 hours=d
+put pole 2.536 0 -8.844 429
+put pole -3.147 0 -8.645 542
+put pole -6.728 0 -6.274 646
+put pole -8.645 0 -3.147 746
+put pole -8.645 0 3.147 863
+put pole -6.618 0 6.391 964
+put worklamp -6.618 4.28 6.391 134 hours=n
+put worklamp -6.618 4.28 6.391 134 tint=0.75,0.75,0.75 hours=s
+put worklamp -6.618 4.28 6.391 134 tint=0.02,0.02,0.02 hours=d
+put pole -2.995 0 8.699 1068
+put pole 14.6 0 -6.6 50 scale=1.297
+put pole 14.6 0 7.9 145 scale=1.297
+put pole 21.2 0 -4.6 240 scale=1.297
+put pole 21.2 0 8.6 335 scale=1.297
+
+# Cut paper on the ground, burnt out rockets, bottle tops
+put confetti -3.325 0.005 -1.222 46.312 scale=0.686
+put confetti 2.025 0.005 0.633 257.97 scale=0.893
+put confetti 1.343 0.005 -2.278 22.987 scale=0.884
+put confetti -0.915 0.005 -3.537 224.911 scale=1.051
+put confetti 0.408 0.005 3.553 195.143 scale=1.114
+put confetti -0.29 0.005 0.721 298.198 scale=0.767
+put confetti -3.501 0.005 2.444 228.494 scale=1.118
+put confetti 2.747 0.005 2.543 168.044 scale=0.741
+put confetti -2.473 0.005 0.516 268.618 scale=0.926
+put confetti 2.12 0.005 9.083 105.13 scale=0.872
+put confetti 2.985 0.005 -8.631 174.83 scale=1.006
+put confetti 8.891 0.005 5.725 51.806 scale=1.007
+put confetti 2.267 0.005 5.157 314.531 scale=1.055
+put confetti 3.978 0.005 5.747 25.261 scale=1.163
+put confetti -7.906 0.005 5.49 251.438 scale=1.01
+put confetti 1.103 0.005 5.272 108.325 scale=0.955
+put confetti -6.982 0.005 3.792 89.707 scale=0.988
+put confetti -2.436 0.005 7.808 202.363 scale=0.788
+put confetti -6.076 0.005 0.133 241.043 scale=0.747
+put confetti -7.377 0.005 -3.734 296.969 scale=0.949
+put confetti -4.402 0.005 6.668 5.432 scale=1.186
+put confetti -5.234 0.005 2.787 314.8 scale=0.669
+put confetti 5.758 0.005 -2.237 173.85 scale=0.73
+put confetti 8.414 0.005 2.094 58.109 scale=0.9
+put confetti -4.729 0.005 -1.74 318.364 scale=1.058
+put confetti -1.465 0.005 5.883 29.779 scale=1.049
+put confetti 1.018 0.005 8.868 224.517 scale=1.156
+put confetti 3.164 0.005 7.447 264.097 scale=0.863
+put confetti -6.541 0.005 -8.088 64.652 scale=0.993
+put confetti 5.206 0.005 -3.36 135.941 scale=0.941
+put confetti 6.412 0.005 -5.811 9.623 scale=1.189
+put confetti 0.287 0.005 -6.124 285.623 scale=1.125
+put confetti 8.415 0.005 -1.456 158.477 scale=0.99
+put confetti 1.535 0.005 -7.454 251.595 scale=0.778
+put confetti 9.255 0.005 -5.148 140.143 scale=0.816
+put confetti -2.277 0.005 10.08 331.214 scale=0.677
+put confetti -6.148 0.005 2.188 233.569 scale=1.117
+put confetti -3.493 0.005 -5.189 298.103 scale=0.751
+put confetti 7.159 0.005 2.036 198.412 scale=1.144
+put confetti 8.932 0.005 4.299 151.535 scale=1.197
+put confetti -4.98 0.005 -4.33 182.978 scale=1.05
+put confetti 5.538 0.005 7.463 142.515 scale=1.023
+put confetti 6.929 0.005 -1.699 348.289 scale=1.115
+put confetti 4.487 0.005 7.407 342.304 scale=1.09
+put confetti -3.879 0.005 -6.899 66.094 scale=0.965
+put confetti -1.047 0.005 -5.423 175.271 scale=0.766
+put confetti 1.499 0.005 -6.194 268.509 scale=1.121
+put confetti -5.792 0.005 6.521 270.527 scale=0.703
+put confetti -3.592 0.005 -9.825 268.172 scale=1.182
+put confetti -5.09 0.005 -7.772 61.977 scale=1.172
+put confetti -2.469 0.005 -6.202 290.708 scale=0.942
+put confetti 9.337 0.005 -0.206 109.819 scale=1.058
+put confetti -2.268 0.005 -7.848 345.782 scale=1.057
+put confetti 7.807 0.005 -7.051 201.926 scale=0.985
+put confetti 6.807 0.005 0.593 216.078 scale=0.913
+put confetti -3.305 0.005 8.568 49.37 scale=1.028
+put confetti -0.904 0.005 -8.183 22.047 scale=1.01
+put confetti 5.933 0.005 6.006 2.694 scale=0.642
+put confetti -3.924 0.005 -8.406 152.628 scale=0.983
+put confetti -6.097 0.005 -5.495 284.46 scale=0.988
+put confetti -7.528 0.005 6.502 240.296 scale=0.83
+put confetti 9.741 0.005 -1.469 82.2 scale=0.626
+put confetti -4.296 0.005 5.188 129.108 scale=0.897
+put confetti 3.558 0.005 -3.861 129.493 scale=1.013
+put confetti 5.575 0.005 -6.935 224.996 scale=1.092
+put confetti 1.247 0.005 -9.684 78.169 scale=0.797
+put confetti 2.819 0.005 -6.229 109.832 scale=0.822
+put confetti 5.555 0.005 0.711 310.161 scale=1.029
+put confetti 1.245 0.005 7.143 11.15 scale=0.74
+put confetti -1.165 0.005 7.874 270.123 scale=1.148
+put confetti -5.496 0.005 -3.018 164.665 scale=0.709
+put confetti -4.036 0.005 3.593 29.271 scale=0.811
+put confetti 8.066 0.005 1.066 99.178 scale=1.032
+put litter 1.092 0.002 8.293 295.327 scale=0.923
+put litter 3.584 0.002 7.776 326.551 scale=1.075
+put litter 5.586 0.002 5.135 99.567 scale=0.905
+put litter 5.377 0.002 3.356 205.403 scale=0.922
+put litter 6.704 0.002 1.37 173.431 scale=0.939
+put litter 8.62 0.002 -0.638 149.839 scale=1.055
+put litter 5.93 0.002 -3.043 124.031 scale=1.055
+put litter 5.163 0.002 -4.952 76.656 scale=1.017
+put litter 4.178 0.002 -7.294 59.459 scale=1.066
+put litter 0.129 0.002 -8.323 194.726 scale=1.024
+put litter -1.017 0.002 -7.558 221.462 scale=0.968
+put litter -4.12 0.002 -7.628 149.262 scale=0.955
+put litter -6.631 0.002 -5.462 51.497 scale=0.979
+put litter -6.509 0.002 -2.563 184.395 scale=1.061
+put litter -6.737 0.002 3.071 21.324 scale=1.014
+put litter -5.14 0.002 3.998 230.119 scale=1.001
+put litter -2.837 0.002 6.151 8.804 scale=1.054
+put litter -1.052 0.002 7.171 61.492 scale=1.017
+
+# What burns
+move castillo_wheel spin 0 0 1 1.15 every=30 lasts=11 phase=0.04
+move castillo_wheel_fire spin 0 0 1 1.15 every=30 lasts=11 phase=0.04 burn=1
+sparks 21.944 3.15 -7.892 wheel 220 1 0.72 0.34 every=30 lasts=11 phase=0.04 size=1 axis=-0.941,0,0.338 hours=n sound=plaza_wheel
+move castillo_small spin 0 0 1 1.15 every=30 lasts=9 phase=0.46
+move castillo_small_fire spin 0 0 1 1.15 every=30 lasts=9 phase=0.46 burn=1
+sparks 21.776 4.62 -9.659 wheel 130 0.45 1 0.42 every=30 lasts=9 phase=0.46 size=0.62 axis=-0.941,0,0.338 hours=n sound=plaza_wheel
+sparks 22.94 4.62 -6.422 wheel 130 0.45 1 0.42 every=30 lasts=9 phase=0.46 size=0.62 axis=-0.941,0,0.338 hours=n
+sparks 22.8 12.7 -8.2 fountain 150 1 0.8 0.5 every=30 lasts=6 phase=0.8 size=2.6 hours=n
+sparks 62 34 -46 burst 110 1 0.7 0.32 every=19 phase=0.3 size=11 hours=n sound=plaza_rocket
+sparks 88 42 30 burst 110 0.42 1 0.52 every=27 phase=0.62 size=13 hours=n sound=plaza_rocket
+sparks -46 36 -70 burst 110 1 0.42 0.55 every=33 phase=0.45 size=11 hours=n sound=plaza_rocket
+sparks 30 38 84 burst 110 1 0.86 0.62 every=41 phase=0.15 size=12 hours=n sound=plaza_rocket
+
+# Smoke: the birria and the hot plate, the castle, the kiln that is being fired
+smoke 8.893 1.33 5.069 0.15 8 0.44 2.6 2.6 2.6
+smoke 8.508 1.1 5.629 0.09 6 0.42 1.7 1.7 1.7
+smoke 22.8 3.6 -8.2 0.8 1.3 0.55 0.55 0.52 0.5 hours=n
+smoke 1.6 9 -78 1.5 1.2 0.95 0.6 0.57 0.54
+
+# Lamps that light the men: the work lamps on the two poles, then the bandstand's eave
+light -6.294 4.28 6.078 0 1.25 0 1 0.82 0.6 190 1.3 hours=ns
+light 5.967 4.28 -6.399 0 1.25 0 0.72 0.85 1 150 1.3 hours=ns
+light 5.967 4.28 -6.399 0 1.25 0 0.72 0.85 1 100 1.3 gap=0 shadow=0 hours=ns
+light -9.35 3.57 0.5 0 0.6 0 1 0.64 0.32 62 1.5 spread=1.5 shadow=0 hours=ns
+
+# The bandstand from inside, the church door and its front, the shops, the food, the street
+light -11.9 3.4 0 -11.89 0 0 1 0.64 0.32 95 1.5 spread=2.2 hours=ns
+light -11.9 1.62 0 -11.89 6.6 0 1 0.64 0.32 80 1.5 spread=2.4 shadow=0 hours=ns
+light 36.6 4.32 1.6 20 0.6 1.2 1 0.56 0.24 130 1 hours=ns
+light 27.6 1.52 -3.8 34 5.6 -2 1 0.64 0.32 46 1.4 spread=1.5 hours=n
+light 27.6 1.52 7 34 5.6 5.2 1 0.64 0.32 46 1.4 spread=1.5 hours=n
+light -10.1 2.6 16.1 -10.09 0 15.85 1 0.64 0.32 8 1.5 spread=2.2 shadow=0
+light -3.1 2.6 16.1 -3.09 0 15.85 1 0.64 0.32 8 1.5 spread=2.2 shadow=0
+light 3.9 2.6 16.1 3.91 0 15.85 1 0.64 0.32 8 1.5 spread=2.2 shadow=0
+light 12.8 2.6 16.1 12.81 0 15.85 1 0.64 0.32 9 1.5 spread=2.2 shadow=0
+
+# Small lights
+glow 3.557 4 9.773 9 5.76 2.88 9.5
+glow -2.743 4 10.239 9 5.76 2.88 9.5
+glow -7.36 4 8.175 8 5.12 2.56 9.5
+glow 10.154 4.3 5.399 8 5.12 2.56 9.5
+glow 5 3.9 -8.66 8 5.12 2.56 9.5
+glow -4.226 3.9 -9.063 8 5.12 2.56 9.5
+light -10.1 4.4 9.8 -10.1 3.3 14.4 1 0.64 0.32 15 1.6 spread=1.4 shadow=0
+light 0.4 4.4 9.8 0.4 3.3 14.4 1 0.64 0.32 15 1.6 spread=1.4 shadow=0
+light 12.8 4.4 9.8 12.8 3.3 14.4 1 0.64 0.32 15 1.6 spread=1.4 shadow=0
+glow 37 3.32 1.6 9 5.04 2.16 9
+glow 22.8 5.5 -8.2 7 5 3 12
+glow 0.6 3.6 -21.6 6 3.84 1.92 11
+glow 0.6 3.6 -33.6 6 3.84 1.92 11
+light 8.241 2.15 5.664 7.912 0.9 5.437 1 0.64 0.32 15 1.6 spread=2 shadow=0 hours=ns
+glow 7.912 1.8 5.437 5 3.2 1.6 4.5
+
+# What one hears: a loop all the time, far sounds now and then
+sounds hours=n bed=plaza_night
+sounds hours=s bed=plaza_night far=plaza_rocket every=45
+sounds hours=ns far=plaza_bell every=80 at=31,17,1.6
+sounds hours=d bed=plaza_day far=plaza_broom,plaza_knife every=30
+sounds hours=d far=plaza_bell every=120 at=31,17,1.6
+source plaza_band -11.9 2.2 0 gain=0.8 hours=ns
+source plaza_generator -15.5 0.8 8.8 gain=0.5 hours=ns
+
+# The best look at it, for its postcard
+view -4.7 1.5 2.5 30 5.2 -3 36
+
+# Who watches. First the front row: 26, as many as the game draws, in groups, with gaps toward the food, the church door, the street and the bandstand
+seat stand 1.446 0 5.715 -159.183
+seat stand 2.02 0 5.386 -150.474
+seat stand 2.687 0 5.227 -145.662
+seat stand 5.077 0 2.705 -123.369
+seat stand 5.388 0 2.111 -111.283
+seat stand 5.745 0 1.423 -96.891
+seat stand 5.857 0 -0.844 -88.637
+seat stand 5.643 0 -1.455 -86.489
+seat stand 5.409 0 -2.104 -69.554
+seat stand 4.909 0 -3.147 -56.994
+seat stand 4.461 0 -3.612 -62.722
+seat stand 3.796 0 -4.446 -47.678
+seat stand 3.111 0 -4.753 -25.288
+seat stand 2.568 0 -5.138 -17.425
+seat stand 1.222 0 -5.755 -8.631
+seat stand -1.704 0 -5.441 18.374
+seat stand -2.396 0 -5.379 20.683
+seat stand -3.439 0 -4.538 34.46
+seat stand -3.95 0 -4.131 51.309
+seat stand -5.112 0 -2.975 61.967
+seat stand -5.043 0 2.931 124.403
+seat stand -4.654 0 3.437 120.191
+seat stand -3.523 0 4.485 153.072
+seat stand -3.048 0 4.983 143.754
+seat stand -1.452 0 5.655 156.757
+seat stand -0.766 0 5.857 182.246
+
+# Places that fill up when there are more
+seat stand -9.737 1.12 1.15 96.737
+seat stand -9.737 1.12 -1.15 83.263
+seat stand 29.07 0.48 -0.4 -89.212
+seat stand 29.75 0.8 3.9 -97.468
+seat stand 30.43 1.12 0.1 -90.188
+seat stand 28.73 0.32 5.2 -100.259
+seat stand -9.95 4.61 14.04 144.675
+seat stand -2.95 4.61 14.04 168.134
+seat stand 4.05 4.61 14.04 -163.909
+seat stand -11.1 0.155 15.6 147.355
+seat stand -6.1 0.155 15.6 144.462
+seat stand 1.2 0.155 15.6 -187.903
+seat stand 8.9 0.155 15.6 -133.178
+seat stand 13 0.155 15.6 -138.101
+seat stand 16.6 0.155 15.6 -145.999
+
+# The people further back
+put guests_a 3.525 0 6.105 -154.485
+put guests_c 6.672 0 2.428 -101.958
+put guests_d 6.821 0 -1.575 -82.592
+put guests_b 6.235 0 -3.6 -65.773
+put guests_a 4.684 0 -5.202 -44.702
+put guests_c 2.888 0 -6.486 -28.85
+put guests_d -2.411 0 -6.625 23.068
+put guests_b -4.31 0 -5.516 31.071
+put guests_a -5.969 0 -4.026 63.134
+put guests_c -6.105 0 3.525 126.446
+put guests_b -4.751 0 5.276 129.051
+put guests_c -2.847 0 6.395 156.746
+put guests_a -0.747 0 7.111 166.923
+put guests_c 1.455 0 6.847 -172.357
+put guests_a 7.742 0 -3.128 -69.496
+put guests_c 6.606 0 -5.349 -51.835
+put guests_b -4.15 0 -7.188 29.427
+put guests_a -4.575 0 7.045 154.695
+put guests_d 3.165 0 7.835 -162.342
+put guests_e 29.07 0.48 -3.4 -94.994
+put guests_f 29.07 0.48 -1.1 -87.272
+put guests_e 28.73 0.32 4.6 -82.854
+put guests_f 29.07 0.48 6.9 -83.235
+put guests_a 29.75 0.8 -2.3 -83.916
+put guests_b 29.75 0.8 5.6 -96.97
+put guests_c 30.43 1.12 -3.8 -83.013
+put guests_d 30.43 1.12 4.2 -87.612
+put guests_a 30.43 1.12 7.6 -84.055
+put guests_d 32.5 1.12 -2.8 -92.206
+put guests_b 32.5 1.12 -0.5 -96.735
+put guests_c 32.5 1.12 6.1 -82.969
+put guests_b -13.4 0.155 15.7 144.368
+put guests_c -8.7 0.155 15.6 159.217
+put guests_d -1.6 0.155 15.7 165.221
+put guests_a 3.3 0.155 15.6 -179.025
+put guests_c 10.9 0.155 15.6 -137.149
+put guests_b 14.9 0.155 15.7 -150.891
+put guests_b -2.4 0 12.4 182.414
+put guests_d 11.6 0 11.9 -146.679
+put guests_c -10.45 1.12 1.4 90
+put guests_b -10.3 1.12 -1.45 90
+put guests_e -7.422 0.48 -0.42 90
+put guests_f -8.322 0.96 0.42 90
+put guests_e -10.597 0.45 -10.26 4
+put guests_f 7.102 0.45 -10.56 3
+put guests_e 11.497 0.45 -10.46 -4
+put guests_g 8.938 0 6.204 -124.5
+put guests_b 8.977 0 2.651 25.5

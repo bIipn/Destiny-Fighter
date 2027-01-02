@@ -1,10 +1,43 @@
-"""Everett, the power wrestler: low, square and heavy, hands open and ready to grab, always about to go through somebody."""
+"""Everett, a strong wrestler with heavy hands: lower and wider than the others, weight in front, chin down behind the front shoulder, both
+fists in front of his face and always about to go through somebody. Short steps, and everything comes out of his legs."""
 
-from styles import beast
-from styles.kit import *
+from styles.striker import *
 
+# how he stands: the guard of a recorded boxer, lower, wider and rounder
+me = Boxer("everett", guard=("13_17", 22.5, 22.9), hips=0.90, weight=0.47, long=0.285, wide=0.20, toes=(-10, -40), heels=(0, 14), lean=22, turned=25, chin=15, hunch=(15, 23, 12), elbows=1.4,
+           lead=(0.08, -0.01, 0.21), rear=(-0.09, -0.03, 0.07), aim=1.38, snap=17)
+
+
+def stance(): return waiting(me, 4.0, ("13_17", 21.95), beats=5, bounce=0.008, sway=0.022)
+def step_f(): return step(me, "f", 0.50, 0.42)
+def step_b(): return step(me, "b", 0.46, 0.42)
+def step_l(): return step(me, "l", 0.44, 0.42)
+def step_r(): return step(me, "r", 0.44, 0.42)
+def stance_tired(): return spent(me)
+
+
+# his blows: the take, and the second in it when the fist is out
+def jab(): return blow(me, "jab", "14_02", 6.59, "m", before=0.17, twist=(14, 20), stride=0.08)
+def right(): return blow(me, "right", "13_17", 5.19, pivot=(8, 0), stride=0.13)
+def hook(): return blow(me, "hook", "14_02", 18.58, "m", before=0.42, swing=True, twist=(16, 24), early=0.03, bent=95, stride=0.16, pivot=(14, 30))
+def overhand(): return blow(me, "overhand", "13_17", 1.97, stride=0.13)
+def upper(): return blow(me, "upper", "14_03", 39.25, before=0.36, aim=(0, -0.08, 0))
+def body_l(): return blow(me, "body_l", "15_13", 10.22, "m", before=0.40, swing=True, twist=(14, 20), early=0.03, bent=100, outside=0.16, stride=0.32, sit=0.09, pivot=(12, 25))
+def body_r(): return blow(me, "body_r", "13_17", 18.52, before=0.35, straight=False, swing=True, twist=(20, 24), early=0.03, bent=110, outside=0.16, stride=0.36, sit=0.08, pivot=(16, 24))
+def low_kick(): return kick(me, "low_kick")
+def body_kick(): return kick(me, "body_kick")
+def high_kick(): return kick(me, "high_kick")
+
+
+# out of the way: when he begins in the take, when his head is furthest off the line, and when he is back
+def slip_l(): return slip(me, "slip_l", "13_18", 4.80, 5.15, 5.55)
+def slip_r(): return slip(me, "slip_r", "14_02", 20.12, 20.45, 20.90, sink=0.0)
+def slip_b(): return slip(me, "slip_b", "13_18", 6.10, 6.42, 6.90)
+
+
+# ---------------------------------------------------------------- his show and his throw: low, square, hands open and ready to grab
 home = Stance(
-    body("everett"),
+    "everett",
     hip=(0, 0.775, -0.03),
     pelvis=(12, -12, 0),
     feet={
@@ -17,58 +50,6 @@ home = Stance(
     face=(0, 5, 0),
     hands=("cup", "cup"),
 )
-way = beast.Way(
-    home,
-    guard=beast.behind(  # two thick forearms and a forehead
-        home,
-        left=((0.13, 0.00, 0.23), (0.5, -1.0, 0.1), (-0.8, -0.2, -0.6)),
-        right=((-0.10, -0.01, 0.24), (-0.5, -1.0, 0.1), (0.8, -0.2, -0.6)),
-        hip=(0, 0.80, -0.04),
-        back=(22, 2, 0),
-        face=(0, 18, 0),
-        fingers=("fist", "fist"),
-    ),
-    rise=0.7,
-    kick=0.8,
-    knock=0.25,
-    follow=0.8,
-    load=1.2,
-    clear=True,
-)
-
-
-def prowl(m, k=1.0, fake=0.0):
-    """His weight rolls from one leg to the other and his hands never stop looking for a grip."""
-    m.move(k * waves(m, (0.055, 1, 0), (0.012, 3, 0.2)), -0.022 * k * np.cos(around(m, 2)) - 0.05 * fake, k * waves(m, (0.02, 1, 0.2)) + 0.06 * fake)
-    m.torso(nod=waves(m, (1.5, 2, 0.3)) + 7 * fake, tilt=k * waves(m, (3.5, 1, 0.52)), turn=k * waves(m, (4, 1, 0.1)), eyes=0.6)
-    for s, x in (("L", 1), ("R", -1)):
-        m.bend(f"{s} Clavicle", tilt=-3 * x * k * waves(m, (1, 2, 0.1)))
-    paw = lambda p, x: np.stack([waves(m, (0.030, 2, p), (0.012, 3, p)) * x, waves(m, (0.045, 2, p + 0.25), (0.015, 1, p)), waves(m, (0.040, 1, p), (0.03, 2, p + 0.6))], -1)
-    return home.finish(m, k * paw(0.0, 1) + np.array([-0.02, 0.0, 0.13]) * np.reshape(fake, (-1, 1)), k * paw(0.45, -1))
-
-
-def grabbing(m):
-    """The fingers close and open."""
-    a = [(0, "cup"), (0.9, "open"), (1.5, "half"), (2.1, "open"), (3.0, "half"), (m.seconds, "cup")]
-    b = [(0, "cup"), (0.5, "half"), (1.2, "open"), (2.4, "cup"), (3.3, "open"), (m.seconds, "cup")]
-    return m.hands(a, b)
-
-
-def stance():
-    m = home(4.0)
-    prowl(m, 1.0, pulse(m, 2.45, 0.14, 0.05, 0.40))
-    return close(grabbing(home.planted(m)))
-
-
-def walk():
-    m = home(1.76)
-    n = 4
-    beat = np.cos(around(m, 2 * n, 0.03))
-    m.move(0.030 * np.sin(around(m, n)), -0.012 * beat - 0.02, 0.03).torso(nod=3, tilt=-3 * np.sin(around(m, n)), eyes=0.6)
-    sweep = lambda p, x: np.stack([0.02 * x * np.sin(around(m, 2) + p), 0.035 * np.sin(around(m, n) + p), 0.05 * np.sin(around(m, 2) + p)], -1)
-    home.finish(m, sweep(0, 1), sweep(np.pi, -1))
-    gait(m, n, 1.65, {"L": (home.feet["L"], 0.0), "R": (home.feet["R"], 0.46)}, lift=0.055, heel=10, toe=4)
-    return close(m.hands("cup", "cup"))
 
 
 def both(m, rows, right=0.0):
@@ -92,7 +73,8 @@ def taunt():
              (0.94, (0.24, -0.56, 0.34), (0.9, -0.1, -0.6), (-0.2, -1, 0.1)), (1.20, *far), (1.42, *near), (1.64, *far), (1.86, *near), (2.10, *far)])
     m.look(yaw=0, pitch=6 - 18 * chin, tilt=0)
     keys = [(0, "cup"), (0.2, "open"), (1.2, "open"), (1.42, "half"), (1.64, "open"), (1.86, "half"), (2.10, "open"), (e, "cup")]
-    return home.planted(m).hands(keys, keys)
+    home.planted(m).hands(keys, keys)
+    return from_stance(me, m, home, (0.02, 0.30), (2.20, 2.58), L=((0.04, 0.24), (2.20, 2.42)), R=((0.16, 0.38), (2.34, 2.58)))
 
 
 def win():
@@ -116,7 +98,7 @@ def win():
     footwork(m, home, 0.0, R=[(0.22, 0.50, -0.20, -0.08, 0, 0, 0.05), (1.45, 1.78, -0.24, -0.10, -52, 0, 0.05), (2.78, 3.06, -0.27, -0.12, -28, 4, 0.08)],
              L=[(0.36, 0.62, 0.20, 0.12, 50, 0, 0.05), (1.55, 1.88, 0.20, 0.10, 2, 0, 0.05), (2.70, 2.96, 0.23, 0.17, 12, 0, 0.05)])
     fists = [(0, "cup"), (0.4, "fist"), (e, "fist")]
-    return soften(m, 0.8).hands(fists, fists)
+    return from_stance(me, soften(m, 0.8).hands(fists, fists), home, (0.02, 0.40), (9, 10), L=((0.36, 0.62), (9, 10)), R=((0.22, 0.50), (9, 10)))
 
 
 def holding(m, t, w):
@@ -146,4 +128,5 @@ def sig():
     m.look(yaw=m.c([(0, 0), (0.15, 0), (grab, 24), (0.56, 20), (0.8, 0), (e, 0)]), pitch=2 - 6 * low, tilt=0)
     footwork(m, home, went, L=[(0.08, 0.27, 0.17, 0.97, 4, 0, 0.07), (0.78, 1.00, 0.21, 0.91, 6, 0, 0.04)], R=[(0.22, 0.40, -0.22, 0.60, -26, 10, 0.05), (0.62, 0.80, -0.25, 0.55, -28, 5, 0.04)])
     keys = [(0, "cup"), (0.15, "open"), (grab, "half"), (0.60, "half"), (e, "cup")]
-    return soften(m, 0.7).hands(keys, keys).event(grab, "hit")
+    soften(m, 0.7).hands(keys, keys).event(grab, "hit")
+    return from_stance(me, m, home, (0.0, 0.20), (0.78, 1.05), L=((0.08, 0.27), (0.78, 1.00)), R=((0.22, 0.395), (0.62, 0.80)), lift=0.0)

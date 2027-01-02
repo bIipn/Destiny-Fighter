@@ -13,8 +13,14 @@ mesh phone_cup phone_cup.dfm
 mesh spare_tire spare_tire.dfm
 mesh ice_bag ice_bag.dfm
 mesh phone phone.dfm
-mesh bills bills.dfm
-mesh bills_two bills_two.dfm
+mesh cash_note_1 cash_note_1.dfm
+mesh cash_note_2 cash_note_2.dfm
+mesh cash_heap cash_heap.dfm
+mesh cash_heap_big cash_heap_big.dfm
+mesh cash_stack cash_stack.dfm
+mesh cash_wad cash_wad.dfm
+mesh cash_500 cash_500.dfm
+mesh cash_folded cash_folded.dfm
 mesh seed_shells seed_shells.dfm
 mesh power_pole power_pole.dfm
 mesh power_pole_plain power_pole_plain.dfm

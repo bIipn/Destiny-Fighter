@@ -1,8 +1,47 @@
-"""Jonathan, the pressure boxer: chin down behind a tight guard, head always circling, always leaning on the front foot."""
+"""Jonathan, the pressure boxer: compact behind a high tight guard, chin down, always half a step ahead of where he should be. Short hooks,
+blows to the body, uppercuts; his head is never in the same place twice."""
 
-from styles import beast
-from styles.kit import *
+from styles import striker
+from styles.striker import *
 
+# how he stands: the guard of a recorded boxer, low and round, both fists at his eyebrows, leaning on the front foot
+me = Boxer("jonathan", guard=("15_13", 28.5, 29.5, "m"), hips=0.92, weight=0.54, long=0.258, wide=0.16, toes=(-12, -42), heels=(4, 24), lean=21, turned=26, chin=17, hunch=(14, 22, 12), elbows=1.6,
+           lead=(0.07, 0.04, 0.125), rear=(-0.065, 0.03, 0.08), aim=1.39, snap=16)
+
+
+def stance():
+    """His head goes round in small circles over the front foot, and the gloves go with it."""
+    return weave(me, waiting(me, 3.0, ("13_17", 24.53), beats=3, bounce=0.010, sway=0.020), 2, 0.035, 0.014)
+
+
+def step_f(): return step(me, "f", 0.42, 0.38)
+def step_b(): return step(me, "b", 0.38, 0.38)
+def step_l(): return step(me, "l", 0.38, 0.38)
+def step_r(): return step(me, "r", 0.38, 0.38)
+def walk(): return weave(me, striker.walk(me, 1.6, 3, 1.75), 1, 0.030, 0.010)
+def stance_tired(): return spent(me, left=(0.01, -0.15, 0.00), right=(-0.02, -0.17, 0.04), bow=14)
+
+
+# his blows: the take, and the second in it when the fist is out
+def jab(): return blow(me, "jab", "15_13", 15.04, "m")
+def right(): return blow(me, "right", "14_01", 21.71, twist=(10, 18), early=0.03, pivot=(0, 14))
+def hook(): return blow(me, "hook", "15_13", 24.90, "m", swing=True, twist=(34, 36), early=0.04, bent=88, stride=0.14, pivot=(16, 34))
+def overhand(): return blow(me, "overhand", "13_17", 20.73, bent=125, twist=(4, 4), early=0.03, pivot=(14, 0))
+def upper(): return blow(me, "upper", "14_01", 37.39, twist=(12, 14), early=0.03)
+def body_l(): return blow(me, "body_l", "15_13", 58.35, swing=True, twist=(22, 24), early=0.03, bent=98, outside=0.16, stride=0.32, sit=0.08, pivot=(14, 28))
+def body_r(): return blow(me, "body_r", "13_17", 20.00, straight=False, swing=True, twist=(18, 22), early=0.03, bent=108, outside=0.16, stride=0.36, sit=0.08, pivot=(16, 24))
+def low_kick(): return kick(me, "low_kick", hips=48, chest=20, lean=9, fist=(-0.30, -0.46, -0.20))
+def body_kick(): return kick(me, "body_kick", hips=70, chest=34, lean=24, fist=(-0.32, -0.50, -0.24))
+def high_kick(): return kick(me, "high_kick", hips=84, lean=40)
+
+
+# out of the way: when he begins in the take, when his head is furthest off the line, and when he is back
+def slip_l(): return slip(me, "slip_l", "14_02", 20.02, 20.52, 21.00, "m", sink=0.0)
+def slip_r(): return slip(me, "slip_r", "14_02", 20.12, 20.45, 20.90, sink=0.0)
+def slip_b(): return slip(me, "slip_b", "15_13", 15.47, 15.69, 16.10, "m")
+
+
+# ---------------------------------------------------------------- his show and LA CUENTA: the stance of a man who is asked to pose
 home = Stance(
     body("jonathan"),
     hip=(0.005, 0.90, 0.055),
@@ -16,54 +55,6 @@ home = Stance(
     right=((-0.005, 0.030, 0.185), (-0.35, -0.75, 0.60), (0.35, -0.70, -0.62)),
     face=(0, 15, 0),
 )
-way = beast.Way(
-    home,
-    guard=beast.behind(  # both gloves on his forehead, elbows in, and still coming
-        home,
-        left=((0.10, 0.09, 0.18), (0.35, -1.0, 0.25), (-0.7, 0.0, -0.7)),
-        right=((-0.05, 0.085, 0.19), (-0.35, -1.0, 0.25), (0.7, 0.0, -0.7)),
-        hip=(0.005, 0.86, 0.04),
-        back=(26, 5, 0),
-        face=(0, 20, 0),
-    ),
-    rise=0.8,
-    kick=0.9,
-    knock=0.25,
-    follow=0.6,
-    load=0.8,
-    clear=True,
-)
-
-
-def circling(m, times, k=1.0, press=0.0):
-    """The head goes round in small circles over the front foot, and the hands go with it."""
-    a = around(m, times)
-    m.move(0.035 * k * np.sin(a), -0.018 * k * (1 - np.cos(a)) - 0.012 * k * np.cos(2 * a), 0.018 * k * np.cos(a) + press)
-    m.torso(tilt=-6.0 * k * np.sin(a + 0.3), nod=4.0 * k * np.cos(a + 0.5), turn=4.0 * k * np.sin(a + 1.2), eyes=0.35)
-    for s, x in (("L", 1), ("R", -1)):
-        m.bend(f"{s} Clavicle", tilt=-2.5 * x * np.sin(a * 1 + x))
-    jab = lambda p: np.stack([0.008 * np.sin(2 * a + p), 0.016 * np.sin(2 * a + p + 1), 0.022 * np.sin(a + p)], -1) * k
-    return home.finish(m, jab(0.0), jab(2.2))
-
-
-def stance():
-    m = circling(home(3.0), 3, 1.0)
-    fake = pulse(m, 1.62, 0.09, 0.02, 0.22)
-    home.arm(m, "L", np.array([-0.02, 0.0, 0.10]) * fake[:, None])
-    return close(home.planted(m, L=dict(pitch=6 * pulse(m, 0.5, 0.15, 0.1, 0.2))))
-
-
-def walk():
-    """Straight at you and no hurry at all: the shoulders roll with every step and the head never stops going round."""
-    m = home(1.6)
-    n = 4
-    circling(m, 2, 1.25, 0.02)
-    b = around(m, n)
-    m.move(0.018 * np.sin(b), 0.010 * np.cos(2 * b) - 0.012).torso(turn=9 * np.sin(b - 0.4), tilt=-4 * np.sin(b), eyes=0.9)
-    for s in "LR":
-        m.bend(f"{s} Clavicle", tilt=-5 * np.sin(b), turn=5 * np.sin(b - 0.4))
-    f = {"L": (home.feet["L"], 0.0), "R": (home.feet["R"], 0.44)}
-    return close(gait(m, n, 1.75, f, duty=0.60, lift=0.055, heel=8, toe=8).hands("fist", "fist"))
 
 
 def twirl(m, slide, w):
@@ -90,8 +81,8 @@ def taunt():
                  (1.42, (-0.54, 0.04, 0.30), (-0.8, -0.7, -0.2), (-0.2, 0.9, 0.4)), (1.62, (-apart[0], *apart[1:]), (-1, -0.2, -0.2), (0.8, 0, -0.6)), (1.76, (-shut[0], *shut[1:]), (-1, -0.4, 0), (0.6, -0.7, -0.3)), (1.92, (-shut[0] - 0.02, *shut[1:]), (-1, -0.4, 0), (0.6, -0.7, -0.3)), (2.30, *r), (e, *r)])
     twirl(m, m.c([(0, -0.02), (0.45, -0.01), (0.95, 0.080), (e, 0.080)]), bump(m, 0.20, 0.40, 0.93, 1.10))
     arm(m, "L", [(0, *l), (0.34, *hip), (1.42, *hip), (1.62, apart, (1, -0.2, -0.2), (-0.8, 0, -0.6)), (1.76, shut, (1, -0.4, 0), (-0.6, -0.7, -0.3)), (1.92, (shut[0] + 0.02, *shut[1:]), (1, -0.4, 0), (-0.6, -0.7, -0.3)), (2.30, *l), (e, *l)])
-    home.planted(m)
-    return m.hands("fist", [(0, "fist"), (0.32, "pinch"), (0.95, "pinch"), (1.12, "open"), (1.45, "open"), (1.65, "fist")])
+    home.planted(m).hands("fist", [(0, "fist"), (0.32, "pinch"), (0.95, "pinch"), (1.12, "open"), (1.45, "open"), (1.65, "fist")])
+    return from_stance(me, m, home, (0.02, 0.30), (2.10, 2.58), L=((0.04, 0.24), (2.14, 2.36)), R=((0.16, 0.38), (2.32, 2.56)))
 
 
 def win():
@@ -117,7 +108,8 @@ def win():
     hang, high = ((0.13, -0.26, 0.19), (0.9, -0.5, -0.1), (-0.8, 0, -0.6)), ((0.34, 0.35, 0.09), (1, -0.1, 0.1), (-0.5, 0, -0.9))
     arm(m, "L", [(0, *l), (0.5, *hang), (1.62, *hang), (1.90, (0.36, 0.02, 0.24), (0.9, -0.5, -0.1), (-0.6, 0, -0.8)), (2.18, *high), (e, *high)], carry=np.stack([0 * show, 0.015 * show, 0 * show], -1))
     footwork(m, home, 0.0, R=[(0.35, 0.70, -0.14, -0.10, -30, 4, 0.04)], L=[(0.55, 0.90, 0.12, 0.10, 4, 2, 0.04)])
-    return m.hands("fist", [(0, "fist"), (0.80, "fist"), (1.02, "point"), (1.62, "point"), (1.95, "fist"), (2.75, "fist"), (2.95, "pinch"), (3.72, "pinch"), (3.92, "open")])
+    m.hands("fist", [(0, "fist"), (0.80, "fist"), (1.02, "point"), (1.62, "point"), (1.95, "fist"), (2.75, "fist"), (2.95, "pinch"), (3.72, "pinch"), (3.92, "open")])
+    return from_stance(me, m, home, (0.02, 0.40), (9, 10), L=((0.55, 0.90), (9, 10)), R=((0.35, 0.70), (9, 10)), lift=0.0)
 
 
 def holding(m, t, w):
@@ -157,4 +149,5 @@ def sig():
     home.arm(m, "R", np.array([-0.01, 0.0, 0.01]) * up[:, None])
     m.look(yaw=0, pitch=12 - 4 * low, tilt=0, w=0.9)
     footwork(m, home, went, L=[(0.10, 0.30, 0.14, 0.76, -6, 0, 0.05)], R=[(0.26, 0.46, -0.13, 0.27, -40, 22, 0.04)], yaw_L=-34 * go - 40 * up + 8 * back, pitch_L=22 * go + 28 * up, pitch_R=10 * go + 12 * up)
-    return soften(m, 1.0).event(one, "hit").event(two, "hit2").hands("fist", "fist")
+    soften(m, 1.0).event(one, "hit").event(two, "hit2").hands("fist", "fist")
+    return from_stance(me, m, home, (0.0, 0.18), (0.86, 1.20), L=((0.10, 0.30), (0.90, 1.08)), R=((0.26, 0.46), (1.02, 1.22)), lift=0.02)

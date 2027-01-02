@@ -37,7 +37,6 @@ void sunShadows(const Frame& f) {
 
 void sunLight(Shader& s, const Frame& f) {
   const Sky& k = f.sky; bool up = k.sunPower > 0; vec3 none, sun = up ? k.sunColor * k.sunPower : none, dir = normalize(k.sunDir), over = up ? lerp(k.horizon, k.top, 0.60f) * k.fill : none, under = (sun * maxf(dir.y, 0.04f) + over * 0.7f) * k.ground;
-  s.v4("uSun", V4(dir, up ? 1.0f : 0.0f)); s.v3("uSunCol", sun); s.v3("uTop", up ? k.top : none); s.v3("uHorizon", up ? k.horizon : none); s.v3("uOver", over); s.v3("uUnder", up ? under : none); s.m4("uSunVP", gSeeUv); s.tex("uSunMap", 8, up && gMap ? gMap : gNone);
-  s.v4("uFar", up ? V4(lerp(k.horizon, k.top, 0.04f), 0.0022f) : V4(vec3{0.006f, 0.0065f, 0.009f} + f.flareColor * 0.004f + vec3{0.55f, 0.72f, 1.0f} * (0.024f * f.look.moon * 0.18f), 0.0035f));
+  s.v4("uSun", V4(dir, up ? 1.0f : 0.0f)); s.v3("uSunCol", sun); s.v3("uTop", k.top); s.v3("uHorizon", k.horizon); s.v3("uOver", over); s.v3("uUnder", up ? under : none); s.m4("uSunVP", gSeeUv); s.tex("uSunMap", 8, up && gMap ? gMap : gNone);
 }
 }  // namespace gfx::lite

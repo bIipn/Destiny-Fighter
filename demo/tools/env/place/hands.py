@@ -3,9 +3,13 @@
 In a hand the origin is where the thing touches the middle of the palm: +Z points out of the palm, +Y toward the finger tips.
 """
 
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+
 from kit import *
-from place.atlas import piece
+from place.atlas import cash, piece
 from place.props import P, paint
+
+CASH = "cash"
 
 
 def _held(m, turn=0, x=0.0, y=0.0):
@@ -78,54 +82,164 @@ def phone(name):
     return _held(m, 24, 0.018, -0.042)
 
 
+# ---------------------------------------------------------------- cash
+# A note's long side runs along X and its face looks to +Z. It is two sheets a hair apart, because the phone draws only the fronts of things.
 NOTE = 0.155, 0.066
 
 
-def _note(seed, back=False, curl=0.004, bend=0.0):
-    """One tired banknote, long side along X, its middle at the origin. bend: how far the ends hang down."""
+def _points(us, vs):
+    """Where the points of a sheet lie on it, from -1 to 1 along its long and its short side."""
+    return np.meshgrid(np.linspace(-1, 1, us), np.linspace(-1, 1, vs), indexing="ij")
+
+
+def _sheet(p, back=False, lift=0.00012):
+    """One side of a note with these points."""
+    us, vs = p.shape[:2]
+    n = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
+    side = -1 if back else 1
+    x0, y0, x1, y1 = cash("back" if back else "front")
+    u, v = np.meshgrid(np.linspace(0, 1, us), np.linspace(1, 0, vs), indexing="ij")
+    return oriented(p + n * lift * side, n * side, quads(us, vs), np.stack([lerp(x0, x1, 1 - u if back else u), lerp(y0, y1, v)], -1))
+
+
+def _note(p):
+    return _sheet(p) + _sheet(p, True)
+
+
+def _upside(p, face=True):
+    """A note whose underside nobody will see: lying on its back, or on its face."""
+    return _sheet(p) if face else _sheet(p[::-1], True)
+
+
+def _tired(seed, us=7, vs=4, fold=0.004, corners=0.009, wave=0.0011):
+    """A note that has been through many pockets: it was folded in the middle (fold > 0: the ends still stand up, < 0: the middle does),
+    a corner or two is up, and nothing about it is flat."""
+    k = np.random.default_rng(seed).uniform(0, 1, 6)
+    a, b = _points(us, vs)
+    z = fold * (np.sqrt(a * a + 0.012) - 0.11) + wave * np.sin(4.2 * a + 6.3 * k[0]) * np.cos(2.1 * b + 6.3 * k[1])
+    for i, (p, q) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        z = z + corners * k[2 + i] * np.clip((a * p + b * q - 0.75) / 1.25, 0, 1) ** 1.6
+    return np.stack([a * NOTE[0] / 2, b * NOTE[1] / 2, z - z.min()], -1)
+
+
+def _stack(t, seed, bend=lambda p: p, us=7, vs=4, rings=3, loose=3, under=True):
+    """Many notes, t high altogether: the top one, the bottom one (under), the edges of all the others, which are never quite in line, and a few on top that have slid."""
     rng = np.random.default_rng(seed)
-    u, v = np.linspace(-0.5, 0.5, 11), np.linspace(0.5, -0.5, 5)
-    k = rng.uniform(0, 6.3, 4)
+    half, count, level = (NOTE[0] / 2, NOTE[1] / 2), (us, vs), np.linspace(0, 1, rings + 1)
+    out = rng.normal(0, 0.0009, (2, 2, rings + 1)) * (np.minimum(level, 1 - level) > 0)  # how far each layer sticks out: of which side, at which end
+    a, b = _points(us, vs)
+    whole = lambda z: bend(np.stack([a * half[0], b * half[1], np.full_like(a, z)], -1))
+    gs = [_sheet(whole(t), lift=0)] + [_sheet(whole(0), True, 0)] * under
+    x0, y0, x1, y1 = cash("side", 3)
+    for k in (0, 1):  # the sides that look along X, then the two that look along Y
+        j = 1 - k
+        for e in (0, 1):
+            along, up = np.meshgrid(np.linspace(-1, 1, count[j]), level, indexing="ij")
+            p = np.zeros((*along.shape, 3))
+            p[..., k] = (2 * e - 1) * (half[k] + out[k, e])
+            p[..., j] = along * (half[j] + np.where(along > 0, out[j, 1], out[j, 0]) * np.abs(along) ** 6)
+            p[..., 2] = up * t
+            n = np.zeros_like(p)
+            n[..., k] = 2 * e - 1
+            far = bend(p + n * 0.001) - bend(p)
+            u = 0.5 + 0.5 * along * half[j] / half[0]
+            gs.append(oriented(bend(p), unit(far), quads(*along.shape), np.stack([lerp(x0, x1, u), lerp(y1, lerp(y1, y0, min(t / 0.012, 1)), up)], -1)))
+    top = t
+    for i in range(loose):
+        p = _tired(seed + 7 * i, us, vs, 0.0016 * rng.uniform(-1, 1), 0.004, 0.0003)
+        q, x, y = np.radians(rng.normal(0, 1.4 + 0.7 * i)), *rng.normal(0, 0.0012 + 0.0006 * i, 2)
+        top = np.maximum(top + 0.0005, t + p[..., 2])  # none goes through the one below
+        p = np.stack([p[..., 0] * np.cos(q) - p[..., 1] * np.sin(q) + x, p[..., 0] * np.sin(q) + p[..., 1] * np.cos(q) + y, top], -1)
+        gs.append(_upside(bend(p), i != 1))
+    return join(gs)
 
-    def f(a, b):
-        z = 0.0011 * np.sin(a * 9 + k[0]) * np.cos(b * 5 + k[1]) + curl * np.maximum(np.abs(a + b * 0.5) - 0.55, 0) * 4 - bend * (2 * a) ** 2
-        return np.stack([a * NOTE[0], b * NOTE[1], z], -1)
 
-    A, B = np.meshgrid(u, v, indexing="ij")
-    p, n = f(A.ravel(), B.ravel()), surf_normals(f, A.ravel(), B.ravel())
-    x0, y0, x1, y1 = piece("note_back" if back else "note")
-    g = Geo(p, n, quads(len(u), len(v)), np.stack([lerp(x0, x1, A.ravel() + 0.5), lerp(y0, y1, 0.5 - B.ravel())], -1))
-    return g if g.n[:, 2].mean() > 0 else g.flipped_winding()
+def _lying(m, worn=None):
+    """Turns what was made face up along +Z so that it lies on y = 0. worn: how dark each note is, for those that are not all alike."""
+    gs = m.parts[CASH]
+    m.parts[CASH] = [g.turned("x", -90) for g in gs]
+    each = 1 if worn is None else np.repeat(worn, [len(g.p) for g in gs])
+    return m.build({}, rays=48, reach=0.07, ground=0.45, shade=lambda p, n, s: s * each)
 
 
-def bills(name):
-    """A thick stack folded once and worn round, the top notes sliding off it."""
+def cash_note(name, seed, fold):
+    """A single twenty that lies there."""
     m = Model(name)
-    rng = np.random.default_rng(3)
-    t = 0.0095
-    side = box(NOTE[0] - 0.002, NOTE[1] - 0.001, t, 0.0016, 1).at(0, 0, t / 2)
-    x0, y0, x1, y1 = piece("note_edge")
-    q = side.p
-    m.add(P, side.mapped(np.stack([lerp(x0, x1, np.clip(0.5 + (q[:, 0] + q[:, 1]) / 0.23, 0, 1)), lerp(y1, y0, np.clip(q[:, 2] / t, 0, 1))], -1)))
-    m.add(P, _note(1, True, 0.0).turned("y", 180).at(0, 0, -0.0004))
-    for i in range(5):
-        a = rng.normal(0, 1.2 + 0.8 * i)
-        g = (
-            _note(10 + i, i == 2, 0.0012 * i)
-            .turned("z", a)
-            .at(rng.normal(0, 0.0015 + 0.0012 * i), rng.normal(0, 0.001 + 0.0009 * i), t + 0.0006 + 0.0005 * i)
-        )
-        m.add(P, g)
+    m.add(CASH, _note(_tired(seed, 7, 4, fold, 0.014)))
+    return _lying(m)
+
+
+def cash_heap(name, count=20, wide=1.0, rise=0.020, seed=12):
+    """A night's bets, as they came out of many hands: an untidy heap that somebody has pushed together. It comes in two sizes, for before and after."""
+    m, rng = Model(name), np.random.default_rng(seed)
+    size, cells = 0.66, 165
+    line = np.linspace(-size / 2, size / 2, cells)
+    X, Y = np.meshgrid(line, line, indexing="ij")
+    high = rise * np.exp(-((X / 0.085 / wide) ** 2) - (Y / 0.055 / wide) ** 2)  # the notes nobody sees hold up the others
+    on = lambda field, p: map_coordinates(field, ((p + size / 2) / size * (cells - 1)).T, order=1, mode="nearest")
+    for i in range(count):
+        r, w = np.sqrt(1 - (i + 0.5) / count), 2.399963 * i + rng.normal(0, 0.35)
+        x, y, turn_ = 0.115 * wide * r * np.cos(w), 0.070 * wide * r * np.sin(w), rng.uniform(0, 2 * np.pi)
+        top = i >= count - 5
+        p = _tired(200 + i, *((6, 4) if top else (5, 3)), rng.uniform(-0.007, 0.007), 0.012 if top else 0.005, rng.choice((0.0012, 0.0022, 0.0040)))
+        c, s = np.cos(turn_), np.sin(turn_)
+        q = np.stack([x + p[..., 0] * c - p[..., 1] * s, y + p[..., 0] * s + p[..., 1] * c], -1)
+        under = gaussian_filter(maximum_filter(high, 5), 2.6)
+        z = on(under, q.reshape(-1, 2)).reshape(q.shape[:2]) + p[..., 2] + 0.0012
+        # Which cells it covers, and how high it is there. Wherever one below would still come through, the whole note goes up a little.
+        u, v = ((X - x) * c + (Y - y) * s) / (NOTE[0] / 2), (-(X - x) * s + (Y - y) * c) / (NOTE[1] / 2)
+        over = (np.abs(u) < 1) & (np.abs(v) < 1)
+        at = np.stack([(u[over] + 1) / 2 * (z.shape[0] - 1), (v[over] + 1) / 2 * (z.shape[1] - 1)])
+        z += np.clip(np.quantile(high[over] - map_coordinates(z, at, order=1), 0.96), 0, 0.006)
+        high[over] = np.maximum(high[over], map_coordinates(z, at, order=1) + 0.0005)
+        p = np.concatenate([q, z[..., None]], -1)
+        m.add(CASH, _upside(p, i % 5 not in (1, 3)))
+    return _lying(m, rng.uniform(0.72, 1.0, count))
+
+
+def cash_stack(name):
+    """A hundred of them or so, squared up, with a rubber band round."""
+    m = Model(name)
+    t, pinch = 0.0135, lambda p: np.stack([p[..., 0], p[..., 1], p[..., 2] * (1 - 0.16 * np.exp(-(((p[..., 0] - 0.012) / 0.022) ** 2)))], -1)
+    m.add(CASH, _stack(t, 31, pinch, 7, 3, 3, 1, under=False))
+    rim = [(-0.0335, -0.0002), (0.0335, -0.0002), (0.0335, t * 0.84 + 0.0022), (-0.0335, t * 0.84 + 0.0022)]
+    for x0, x1 in ((0.0098, 0.0142),):
+        p = [(x, y, z) for y, z in rim for x in (x0, x1)]
+        n = [(0, y / 0.0335, (1 if z > 0 else -1)) for y, z in rim for _ in (x0, x1)]
+        m.add(CASH, oriented(p, unit(n), quads(4, 2, True)).mapped_flat(*[(a + b) / 2 for a, b in zip(cash("band")[:2], cash("band")[2:])]))
+    return _lying(m)
+
+
+def _cupped(deep, droop, start=0.0):
+    """Notes in a hand: their long edges come up with the fingers, and the end that sticks out hangs down a little."""
+    return lambda p: np.stack([p[..., 0], p[..., 1], p[..., 2] + deep * (p[..., 1] / 0.033) ** 2 - droop * np.clip((p[..., 0] - start) / 0.078, 0, None) ** 2], -1)
+
+
+def cash_500(name):
+    """Twenty-five twenties in a hand. They lie along it, like a phone."""
+    m = Model(name)
+    m.add(CASH, _stack(0.0058, 51, _cupped(0.0050, 0.007), 8, 4, 3, 3).turned("z", 90))
     return _held(m)
 
 
-def bills_two(name):
-    """Two notes lying in a hand, sagging over its edges, so both their sides show."""
+def cash_wad(name):
+    """What is still to be counted, in the hand that does not count: the free end sticks out past the finger tips."""
     m = Model(name)
-    for back in (False, True):
-        under = (lambda g: g.inside_out().at(0, 0, -0.0002)) if back else (lambda g: g)
-        m.add(P, under(_note(31, back, 0.002, 0.010)).turned("z", -9).at(0.004, -0.002, 0.0032))
-        m.add(P, under(_note(32, not back, 0.003, 0.009)).turned("z", 14).at(-0.003, 0.004, 0.0046))
+    m.add(CASH, _stack(0.0095, 71, _cupped(0.0035, 0.012), 7, 4, 3, 2).turned("z", 90))
+    return _held(m)
+
+
+def cash_folded(name):
+    """Two notes folded over once, held by their open end: the origin is between thumb and finger, they run out along +Y, and the fold goes into the pocket first."""
+    m = Model(name)
+    s = np.array([-1, -0.5, -0.12, -0.03, 0, 0.03, 0.12, 0.5, 1])
+    for k, (wide, slip) in enumerate(((0.0013, 0.0), (0.0005, 0.004))):
+        leg = np.abs(s) * NOTE[0] / 2
+        y = 0.062 - 0.0016 * k - leg + slip * (s > 0) * np.abs(s)
+        z = np.sign(s) * (wide * np.sqrt(np.clip(1 - (1 - np.clip(leg / 0.003, 0, 1)) ** 2, 0, 1)) + 0.0042 * np.abs(s) ** 1.4)
+        b = np.linspace(-1, 1, 3)
+        p = np.stack([np.broadcast_to(b * NOTE[1] / 2 + 0.0018 * k, (len(s), 3)), np.broadcast_to(y[:, None], (len(s), 3)), z[:, None] + 0.0008 * b * b], -1)
+        m.add(CASH, _note(p) if k else _sheet(p))
     return _held(m)
 
 

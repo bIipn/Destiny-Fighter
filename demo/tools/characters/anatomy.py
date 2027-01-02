@@ -42,16 +42,27 @@ def mixed(value, names):
     """Share of each named step for a slider 0..1, for example muscle 0.75 is half average, half max."""
     x = value * (len(names) - 1); i = min(int(x), len(names) - 2); return {names[i]: 1 - (x - i), names[i + 1]: x - i}
 
-def shaped(muscle=0.5, weight=0.5, ideal=0.5, details={}):
-    """Points of a young man with this much muscle and weight (0..1). ideal: 0 ordinary proportions, 1 those of a statue. details: {target name: strength}; x- stands for both sides."""
+def shaped(muscle=0.5, weight=0.5, ideal=0.5, age=0.0, details={}):
+    """Points of a man with this much muscle and weight (0..1). ideal: 0 ordinary proportions, 1 those of a statue. age: 0 is twenty-five, 1 ninety; a little of it lets chest and belly hang. details: {target name: strength}; x- stands for both sides."""
     v = base()[0].copy(); add = lambda n, a: a and np.add.at(v, target(n)[0], target(n)[1] * a)
-    add("macrodetails/caucasian-male-young", 1.0)
-    for m, a in mixed(muscle, ["minmuscle", "averagemuscle", "maxmuscle"]).items():
-        for w, b in mixed(weight, ["minweight", "averageweight", "maxweight"]).items():
-            add(f"macrodetails/universal-male-young-{m}-{w}", a * b); add(f"macrodetails/proportions/male-young-{m}-{w}-idealproportions", a * b * ideal)
+    for y, c in (("young", 1 - age), ("old", age)):
+        add(f"macrodetails/caucasian-male-{y}", c)
+        for m, a in mixed(muscle, ["minmuscle", "averagemuscle", "maxmuscle"]).items():
+            for w, b in mixed(weight, ["minweight", "averageweight", "maxweight"]).items():
+                add(f"macrodetails/universal-male-{y}-{m}-{w}", a * b * c); add(f"macrodetails/proportions/male-{y}-{m}-{w}-idealproportions", a * b * c * ideal)
     for n, a in details.items():
         for side in ("l-", "r-") if "/x-" in n else ("",): add(n.replace("/x-", "/" + side), a)
     return v
+
+SLIDERS = {                                                       # short names for the shape targets we use. Each goes both ways, from -1 (less) to 1 (more)
+    "shoulders": "torso/measure-shoulder-dist", "chest": "torso/measure-bust-circ", "pecs": "torso/torso-muscle-pectoral", "back": "torso/torso-muscle-dorsi", "vshape": "torso/torso-vshape", "wide": "torso/torso-scale-horiz", "deep": "torso/torso-scale-depth",
+    "waist": "torso/measure-waist-circ", "hips": "torso/measure-hips-circ", "belly": "stomach/stomach-pregnant", "firm": "stomach/stomach-tone", "neck": "neck/measure-neck-circ",
+    "deltoid": "arms/x-upperarm-shoulder-muscle", "arm": "arms/x-upperarm-muscle", "forearm": "arms/x-lowerarm-muscle",
+    "thigh": "legs/measure-thigh-circ", "thigh_muscle": "legs/x-upperleg-muscle", "thigh_fat": "legs/x-upperleg-fat", "knee": "legs/measure-knee-circ", "calf": "legs/x-lowerleg-muscle"}
+
+def form(muscle, weight, ideal=0.0, age=0.0, **sliders):
+    """Arguments for `shaped`, with the short names of SLIDERS."""
+    return dict(muscle=muscle, weight=weight, ideal=ideal, age=age, details={SLIDERS[k] + ("-incr" if v > 0 else "-decr"): abs(v) for k, v in sliders.items() if v})
 
 @functools.lru_cache(None)
 def bones():
@@ -87,6 +98,17 @@ def weights():
 # ---------------------------------------------------------------- onto our skeleton
 HEIGHT = 1.804                                                    # the avatars' height with bare feet
 LIMBS = [(f"{s} {a}", f"{s} {b}") for s in "LR" for a, b in (("UpperArm", "Forearm"), ("Forearm", "Hand"), ("Thigh", "Calf"), ("Calf", "Foot"))]
+HIP, KNEE, BREASTBONE = 0.950, 0.512, 0.024                       # where a real man of that height has his hips and knees; and how far from the middle his collarbones begin
+
+def rejoint(m, shoulder):
+    """Put the joints where they sit in a real body: the avatars' hips turn 5 cm too low (by their crotch), their shoulders are wide and pulled back, their collarbones start at the nipples.
+    shoulder: place of his left shoulder joint in metres on the avatar. Every bone keeps its direction, what hangs on it goes along, and the skin follows. Call before wrap."""
+    P, Q = (x[0] for x in m.bind_world()); B = mx.B; new = P.copy(); new[[0, 1]] += [0, HIP - P[1, 1], 0]
+    for s, k in (("L", 1), ("R", -1)):
+        t, c, u = (B[f"{s} {n}"] for n in ("Thigh", "Calf", "UpperArm")); up = mx.unit(P[t] - P[c]); knee = P[c] + [0, KNEE - P[c, 1], 0]; new[c], new[t] = knee, knee + up * (HIP - KNEE) / up[1]
+        at = np.array([k * shoulder[0], *shoulder[1:]]); arm = [u] + [i for i, n in enumerate(mx.BONES[:53]) if n[0] == s and (n.endswith((" Forearm", " Hand")) or "Finger" in n)]; d = mx.unit(P[u] - P[B[f"{s} Clavicle"]]); new[arm] = P[arm] + at - P[u]; new[B[f"{s} Clavicle"]] = at - d * (shoulder[0] - BREASTBONE) / abs(d[0])
+    w = mx.weights(m); arms = [i for i, n in enumerate(mx.BONES[:53]) if n.endswith((" UpperArm", " Forearm", " Hand")) or "Finger" in n]; p = m.verts["pos"].astype(float); rise = np.interp(p[:, 1], (0.12, 0.42, 0.56, 0.80, 0.87, 1.06), (0, KNEE - 0.4975, KNEE - 0.4975, 0.042, 0.036, 0))
+    p += w[:, arms] @ (new - P)[arms]; p[:, 1] += rise * (1 - w[:, arms].sum(1)); par = m.parent; m.bind_pos = np.array([mx.dfio.qrot(mx.dfio.qinv(Q[par[i]]), new[i] - new[par[i]]) if par[i] >= 0 else new[i] for i in range(len(par))]); mx.set_inverse(m); mx.move(m, p); return m
 
 def posed(v, m):
     """Bring the points of `shaped` into the pose of the avatar `m` at its original size: the trunk keeps its own form, arms and legs turn and stretch to our joints. Metres."""
@@ -95,7 +117,7 @@ def posed(v, m):
     out = p * (1 - sum(w[:, mx.B[a]] for a, _ in LIMBS) - sum(w[:, i] for i, n in enumerate(mx.BONES[:53]) if n.endswith((" Hand", " Foot", " Toe0")) or "Finger" in n))[:, None]
     for a, b in LIMBS:
         s, e = J[a]; to_s, to_e = P[mx.B[a]].copy(), P[mx.B[b]].copy()
-        if "Thigh" in a: to_s = s * 0.75 + to_s * 0.25                                                     # hips stay as wide as the anatomy says
+        if "Thigh" in a: to_s[0] = s[0] * 0.75 + to_s[0] * 0.25                                            # hips stay as wide as the anatomy says
         R = mx.to_mat(mx.dfio.from_to(e - s, to_e - to_s)); d = mx.unit(e - s); q = p - s; along = (q @ d)[:, None]; stretch = np.linalg.norm(to_e - to_s) / np.linalg.norm(e - s); moved = (q + d * along * (stretch - 1)) @ R.T + to_s; carry = w[:, mx.B[a]].copy()
         tail = [i for i, n in enumerate(mx.BONES[:53]) if n[0] == a[0] and (("Forearm" in a and (n.endswith(" Hand") or "Finger" in n)) or ("Calf" in a and n.endswith((" Foot", " Toe0"))))]; carry += w[:, tail].sum(1); out += moved * carry[:, None]
     return out
@@ -111,15 +133,15 @@ def surface(p, count=500000, smooth_out=()):
     for i in range(3): np.add.at(vn, T[:, i], n)
     vn = mx.unit(vn); r = np.random.default_rng(1); j = r.choice(len(T), count, p=size / size.sum()); b = r.random((count, 2)); f = b.sum(1) > 1; b[f] = 1 - b[f]; c = np.column_stack([1 - b.sum(1), b]); return np.einsum("nk,nkj->nj", c, A[j]), mx.unit(np.einsum("nk,nkj->nj", c, vn[T[j]]))
 
-def wrap(m, name, build, strength=1.0, rounds=14):
+def wrap(m, name, build, strength=1.0, rounds=14, jaw=(1.590, 1.500)):
     """Draw the skin of person `m` (parts <name>_body and the neck of <name>_head) onto the anatomical body: same mesh, same picture, new form.
-    build: arguments of `shaped`. Hands, feet and everything above the neck stay as they are."""
+    build: arguments of `shaped`. Hands, feet and everything above the neck stay as they are. jaw: between these heights the new form fades into the old throat."""
     from scipy.sparse import coo_matrix, diags
     from scipy.spatial import cKDTree
     q, qn = surface(posed(shaped(**build), m)); tree = cKDTree(q); T = np.concatenate([mx.tris(m, "_body"), mx.tris(m, "_head")]).astype(int); ids = np.unique(T); weld = mx.weld(m.verts["pos"]); first = np.unique(weld, return_index=True)[1]; W = weld[T]; n = weld.max() + 1; x = m.verts["pos"][first].astype(float)
     e = np.unique(np.sort(np.concatenate([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]), 1), axis=0); e = e[e[:, 0] != e[:, 1]]; A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
     bw = mx.weights(m); far = np.zeros(len(m.verts)); tips = [i for i, b in enumerate(mx.BONES[:53]) if b.endswith((" Hand", " Foot", " Toe0")) or "Finger" in b]; far = bw[:, tips].sum(1) + bw[:, mx.B["Head"]] + bw[:, 53:].sum(1); hold = np.zeros(n); np.maximum.at(hold, weld[ids], far[ids]); on = np.zeros(n, bool); on[weld[ids]] = True
-    k = (1 - mx.smooth(0.05, 0.75, hold)) * mx.smooth(1.590, 1.500, x[:, 1]) * on
+    k = (1 - mx.smooth(0.05, 0.75, hold)) * mx.smooth(jaw[0], jaw[1], x[:, 1]) * on
     for _ in range(4): k = k * 0.4 + (A @ k) * 0.6
     k = (k * strength)[:, None]; start = x.copy()
     def normals(x):

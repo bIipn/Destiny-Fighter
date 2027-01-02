@@ -174,7 +174,7 @@ int main(int argc, char** argv) {
   aud::shutdown(); check(!aud::playing(h) && aud::play("step", {}) == 0, "after shutdown everything is quiet"); aud::mix(buffer, CHUNK, nullptr); check(buffer[0] == 0 && buffer[1023] == 0, "and mix() gives silence");
 
   // A web page brings most recordings of Versus while the game already runs. Here everything comes late: first only the tables are there.
-  namespace fs = std::filesystem; std::error_code no; const fs::path real = fs::absolute(env ? env : "assets") / "audio", page = fs::absolute("audio_test_late") / "audio"; static const char* const folders[] = {"sfx", "music", "voice"};
+  namespace fs = std::filesystem; std::error_code no; const fs::path real = fs::absolute(env ? env : "assets") / "audio", page = fs::absolute("audio_test_late") / "audio"; static const char* const folders[] = {"sfx", "music", "voice", "places"};
   fs::create_directories(page, no); for (const char* d : folders) fs::remove(page / d, no);      // links of an earlier run
   for (const char* t : {"sounds.txt", "voice.txt"}) fs::copy_file(real / t, page / t, fs::copy_options::overwrite_existing, no);
   if (!fs::exists(page / "visemes")) fs::create_directory_symlink(real / "visemes", page / "visemes", no);
@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
   // The page says "more files are in" after every pack, also while a recording is just being taken in. Each must still end up under its own name.
   for (const char* d : folders) fs::remove(page / d, no);
   { aud::Bank whole_, late_; whole_.load(((real.parent_path()).string() + "/").c_str()); late_.load((page.parent_path().string() + "/").c_str()); fs::create_directory_symlink(real / "voice", page / "voice", no);
-    int turns = 0, wrong = 0; for (late_.look(); late_.fill(48000 / 50) && turns < 400000; turns++) { if (turns == 900) for (const char* d : {"sfx", "music"}) fs::create_directory_symlink(real / d, page / d, no); if (turns % 113 == 5) late_.look(); }
+    int turns = 0, wrong = 0; for (late_.look(); late_.fill(48000 / 50) && turns < 400000; turns++) { if (turns == 900) for (const char* d : {"sfx", "music", "places"}) fs::create_directory_symlink(real / d, page / d, no); if (turns % 113 == 5) late_.look(); }
     check(whole_.clips.size() == late_.clips.size() && !whole_.clips.empty(), "as many recordings as without a wait", double(late_.clips.size())); for (size_t i = 0; i < std::min(whole_.clips.size(), late_.clips.size()); i++) wrong += whole_.clips[i].seconds() != late_.clips[i].seconds();
     check(!wrong, "recordings under a wrong name", wrong); whole_.clear(); late_.clear(); }
   fs::remove_all(page.parent_path(), no);                      // only links and two copied tables: the recordings themselves stay where they are

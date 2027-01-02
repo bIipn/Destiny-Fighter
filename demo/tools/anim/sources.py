@@ -69,7 +69,7 @@ def take(name, who, start=None, end=None, fps=None, mirror=False):
     """A recorded take on this character, from start to end seconds."""
     m = Motion.load(converted(name), rig(who) if isinstance(who, str) else who)
     if name.startswith("cmu/"):
-        m.untwist()  # its elbows and knees fold a little off the mesh's own hinges
+        m.untwist().collars()  # its elbows and knees fold a little off the mesh's own hinges, and its shoulders sit too high
     if start is not None or fps:
         m = m.cut(start or 0, m.seconds if end is None else end, fps)
     return m.mirror() if mirror else m

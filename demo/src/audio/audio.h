@@ -10,6 +10,7 @@ void update(float dt);                              // once a frame, from the ga
 void moreFiles();                                   // some of the recordings have only just arrived (a web page that is still loading): take them in, a little with every update
 
 void listener(vec3 pos, vec3 forward, vec3 up);
+void place(const char* under, const char* shouts);  // where we are. under: "_stone": every sound that is also there as step_stone and so on is heard that way. shouts: the sound of single voices in this crowd ("shout_plaza"; whoever has none only whistles and claps); null: the lot's own
 int  play(const char* sound, vec3 pos, float gain = 1, float pitch = 1);     // one-shot in the world; picks one of the sound's variations. Returns a handle or 0
 int  play2d(const char* sound, float gain = 1, float pitch = 1);
 int  loop(const char* sound, vec3 pos, float gain = 1, bool world = true);

@@ -65,11 +65,11 @@ bool peopleInit() {
 void addPerson(int model, const SmallMesh& s, const Defs& defs) {
   Body& b = gBodies[model]; const Model& m = gModels[size_t(model)]; b.posK = s.posK; b.posB = s.posB; b.uvK = s.uvK; b.eye = eyeOf(m); b.named = !s.morphs.empty();
   for (auto& n : s.materials) {
-    Skin k; k.d = findMaterial(defs, n); auto ends = [&](const char* e) { size_t l = strlen(e); return n.size() > l && n.compare(n.size() - l, l, e) == 0; }; bool head = ends("_head"), body = ends("_body"); if ((k.d.flags & MAT_FIGHTER) || n.compare(0, 6, "boone_") == 0 || n.compare(0, 6, "truck_") == 0) b.fighter = true;
-    k.cut = k.d.flags & MAT_ALPHA; k.tinted = n.find("head") == std::string::npos && n.find("hair") == std::string::npos && n.find("beard") == std::string::npos; k.half = head ? 1.0f : body ? 0.0f : -1.0f; k.group = k.cut ? 2 : (head || body) && !b.named ? 0 : 1; b.skins.push_back(k);
+    Skin k; k.d = findMaterial(defs, n); k.part = float(bodyPart(n)); if ((k.d.flags & MAT_FIGHTER) || n.compare(0, 6, "boone_") == 0 || n.compare(0, 6, "truck_") == 0) b.fighter = true;
+    k.cut = k.d.flags & MAT_ALPHA; k.tinted = n.find("head") == std::string::npos && n.find("hair") == std::string::npos && n.find("beard") == std::string::npos; k.group = k.cut ? 2 : (k.part == 0 || k.part == 1) && !b.named ? 0 : 1; b.skins.push_back(k);
   }
   for (auto& k : b.skins) {
-    bool large = k.half >= 0; int size = b.fighter && large ? 1024 : b.named ? 512 : k.group == 0 ? 512 : 256; Pictures p = readPictures(k.d, USE_PERSON, size, b.named ? size : size / 2); if (b.named || b.fighter) k.pics = uploadPair(p);
+    bool large = k.part == 0 || k.part == 1; int size = b.fighter && large ? 1024 : b.named ? 512 : k.group == 0 ? 512 : 256; Pictures p = readPictures(k.d, USE_PERSON, size, b.named ? size : size / 2); if (b.named || b.fighter) k.pics = uploadPair(p);
     if (!k.d.emissive.empty()) { Image e; if (loadImage((std::string(plat::assetRoot()) + k.d.emissive).c_str(), e)) { while (e.w > 512 && e.h > 512) halve(e); k.emis = uploadTexture(e, TEX_SRGB); if (k.d.glowK <= 0) k.d.glowK = 6; } }
     if (b.fighter) continue;                                     // always drawn by itself, never as part of the crowd
     Stack& to = k.group == 0 ? gLarge : gSmall; k.layer = float(to.add(crowdPicture(p, to.size)));
@@ -79,7 +79,7 @@ void addPerson(int model, const SmallMesh& s, const Defs& defs) {
 
 void dropPerson(int model) {
   auto it = gBodies.find(model); if (it == gBodies.end()) return; Body& b = it->second; auto part = [](Part& p) { if (p.vao) glDeleteVertexArrays(1, &p.vao); if (p.buf[0]) glDeleteBuffers(2, p.buf); };
-  for (auto& l : b.levels) part(l); part(b.shadow); for (auto& k : b.skins) for (GLuint t : {k.pics.color, k.pics.relief, k.emis}) if (t) glDeleteTextures(1, &t); gBodies.erase(it);
+  for (auto& l : b.levels) part(l); part(b.shadow); for (auto& k : b.skins) for (GLuint t : {k.pics.color, k.pics.relief, k.emis}) if (t) glDeleteTextures(1, &t); if (!b.fighter) for (auto& k : b.skins) (k.group == 0 ? gLarge : gSmall).drop(int(k.layer)); gBodies.erase(it);
 }
 
 void preparePeople(const View& v) {
@@ -106,7 +106,7 @@ void preparePeople(const View& v) {
   }
 
   // ---- bones and light for everyone
-  vec3 flare = normalize(f.flareDir), moon = normalize(vec3{-normalize(flat(f.flareDir)).x, 0.95f, -normalize(flat(f.flareDir)).z}), moonC = vec3{0.55f, 0.72f, 1.0f} * (0.024f * f.look.moon);
+  const Night night = nightOf(f); vec3 flare = normalize(f.flareDir), moon = night.moonDir, moonC = night.moon;
   for (size_t i = 0; i < gCast.size(); i++) {
     Someone& s = gCast[i]; const Person& p = f.people[size_t(s.who)]; Model& m = gModels[size_t(p.model)]; float* row = &gRows[i * ROW * 4]; int nb = minf(float(m.mesh.invBind.size()), float(NUM_BONES));
     for (int b = 0; b < nb; b++) { quat q = p.bones[b].q * m.mesh.invBind[size_t(b)].q; vec3 t = p.bones[b].p + rotate(p.bones[b].q, m.mesh.invBind[size_t(b)].p * p.scale); rows(t, q, p.scale, row + b * 12, row + b * 12 + 4, row + b * 12 + 8); }
@@ -128,7 +128,7 @@ void preparePeople(const View& v) {
       for (size_t k = 0; k < hits.size(); k++) { const Hit& h = hits[k]; if (h.e <= 0) continue; float w = int(k) < room ? sat((h.e - after) / (0.25f * h.e)) : 0; if (w > 0) { s.pick[slot][0] = float(h.l); for (int c = 0; c < 3; c++) s.pick[slot][c + 1] = h.v[c] * w; slot++; } if (w < 1) rest(h, 1 - w); }
     } else {
       std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.e > b.e; }); float after = hits.size() > FAR_LAMPS ? hits[FAR_LAMPS].e : 0;
-      for (size_t k = 0; k < FAR_LAMPS; k++) if (k >= hits.size()) put(6 + int(k), -1, 0, 0, 0); else { const Hit& h = hits[k]; const Lamp& L = gLamps[size_t(h.l)]; float w = sat((h.e - after) / (0.25f * h.e)), y0 = s.foot; auto at = [&](float up, int i) { return reach(L, {s.middle.x, y0 + up, s.middle.z}) * h.v[i] * w; }; put(6 + int(k), float(h.l), at(0.05f, 0), at(0.9f, 1), at(1.65f, 2)); if (w < 1) rest(h, 1 - w); }
+      for (size_t k = 0; k < FAR_LAMPS; k++) if (k >= hits.size() || hits[k].e <= 0) put(6 + int(k), -1, 0, 0, 0); else { const Hit& h = hits[k]; const Lamp& L = gLamps[size_t(h.l)]; float w = sat((h.e - after) / (0.25f * h.e)), y0 = s.foot; auto at = [&](float up, int i) { return reach(L, {s.middle.x, y0 + up, s.middle.z}) * h.v[i] * w; }; put(6 + int(k), float(h.l), at(0.05f, 0), at(0.9f, 1), at(1.65f, 2)); if (w < 1) rest(h, 1 - w); }
       for (size_t k = FAR_LAMPS; k < hits.size(); k++) rest(hits[k], 1);
     }
     soft.add(flare, f.flareColor * 0.05f, 0.3f, 0.45f); soft.add(moon, moonC, 0.2f, 0.4f);
@@ -152,10 +152,10 @@ void drawPeople(const View& v) {
   glEnable(GL_CULL_FACE);
   auto person = [&](Shaders& kind, const Someone& o, bool hair) {
     const Body& b = gBodies[o.model]; const Part& p = b.levels[size_t(o.level)]; bool any = false; for (size_t i = 0; i < b.skins.size(); i++) if (b.skins[i].cut == hair && p.subs[i].count) any = true; if (!any) return;
-    howFar(v, o.middle); Shader& s = kind.now(); begin(s, v, true); s.tex("uPeople", 6, gPeople); s.tex("uWounds", 2, gWounds.color[0]); s.tex("uNoise", 3, gClouds); s.tex("uShadow", 4, gShadow); shape(s, b); s.f("uUvK", b.uvK); s.i("uRow", o.row); s.v3("uFace", b.eye); vec4 pick[CLOSE_LAMPS]; float on[4] = {};
+    howFar(v, o.middle); Shader& s = kind.now(); begin(s, v, true); s.tex("uPeople", 6, gPeople); s.tex("uWounds", 2, gWounds.color[0]); s.tex("uNoise", 3, gClouds); s.tex("uShadow", 4, gShadow); shape(s, b); s.f("uUvK", b.uvK); s.i("uRow", o.row); s.v3("uFace", b.eye); s.f("uTime", v.f->time); vec4 pick[CLOSE_LAMPS]; float on[4] = {};
     vec3 at[CLOSE_LAMPS], col[CLOSE_LAMPS]; for (int k = 0; k < CLOSE_LAMPS; k++) { const float* q = o.pick[k]; pick[k] = {q[0], q[1], q[2], q[3]}; if (q[0] >= 0) { const Lamp& l = gLamps[size_t(q[0])]; at[k] = l.pos; col[k] = l.color; } if (k < SHADOW_LAMPS && (o.mapped >> k & 1)) on[k] = gMappedK[k]; }
     s.v4a("uPick", pick, CLOSE_LAMPS); glUniform3fv(s.loc("uLampAt"), CLOSE_LAMPS, &at[0].x); glUniform3fv(s.loc("uLampCol"), CLOSE_LAMPS, &col[0].x); s.m4a("uShMat", gSeeUv, SHADOW_LAMPS); s.v3("uShOn", {on[0], on[1], on[2]}); glBindVertexArray(p.vao);
-    for (size_t i = 0; i < b.skins.size(); i++) { const Skin& k = b.skins[i]; if (k.cut != hair || !p.subs[i].count) continue; s.tex("uAlb", 0, k.pics.color); s.tex("uNrm", 1, k.pics.relief); s.v3("uTint", k.d.tint); s.v4("uMat", {k.d.bump, k.half, k.tinted ? 1.0f : 0.0f, k.d.metal}); const vec3 g = k.d.glow.x + k.d.glow.y + k.d.glow.z > 0 ? k.d.glow : vec3{1, 1, 1}; if (k.emis) s.tex("uEmis", 5, k.emis); s.v4("uGlow", V4(g, k.emis ? k.d.glowK * v.f->people[size_t(o.who)].glow : 0.0f)); drawRange(p.subs[i], 1); }
+    for (size_t i = 0; i < b.skins.size(); i++) { const Skin& k = b.skins[i]; if (k.cut != hair || !p.subs[i].count) continue; s.tex("uAlb", 0, k.pics.color); s.tex("uNrm", 1, k.pics.relief); s.v3("uTint", k.d.tint); s.v4("uMat", {k.d.bump, k.part, k.tinted ? 1.0f : 0.0f, k.d.metal}); const vec3 g = k.d.glow.x + k.d.glow.y + k.d.glow.z > 0 ? k.d.glow : vec3{1, 1, 1}; if (k.emis) s.tex("uEmis", 5, k.emis); s.v4("uGlow", V4(g, k.emis ? k.d.glowK * v.f->people[size_t(o.who)].glow : 0.0f)); drawRange(p.subs[i], 1); }
   };
   for (auto& s : gCast) if (s.visible && s.close && !s.fading) person(sNear, s, false);
   enum { SOLID, FADING, HAIR }; auto crowd = [&](int what) {

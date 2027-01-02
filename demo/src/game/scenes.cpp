@@ -1,22 +1,17 @@
 // The scenes around the fight, staged on the marks in env/scene.txt. The words are in audio/voice.txt; the pages they come from are scenes 0.4 to 0.6 of the Prologue.
 #include "game/game.h"
-#include "game/library.h"
+#include "game/staging.h"
 
 namespace game {
 using namespace fight;
 namespace {
-vec3 M(const char* n, vec3 f = {}) { return markPos(n, f); }
-void put(Actor& a, const char* mark, vec3 f, float yaw) { a.pos = M(mark, f); a.yaw = markYaw(mark, yaw); a.vel = {}; a.plant = 0; a.fade = 1; a.look = 0; a.watching = nullptr; a.face = FACE_REST; a.snap(); }
-void face(Actor& a, vec3 at) { a.yaw = yawOf(at - a.pos); }
-const Clip* C(const char* n, const char* f = "boone/stance") { return clip(n, f); }
-void watch(Actor& a, const Actor& b, float k = 0.7f) { a.watching = &b; a.look = k; }
 // Up on a pickup's front bumper, for a man who wants to be heard. Which truck counts from 0, as in env/scene.txt; this fits a crew cab.
 vec3 onBumper(size_t truck, float& yaw) { const auto& ts = arena().scene.trucks; if (truck >= ts.size()) { yaw = -1.4f; return {7.6f, 0.77f, -1.2f}; } yaw = ts[truck].yaw; return ts[truck].pos + rotate(yawQuat(yaw), {0, 0.777f, 2.815f}); }
 }
 
 // Everybody at the places they keep all night.
 void Game::stage() {
-  walks_.clear(); held_.clear(); helpT_ = -1; rollT_ = -1; winTo_ = 0; crowd_.hidden = world_.later; still_ = 0;
+  walks_.clear(); held_.clear(); cash_.clear(); helpT_ = -1; rollT_ = -1; winTo_ = 0; crowd_.hidden = world_.later; still_ = 0;
   put(cast_.strother, "strother", {10.2f, 0.8f, 9.5f}, -2.3f); cast_.strother.play(C("scene/strother_seeds", "crowd/sit_1"));
   put(cast_.driver, "driver", {12.4f, 0, 9.0f}, -2.3f); cast_.driver.play(C("scene/boone_stand", "crowd/idle_2"));
   put(cast_.ofelia, "ofelia", {-5.0f, 0, -2.2f}, 1.2f); cast_.ofelia.play(C("scene/ofelia_arms", "crowd/f_idle_1"));
@@ -64,7 +59,7 @@ void Game::intro() {
 
 // ---------------------------------------------------------------- between rounds
 void Game::cornerScene() {
-  Actor &B = duel_.a[0], &T = duel_.a[1], &L = cast_.lonnie; duelOn_ = false; stage(); put(B, "corner_boone", {3.6f, 0, -3.6f}, -0.8f); B.play(C("scene/boone_sit_ice", "scene/boone_sit_tape")); put(T, "corner_truck", {-3.6f, 0, 3.6f}, 2.3f); T.play(C("truck/winded_loop", "truck/stance_tired")); L.pos = B.pos + yawDir(B.yaw) * 0.95f + rotate(yawQuat(B.yaw), {0.35f, 0, 0}); face(L, B.pos); L.snap(); L.play(C("scene/lonnie_talk_1", "crowd/talk_1")); watch(L, B); watch(B, L); B.face = FACE_CALM;
+  Actor &B = duel_.a[0], &T = duel_.a[1], &L = cast_.lonnie; duelOn_ = false; blood_.corner(); stage(); put(B, "corner_boone", {3.6f, 0, -3.6f}, -0.8f); B.play(C("scene/boone_sit_ice", "scene/boone_sit_tape")); put(T, "corner_truck", {-3.6f, 0, 3.6f}, 2.3f); T.play(C("truck/winded_loop", "truck/stance_tired")); L.pos = B.pos + yawDir(B.yaw) * 0.95f + rotate(yawQuat(B.yaw), {0.35f, 0, 0}); face(L, B.pos); L.snap(); L.play(C("scene/lonnie_talk_1", "crowd/talk_1")); watch(L, B); watch(B, L); B.face = FACE_CALM;
   float me = fight.f[0].head + fight.f[0].body * 0.6f, him = fight.f[1].head + fight.f[1].body * 0.6f; const char* g = me < him - 0.12f ? "corner_win" : me > him + 0.12f ? "corner_lose" : "corner_even"; const aud::Line* l = aud::pick(g); const char* id = l ? l->id : "ro_even_2"; L.face = me > him + 0.12f ? FACE_WORRY : FACE_JOY; cornerPick_ = false; menu_ = Menu(); menu_.items = {"", "", ""}; menu_.at = 1; pickT_ = 0;
   director.start(&rig, &voice_); director.setFade(0); director.act([] { aud::play2d("ice", 0.8f); }).cut(over(L, B, 1, 38, 0.80f)).fade(1, 0.5f, false).wait(0.5f).cut(over(B, L, -1, 36, 0.80f)).say(id, 0.25f).cut(closeUp(B, -0.75f, 1.10f, -0.05f, 36, 0.006f)).act([this] { cornerPick_ = true; pickT_ = 0; }).wait(1e6f);
 }
@@ -87,23 +82,6 @@ void Game::wonScene() {
     director.act([this] { mood_ = -1; energy_ = 0.7f; aud::play2d("crowd_boo", 1); voice_.group("crowd_late", 1, 8); }).act([&, at, yaw] { for (Actor* a : {&B, &T}) { a->pos = at; a->yaw = yaw; a->snap(); } B.play(C("pair/help_refused_b", "pair/help_up_b")); T.play(C("pair/help_refused_t", "pair/help_up_t")); }).cut(both(B, T, -0.35f, 38, 0.40f, -0.18f)).wait(5.4f).cut(closeUp(B, 0.4f, 1.2f, 0, 31, 0.03f)).wait(1.6f).act([&] { S.play(C("scene/strother_seeds", "crowd/sit_1")); aud::play2d("seed_crack", 1); }).cut(closeUp(S, 0.3f, 1.05f, -0.04f, 27, 0.03f)).wait(2.6f);
   }
   director.fade(0, 0.9f).act([this] { payoff(); });
-}
-
-void Game::payoff() {   // later: the lot is nearly empty
-  Actor &B = duel_.a[0], &T = duel_.a[1], &L = cast_.lonnie, &S = cast_.strother; bool late = fight.late; world_.set(true); stage(); crowd_.hidden = true; cast_.wyatt.fade = cast_.ofelia.fade = cast_.kid.fade = cast_.driver.fade = 0; energy_ = 0; mood_ = 0;
-  put(L, "payoff_lonnie", {1.2f, 0, -7.0f}, -0.6f); put(B, "payoff_boone", {0.2f, 0, -6.6f}, 0.3f); put(T, "payoff_truck", {-7.5f, 0.75f, 5.0f}, 2.2f); L.play(C("scene/lonnie_count", "crowd/idle_2")); B.play(C("scene/boone_sit_ice", "scene/boone_sit_tape")); T.play(C("scene/truck_sit_phone", "crowd/sit_1")); L.face = FACE_JOY; B.face = FACE_CALM; watch(B, L, 0.3f); hold(B, 0, "ice_bag"); hold(L, 0, "bills"); hold(T, 0, "phone"); S.fade = 0; vec3 mid = (L.pos + B.pos) * 0.5f, fw = yawDir(B.yaw), sd = rotate(yawQuat(B.yaw), {1, 0, 0}); world_.work(flat(mid) + sd * 2.6f + fw * 1.4f + vec3{0, 2.55f, 0}, flat(mid) + vec3{0, 0.9f, 0}, 9.0f);
-  director.start(&rig, &voice_); director.setFade(0); director.act([] { aud::play("engine_leave", {12, 1, 8}, 0.8f); aud::play("tire_gravel", {9, 0, 7}, 0.7f); }).cut(fixed(mid + fw * 5.2f + sd * 1.6f + vec3{0, 1.5f, 0}, mid + vec3{0, 1.15f, 0}, 38, fw * -0.12f)).fade(1, 1.6f).wait(1.4f)
-    .cut(closeUp(L, -0.5f, 1.45f, 0.02f, 34, 0.03f)).act([] { aud::play2d("money", 0.8f); }).say("ou_01", 0.35f).cut(over(B, L, 1, 38, 0.8f)).say("ou_02", 0.15f).cut(closeUp(B, 0.5f, 1.05f, 0.0f, 30, 0.02f)).act([&] { watch(B, L, 0.9f); }).say("ou_03", 0.3f).cut(closeUp(L, -0.4f, 1.15f, 0.0f, 31)).act([&] { L.play(C("scene/lonnie_listen", "crowd/idle_1"), 0.2f); watch(L, B); L.face = FACE_WORRY; }).say("ou_04", 0.8f).say("ou_05", 0.5f)
-    .cut(closeUp(T, 0.5f, 2.3f, 0.1f, 32, 0.05f)).wait(3.4f)
-    .act([&] { L.play(C("scene/lonnie_talk_2", "crowd/talk_2"), 0.3f); L.face = FACE_CALM; watch(L, B, 0.9f); }).cut(closeUp(L, -0.45f, 1.05f, 0.02f, 30, 0.02f)).say("ou_06", 0.2f).act([&] { L.again(C("scene/lonnie_snap", "crowd/talk_2"), 0.12f); }).wait(0.35f).act([] { aud::play2d("finger_snap", 1); }).wait(0.7f).say("ou_07", 0.7f).cut(closeUp(B, 0.42f, 0.98f, 0.0f, 29, 0.02f)).say("ou_08", 0.55f).cut(over(B, L, 1, 34, 0.72f)).say("ou_09", 0.6f);
-  if (late) director.act([&] { L.look = 0; }).say("ou_late", 0.5f);
-  // Strother never got out. The tinted window comes down an inch and goes back up, and the pickup leaves without hurrying.
-  hTruck2_ = aud::loop("engine_idle", world_.truckPoint({0, 0.8f, 2.0f}), 0.0f); vec3 door = world_.truckPoint({-0.98f, 1.40f, 0.42f}), eye = world_.truckPoint({-2.60f, 1.30f, 1.95f}), tail = world_.truckPoint({0, 0.95f, -3.4f}), pile = flat(M("strother")) + vec3{0, 0.03f, 0}, away = normalize(flat(world_.truckPoint({0, 0, 1}) - world_.truckPoint({0, 0, 0}))), left = cross({0, 1, 0}, away);
-  director.act([this, door] { if (hTruck2_) aud::gain(hTruck2_, 0.8f, 0.6f); world_.work(world_.truckPoint({-3.4f, 2.7f, 4.2f}), door, 38.0f); }).cut(fixed(eye, door, 30, normalize(door - eye) * 0.05f, {}, 0.007f)).wait(late ? 0.5f : 1.0f);
-  if (!late) director.act([this] { aud::play2d("window_down", 0.9f); winTo_ = 1; }).wait(2.3f).act([this] { aud::play2d("window_up", 0.9f); winTo_ = 0; }).wait(1.1f);
-  vec3 low = pile - away * 2.05f + left * 0.42f + vec3{0, 0.24f, 0};
-  director.cut([=](gfx::Camera& c, float t) { float k = smooth01(sat((t - 0.7f) / 1.3f)); c.eye = low; c.at = lerp(pile + vec3{0, 0.10f, 0}, tail + away * 2.0f + vec3{0, -0.18f, 0}, 0.8f * k); c.fov = 33 * DEG; c.focus = lerpf(length(pile - low), length(tail - low) + 1.0f, k); c.aperture = 0.010f; }).wait(0.9f)
-    .act([this] { rollT_ = 0; aud::play("engine_leave", world_.truckPoint({0, 0.8f, 0}), 1); aud::play("tire_gravel", world_.truckPoint({0, 0, -2}), 0.8f); }).wait(4.2f).fade(0, 1.6f).act([this] { go(Mode::Card); });
 }
 
 // ---------------------------------------------------------------- after a loss

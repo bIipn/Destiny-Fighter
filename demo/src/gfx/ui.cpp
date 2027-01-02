@@ -87,6 +87,7 @@ float stick(PadKind k, float x, float y, float s, vec2 d, float a) {
 }
 void fade(vec4 c) { if (c.w > 0.002f) panel(left() - 4, -gOy / gScale - 4, right() - left() + 8, H + 2 * gOy / gScale + 8, c, 0); }
 GLuint image(const char* path) { auto it = gPics.find(path); if (it != gPics.end()) return it->second; const std::string p = std::string(plat::assetRoot()) + path; FILE* f = fopen(p.c_str(), "rb"); if (f) fclose(f); return gPics[path] = f ? loadTexture(p.c_str(), TEX_CLAMP) : 0; }
+void forget(const char* path) { auto it = gPics.find(path); if (it == gPics.end()) return; if (it->second) glDeleteTextures(1, &it->second); gPics.erase(it); }
 void picture(GLuint pic, float x, float y, float w, float h, vec4 tint, float r, bool mirrored) {
   if (!pic || tint.w <= 0.002f) return; if (gCuts.empty() || gCuts.back().pic != pic) gCuts.push_back({gV.size(), pic}); quad(x, y, x + w, y + h, mirrored ? 1.0f : 0.0f, 0, mirrored ? 0.0f : 1.0f, 1, tint, {9, w / 2, h / 2, minf(r, minf(w, h) / 2)});
 }

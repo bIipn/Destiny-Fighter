@@ -4,7 +4,7 @@ Mouth movements are not in it: they are tiny, and the game reads them once, at t
 import gzip, os, re
 
 ASSETS = os.environ.get("DF_ASSETS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets"))
-LATER = "win_theme payday failed engine_leave tire_gravel money ice window_down window_up finger_snap".split(); SPOKEN_LATER = ("corner", "advice", "debrief", "outro")      # sounds, and groups of lines
+LATER = "win_theme payday failed engine_leave tire_gravel money cash_peel cash_tap cash_slap cash_rake press_stud ice window_down window_up finger_snap".split(); SPOKEN_LATER = ("corner", "advice", "debrief", "outro")      # sounds, and groups of lines
 KINDS = (("fighters' voices", r"/(grunt|effort|hurt|taunt|win|sig)_[a-z]+_\d"), ("their breath", r"/breath_"), ("Lonnie and the lot", r"/voice/vs_"), ("the story's end", r"/voice/(?!vs_)|/(" + "|".join(LATER) + r")[_.\d]*ogg"), ("music", r"/music/"), ("everything", ""))
 
 def rows(name): return [line for line in open(os.path.join(ASSETS, "audio", name)).read().split("\n") if line.strip()]

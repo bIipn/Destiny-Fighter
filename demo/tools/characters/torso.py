@@ -22,7 +22,7 @@ grow = lambda a, s: cv2.resize(a.astype(np.float32), (s, s), interpolation=cv2.I
 # ---------------------------------------------------------------- where things are
 def remember(p):
     """Keep the places of the untouched avatar: the map all skin painting goes by."""
-    p.rest = {k: p.canvas(k) for k in BOTH}
+    p.rest = {k: p.canvas(k) for k in BOTH}; p.rest_joints = p.m.bind_world()[0][0]
 
 def bare(p, k):
     """Mask of the skin this module may touch on picture k: all of the body, and of the head only what lies below the jaw."""
@@ -124,7 +124,7 @@ def sun(p, amount=1.0, sleeve=0.325, collar=1.455):
     for k in BOTH:
         q = p.rest[k].pos; m = bare(p, k); x, y, z = np.abs(q[..., 0]), q[..., 1], q[..., 2]; w = pt.noise3(q, 0.02, 2, 5) * 0.004; neck = collar - 0.75 * np.clip(0.075 - x, 0, 1) * (z > 0.02) + w
         pale = pt.smooth(sleeve + 0.012, sleeve - 0.012, x + w) * pt.smooth(neck + 0.012, neck - 0.012, y) * m; tint(p, k, (1.05, 1.085, 1.105), pale * amount)
-        P = p.m.bind_world()[0][0]; red = np.zeros(q.shape[:2], np.float32)
+        P = p.rest_joints; red = np.zeros(q.shape[:2], np.float32)
         for bone, r in (("L Forearm", 0.055), ("R Forearm", 0.055), ("L Calf", 0.075), ("R Calf", 0.075)): red += np.exp(-np.sum((q - P[mx.B[bone]]) ** 2, -1) / r ** 2)
         tint(p, k, (1.02, 0.91, 0.90), np.clip(red, 0, 1) * m)
 

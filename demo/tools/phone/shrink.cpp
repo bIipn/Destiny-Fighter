@@ -1,9 +1,10 @@
 // Makes the small meshes the phone version draws (assets/lite/*.dfl) from the big ones.
-//   shrink <assets folder> <name> ...      name: characters/boone, env/ground, ...; "all" for every model
+//   shrink <assets folder> <name> ...      name: characters/boone, env/ground, env/plaza/church, ...; "all" for every model
 //   --dfm <file> <level>                   also writes one level of the last model as a normal .dfm, to look at it with dfview (level -1: the shadow body)
 //   --force                                make it again even if nothing changed
 // Models whose big mesh has not changed since the last time are left alone.
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -12,13 +13,16 @@
 #include <vector>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#include "asset/material.h"
+#include "asset/scene.h"
 #include "gfx/lite_mesh.h"
 #include "meshoptimizer/meshoptimizer.h"
 
-void logf(const char* f, ...);
+void logf(const char* f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); printf("\n"); }
 namespace {
 using namespace gfx::lite;
-struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = false; float hands = 1; };      // triangles for each level, and for the shadow; hair: how many of the hair cards stay; loose: many separate things in one model; hands: see prepare()
+struct Plan { std::vector<int> levels; int shadow; float hair = 1; bool loose = false; float hands = 1; bool told = false; };      // triangles for each level, and for the shadow; hair: how many of the hair cards stay; loose: many separate things in one model; hands: see prepare(). told: the scene of the place says how many
 
 Plan planFor(const std::string& n) {
   auto is = [&](const char* s) { return n.find(s) != std::string::npos; };
@@ -49,6 +53,21 @@ Plan planFor(const std::string& n) {
   return {{700}, 160};
 }
 
+// ---- the places that have a folder of their own (assets/env/<place>): the scene and the materials in there say what a model needs
+struct Folder { Scene scene; std::unordered_map<std::string, MaterialDef> defs; };
+std::string folderOf(const std::string& name) { const size_t a = name.find('/'), b = name.rfind('/'); return a == b ? "" : name.substr(a + 1, b - a - 1); }      // env/plaza/church: plaza
+Folder* placeOf(const std::string& root, const std::string& name) {
+  static std::map<std::string, Folder> known; const std::string f = folderOf(name); if (f.empty()) return nullptr; auto [it, fresh] = known.emplace(f, Folder{}); const std::string at = root + "env/" + f + "/";
+  if (fresh) { loadScene((at + "scene.txt").c_str(), it->second.scene); loadMaterials((at + "materials.txt").c_str(), it->second.defs); } return &it->second;
+}
+u32 flagsIn(const Folder* place, const std::string& mat) { if (!place) return 0; auto it = place->defs.find(mat); return it == place->defs.end() ? 0 : it->second.flags; }
+bool noShadow(const Folder* place, const std::string& mat) { if (!place) return false; auto it = place->defs.find(mat); return it != place->defs.end() && (it->second.shines() || (it->second.flags & (MAT_NOSHADOW | MAT_PAINTED | MAT_GROUND))); }
+Plan planFor(const Folder& place, const std::string& file, const Mesh& m) { // small things stay as they are, large ones keep nearly half; phone=9000 on the mesh's line in scene.txt says it otherwise
+  const int all = int(m.indices.size() / 3); int wish = 0, solid = 0; for (auto& x : place.scene.meshes) if (x.file == file) wish = std::max(wish, x.phone); for (auto& s : m.subs) if (!noShadow(&place, s.material)) solid += int(s.count / 3);
+  bool ground = false; for (auto& s : m.subs) ground |= (flagsIn(&place, s.material) & MAT_GROUND) != 0;      // a floor keeps its corners: its picture is laid by them, in rings or along a path
+  Plan p{{wish > 0 ? wish : ground ? std::min(all, 24000) : all <= 1500 ? all : std::min(14000, std::max(1500, all * 45 / 100))}, std::min(solid, std::max(200, std::min(900, solid / 10)))}; p.loose = true; p.told = wish > 0; return p;
+}
+
 // ---- the body bent the way it is in the game: corners there are worth more than corners on a stiff limb
 std::vector<std::vector<vec3>> bent(const Mesh& m, const std::string& root) {
   std::vector<std::vector<vec3>> out;
@@ -61,11 +80,11 @@ std::vector<std::vector<vec3>> bent(const Mesh& m, const std::string& root) {
   return out;
 }
 
-struct Work { const Mesh& m; bool far = false; std::vector<float> pos, attr, weight; size_t na = 0; std::vector<u8> lock; float extent = 1; };
+struct Work { const Mesh& m; const Folder* place = nullptr; bool far = false; std::vector<float> pos, attr, weight; size_t na = 0; std::vector<u8> lock; float extent = 1; };
 void prepare(Work& w, const std::string& root, float hands) {
   const Mesh& m = w.m; size_t n = m.verts.size(); vec3 e = m.bmax - m.bmin; w.extent = maxf(e.x, maxf(e.y, e.z)); auto poses = m.skinned() ? bent(m, root) : std::vector<std::vector<vec3>>();
   float uv = 1e-3f; for (auto& v : m.verts) uv = maxf(uv, maxf(fabsf(v.uv[0]), fabsf(v.uv[1]))); bool person = m.skinned();
-  w.weight = {0.35f, 0.35f, 0.35f, 0.5f, 0.5f, 0.1f, 0.1f, 0.1f}; for (size_t k = 0; k < poses.size() * 3; k++) w.weight.push_back(0.8f); w.na = w.weight.size();
+  w.weight = {0.35f, 0.35f, 0.35f, 0.5f, 0.5f, 0.1f, 0.1f, 0.1f}; for (size_t k = 0; k < poses.size() * 3; k++) w.weight.push_back(0.8f); bool wind = false; if (!person) for (auto& v : m.verts) wind |= v.color[3] < 255; if (wind) w.weight.push_back(0.4f); w.na = w.weight.size();      // wind: how firmly each corner is held
   // people talk and fight with their hands, but those are small: the tool sees them larger than they are, and so leaves them their fingers
   auto handOf = [&](int j) { for (; j >= 0; j = m.parent[size_t(j)]) if (j == B_L_HAND || j == B_R_HAND) return j; return -1; };
   auto larger = [&](const Vertex& v) {
@@ -77,7 +96,7 @@ void prepare(Work& w, const std::string& root, float hands) {
     for (float x : v.normal) w.attr.push_back(x);
     for (float x : v.uv) w.attr.push_back(person ? x : x / uv);
     w.attr.push_back(v.color[0] / 255.0f); w.attr.push_back(v.color[2] / 255.0f); w.attr.push_back(v.color[person ? 3 : 1] / 255.0f);
-    for (auto& p : poses) for (int k = 0; k < 3; k++) w.attr.push_back(p[i][k] / w.extent);
+    for (auto& p : poses) for (int k = 0; k < 3; k++) w.attr.push_back(p[i][k] / w.extent); if (wind) w.attr.push_back(v.color[3] / 255.0f);
   }
   // corners shared by two materials stay where they are, so no gaps open between them
   std::map<std::tuple<i32, i32, i32>, int> seen; w.lock.assign(n, 0); auto key = [&](u32 i) { const float* p = m.verts[i].pos; return std::make_tuple(i32(floorf(p[0] * 20000 + 0.5f)), i32(floorf(p[1] * 20000 + 0.5f)), i32(floorf(p[2] * 20000 + 0.5f))); };
@@ -86,7 +105,7 @@ void prepare(Work& w, const std::string& root, float hands) {
 }
 
 bool isHair(const std::string& mat) { return mat.find("_hair") != std::string::npos || mat.find("_beard") != std::string::npos; }
-bool isLamp(const std::string& mat) { return mat == "lit" || mat == "far_lights" || mat == "truck_lamps" || mat == "cab_light" || mat.compare(0, 6, "phone_") == 0; }      // small, but what the eye looks for at night: none of them may disappear
+bool isLamp(const Folder* place, const std::string& mat) { if (place) { auto it = place->defs.find(mat); return it != place->defs.end() && it->second.shines() && !(it->second.flags & MAT_PAINTED); } return mat == "lit" || mat == "far_lights" || mat == "truck_lamps" || mat == "cab_light" || mat.compare(0, 6, "phone_") == 0; }      // small, but what the eye looks for at night: none of them may disappear
 
 // The separate things in a list of triangles (chairs, bottles, ...): corners at the same place belong together.
 std::vector<std::vector<u32>> pieces(const Mesh& m, const std::vector<u32>& in) {
@@ -97,13 +116,26 @@ std::vector<std::vector<u32>> pieces(const Mesh& m, const std::vector<u32>& in) 
   std::map<u32, std::vector<u32>> by; for (size_t i = 0; i < in.size(); i += 3) { auto& s = by[find(in[i])]; s.insert(s.end(), &in[i], &in[i] + 3); } std::vector<std::vector<u32>> out; for (auto& [k, s] : by) out.push_back(std::move(s)); return out;
 }
 // A coarse body for shadows out of many separate things: each one is made coarse by itself, what is too small to throw a shadow worth seeing is left out.
-std::vector<u32> coarse(const Mesh& m, const std::vector<float>& pos, const std::vector<u32>& in, size_t want) {
+// together: what would get less than a box all by itself (the stones of a wall, the rails of a fence) is melted into one rough body first, or a wall of a thousand stones would need a thousand boxes.
+std::vector<u32> coarse(const Mesh& m, const std::vector<float>& pos, const std::vector<u32>& in, size_t want, bool together) {
   struct Piece { std::vector<u32> idx; float area = 0; }; std::vector<Piece> all; float total = 0; auto P = [&](u32 i) { const float* p = m.verts[i].pos; return vec3{p[0], p[1], p[2]}; };
   for (auto& p : pieces(m, in)) { vec3 lo = P(p[0]), hi = lo; float a = 0; for (size_t i = 0; i < p.size(); i += 3) { a += length(cross(P(p[i + 1]) - P(p[i]), P(p[i + 2]) - P(p[i]))) * 0.5f; for (int k = 0; k < 3; k++) { lo = vmin(lo, P(p[i + size_t(k)])); hi = vmax(hi, P(p[i + size_t(k)])); } } if (length(hi - lo) < 0.12f) continue; total += a; all.push_back({std::move(p), a}); }
-  std::vector<u32> out; for (auto& p : all) {
+  std::vector<u32> out, small; float rest = 0; if (together) for (size_t i = 0; i < all.size();) { if (float(want) * all[i].area / total >= 36) { i++; continue; } small.insert(small.end(), all[i].idx.begin(), all[i].idx.end()); rest += all[i].area; all.erase(all.begin() + long(i)); }
+  if (!small.empty()) { const size_t mine = std::max(size_t(float(want) * rest / total) / 3 * 3, size_t(36)); std::vector<u32> o(small.size()); o.resize(small.size() <= mine ? 0 : meshopt_simplifySloppy(o.data(), small.data(), small.size(), pos.data(), m.verts.size(), 12, nullptr, mine, 1.0f, nullptr)); out = small.size() <= mine ? small : o; }
+  for (auto& p : all) {
     size_t mine = size_t(float(want) * p.area / total) / 3 * 3; if (mine < 36) mine = 36; std::vector<u32> o(p.idx.size()); size_t n = p.idx.size() <= mine ? 0 : meshopt_simplify(o.data(), p.idx.data(), p.idx.size(), pos.data(), m.verts.size(), 12, mine, 1.0f, meshopt_SimplifySparse, nullptr);
     if (n > mine * 3 / 2) { std::vector<u32> q(p.idx.size()); size_t g = meshopt_simplifySloppy(q.data(), p.idx.data(), p.idx.size(), pos.data(), m.verts.size(), 12, nullptr, mine, 1.0f, nullptr); if (g >= 24) { o = q; n = g; } }
     if (!n) { o = p.idx; n = o.size(); } out.insert(out.end(), o.begin(), o.begin() + long(n));
+  }
+  return out;
+}
+
+// Leaves, paper, feathers: pictures with holes on little sheets. They must not lose their corners; some are left out and the others grow.
+std::vector<u32> fewerCards(Mesh& m, const std::vector<u32>& in, float keep) {
+  std::vector<u32> out; float owed = 0.5f; const float grow = minf(1 / sqrtf(maxf(keep, 0.02f)), 2.5f);
+  for (auto& p : pieces(m, in)) {
+    owed += keep; if (p.size() <= 48 && owed < 1) continue; if (p.size() > 48) { out.insert(out.end(), p.begin(), p.end()); owed -= keep; continue; } owed -= 1; std::vector<u32> v = p; std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());
+    vec3 mid; for (u32 i : v) mid += vec3{m.verts[i].pos[0], m.verts[i].pos[1], m.verts[i].pos[2]} * (1.0f / float(v.size())); for (u32 i : v) for (int k = 0; k < 3; k++) m.verts[i].pos[k] = mid[k] + (m.verts[i].pos[k] - mid[k]) * grow; out.insert(out.end(), p.begin(), p.end());
   }
   return out;
 }
@@ -129,14 +161,14 @@ std::vector<u32> thinHair(Mesh& m, const std::vector<u32>& in, float keep) {
 }
 
 std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>>& from, int target, bool shadow, bool loose) {
-  const Mesh& m = w.m; size_t total = 0, fixed = 0; auto keep = [&](size_t i) { return isHair(m.subs[i].material) && !shadow; };
+  const Mesh& m = w.m; size_t total = 0, fixed = 0; auto keep = [&](size_t i) { return (isHair(m.subs[i].material) && !shadow) || (flagsIn(w.place, m.subs[i].material) & MAT_ALPHA); };
   for (size_t i = 0; i < from.size(); i++) (keep(i) ? fixed : total) += from[i].size() / 3;
   float share = total ? sat((float(target) - float(fixed)) / float(total)) : 1; std::vector<std::vector<u32>> out;
   for (size_t i = 0; i < from.size(); i++) {
     const auto& in = from[i]; if (in.empty() || keep(i) || share >= 1) { out.push_back(in); continue; }
     float mine = share; const std::string& mat = m.subs[i].material; bool head = mat.find("_head") != std::string::npos;
     if (m.skinned() && !shadow) mine *= head ? 1.25f : 0.92f;                                       // faces keep more than trousers
-    bool lamp = !shadow && isLamp(mat); if (lamp && mine < 0.4f) mine = 0.4f;
+    bool lamp = !shadow && isLamp(w.place, mat); if (lamp && mine < 0.4f) mine = 0.4f;
     if (!shadow && mat == "far_lights") {                                                           // balls a few pixels wide: eight triangles each are plenty
       std::vector<u32> o; for (auto& p : pieces(m, in)) { std::vector<u32> q(p.size()); size_t n = p.size() > 24 && p.size() < 100 ? meshopt_simplify(q.data(), p.data(), p.size(), w.pos.data(), m.verts.size(), 12, 24, 1.0f, meshopt_SimplifySparse | meshopt_SimplifyPermissive, nullptr) : 0; if (n < 12) { q = p; n = p.size(); } o.insert(o.end(), q.begin(), q.begin() + long(n)); }
       out.push_back(o); continue;
@@ -151,7 +183,7 @@ std::vector<std::vector<u32>> reduce(Work& w, const std::vector<std::vector<u32>
       std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifyWithAttributes(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, w.attr.data(), w.na * 4, wt.data(), w.na, shadow ? nullptr : lock.data(), want, 1.0f, opt | meshopt_SimplifyPermissive | (!shadow && w.far && !m.skinned() ? 0u : unsigned(meshopt_SimplifyPrune)), nullptr);
       if (g2 < got) { p.resize(g2); o = p; }
     }
-    if (shadow && loose) o = coarse(m, w.pos, in, want);
+    if (shadow && loose) o = coarse(m, w.pos, in, want, w.place != nullptr);
     else if (shadow && o.size() > want * 5 / 4) { std::vector<u32> p(in.size()); size_t g2 = meshopt_simplifySloppy(p.data(), in.data(), in.size(), w.pos.data(), m.verts.size(), 12, nullptr, want, 1.0f, nullptr); if (g2 && g2 < o.size()) { p.resize(g2); o = p; } }
     std::vector<u32> c(o.size()); if (!o.empty()) meshopt_optimizeVertexCache(c.data(), o.data(), o.size(), m.verts.size()); out.push_back(c);
   }
@@ -216,17 +248,20 @@ bool whole(const Mesh& m, const SmallMesh& s, const Level& l, float slack = 0.03
   for (int k = 0; k < 3; k++) if (lo[k] > m.bmin[k] + 0.08f * big[k] + slack || hi[k] < m.bmax[k] - 0.08f * big[k] - slack) return false; return true;
 }
 
+bool toldFor(const Folder& place, const std::string& name) { const std::string file = name.substr(name.rfind('/') + 1) + ".dfm"; for (auto& x : place.scene.meshes) if (x.file == file && x.phone > 0) return true; return false; }
+
 bool shrink(const std::string& root, const std::string& name, bool force, const char* dfm, int level) {
+  const Folder* place = placeOf(root, name); if (place) mkdir((root + "lite/" + folderOf(name)).c_str(), 0755);
   std::string big = root + name + ".dfm", own = root + "../tools/env/light/" + name.substr(name.find('/') + 1) + ".dfm", from = stampOf(own.c_str()) ? own : big;  // the trucks have a small version of their own, whole and clean: it is taken as it is
   std::string to = root + "lite/" + name.substr(name.find('/') + 1) + ".dfl"; u32 stamp = stampOf(big.c_str());                                               // the game asks whether this is still the stamp of the big mesh
   if (!stamp) { printf("%s is missing\n", big.c_str()); return false; }
-  { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp && !(from == own && newer(own, to))) return true; }
+  { SmallMesh old; if (!force && !dfm && loadSmall(to.c_str(), old) && old.stamp == stamp && !(from == own && newer(own, to)) && !(place && toldFor(*place, name) && newer(root + "env/" + folderOf(name) + "/scene.txt", to))) return true; }
   Mesh m; if (!loadMesh(from.c_str(), m)) return false;
-  Plan plan = planFor(name); if (from == own) { plan.levels = {100000, 3800}; Mesh b; if (loadMesh(big.c_str(), b)) straightBand(m, b); }
+  Plan plan = place ? planFor(*place, name.substr(name.rfind('/') + 1) + ".dfm", m) : planFor(name); if (from == own) { plan.levels = {100000, 3800}; Mesh b; if (loadMesh(big.c_str(), b)) straightBand(m, b); }
   if (name.find("env/pebble") != std::string::npos || name.find("env/rock") != std::string::npos) weld(m);
   SmallMesh s; startSmall(m, s); s.stamp = stamp;
-  std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : t); }
-  Work w{m}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
+  std::vector<std::vector<u32>> all; for (auto& b : m.subs) { std::vector<u32> t(m.indices.begin() + b.first, m.indices.begin() + b.first + b.count); const float cards = float(plan.levels[0]) / maxf(float(m.indices.size() / 3), 1); all.push_back(isHair(b.material) && plan.hair < 1 && b.count > 3000 ? thinHair(m, t, plan.hair) : (flagsIn(place, b.material) & MAT_ALPHA) && cards < 1 ? fewerCards(m, t, cards) : t); }
+  Work w{m, place}; prepare(w, root, plan.hands); std::vector<std::vector<u32>> now = all; bool first = true;
   for (int t : plan.levels) {
     // far away hair may take three tenths of the triangles and no more: the body needs the others
     size_t hair = 0; if (!first) for (size_t i = 0; i < now.size(); i++) if (isHair(m.subs[i].material)) hair += now[i].size() / 3; float part = 0.3f * float(t);
@@ -234,6 +269,7 @@ bool shrink(const std::string& root, const std::string& name, bool force, const 
     std::vector<std::vector<u32>> next; std::vector<u32> order; Level l; for (float more = 1; more < 3; more *= 1.25f) { next = reduce(w, now, int(float(t) * more), false, false); order.clear(); l = makeLevel(m, s, next, &order); if (whole(m, s, l)) break; }
     if (!whole(m, s, l)) { printf("%s: something is missing at %d triangles\n", name.c_str(), t); return false; } now = next; s.levels.push_back(l); if (first) addMorphs(m, order, s); first = false; w.far = true;
   }
+  if (place) { float solid = 0; for (size_t i = 0; i < all.size(); i++) { if (noShadow(place, m.subs[i].material)) all[i].clear(); solid += float(all[i].size() / 3); } for (size_t i = 0; i < all.size(); i++) if (flagsIn(place, m.subs[i].material) & MAT_ALPHA) all[i] = fewerCards(m, all[i], minf(float(plan.shadow) / maxf(solid, 1), 1)); }
   if (plan.shadow) { for (float more = 1; more < 3; more *= 1.25f) { s.shadow = makeLevel(m, s, reduce(w, all, int(float(plan.shadow) * more), true, plan.loose)); if (whole(m, s, s.shadow, 0.08f)) break; } } else s.shadow = makeLevel(m, s, std::vector<std::vector<u32>>(m.subs.size()));
   if (plan.shadow && !whole(m, s, s.shadow, 0.08f)) { printf("%s: something is missing in the shadow\n", name.c_str()); return false; }
   std::string tmp = to + ".new"; if (!saveSmall(tmp.c_str(), s)) { printf("could not write %s\n", tmp.c_str()); return false; } rename(tmp.c_str(), to.c_str());
@@ -250,6 +286,10 @@ std::vector<std::string> listed(const std::string& folder, const char* ending) {
   closedir(o); std::sort(f.begin(), f.end()); return f;
 }
 
+std::vector<std::string> folders(const std::string& in) {
+  std::vector<std::string> f; DIR* o = opendir(in.c_str()); if (!o) return f; while (dirent* e = readdir(o)) { struct stat s; if (e->d_name[0] != '.' && stat((in + "/" + e->d_name).c_str(), &s) == 0 && S_ISDIR(s.st_mode)) f.push_back(e->d_name); } closedir(o); std::sort(f.begin(), f.end()); return f;
+}
+
 int main(int c, char** v) {
   std::string root; std::vector<std::string> names; bool force = false; const char* dfm = nullptr; int level = 0;
   for (int i = 1; i < c; i++) { std::string a = v[i]; if (a == "--force") force = true; else if (a == "--dfm" && i + 2 < c) { dfm = v[i + 1]; level = atoi(v[i + 2]); i += 2; } else if (root.empty()) root = a + "/"; else names.push_back(a); }
@@ -257,7 +297,13 @@ int main(int c, char** v) {
   if (names[0] == "all") {
     names.clear(); std::vector<std::string> have;
     for (const char* d : {"characters", "env"}) for (auto& n : listed(root + d, ".dfm")) { names.push_back(std::string(d) + "/" + n); have.push_back(n); }
+    std::vector<std::string> places; for (auto& n : folders(root + "env")) if (std::vector<u8> d; readFile((root + "env/" + n + "/scene.txt").c_str(), d)) { places.push_back(n); for (auto& x : listed(root + "env/" + n, ".dfm")) names.push_back("env/" + n + "/" + x); }
+    for (auto& n : folders(root + "lite")) { // what belongs to no model of a place any more
+      const bool gone = std::find(places.begin(), places.end(), n) == places.end(); std::vector<std::string> now = listed(root + "env/" + n, ".dfm"); for (auto& x : listed(root + "lite/" + n, ".dfl")) if (gone || std::find(now.begin(), now.end(), x) == now.end()) { printf("%s/%s has no big model any more: its small one is deleted\n", n.c_str(), x.c_str()); remove((root + "lite/" + n + "/" + x + ".dfl").c_str()); } if (gone) rmdir((root + "lite/" + n).c_str());
+    }
     for (auto& n : listed(root + "lite", ".dfl")) if (std::find(have.begin(), have.end(), n) == have.end()) { printf("%s has no big model any more: its small one is deleted\n", n.c_str()); remove((root + "lite/" + n + ".dfl").c_str()); }
   }
-  bool ok = true; for (auto& n : names) ok = shrink(root, n, force, dfm, level) && ok; return ok ? 0 : 1;
+  bool ok = true; for (auto& n : names) ok = shrink(root, n, force, dfm, level) && ok;
+  std::map<std::string, size_t> sum; for (auto& n : names) if (const std::string f = folderOf(n); !f.empty()) { struct stat s; if (stat((root + "lite/" + n.substr(n.find('/') + 1) + ".dfl").c_str(), &s) == 0) sum[f] += size_t(s.st_size); } for (auto& [f, k] : sum) printf("%s: %.1f MB for the phone%s\n", f.c_str(), double(k) / 1048576, k > (5u << 20) ? ", MORE THAN THE 5 MB A PLACE MAY HAVE" : "");
+  return ok ? 0 : 1;
 }

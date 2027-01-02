@@ -47,10 +47,10 @@ vec3 around(float y, vec3 up, float ring, float rough) {
 vec3 skyAt(vec3 d, float veil) {
   float low = max(d.y, 0.0);
 #ifdef SUN
-  float s = max(dot(d, uSun.xyz), 0.0), s3 = s * s * s; vec3 c = mix(uHorizon, uTop, 1.0 - exp(-low * 3.2)) + uSunCol * ((0.045 * s3 * s3 + 0.12 * pow(s, 48.0)) * exp(-low * 1.2)); return mix(c, uSunCol * (0.20 + 0.45 * s3 * s * s) + mix(uHorizon, uTop, 0.27) * 0.62, veil * 0.72);
+  float s = max(dot(d, uSun.xyz), 0.0), s3 = s * s * s; vec3 c = mix(uHorizon, uTop, 1.0 - exp(-low * 3.2)) + uSunCol * ((0.045 * s3 * s3 + 0.12 * pow(s, 48.0)) * exp(-low * 1.2)); return mix(c, uSunCol * (0.20 + 0.45 * s3 * s * s) + mix(uHorizon, uTop, 0.27) * 0.62, veil * 0.72 * uMore.w);
 #else
-  vec3 c = mix(vec3(0.0070, 0.0078, 0.0115), vec3(0.0016, 0.0020, 0.0042), smoothstep(-0.02, 0.5, d.y)) + vec3(0.020, 0.012, 0.006) * exp(-low * 14.0);
-  float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0), f2 = fl * fl, f4 = f2 * f2, f14 = f4 * f4 * f4 * f2; c += uFlareCol * ((0.030 * pow(fl, 90.0) + 0.010 * f14) * exp(-low * 5.0));
-  return c + (uBounce * 0.075 + uFlareCol * 0.0060 * (0.35 + 0.65 * fl)) * (exp(-low * 3.4) * (0.25 + 1.5 * veil * veil)) + uMoon * (0.06 + 0.30 * exp(-low * 4.5));
+  vec3 c = mix(uHorizon, uTop, smoothstep(-0.02, 0.5, d.y)) + uRim * exp(-low * 14.0);
+  float fl = max(dot(normalize(vec3(d.x, d.y * 0.55, d.z)), normalize(vec3(uFlareDir.x, 0.02, uFlareDir.z))), 0.0), f2 = fl * fl, f4 = f2 * f2, f14 = f4 * f4 * f4 * f2; c += uFlareCol * (mix(0.016 * f2 * fl, 0.030 * pow(fl, 90.0) + 0.010 * f14, uMore.x) * exp(-low * 5.0));
+  return c + (uBounce * 0.075 + uFlareCol * 0.0060 * (0.35 + 0.65 * fl)) * (exp(-low * 3.4) * (0.25 + 1.5 * veil * veil) * min(uMore.y, 1.5)) + uMoon * (0.06 + 0.30 * exp(-low * 4.5));
 #endif
 }

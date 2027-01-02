@@ -110,59 +110,6 @@ def lonnie_tape():
     return m.look(yaw=4, pitch=34, w=0.95, tilt=4).hands("grip", "cup")
 
 
-def lonnie_count():
-    """Bills onto the hood, and a licked thumb every so often."""
-    m = take("rbx/m_idle_neutral_03", "lonnie", 14.0, 20.7, 30).face(0, "Pelvis").center().loop(6.0, 0.6)
-    f = m.feet()
-    beat = m.t * 2.5
-    k = beat % 1
-    n = np.floor(beat)
-    lick = m.c([(0, 0), (4.15, 0), (4.5, 1), (4.75, 1), (5.15, 0), (6, 0)])
-    peel = ease(k / 0.35) * (1 - ease((k - 0.6) / 0.4))
-    m.move(y=-0.02, z=-0.03).torso(nod=17, turn=2.5 * wander(m.n, 30, 0.4, 5, True))
-    m.look(yaw=-3 - 7 * peel * (1 - lick), pitch=36 - 14 * lick + 3 * np.cos(2 * np.pi * k), w=0.9)
-    stack = np.array([0.07, 1.10, 0.31]) + 0.004 * np.stack([0 * k, np.cos(2 * np.pi * k), 0 * k], -1)
-    pile = np.stack([-0.20 - 0.012 * (n % 3), np.full(m.n, 1.075), 0.40 + 0.01 * (n % 2)], -1)
-    hand = (
-        (stack + [-0.075, 0.035, 0.03]) * (1 - peel[:, None])
-        + (pile + [0, 0.07, -0.05]) * peel[:, None]
-        + np.stack([0 * k, 0.05 * np.sin(np.pi * peel), 0 * k], -1)
-    )
-    fingers = np.stack([0.55 - 0.5 * peel, -0.45 + 1.1 * lick, 0.7 - 0.9 * lick], -1)
-    hand = hand * (1 - lick[:, None]) + (m.on_head(LIPS) - 0.115 * unit([0.4, 0.65, -0.2])) * lick[:, None]
-    m.reach("L", stack, elbow=(0.7, -1, -0.2), fingers=(-0.55, 0.05, 0.8), palm=(-0.25, 0.95, 0.1))
-    m.reach(
-        "R",
-        hand,
-        elbow=(-0.75, -0.9, -0.1),
-        fingers=fingers,
-        palm=np.stack([0.5 + 0 * k, -0.8 + 0.4 * lick, -0.1 - 0.9 * lick], -1),
-    )
-    return m.hands("cup", "pinch").set_feet(f)
-
-
-def lonnie_snap():
-    """ "Where you go all still, and then..." One snap, and the hand stays up there a while."""
-    m = take("rbx/m_idle_neutral_03", "lonnie", 8.0, 10.2, 60).face(0, "Pelvis").center()
-    snap = 0.35
-    chest = m.pos("Spine2")
-    w = m.c([(0, 0), (0.26, 1), (1.25, 1), (1.95, 0), (2.2, 0)])
-    pop = m.c([(0, 0), (snap - 0.03, 0), (snap + 0.03, 1), (0.70, 0.4), (2.2, 0)])
-    hand = chest + np.stack([-0.20 - 0.015 * pop, 0.05 - 0.045 * pop, np.full(m.n, 0.33)], -1)
-    fingers = np.stack([0.35 * np.ones(m.n), 0.85 - 0.5 * pop, 0.55 + 0.3 * pop], -1)
-    m.torso(nod=4 * w, turn=-4 * w, eyes=0.8).reach(
-        "R", hand, w=w, elbow=(-0.6, -1, -0.1), fingers=fingers, palm=(0.8, 0.2, -0.45)
-    ).look(pitch=4, w=0.5 * w)
-    return (
-        m.hands(
-            "relaxed",
-            [(0, "relaxed"), (0.24, "snap"), (snap - 0.03, "snap"), (snap + 0.03, "half"), (1.2, "half"), (1.8, "relaxed")],
-        )
-        .plant()
-        .event(snap, "snap")
-    )
-
-
 # ---------------------------------------------------------------- Boone, away from the fight: nothing wasted
 def seat(m, height, fold=0, gap=0.16, out=0.36, toe=8):
     """Sit square on something with both soles on the ground."""
@@ -192,14 +139,19 @@ def boone_sit_tape():
     return m.look(yaw=3 * wander(m.n, 30, 0.25, 3, True), pitch=12, w=0.8, tilt=0).hands("half", "loose")
 
 
-def boone_sit_ice():
-    m = take("rbx/m_sit_table_idle_neutral_01", "boone", 6.0, 13.8, 30).face(0, "Pelvis").loop(7.0, 0.6)
-    seat(m, 0.60, fold=17, out=0.40, gap=0.17)
-    m.torso(tilt=-4, turn=3)
-    head = m.look(yaw=-6, pitch=20, w=0.9, tilt=-8).pos("Head")
+def sit_with_ice(start, seconds, fps=30, loop=False, **look):
+    """Boone on the bumper, a bag of ice against his cheek, the other hand on his knee."""
+    m = take("rbx/m_sit_table_idle_neutral_01", "boone", start, start + seconds + 0.8 * loop, fps).face(0, "Pelvis")
+    m = m.loop(seconds, 0.6) if loop else m.cut(0, seconds)
+    seat(m, 0.60, fold=17, out=0.40, gap=0.17).torso(tilt=-4, turn=3)
+    head = m.look(w=0.9, **look).pos("Head")
     m.reach("L", head + [0.105, -0.055, 0.055], elbow=(0.75, -1, 0.35), fingers=(-0.05, 0.85, -0.15), palm=(-1, 0, -0.25))
-    m.reach("R", on_thigh(m, "R", 0.12, 0.0, 0.105, -0.01), elbow=(-1, 0, -0.4), fingers=(0.35, -0.3, 1), palm=(0.35, 0.95, 0.2))
+    m.reach("R", on_thigh(m, "R", 0.22, 0.01, 0.195, -0.010), elbow=(-1, -0.2, -0.4), fingers=(0.10, -0.45, 1), palm=(-0.15, -1, -0.45))
     return m.hands("cup", "relaxed")
+
+
+def boone_sit_ice():
+    return sit_with_ice(6.0, 7.0, loop=True, yaw=-6, pitch=20, tilt=-8)
 
 
 def boone_stand():

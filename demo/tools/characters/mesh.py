@@ -31,7 +31,7 @@ def smooth(a, b, x):
     """0 at a, 1 at b, with soft ends."""
     t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
-def avatar_dir(name): return os.path.join(WORK, "src/Assets/Avatars", "Adults" if "_Adult_" in name else "Professions", name)
+def avatar_dir(name): return os.path.join(WORK, "src/Assets/Avatars", "Adults" if "_Adult_" in name or "_Party_" in name else "Professions", name)
 
 def load_avatar(name, faces=False):
     """One avatar at its original size, optionally with face shapes. Converted once, then kept."""

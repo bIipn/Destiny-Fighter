@@ -151,6 +151,96 @@ def tape(p, width=0.0185, seed=21):
     m.verts["pos"] = pts + m.verts["normal"].astype(float) * push[:, None]; p.changed(); return done
 
 
+# ---------------------------------------------------------------- patterns, painted over the photographed cloth
+def near(cv, points, far=0.2):
+    """How far every texel lies from a row of points, in metres."""
+    from scipy.spatial import cKDTree
+    d = np.full(cv.on.shape, far, np.float32); d[cv.on] = np.minimum(cKDTree(points).query(cv.pos[cv.on])[0], far) if len(points) else far; return d
+
+def neckline(p):
+    """The neck opening of the clothes as a dense row of points."""
+    ring = p.m.verts["pos"][mx.open_edge(p.m, "_body", top=True)].astype(float); return np.concatenate([ring + (np.roll(ring, -1, 0) - ring) * f for f in np.linspace(0, 1, 16)])
+
+def cuffs(p, width=0.018):
+    """Mask of the last `width` metres of both sleeves, straight across."""
+    cv = p.canvas(); P = p.m.bind_world()[0][0]; cloth = p.where("torso", "sleeves") * cv.on; arm = cv.bones("L UpperArm", "R UpperArm", "L Forearm", "R Forearm"); out = np.zeros(cloth.shape, np.float32)
+    for side in "LR": A, E = P[mx.B[side + " UpperArm"]], P[mx.B[side + " Forearm"]]; u = (cv.pos - A) @ (E - A) / np.linalg.norm(E - A); own = (cv.pos[..., 0] * A[0] > 0) & (cloth > 0) & (arm > 0.5); out = np.where(own, pt.smooth(0.0012, -0.0012, u[own].max() - width - u), out)
+    return out.astype(np.float32)
+
+def light(p, kinds, amount=0.10):
+    """What light does to the folds of real cloth, worked out from the relief and put into the colour: crests paler, hollows darker. For cloth that is painted from nothing."""
+    t = p.t["body"]; s = p.size["body"]; n = t["normal"] * 2 - 1; hump = pt.cv2.Sobel(n[..., 0], pt.cv2.CV_32F, 1, 0, ksize=3) - pt.cv2.Sobel(n[..., 1], pt.cv2.CV_32F, 0, 1, ksize=3); m = p.where(*kinds, soft=0.8) * p.canvas().on; k = np.zeros((s, s), np.float32)
+    for r in (s / 500, s / 200, s / 80): h = pt.blur(hump * m, r); k += h / max(float(h[m > 0.5].std()), 1e-6)
+    k = np.clip(k / 2, -2.2, 1.6); t["color"] = np.clip(t["color"] * (1 + amount * k * m)[..., None], 0, 1); t["cavity"] = t.get("cavity", np.ones((s, s), np.float32)) * (1 - 0.14 * np.clip(-k, 0, 2) * m)
+
+def legs_only(p):
+    """Bare knees and shins count as trousers, so that wear() changes them too."""
+    w = mx.weights(p.m); T = mx.tris(p.m, "_body").astype(int); p.kind[w[T][:, :, [mx.B[f"{a} {b}"] for a in "LR" for b in ("Thigh", "Calf", "Foot")]].sum(-1).mean(1) > 0.5] = 3; p.changed()
+
+def longer(p, drop=0.07, reach=0.16, air=0.011):
+    """Let a shirt that ended at the waist hang down over the trousers: its lowest `reach` metres are pulled down, always a little in front of what is underneath."""
+    m = p.m; T = mx.tris(m, "_body").astype(int); q = m.verts["pos"].astype(float); shirt = np.unique(T[p.kind == 2]); low = q[shirt, 1].min(); ids = shirt[q[shirt, 1] < low + reach]; legs = T[p.kind == 3]; leg = np.concatenate([q[np.unique(legs)], q[legs].mean(1)] + [(q[legs[:, i]] + q[legs[:, (i + 1) % 3]]) / 2 for i in range(3)])
+    new = q.copy(); new[ids, 1] -= drop * pt.smooth(low + reach, low, q[ids, 1])
+    for i in ids:
+        by = leg[np.abs(leg[:, 1] - new[i, 1]) < 0.025][:, [0, 2]]
+        if not len(by): continue
+        c = np.array([0, (by[:, 1].max() + by[:, 1].min()) / 2]); d = new[i, [0, 2]] - c; r = np.linalg.norm(d); d /= r; e = by - c; out = e @ d; side = np.abs(e @ [d[1], -d[0]]); f = (side < 0.020) & (out > 0); r = max(r, out[f].max() + air) if f.any() else r; new[i, [0, 2]] = c + d * r
+    w = mx.weld(q); n = np.bincount(w); mx.move(m, np.stack([np.bincount(w, new[:, j])[w] / n[w] for j in range(3)], 1)); p.changed()
+
+def jersey(p, main=(16, 62, 72), second=(226, 216, 194), band=(1.245, 1.325), seed=19):
+    """A football shirt painted from nothing, so that no name, number or badge is left: one broad band round the chest, collar and cuffs in the second colour."""
+    t = p.t["body"]; cv = p.canvas(); s = p.size["body"]; k = p.where("torso", "sleeves", soft=0.7); y = cv.pos[..., 1] + 0.004 * pt.noise3(cv.pos, 0.16, 2, seed); column = (np.abs(np.arange(s) / s - 0.5) < 0.155)[None] * 1.0; line = lambda a, b: pt.smooth(a - 0.0012, a + 0.0012, y) * pt.smooth(b + 0.0012, b - 0.0012, y)
+    collar = pt.smooth(0.0190, 0.0165, near(cv, neckline(p))); edge = np.maximum(collar, cuffs(p)); two = np.maximum((line(*band) + line(band[0] - 0.013, band[0] - 0.007) + line(band[1] + 0.007, band[1] + 0.013)) * column * (1 - edge), edge)
+    c = pt.mix(np.broadcast_to(np.array(main, np.float32) / 255, (s, s, 3)).astype(np.float32), np.array(second, np.float32) / 255, np.clip(two, 0, 1).astype(np.float32)); t["color"] = pt.mix(t["color"], c * (1 + 0.03 * pt.noise3(cv.pos, 0.05, 3, seed + 1))[..., None], k); t["normal"] = pt.add_normal(t["normal"], pt.bump(pt.blur(edge.astype(np.float32), 0.8) * 0.5, 1.0), k)
+
+def checks(p, sett, size=0.07, kinds=("torso", "sleeves"), even_out=0.7, shift=(0.0, 0.0)):
+    """A woven check in place of plain cloth: the same stripes run down and across, and where two meet their colours mix, as threads do. sett: (share, colour) of the stripes in one repeat of `size` metres. The photographed light stays."""
+    even(p, kinds, even_out); t = p.t["body"]; s = p.size["body"]; k = p.where(*kinds, soft=0.7); L = pt.luma(t["color"]); rel = L / max(float(np.median(L[(k > 0.5) & p.canvas().on])), 0.02); part = np.array([a for a, _ in sett], float); ends = np.cumsum(part / part.sum()); tone = np.array([c for _, c in sett], np.float32) / 255
+    def stripes(off): x = ((np.arange(s * 8) + 0.5) / 8 / s * 1.45 / size + off) % 1; return tone[np.searchsorted(ends, x).clip(0, len(ends) - 1)].reshape(s, 8, 3).mean(1)
+    warp, weft = stripes(shift[0])[None], stripes(shift[1])[:, None]; c = np.sqrt(np.clip(0.5 * (warp ** 2 + weft ** 2), 0, 1)); t["color"] = pt.mix(t["color"], np.clip(c * np.clip(rel, 0.25, 1.6)[..., None], 0, 1), k).astype(np.float32)
+
+def blossom(size=768, ground=(25, 29, 50), petals=((206, 74, 84), (232, 150, 138), (232, 212, 178)), leaf=((58, 98, 76), (92, 126, 84)), many=17, seed=4):
+    """A repeating cotton print: loose flowers with uneven petals, leaves and buds on a dark ground. One repeat is meant to be about 36 cm wide."""
+    k = 2; n = size * k; im = np.ones((n, n, 3), np.float32) * np.array(ground, np.float32); r = np.random.default_rng(seed); places = []
+    def leafy(x, y, a, b, turn, rgb):
+        for dx in (-n, 0, n):
+            for dy in (-n, 0, n):
+                if -a < x + dx < n + a and -a < y + dy < n + a: pt.cv2.ellipse(im, (int((x + dx) * 16), int((y + dy) * 16)), (int(a * 16), int(b * 16)), np.degrees(turn), 0, 360, tuple(float(v) for v in rgb), -1, pt.cv2.LINE_AA, 4)
+    while len(places) < many * 4:
+        big = len(places) < many; R = n * (r.uniform(0.058, 0.088) if big else r.uniform(0.018, 0.026))
+        for _ in range(400):
+            q = r.random(2) * n; d = [np.hypot(*(np.abs(q - o) - n * (np.abs(q - o) > n / 2))) - s - R for o, s in places]
+            if not d or min(d) > n * (0.012 if big else 0.004): break
+        places.append((q, R))
+    for q, R in places:
+        for t in r.random() * 6.3 + np.arange(r.integers(2, 4)) * r.uniform(1.6, 2.6): c = np.array(leaf[r.integers(len(leaf))]) * r.uniform(0.85, 1.15); o = q + np.array([np.cos(t), np.sin(t)]) * R * 1.05; leafy(*o, R * 0.55, R * 0.20, t, c); leafy(*o, R * 0.48, R * 0.03, t, c * 0.7)
+    for i, (q, R) in enumerate(places):
+        rgb = np.array(petals[r.integers(len(petals))], float); m = r.integers(5, 8); t0 = r.random() * 6.3; turn = t0 + np.arange(m) * 2 * np.pi / m + r.normal(0, 0.10, m)
+        for f, w, tone in ((0.58, 0.36, 0.80), (0.56, 0.31, 1.0), (0.40, 0.17, 0.72)):
+            for t in turn: o = q + np.array([np.cos(t), np.sin(t)]) * R * f; leafy(*o, R * 0.42 * min(f / 0.5, 1), R * w, t, np.clip(rgb * tone * r.uniform(0.94, 1.06), 0, 255))
+        leafy(*q, R * 0.20, R * 0.19, 0, (206, 160, 70)); leafy(*(q + R * 0.03), R * 0.10, R * 0.09, 0, (132, 84, 44))
+    return pt.cv2.resize(im, (size, size), interpolation=pt.cv2.INTER_AREA) / 255
+
+def lay(tile, x, y, repeat=0.36):
+    """The colour of a repeating print at places given in metres, as soft as the picture it goes into can show it."""
+    s = tile.shape[0]; fx, fy = (x / repeat * s) % s, (y / repeat * s) % s; step = float(np.median(np.abs(np.diff(x, axis=1)))) / repeat * s; im = pt.blur(tile, 0.35 * step) if step > 1.2 else tile; return pt.cv2.remap(im, fx.astype(np.float32), fy.astype(np.float32), pt.cv2.INTER_LINEAR, borderMode=pt.cv2.BORDER_WRAP)
+
+def printed(p, tile, kinds=("torso", "sleeves"), repeat=0.36, even_out=1.0, but=0):
+    """A printed cloth in place of a plain or patterned one; folds come from the relief only. but: mask of what is left alone, such as a belt."""
+    even(p, kinds, even_out); t = p.t["body"]; s = p.size["body"]; k = p.where(*kinds, soft=0.7) * (1 - but); y, x = np.mgrid[0:s, 0:s] / s * 1.45; t["color"] = pt.mix(t["color"], lay(tile, x, y, repeat), k).astype(np.float32); light(p, kinds)
+
+def pullover(p, rgb=(168, 152, 126), shirt=(190, 185, 174), vee=1.385, slope=1.15, seed=23):
+    """The coloured shirt in the opening of a jacket becomes a hand-knitted pullover with a V neck over a pale shirt. vee: height of its point; slope: how steeply it opens."""
+    t = p.t["body"]; cv = p.canvas(); s = p.size["body"]; c = t["color"]; area = pt.blur(pt.smooth(0.05, 0.10, c[..., 0] - c[..., 2]) * p.where("torso"), 0.8); x, y = cv.pos[..., 0], cv.pos[..., 1]; inside = (area > 0.5) * cv.on; L = pt.blur_in(pt.luma(c), inside, s / 110); light_ = np.clip(L / max(float(np.median(L[inside > 0.5])), 0.02), 0.35, 1.5) ** 0.8
+    d = (vee + slope * np.abs(x) - y) / np.sqrt(1 + slope ** 2); knit = pt.smooth(-0.0010, 0.0010, d) * area; band = pt.smooth(0.0165, 0.0150, d) * knit; along = np.where(band > 0.5, (y + np.abs(x) / slope) / 0.0052, x / 0.0085); hem = pt.smooth(0.962, 0.958, y); along = np.where((hem > 0.5) & (band < 0.5), x / 0.0060, along); rib = np.cos(2 * np.pi * along); stitch = np.sin(2 * np.pi * (y / 0.0060 + 0.35 * np.abs((along * 2) % 2 - 1))); wool = pt.grain(s, seed, 0.6, 1.3)
+    flat = pt.blur_in(t["normal"], inside, s / 70); t["normal"] = pt.mix(t["normal"], flat, knit); t["normal"] = pt.add_normal(t["normal"], pt.bump((rib * 1.1 + stitch * 0.45 * (rib + 1) + wool * 0.3).astype(np.float32), 1.0), knit); deep = np.exp(-(d / 0.0022) ** 2) * area + 0.7 * np.exp(-((d - 0.0165) / 0.0014) ** 2) * area
+    new = pt.mix(np.array(shirt, np.float32) / 255 * (light_ * (1 + 0.02 * wool))[..., None], np.array(rgb, np.float32) / 255 * (light_ * (0.90 + 0.10 * rib + 0.05 * stitch + 0.05 * wool))[..., None], knit); t["color"] = np.clip(pt.mix(c, new * (1 - 0.30 * deep)[..., None], area), 0, 1).astype(np.float32); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.95, np.float32), area); return area
+
+def knitted(p, kinds=("torso", "sleeves"), but=0, pitch=0.0095, seed=27):
+    """Cloth becomes knitted wool: ribs down the body and along the sleeves, a stitch every few millimetres, soft fluff. but: mask of what is left alone."""
+    t = p.t["body"]; s = p.size["body"]; y, x = np.mgrid[0:s, 0:s] / s * 1.45; along = np.where(p.where("sleeves") > 0.5, y, x) / pitch; down = np.where(p.where("sleeves") > 0.5, x, y) / 0.0075; rib = np.cos(2 * np.pi * along); stitch = np.sin(2 * np.pi * (down + 0.35 * np.abs((along * 2) % 2 - 1))); wool = pt.grain(s, seed, 0.6, 1.3); k = p.where(*kinds, soft=0.7) * (1 - but)
+    t["normal"] = pt.add_normal(t["normal"], pt.bump((rib * 1.3 + stitch * 0.4 * (rib + 1) + wool * 0.3).astype(np.float32), 1.0), k); t["color"] = np.clip(t["color"] * (1 + k * (0.13 * rib + 0.05 * stitch + 0.06 * wool))[..., None], 0, 1).astype(np.float32); t["rough"] = pt.mix(t["rough"], np.full((s, s), 0.96, np.float32), k)
+
 # ---------------------------------------------------------------- folds
 def folds(p, kinds=("torso", "sleeves"), amount=1.0, waist=1.0, deep=0.0030, seed=41):
     """Cloth that hangs on a body instead of being blown up like a balloon: soft folds pulled round the waist and from the armpits, rings above and below the elbows. Relief and shade go into the pictures,

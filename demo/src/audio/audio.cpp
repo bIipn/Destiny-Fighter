@@ -71,9 +71,12 @@ static int startRing(Sound& s, float g, float p) {
 }
 static bool ofTheLot(const Sound& s) { return s.ring || (s.loop && s.bus == BUS_CROWD); }
 
+static char gUnder[16] = "", gShouts[40] = ""; static bool gLot = true;
+void place(const char* under, const char* shouts) { snprintf(gUnder, sizeof gUnder, "%s", under); snprintf(gShouts, sizeof gShouts, "%s", shouts ? shouts : ""); gLot = !shouts; }
+
 static Sound* sound(const char* name) {
   if (!gReady.load(std::memory_order_acquire)) return nullptr;
-  int i = bank().findSound(name); if (i >= 0) return &bank().sounds[size_t(i)];
+  int i = -1; if (gUnder[0] && name) { char own[64]; snprintf(own, sizeof own, "%s%s", name, gUnder); i = bank().findSound(own); } if (i < 0) i = bank().findSound(name); if (i >= 0) return &bank().sounds[size_t(i)];
   static u32 told[32]; static int numTold = 0; u32 h = 0; for (const char* c = name ? name : ""; *c; c++) h = h * 31 + u8(*c);      // say so once per name, not sixty times a second
   for (int k = 0; k < numTold; k++) if (told[k] == h) return nullptr;
   if (numTold < 32) { told[numTold++] = h; note("sound: nothing is called %s", name ? name : "(null)"); }
@@ -160,8 +163,8 @@ void pause(bool on) { if (gReady && on != gPaused) { Cmd c; c.op = Cmd::PAUSE; c
 
 // Single people lifting out of the bed: how often each kind is heard per second, for a quiet lot and a wild one.
 struct Lone { const char* name; float quiet, wild, power; int side; float wait; };
-static Lone gLone[] = {{"shout_rig", 0.07f, 1.5f, 1.6f, 1, 1}, {"shout_frac", 0.07f, 1.5f, 1.6f, -1, 2}, {"clap", 0.03f, 1.3f, 1.8f, 0, 3}, {"whistle", 0.0f, 0.22f, 2.2f, 0, 6},
-                       {"tailgate", 0.0f, 0.45f, 2.0f, 0, 5}, {"laugh_one", 0.09f, 0.10f, 1.0f, 0, 2}, {"bottle", 0.10f, 0.05f, 1.0f, 0, 4}};
+static Lone gLone[] = {{"shout_rig", 0.07f, 1.5f, 1.6f, 1, 1}, {"shout_frac", 0.07f, 1.5f, 1.6f, -1, 2}, {"tailgate", 0.0f, 0.45f, 2.0f, 0, 5},
+                       {"clap", 0.03f, 1.3f, 1.8f, 0, 3}, {"whistle", 0.0f, 0.22f, 2.2f, 0, 6}, {"laugh_one", 0.09f, 0.10f, 1.0f, 0, 2}, {"bottle", 0.10f, 0.05f, 1.0f, 0, 4}};      // the first three belong to the lot
 
 static void lonePeople(float dt) {
   if (gEnergy < 0.02f || gFocus > 0.4f) return;
@@ -169,7 +172,7 @@ static void lonePeople(float dt) {
     float rate = k.quiet + (k.wild - k.quiet) * powf(gEnergy, k.power); if (k.side) rate *= 1 + 0.7f * gMood * k.side;
     k.wait -= dt * rate; if (k.wait > 0) continue;
     k.wait = -logf(1 - 0.98f * gRng.f());                            // like real people: sometimes two at once, sometimes a long gap
-    int i = bank().findSound(k.name); if (i < 0) continue;
+    const int which = int(&k - gLone); if (!gLot && which == 2) continue; int i = bank().findSound(!gLot && which < 2 ? gShouts : k.name); if (i < 0) continue;
     float a = 0; vec3 p; int tries = 0;
     do { a = k.side ? (k.side > 0 ? PI : 0) + gRng.range(-1.35f, 1.35f) : gRng.f() * TAU; float r = gRng.range(5.4f, 8.5f); p = {sinf(a) * r, 1.6f, cosf(a) * r}; } while (length(p - gEar) < 2.5f && ++tries < 4);
     startSound(bank().sounds[size_t(i)], p, gRng.range(0.45f, 1.0f) * lerpf(0.6f, 1, gEnergy), gRng.range(0.95f, 1.06f), true, false);

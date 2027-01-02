@@ -9,6 +9,7 @@ using Shot = std::function<void(gfx::Camera& c, float t)>;      // t: seconds si
 
 class CameraRig {
  public:
+  float ring = 0;                                              // how far out the operator may go in this place, in metres; 0: as far as usual
   gfx::Camera cam; bool cut = true;                            // cut: tell the renderer the picture jumped
   void startFight(const Duel& d, const fight::Bout& f, bool square = false);      // square: from the side, for two players: the first is always on the left
   void fight(const Duel& d, const fight::Bout& f, float dt);
