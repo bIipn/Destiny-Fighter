@@ -18,6 +18,7 @@ title=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["titl
 # ---------------------------------------------------------------- what goes in
 game=1; { [[ ${PS5_TESTPAGE:-0} == 0 ]] && grep -qs 'int gameMain(' "$demo/src/game/main.cpp"; } || game=0
 mapfile -t sources < <(find "$demo/src" -name '*.cpp' ! -name platform_sdl.cpp ! -name headless_egl.cpp | sort)
+(( ! game )) || python3 -I "$demo/tools/phone/missing.py" "$demo/assets"                # the light picture draws the phone's models
 if (( ! game )); then echo "No game inside: this build only has the test page."; mapfile -t sources < <(printf '%s\n' "${sources[@]}" | grep -v "^$demo/src/\(game\|fight\)/"); fi
 sources+=("$here"/*.cpp "$here"/*.c "$demo/third_party/stb/stb_impl.c" "$native/app_crt.cpp" "$native/app_cpp_runtime.cpp")
 

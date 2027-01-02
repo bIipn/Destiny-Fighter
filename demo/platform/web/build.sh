@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."; out=${1:-dist/web}; mkdir -p "$out"
 command -v emcc >/dev/null || { echo "Emscripten is missing: https://emscripten.org/docs/getting_started/downloads.html"; exit 1; }
+python3 tools/phone/missing.py assets
 [ -f build-web/build.ninja ] || emcmake cmake -G Ninja -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DDF_TOOLS=OFF
 ninja -C build-web headlights & python3 platform/web/pack.py assets "$out" & wait %1 && wait %2
 cp platform/web/index.html platform/web/poster.jpg build-web/headlights.js build-web/headlights.wasm "$out/"
