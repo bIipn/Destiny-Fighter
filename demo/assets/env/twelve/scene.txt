@@ -1,0 +1,348 @@
+# The Twelve: the cage in the Silver Mesa Arena on the night of a championship. Written by tools/env/places/twelve/scene.py: change that, not this.
+# +X is the way in with its tunnel, -X the officials and the hanging screen. Metres, yaw in degrees; the canvas is y = 0, the floor of the hall lies 1.20 m lower.
+title "THE TWELVE" "Silver Mesa Arena, Neon Basin, Nevada"
+under carpet dust=0.04 gravel=0 wet=0
+people crowd01 crowd02 crowd05 crowd06 crowd07 crowd08 crowd09 crowd10 crowd11 crowd12 crowd13 crowd14
+
+# The night of the fight
+hour night top=0.0025,0.0035,0.006 horizon=0.012,0.014,0.019 glowcolor=0.40,0.60,1.0 glowdir=1,0.25,0 ground=0.17,0.16,0.14 moon=0 stars=0 clouds=0 lamps=1 glows=1 haze=0.6 beams=0.03
+light -6.852 5.4 -4.621 0 0.5 0 1 0.9 0.78 200 -0.6
+light 6.995 5.4 4.371 0 0.5 0 0.88 0.94 1 130 -0.6
+light 6.563 5.4 -5.128 0 0.5 0 0.88 0.94 1 62 -0.62
+light -6.27 5.4 5.646 0 0.5 0 1 0.965 0.92 46 -0.62
+light 0.577 5.4 8.244 0 0.5 0 1 0.965 0.92 30 -0.62
+light -0.288 5.4 -8.244 0 0.5 0 1 0.965 0.92 30 -0.62
+light 0.257 8.6 0.306 0 0 0 1 0.965 0.92 52 -0.66
+glow 21.5 0.4 0 1.9 2.2 2.7 11
+glow -7.954 -0.05 -3.88 0.34 0.3 0.24 2.2
+glow -8.623 -0.05 -1.991 0.34 0.3 0.24 2.2
+glow -8.623 -0.05 1.991 0.34 0.3 0.24 2.2
+glow -7.954 -0.05 3.88 0.34 0.3 0.24 2.2
+glow 4.779 1.15 4.154 0.8 0.76 0.69 2.9
+glow -4.779 1.15 -4.154 0.92 0.874 0.793 2.9
+glow 0.772 1.15 6.285 0.56 0.532 0.483 2.9
+glow -0.772 1.15 -6.285 0.56 0.532 0.483 2.9
+glow 5.057 1.15 -3.811 0.64 0.608 0.552 2.9
+glow 2.474 1.15 -5.829 0.48 0.456 0.414 2.9
+glow -5.31 1.15 3.449 0.64 0.608 0.552 2.9
+glow -2.372 1.15 5.871 0.48 0.456 0.414 2.9
+
+# Models
+mesh barrier barrier.dfm
+mesh beam_12 beam_12.dfm
+mesh beam_27 beam_27.dfm
+mesh beam_44 beam_44.dfm
+mesh camera camera.dfm
+mesh canvas canvas.dfm
+mesh corner corner.dfm
+mesh fans_lower_0 fans_lower_0.dfm
+mesh fans_lower_1 fans_lower_1.dfm
+mesh fans_lower_2 fans_lower_2.dfm
+mesh fans_rows_0 fans_rows_0.dfm
+mesh fans_rows_1 fans_rows_1.dfm
+mesh fans_rows_2 fans_rows_2.dfm
+mesh fans_rows_3 fans_rows_3.dfm
+mesh fans_upper_0 fans_upper_0.dfm
+mesh fans_upper_1 fans_upper_1.dfm
+mesh fans_upper_2 fans_upper_2.dfm
+mesh fence fence.dfm
+mesh gate gate.dfm
+mesh hall hall.dfm
+mesh lamp lamp.dfm
+mesh led led.dfm
+mesh phones_0 phones_0.dfm
+mesh phones_1 phones_1.dfm
+mesh phones_2 phones_2.dfm
+mesh platform platform.dfm
+mesh post post.dfm
+mesh post_mark post_mark.dfm
+mesh rail rail.dfm
+mesh screen screen.dfm
+mesh shell shell.dfm
+mesh stage stage.dfm
+mesh stand_lower stand_lower.dfm
+mesh stand_rows stand_rows.dfm
+mesh stand_upper stand_upper.dfm
+mesh steps steps.dfm
+mesh table table.dfm
+mesh truss truss.dfm
+mesh tunnel tunnel.dfm
+
+# The cage
+put canvas 0 0 0 0
+put platform 0 0 0 0
+put fence 0 0 6.182 0
+put rail 0 0 6.182 0
+put fence 3.091 0 5.354 30
+put rail 3.091 0 5.354 30
+put fence 5.354 0 3.091 60
+put rail 5.354 0 3.091 60
+put fence 6.182 0 0 90
+put rail 6.182 0 0 90
+put fence 5.354 0 -3.091 120
+put rail 5.354 0 -3.091 120
+put fence 3.091 0 -5.354 150
+put rail 3.091 0 -5.354 150
+put fence 0 0 -6.182 180
+put rail 0 0 -6.182 180
+put fence -3.091 0 -5.354 210
+put rail -3.091 0 -5.354 210
+put fence -5.354 0 -3.091 240
+put rail -5.354 0 -3.091 240
+put fence -6.182 0 -0 270
+put rail -6.182 0 -0 270
+put fence -5.354 0 3.091 300
+put rail -5.354 0 3.091 300
+put fence -3.091 0 5.354 330
+put rail -3.091 0 5.354 330
+put post_mark 1.656 0 6.182 15
+put post 4.525 0 4.525 45
+put post_mark 6.182 0 1.656 75
+put post 6.182 0 -1.656 105
+put post_mark 4.525 0 -4.525 135
+put post 1.656 0 -6.182 165
+put post_mark -1.656 0 -6.182 195
+put post -4.525 0 -4.525 225
+put post_mark -6.182 0 -1.656 255
+put post -6.182 0 1.656 285
+put post_mark -4.525 0 4.525 315
+put post -1.656 0 6.182 345
+put gate 6.172 0 0 90
+put steps 7.312 0 0 90
+put gate -6.172 0 -0 270
+put steps -7.312 0 -0 270
+
+# The hall: floor, way in, tables, seats
+put hall 0 0 0 0
+put stand_rows 0 0 0 0
+put led 0 0 0 0
+put shell 0 0 0 0
+put stand_lower 0 0 0 0
+put stand_lower 0 0 0 30
+put stand_lower 0 0 0 60
+put stand_lower 0 0 0 90
+put stand_lower 0 0 -0 120
+put stand_lower 0 0 -0 150
+put stand_lower 0 0 -0 180
+put stand_lower -0 0 -0 210
+put stand_lower -0 0 -0 240
+put stand_lower -0 0 -0 270
+put stand_lower -0 0 0 300
+put stand_lower -0 0 0 330
+put stand_upper 0 0 0 7.5
+put stand_upper 0 0 0 22.5
+put stand_upper 0 0 0 37.5
+put stand_upper 0 0 0 52.5
+put stand_upper 0 0 0 67.5
+put stand_upper 0 0 0 82.5
+put stand_upper 0 0 -0 97.5
+put stand_upper 0 0 -0 112.5
+put stand_upper 0 0 -0 127.5
+put stand_upper 0 0 -0 142.5
+put stand_upper 0 0 -0 157.5
+put stand_upper 0 0 -0 172.5
+put stand_upper -0 0 -0 187.5
+put stand_upper -0 0 -0 202.5
+put stand_upper -0 0 -0 217.5
+put stand_upper -0 0 -0 232.5
+put stand_upper -0 0 -0 247.5
+put stand_upper -0 0 -0 262.5
+put stand_upper -0 0 0 277.5
+put stand_upper -0 0 0 292.5
+put stand_upper -0 0 0 307.5
+put stand_upper -0 0 0 322.5
+put stand_upper -0 0 0 337.5
+put stand_upper -0 0 0 352.5
+put stage 23 0 0 -90
+put tunnel 23.3 -1.2 0 -90
+put screen -26.5 4.3 -0 450
+put table -8.179 -1.2 -3.989 424
+put table -8.867 -1.2 -2.047 437
+put table -8.867 -1.2 2.047 463
+put table -8.179 -1.2 3.989 476
+put table -8.947 -1.2 -5.591 418
+put table -9.914 -1.2 -3.608 430
+put table -10.447 -1.2 -1.468 442
+put table -10.447 -1.2 1.468 458
+put table -9.914 -1.2 3.608 470
+put table -8.947 -1.2 5.591 482
+put table 3.608 -1.2 9.914 200
+put table -3.608 -1.2 9.914 520
+put table 3.608 -1.2 -9.914 340
+put table -3.608 -1.2 -9.914 380
+put barrier 0 -1.2 11.3 0
+put barrier 2.205 -1.2 11.083 11.25
+put barrier 4.324 -1.2 10.44 22.5
+put barrier 6.278 -1.2 9.396 33.75
+put barrier 7.99 -1.2 7.99 45
+put barrier 9.396 -1.2 6.278 56.25
+put barrier 10.44 -1.2 4.324 67.5
+put barrier 10.44 -1.2 -4.324 112.5
+put barrier 9.396 -1.2 -6.278 123.75
+put barrier 7.99 -1.2 -7.99 135
+put barrier 6.278 -1.2 -9.396 146.25
+put barrier 4.324 -1.2 -10.44 157.5
+put barrier 2.205 -1.2 -11.083 168.75
+put barrier 0 -1.2 -11.3 180
+put barrier -2.205 -1.2 -11.083 191.25
+put barrier -4.324 -1.2 -10.44 202.5
+put barrier -6.278 -1.2 -9.396 213.75
+put barrier -7.99 -1.2 -7.99 225
+put barrier -9.396 -1.2 -6.278 236.25
+put barrier -10.44 -1.2 -4.324 247.5
+put barrier -11.083 -1.2 -2.205 258.75
+put barrier -11.3 -1.2 -0 270
+put barrier -11.083 -1.2 2.205 281.25
+put barrier -10.44 -1.2 4.324 292.5
+put barrier -9.396 -1.2 6.278 303.75
+put barrier -7.99 -1.2 7.99 315
+put barrier -6.278 -1.2 9.396 326.25
+put barrier -4.324 -1.2 10.44 337.5
+put barrier -2.205 -1.2 11.083 348.75
+put barrier 12.4 -1.2 -1.85 0
+put barrier 12.4 -1.2 1.85 0
+put barrier 14.42 -1.2 -1.85 0
+put barrier 14.42 -1.2 1.85 0
+put barrier 16.44 -1.2 -1.85 0
+put barrier 16.44 -1.2 1.85 0
+put barrier 18.46 -1.2 -1.85 0
+put barrier 18.46 -1.2 1.85 0
+put barrier 20.48 -1.2 -1.85 0
+put barrier 20.48 -1.2 1.85 0
+
+# The thousands: blue light on one half of the hall, copper on the other, half as much every ten metres
+put fans_rows_0 0 0 0 0 tint=0.463,0.286,0.212
+put fans_rows_1 0 0 0 0 tint=0.225,0.274,0.46
+put fans_rows_2 0 0 0 0 tint=0.225,0.274,0.46
+put fans_rows_3 0 0 0 0 tint=0.463,0.286,0.212
+put fans_lower_0 0 0 0 0 tint=0.289,0.179,0.132
+put fans_lower_2 0 0 0 30 tint=0.316,0.18,0.104
+put fans_lower_0 0 0 0 60 tint=0.316,0.18,0.104
+put fans_lower_1 0 0 0 90 tint=0.289,0.179,0.132
+put fans_lower_0 0 0 -0 120 tint=0.242,0.176,0.182
+put fans_lower_2 0 0 -0 150 tint=0.188,0.174,0.238
+put fans_lower_0 0 0 -0 180 tint=0.141,0.171,0.288
+put fans_lower_2 -0 0 -0 210 tint=0.114,0.17,0.316
+put fans_lower_0 -0 0 -0 240 tint=0.114,0.17,0.316
+put fans_lower_2 -0 0 -0 270 tint=0.141,0.171,0.288
+put fans_lower_0 -0 0 0 300 tint=0.188,0.174,0.238
+put fans_lower_2 -0 0 0 330 tint=0.242,0.176,0.182
+put fans_upper_0 0 0 0 7.5 tint=0.298,0.179,0.123
+put fans_upper_1 0 0 0 22.5 tint=0.312,0.18,0.108
+put fans_upper_2 0 0 0 37.5 tint=0.319,0.18,0.101
+put fans_upper_0 0 0 0 52.5 tint=0.319,0.18,0.101
+put fans_upper_1 0 0 0 67.5 tint=0.312,0.18,0.108
+put fans_upper_2 0 0 0 82.5 tint=0.298,0.179,0.123
+put fans_upper_0 0 0 -0 97.5 tint=0.279,0.178,0.143
+put fans_upper_1 0 0 -0 112.5 tint=0.255,0.177,0.168
+put fans_upper_2 0 0 -0 127.5 tint=0.229,0.176,0.196
+put fans_upper_0 0 0 -0 142.5 tint=0.201,0.174,0.224
+put fans_upper_1 0 0 -0 157.5 tint=0.175,0.173,0.252
+put fans_upper_2 0 0 -0 172.5 tint=0.151,0.172,0.277
+put fans_upper_0 -0 0 -0 187.5 tint=0.132,0.171,0.297
+put fans_upper_1 -0 0 -0 202.5 tint=0.118,0.17,0.312
+put fans_upper_2 -0 0 -0 217.5 tint=0.111,0.17,0.319
+put fans_upper_0 -0 0 -0 232.5 tint=0.111,0.17,0.319
+put fans_upper_1 -0 0 -0 247.5 tint=0.118,0.17,0.312
+put fans_upper_2 -0 0 -0 262.5 tint=0.132,0.171,0.297
+put fans_upper_0 -0 0 0 277.5 tint=0.151,0.172,0.277
+put fans_upper_1 -0 0 0 292.5 tint=0.175,0.173,0.252
+put fans_upper_2 -0 0 0 307.5 tint=0.201,0.174,0.224
+put fans_upper_0 -0 0 0 322.5 tint=0.229,0.176,0.196
+put fans_upper_1 -0 0 0 337.5 tint=0.255,0.177,0.168
+put fans_upper_2 -0 0 0 352.5 tint=0.279,0.178,0.143
+
+# Above: the truss with its lamps, and thin beams from it out over the seats
+put truss 0 0 0 0
+put lamp 0 5.3 8.393 180
+put lamp 2.252 5.3 8.404 195
+put lamp 4.197 5.3 7.269 210
+put lamp 6.152 5.3 6.152 225
+put lamp 7.269 5.3 4.197 240
+put lamp 8.404 5.3 2.252 255
+put lamp 8.393 5.3 0 270
+put lamp 8.404 5.3 -2.252 285
+put lamp 7.269 5.3 -4.197 300
+put lamp 6.152 5.3 -6.152 315
+put lamp 4.197 5.3 -7.269 330
+put lamp 2.252 5.3 -8.404 345
+put lamp 0 5.3 -8.393 360
+put lamp -2.252 5.3 -8.404 375
+put lamp -4.197 5.3 -7.269 390
+put lamp -6.152 5.3 -6.152 405
+put lamp -7.269 5.3 -4.197 420
+put lamp -8.404 5.3 -2.252 435
+put lamp -8.393 5.3 -0 450
+put lamp -8.404 5.3 2.252 465
+put lamp -7.269 5.3 4.197 480
+put lamp -6.152 5.3 6.152 495
+put lamp -4.197 5.3 7.269 510
+put lamp -2.252 5.3 8.404 525
+put beam_12 1.641 6 9.306 1
+put beam_44 5.077 6 7.97 32.5
+put beam_27 7.741 6 5.42 64
+put beam_12 9.226 6 2.045 68.5
+put beam_27 9.306 6 -1.641 100
+put beam_12 7.97 6 -5.077 131.5
+put beam_44 5.42 6 -7.741 136
+put beam_27 2.045 6 -9.226 167.5
+put beam_12 -1.641 6 -9.306 199
+put beam_27 -5.077 6 -7.97 203.5
+put beam_12 -7.741 6 -5.42 235
+put beam_44 -9.226 6 -2.045 266.5
+put beam_27 -9.306 6 1.641 271
+put beam_12 -7.97 6 5.077 302.5
+put beam_27 -5.42 6 7.741 334
+put beam_12 -2.045 6 9.226 338.5
+move beam_12 sway 5 11
+move beam_27 sway 7 14
+move beam_44 sway 6 9
+
+# Telephones held up
+put phones_0 0 0 0 0
+move phones_0 blink 3.7
+put phones_1 0 0 0 0
+move phones_1 blink 5.3
+put phones_2 0 0 0 0
+move phones_2 blink 8.9
+
+# On the walkway: two corner teams with their things, officials in black, two cameras. They are at work and stay calm
+seat stand 4.72 0 4.974 -128.5 calm=1 who=crowd01 tint=0.16,0.42,0.34
+seat stand 5.13 0 4.46 -131 calm=1 who=crowd07 tint=0.16,0.42,0.34
+seat stand 5.463 0 3.897 -134.5 calm=1 who=crowd06 tint=0.16,0.42,0.34
+put corner 5.859 0 3.315 60.5
+seat stand -4.72 0 -4.974 51.5 calm=1 who=crowd14 tint=0.62,0.28,0.15
+seat stand -5.13 0 -4.46 49 calm=1 who=crowd05 tint=0.62,0.28,0.15
+seat stand -5.463 0 -3.897 45.5 calm=1 who=crowd08 tint=0.62,0.28,0.15
+put corner -5.859 0 -3.315 240.5
+seat stand 5.552 0 -3.745 -50 calm=1 who=crowd08 tint=0.10,0.105,0.12
+seat stand 5.192 0 -4.356 -54 calm=1 who=crowd12 tint=0.10,0.105,0.12
+seat stand -5.611 0 3.644 128 calm=1 who=crowd01 tint=0.10,0.105,0.12
+seat stand 2.629 0 -6.193 -23 calm=1 who=crowd05 tint=0.10,0.105,0.12
+seat stand -2.526 0 6.252 158 calm=1 who=crowd09 tint=0.10,0.105,0.12
+put camera 0.81 0 6.599 7
+seat stand 0.888 0 7.234 -173 calm=1 who=crowd02 tint=0.10,0.105,0.12
+put camera -0.81 0 -6.599 187
+seat stand -0.888 0 -7.234 7 calm=1 who=crowd06 tint=0.10,0.105,0.12
+
+# On the floor of the hall, between the tables and the barrier
+seat stand 4.366 -1.2 8.211 -147
+seat stand 8.496 -1.2 3.783 -119
+seat stand 9.231 -1.2 1.133 -87
+seat stand 9.186 -1.2 -1.455 -89
+seat stand 8.211 -1.2 -4.366 -56
+seat stand 5.065 -1.2 -7.8 -33
+seat stand 1.455 -1.2 -9.186 -1
+seat stand -4.928 -1.2 -7.887 32
+seat stand -9.7 -1.2 -0 96
+seat stand -7.227 -1.2 5.853 124
+seat stand -5.2 -1.2 7.71 155
+seat stand -1.455 -1.2 9.186 171
+seat stand -1.294 -1.2 -9.209 8
+
+# What one hears: the hall, and now and then a wave of noise, a whistle or a horn far up
+sounds bed=twelve_hall far=twelve_swell every=38
+sounds far=twelve_whistle,twelve_horn every=27
+
+# The picture of this place
+view -5 1.45 -2.9 4 1.95 1.5 56

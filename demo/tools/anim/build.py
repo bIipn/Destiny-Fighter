@@ -173,6 +173,8 @@ def build(words):
             traceback.print_exc()
             failed.append(clip)
             continue  # keep the old file and carry on with the rest
+        if clip.startswith(("boone/", "truck/")) and not any(w in clip for w in ("/ko_", "/paw", "/laugh", "/winded")):
+            m.natural()  # no joint of a man goes further than one does
         if not clip.startswith("crowd/") and "/ko_" not in clip:
             m.off_body(wrap=loops)  # the crowd is too far away to notice, and out_cold() sees to it by itself
         m.save(path, loop=loops)

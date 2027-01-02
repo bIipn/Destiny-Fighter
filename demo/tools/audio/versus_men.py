@@ -1,4 +1,4 @@
-"""The four men of Versus, and what the story's two say here without words.      python versus_men.py [name ...]
+"""The five men of Versus, and what the story's two say here without words.      python versus_men.py [name ...]
 Their breaths, cries, laughs and yells come from real people nobody knows, brought to the height and the throat of each man. Only what he calls out on purpose is a made-up voice: a blend of several that belongs to nobody."""
 import functools, sys
 import versus_clips
@@ -12,6 +12,7 @@ MEN = {                                                                         
     "nathan": dict(blend=dict(am_puck=.6, am_echo=.4), pitch=128, size=.99, rough=.4, air=.35, push=4, mouth=lambda x: nose(x, .9)),
     "jonathan": dict(blend=dict(am_eric=.5, am_fenrir=.5), pitch=138, size=1.0, rough=.5, air=.3, push=4, mouth=lambda x: mouthpiece(x, .8)),
     "billy": dict(blend=dict(am_liam=.6, am_puck=.4), pitch=158, size=.95, rough=.3, air=.4, push=3.5),
+    "raul": dict(blend=dict(am_adam=.6, am_fenrir=.4), pitch=106, size=1.09, rough=.6, air=.35, push=3),
     "boone": dict(blend=dict(am_liam=.6, am_eric=.4), pitch=112, size=1.03, rough=.6, air=.3, push=3), "truck": dict(blend=dict(am_onyx=.7, am_adam=.3), pitch=80, size=1.13, rough=.9, air=.3, push=3),      # the story's two, blended as in voices.py
 }
 SOUNDS = dict(huh="hˈʌ!", uh="ˈʌ!", oof="ˈuf!", hah="hˈɑː!", heh="hˈɛ!", whoo="wˈuːːː!")     # in the engine's phonetic spelling
@@ -27,17 +28,19 @@ def voice(who, r, sounds, seconds, line, rough=1.0, air=1.0, size=1.0, swell=SHO
 
 # Real men who got hurt, and how high each of them cried out (Hz). A made-up voice in between only gives it away as a machine, so there is none
 HEIGHT = dict(hurt1=268, hurt2=257, moan1=200, moan2=141, moan3=105)
-# For every version: whose cry, how high this one does it, how long he takes over it. You have to know who it was with your eyes closed: Everett is low and slow, Nathan has it in his nose, Jonathan bites it off, Billy is high and gone
+# For every version: whose cry, how high this one does it, how long he takes over it. You have to know who it was with your eyes closed: Everett is low and slow, Nathan has it in his nose, Jonathan bites it off, Billy is high and gone, Raul takes it in the belly
 HURTS = dict(
     everett=(("moan2", 150, .95), ("moan3", 136, .9), ("moan2", 138, 1.0), ("moan3", 150, .8), ("moan2", 162, .9)),
     nathan=(("hurt2", 184, 1.1), ("hurt2", 172, 1.2), ("hurt2", 196, 1.05), ("hurt2", 163, 1.2), ("hurt2", 208, 1.0)),
     jonathan=(("hurt1", 214, .75), ("hurt2", 196, .75), ("hurt1", 203, .8), ("hurt1", 224, .75), ("hurt2", 208, .75)),
-    billy=(("hurt1", 252, .8), ("hurt1", 276, .75), ("hurt1", 240, .85), ("hurt1", 264, .7), ("hurt1", 230, .95)))
+    billy=(("hurt1", 252, .8), ("hurt1", 276, .75), ("hurt1", 240, .85), ("hurt1", 264, .7), ("hurt1", 230, .95)),
+    raul=(("moan1", 166, .9), ("moan1", 152, 1.0), ("moan1", 178, .85), ("moan2", 158, .8), ("moan1", 160, 1.05)))
 GRUNTS = dict(
     everett=(("moan3", 120, .55), ("moan2", 131, .65), ("moan3", 134, .5), ("moan2", 143, .6)),
     nathan=(("hurt2", 165, .9), ("hurt2", 152, .95), ("hurt2", 180, .8), ("hurt2", 172, .85)),
     jonathan=(("hurt2", 180, .7), ("hurt2", 197, .62), ("hurt2", 188, .65), ("hurt2", 207, .58)),
-    billy=(("hurt2", 222, .7), ("hurt2", 214, .58), ("hurt1", 234, .78), ("hurt2", 233, .62)))
+    billy=(("hurt2", 222, .7), ("hurt2", 214, .58), ("hurt1", 234, .78), ("hurt2", 233, .62)),
+    raul=(("moan1", 142, .6), ("moan1", 155, .55), ("moan3", 128, .6), ("moan1", 149, .68)))
 def ache(who, r, name, hz, long):
     """A real cry at this man's height, out of a throat of his size and through his mouth."""
     m = MEN[who]; return m.get("mouth", lambda x: x)(pain(r, name, hz / HEIGHT[name], m["size"], long))
@@ -51,8 +54,9 @@ PUNCHES = dict(
     everett=(("man_deep", 3.98, .84), ("man_deep", 3.98, .76), ("man_deep", 3.98, .9), ("breath_slow", .06, .85), ("man_deep", 3.98, .8)),
     nathan=(("breath_slow", .06, 1.0), ("breath_man", 1.05, .98), ("breath_slow", .06, 1.08), ("breath_man", 1.05, .9), ("breath_slow", .06, .93)),
     jonathan=(("man_loose", 1.17, 1.2), ("man_loose", 1.17, 1.1), ("man_loose", 1.17, 1.3), ("man_loose", 1.17, 1.05), ("man_loose", 1.17, 1.25)),
-    billy=(("man_deep", 3.98, 1.45), ("man_deep", 3.98, 1.55), ("man_deep", 3.98, 1.36), ("man_deep", 3.98, 1.65), ("man_deep", 3.98, 1.5)))
-CAUGHT = dict(everett=("moan3", 126), nathan=("hurt2", 170), jonathan=("hurt2", 192), billy=("hurt1", 246))                       # the cry that is caught in it: whose, how high
+    billy=(("man_deep", 3.98, 1.45), ("man_deep", 3.98, 1.55), ("man_deep", 3.98, 1.36), ("man_deep", 3.98, 1.65), ("man_deep", 3.98, 1.5)),
+    raul=(("breath_man", 1.05, .74), ("man_loose", 1.17, .78), ("breath_man", 1.05, .68), ("man_loose", 1.17, .72), ("breath_man", 1.05, .8)))
+CAUGHT = dict(everett=("moan3", 126), nathan=("hurt2", 170), jonathan=("hurt2", 192), billy=("hurt1", 246), raul=("moan1", 138))                       # the cry that is caught in it: whose, how high
 def blow(who, r, name, at, speed, seconds, bite, voiced):
     """Nothing is done to the shape of the breath: noise that has been evened out turns into a drum."""
     x = respeed(high(load(fetch.path(name)), 150, 2)[n_of(at):n_of(at + .6)], speed * r.uniform(.96, 1.04)); x = x[:n_of(seconds * r.uniform(.9, 1.12))]; x = bell(edges(x, .003, .4 * len(x) / SR) * np.exp(-clock(len(x) / SR + 1)[:len(x)] / (.4 * seconds)), bite, 4, .8)
@@ -130,6 +134,21 @@ def win_billy(r): return join((voice("billy", r, ("whoo",), r.uniform(.5, .62), 
 def sig_billy(r): return join((gasp(r, 1.7, .16), .1, .25), *((breath(r, 1.5, .16, 3800, .09), t - .03, g) for t, g in ((.4, .7), (.55, .8), (.75, 1))), (voice("billy", r, ("hah",), .24, (1.5, 1.85, 1.4), .8), .725, 1.1))
 
 
+# ---- Raul: out of a big warm barrel, and he means it kindly
+
+def grunt_raul(r, *cry): return low(ache("raul", r, *cry), 3000, 1)
+def effort_raul(r, *breath): return blow("raul", r, *breath, 0.5, 1500, 0.3)
+def hurt_raul(r, *cry): return join((ache("raul", r, *cry), 0, 1), (sigh(r, .68, .55, 1400), .18, r.uniform(.3, .5)))
+def taunt_raul(r):
+    """Two flat hands on his own belly, and a laugh from underneath them."""
+    a, b = ((.86, 2.02), (.86, 1.24), (1.42, 2.02))[int(r.integers(3))]; x = high(load(fetch.path("laugh2")), 90, 2); k = r.uniform(.72, .78)
+    return join((body(r, .62), 0, .6), (body(r, .58), r.uniform(.24, .28), .7), (low(respeed(edges(x[n_of(a):n_of(b)], .01, .1), k), 3600, 1), .42, 1))
+def win_raul(r): return join((drive(shout(r, .5, 1.1), 1.4), 0, 1), (voice("raul", r, ("whoo",), r.uniform(.5, .65), (1.5, 2.0, 2.1, 1.6), .8, 1, 1, LONG), .95, .8))
+def sig_raul(r):
+    """He winds up on one breath, and the whole weight goes into a word."""
+    return join((gasp(r, .7, .34), 0, .4), (voice("raul", r, ("hah",), .42, (1.3, 1.9, 1.7, 1.1), 1.5), .40, 1.2), (body(r, .55), .43, .5), (breath(r, .7, .4, 1700), .85, .3))
+
+
 # ---- Boone and Truck, who already have their grunts from the story
 
 def taunt_boone(r): return join((nose(low(breath(r, .9, .7, 1500, .3), 3200, 1), .5), 0, 1), (low(remake(ouch(r, .7), r, .26, (118, 128, 100), 1.02, .4, .5, 0, SHORT, steady=True), 900, 1), .42, .7))
@@ -151,6 +170,7 @@ def breath_everett(r): return bell(breathing(r, 7.0, lungs("man_deep", 1.35, 110
 def breath_nathan(r): return nose(breathing(r, 6.8, lungs("man_loose", 1.3) + lungs("breath_mid", 1.02) * 2, (.02, .2), .28), .6)
 def breath_jonathan(r): x = breathing(r, 6.6, lungs("breath_fast", 1.0) + lungs("man_long", 2.4), (.04, .12), .15); return bell(mouthpiece(x, .5), 4200, 7, 1.4)
 def breath_billy(r): return shelf(breathing(r, 6.2, lungs("breath_fast", 1.18) + lungs("man_quick", .8), (.03, .16), .3), 3000, 2)
+def breath_raul(r): return bell(breathing(r, 7.2, lungs("man_loose", .98, 100) + lungs("breath_mid", .78), (.02, .12), .24), 420, 4, .8)
 
 
 PICKS = dict(       # Of many tries each, the ones that sound right and least like each other
@@ -158,14 +178,15 @@ PICKS = dict(       # Of many tries each, the ones that sound right and least li
     grunt_nathan=(3, 3, 1, 2), effort_nathan=(2, 1, 2, 0, 0), hurt_nathan=(0, 3, 1, 2, 3), taunt_nathan=(6, 4, 0), win_nathan=(2, 1), sig_nathan=(1,),
     grunt_jonathan=(0, 0, 0, 1), effort_jonathan=(0, 0, 2, 3, 0), hurt_jonathan=(1, 1, 3, 2, 1), taunt_jonathan=(1, 2, 6), win_jonathan=(6, 5), sig_jonathan=(1,),
     grunt_billy=(3, 1, 0, 1), effort_billy=(1, 1, 2, 1, 2), hurt_billy=(1, 2, 2, 3, 0), taunt_billy=(5, 3, 4), win_billy=(1, 2), sig_billy=(0,),
+    grunt_raul=(10, 5, 3, 0), effort_raul=(13, 4, 1, 3, 10), hurt_raul=(3, 2, 1, 8, 10), taunt_raul=(8, 5, 6), win_raul=(4, 3), sig_raul=(1,),
     taunt_boone=(2, 5), win_boone=(0, 3), sig_boone=(0,),
     taunt_truck=(3, 0), win_truck=(1, 3), sig_truck=(1,),
 )
 
 SMALL = dict(rate=32000, quality=3.5); KEEP = dict(SMALL, floor=60); FOUR = {}
-for who_, (g, e, h) in dict(everett=(-20, -21, -18.5), nathan=(-20.5, -22, -19), jonathan=(-20.5, -21, -19), billy=(-21, -22.5, -19.5)).items():
+for who_, (g, e, h) in dict(everett=(-20, -21, -18.5), nathan=(-20.5, -22, -19), jonathan=(-20.5, -21, -19), billy=(-21, -22.5, -19.5), raul=(-20, -21, -18.5)).items():
     for kind, count, lufs in (("grunt", 4, g), ("effort", 5, e), ("hurt", 5, h), ("taunt", 3, -19), ("win", 2, -17), ("sig", 1, -17.5)): FOUR[f"{kind}_{who_}"] = (in_turn(globals()[f"{kind}_{who_}"], *dict(grunt=GRUNTS, hurt=HURTS, effort=PUNCHES)[kind][who_]) if kind in ("grunt", "hurt", "effort") else globals()[f"{kind}_{who_}"], count, lufs, dict(SMALL, floor=60, whole=kind == "sig"))
-TABLE = {**FOUR, **{f"breath_{w}": (globals()[f"breath_{w}"], 1, -21, dict(loop=True, quality=2.5)) for w in ("everett", "nathan", "jonathan", "billy")},
+TABLE = {**FOUR, **{f"breath_{w}": (globals()[f"breath_{w}"], 1, -21, dict(loop=True, quality=2.5)) for w in ("everett", "nathan", "jonathan", "billy", "raul")},
          "taunt_boone": (taunt_boone, 2, -21, KEEP), "win_boone": (win_boone, 2, -17, KEEP), "sig_boone": (sig_boone, 1, -17.5, dict(KEEP, whole=True)), "taunt_truck": (taunt_truck, 2, -20, dict(SMALL, floor=50)), "win_truck": (win_truck, 2, -17, dict(SMALL, floor=50)), "sig_truck": (sig_truck, 1, -17, dict(SMALL, floor=50, whole=True))}
 
 for name_, takes in PICKS.items(): TABLE[name_] = (*TABLE[name_][:3], {**dict(*TABLE[name_][3:]), "picks": takes})

@@ -18,7 +18,7 @@ from PIL import Image                                                           
 from scipy.spatial import cKDTree                                                # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
-CAST = {"everett": 1.727, "nathan": 1.803, "jonathan": 1.727, "billy": 1.575}
+CAST = {"everett": 1.727, "nathan": 1.803, "jonathan": 1.727, "billy": 1.575, "raul": 1.727}
 CLIPS = ["boone/stance", "boone/jab", "boone/hit_heavy_l", "pair/clinch_loop_b"]
 
 
@@ -47,6 +47,7 @@ def neck(folder, name, m):
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets/characters"); anims = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets/anim"); boone = dfio.Mesh.load(os.path.join(ROOT, "assets/characters/boone.dfm")); good = True
     for name, height in CAST.items():
+        if len(sys.argv) > 1 and not os.path.exists(os.path.join(folder, name + ".dfm")): print(f"{name}: not built into this folder"); continue      # trying one man out
         m = dfio.Mesh.load(os.path.join(folder, name + ".dfm")); bad = []
         if len(m.bind_rot) != 81: bad.append(f"{len(m.bind_rot)} bones instead of 81")
         if not (np.asarray(m.parent) == np.asarray(boone.parent)).all(): bad.append("bones in another order than Boone's")

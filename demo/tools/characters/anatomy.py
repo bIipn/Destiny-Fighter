@@ -58,7 +58,8 @@ SLIDERS = {                                                       # short names 
     "shoulders": "torso/measure-shoulder-dist", "chest": "torso/measure-bust-circ", "pecs": "torso/torso-muscle-pectoral", "back": "torso/torso-muscle-dorsi", "vshape": "torso/torso-vshape", "wide": "torso/torso-scale-horiz", "deep": "torso/torso-scale-depth",
     "waist": "torso/measure-waist-circ", "hips": "torso/measure-hips-circ", "belly": "stomach/stomach-pregnant", "firm": "stomach/stomach-tone", "neck": "neck/measure-neck-circ",
     "deltoid": "arms/x-upperarm-shoulder-muscle", "arm": "arms/x-upperarm-muscle", "forearm": "arms/x-lowerarm-muscle",
-    "thigh": "legs/measure-thigh-circ", "thigh_muscle": "legs/x-upperleg-muscle", "thigh_fat": "legs/x-upperleg-fat", "knee": "legs/measure-knee-circ", "calf": "legs/x-lowerleg-muscle"}
+    "thigh": "legs/measure-thigh-circ", "thigh_muscle": "legs/x-upperleg-muscle", "thigh_fat": "legs/x-upperleg-fat", "knee": "legs/measure-knee-circ", "calf": "legs/x-lowerleg-muscle",
+    "ribs": "torso/measure-underbust-circ", "loins": "hip/hip-scale-horiz", "arm_fat": "arms/x-upperarm-fat", "forearm_fat": "arms/x-lowerarm-fat", "calf_fat": "legs/x-lowerleg-fat", "neck_wide": "neck/neck-scale-horiz", "neck_deep": "neck/neck-scale-depth", "nape": "neck/neck-back-scale-depth"}
 
 def form(muscle, weight, ideal=0.0, age=0.0, **sliders):
     """Arguments for `shaped`, with the short names of SLIDERS."""

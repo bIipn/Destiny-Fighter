@@ -14,7 +14,8 @@ First names only, in every file of this repository. (The console build may show 
 | `everett` | EVERETT | 1.73 m, 84 kg | all muscle: thick neck, big shoulders, chest and arms; brown hair, full beard; orange shorts | Power wrestler: the best takedowns, heavy hooks, a little slow | HAY BALE: grabs you, lifts you over his hip and slams you |
 | `nathan` | NATHAN | 1.80 m, 73 kg | long thin arms and legs and a round belly; black hair, goatee and moustache; green shorts | Long-range brawler: longest jab, big overhand, knees in the clinch | LAST CALL: a huge looping right hand from way back |
 | `jonathan` | JONATHAN | 1.73 m, 70 kg | compact and athletic; black hair, a proud, thick moustache; oxblood shorts with a cream stripe | Pressure boxer: walks you down, hooks to the body, long combinations | LA CUENTA: left hook to the liver, then the same hand upstairs |
-| `billy` | BILLY | 1.57 m, 57 kg | small, quick, wiry; straight black hair, clean-shaven; blue shorts | Counter-puncher: quickest feet and hands, slips and answers | NOW YOU DON'T: goes under and comes up with three |
+| `billy` | BILLY | 1.57 m, 57 kg | small, quick, wiry; straight black hair, clean-shaven, a birthmark on the nose; blue shorts | Counter-puncher: quickest feet and hands, slips and answers | NOW YOU DON'T: goes under and comes up with three |
+| `raul` | RAUL | 1.73 m, 104 kg | wide as a door: heavy shoulders, a big round belly that swings; short black hair, a patchy beard; black shorts with gold | Infighter: walks in behind his belly, short hooks, work to the body | SPEED BUMP: a belly bump that takes you off your feet; with the front row right behind you, you go down where you stand |
 | `boone` | BOONE | 1.83 m, 84 kg | as in the story | Wrestler with a jab | THE DOUBLE: a double-leg nobody stuffs |
 | `truck` | TRUCK | 1.98 m, 127 kg | as in the story | Slugger: slow, hits hardest, takes the most | THE MAILBOX: the wide right |
 | `tizon` | TIZÓN | 2.10 m, 320 kg | what climbed out of a flare pit: a longhorn steer of burnt mesquite and ash. A long steer's skull with one horn still standing and one broken off, cloven hooves, a hump with charred branches growing out of it, embers glowing deep in the cracks and brighter when it is angry; a scorched leather apron, a rig chain for a belt | Brute | PIT FIRE: both fists into the ground, and it shakes |
@@ -27,6 +28,19 @@ First names only, in every file of this repository. (The console build may show 
 | `marfa` | MARFA | 1.85 m, unknown | what is behind the lights over the desert: five drifting lights, cold, warm and red, wound into a body of torn work shirts, tumbleweed and fence wire. She carries her own wind: everything loose on her streams away behind | Trickster | LIGHTS OUT: gone, and then behind you |
 
 All creatures are our own designs. None may look or sound like a character from a film, a comic or another game: if somebody could name one, change it.
+
+## When a friend has won
+The five friends each have their own celebration: nine to twelve seconds in the ring, then a loop behind the menu. A press goes on to the menu. Everybody else has `win`.
+
+| Who | What he does |
+|---|---|
+| Everett | floats up, glows yellow, comes down between two women who come on through the people, and gives the camera the finger |
+| Nathan | catches a bottle of beer, drinks all of it and throws it at the camera, whose glass breaks |
+| Jonathan | puts on his hat and dances with two shakers; every shake is heard |
+| Billy | dances round a fire while the lamps go down |
+| Raul | makes his belly jump to the music and lands a backflip |
+
+The moves are `<id>/party` and `<id>/party_loop` (`tools/anim/party.py`), the things in their hands come from `tools/props/party.py`, the sounds from `tools/audio/party.py`. Cameras, light, fire and faces hang on the events in the clips: `src/game/party.cpp`. To look at one without a fight: `headlights --from result --fighters raul,billy --winner 0`, or `--party nathan` to have any winner do what Nathan does. If something for it is missing, the old win scene plays.
 
 ## Controls
 | Button | On the feet | In the clinch | On top | Underneath | Held by the neck | Knocked down |
@@ -47,6 +61,11 @@ Good to know, and worth telling a friend who keeps losing:
 - After a clinch nobody can lock up again for two and a half seconds. Until then Cross is a takedown from up close too.
 
 **OPTIONS** stops the match for both: carry on, start over, change fighters, another place, *Settings* (subtitles, vibration, light, effects, blood), the main menu, quit. Story and Versus each remember their own light.
+
+## Blood and bodies
+- **Blood flies only when it should**: from one really hard blow, from a knockdown, or when a face has taken a whole row of blows, and then not again for six to eleven seconds. That is three to seven times in a round of two minutes, out of forty to seventy blows that land. The rule is in `Blood::blow` in `src/game/gore.cpp`.
+- **Bodies keep their shape**: whatever a clip, a blow and the ground ask for together, `src/game/joints.cpp` lets every joint bend only the way a real one does. Feet and steps are in `src/game/footwork.cpp`: no further apart than one leg is long, no sliding, hips over the foot that stands when a kick is interrupted.
+- `joint_test everett,nathan` plays without a screen and takes every joint and the skin over it apart; `form_test --say` tells where fists, feet and hips are in every blow, `--trace 3.1 3.6` prints one moment picture by picture. Both use the real bodies.
 
 ## Balance
 How often the fighter in the row beats the one in the column, in percent; a draw counts half. Two computers play, both at the same good level (a mix of skill 0.5, 0.75 and 1), 480 fights a pair, so luck alone moves a number by about 2. "mashing" is the same fighter against everybody else when two people just press whatever they like, "boxing" when both stand outside and throw one straight blow at a time. That last column has no goal: nothing is left to luck in such a fight, so every percent of power and chin counts. With Nathan or Truck, do something else.

@@ -114,6 +114,7 @@ vs_name_everett | lonnie | vs_name | hype, to the whole lot | Everett!
 vs_name_nathan | lonnie | vs_name | hype, to the whole lot | Nathan!
 vs_name_jonathan | lonnie | vs_name | hype, to the whole lot | Jonathan!
 vs_name_billy | lonnie | vs_name | hype, to the whole lot | Billy!
+vs_name_raul | lonnie | vs_name | hype, to the whole lot | Raul!
 vs_name_boone | lonnie | vs_name | hype, to the whole lot | Boone!
 vs_name_truck | lonnie | vs_name | hype, to the whole lot | Truck!
 vs_name_tizon | lonnie | vs_name | hype, to the whole lot | Tizón!
@@ -195,6 +196,8 @@ vs_go_jonathan_1 | frachand2 | vs_go_jonathan | hollering | Go downstairs, Jonat
 vs_go_jonathan_2 | righand | vs_go_jonathan | hollering | Jonathan! Send him the bill!
 vs_go_billy_1 | woman1 | vs_go_billy | thrilled | Billy! Make him miss, Billy!
 vs_go_billy_2 | frachand | vs_go_billy | laughing | He's swinging at yesterday, Billy!
+vs_go_raul_1 | righand2 | vs_go_raul | hollering | Speed bump, Raul! Speed bump!
+vs_go_raul_2 | woman1 | vs_go_raul | thrilled | Shake it, Raul! Shake it!
 vs_go_boone_1 | righand | vs_go_boone | hollering | Come on, Boone! Go to work!
 vs_go_boone_2 | righand2 | vs_go_boone | hollering | Get under him, Boone! Get under him!
 vs_go_truck_1 | frachand | vs_go_truck | hollering | Truck! Deliver the mail, Truck!

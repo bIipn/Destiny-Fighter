@@ -2,6 +2,8 @@
 
 import importlib
 
+import numpy as np
+
 import boone
 import truck
 from fighter import head_space
@@ -11,10 +13,10 @@ from styles import striker
 HOME = {"boone": boone.home, "truck": truck.home}
 WEIGHT = {"boone": 77, "truck": 127}  # kilos
 HEFT = {"boone": 1.0, "truck": 1.35}  # how much harder he has to be hit for the same effect
-BOXERS = [who for who in ("everett", "nathan", "jonathan", "billy") if hasattr(importlib.import_module("styles." + who), "me")]
+BOXERS = [who for who in ("everett", "nathan", "jonathan", "billy", "raul") if hasattr(importlib.import_module("styles." + who), "me")]
 for _who in BOXERS:  # the fighters of styles/striker.py: a fit man of that height
     HOME[_who] = importlib.import_module("styles." + _who).me
-    WEIGHT[_who] = 25 * striker.m_tall(HOME[_who]) ** 2
+    WEIGHT[_who] = (32 if _who == "raul" else 25) * striker.m_tall(HOME[_who]) ** 2  # and Raul, who carries a good deal more
     HEFT[_who] = WEIGHT[_who] / 77
 JAW = {1: (0.04, 0.08, 0.05), -1: (0.04, 0.08, -0.05), 0: (0.05, 0.11, 0.0)}  # up, forward and to his left of the top of his neck
 
@@ -238,7 +240,25 @@ def on_the_guard(who="boone", stance=boone.shell):
     )
 
 
+def bumped(who, back=2.4, up=1.5, lift=0.35):
+    """A heavy man runs into him belly first. It takes him off his feet, they go out in front of him, and he comes down on the seat of his trousers.
+    back, up: how fast that makes him, metres a second; lift: how high his feet come up in front of him."""
+    e, mass = 1.9, WEIGHT[who]
+    sits = HOME[who](e)
+    w = sits.c([(0, 0), (0.04, 0), (0.18, 1), (e, 1)])
+    feet = sits.feet()
+    for f in feet.values():
+        f.z, f.lift, f.pitch = f.z + (0.74 - f.z) * w, f.lift + lift * w, f.pitch * (1 - w) - 15 * w
+    sits.torso(nod=12 * w).set_feet(feet)
+    for s, x in (("L", 0.42), ("R", -0.42)):
+        sits.reach(s, np.array([x, 0.95, -0.42]), w=0.9 * w)
+    push = lambda part: (part, 0.0, 0.07, (0, 0.5 * up * mass, -0.5 * back * mass), (0.03, 0.10, 0))
+    muscle = {"all": [(0, 1), (0.10, 0.9), (0.50, 0.6), (0.90, 0.30), (e, 0.2)], "neck": [(0, 0.5), (0.08, 0.4), (0.4, 0.9), (e, 0.5)], "arms": [(0, 0.8), (0.1, 0.4), (0.5, 0.4), (e, 0.15)]}
+    return Body(HOME[who](), mass, fat=0.05).run(e, muscle, [push("pelvis"), push("belly")], sits)
+
+
 KNOCKS = {
+    "truck_bumped": lambda: bumped("truck"),
     "boone_ko_back": boone_ko_back,
     "boone_ko_front": boone_ko_front,
     "truck_ko_back": truck_ko_back,

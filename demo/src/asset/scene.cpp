@@ -38,7 +38,7 @@ bool loadScene(const char* path, Scene& s) {
     else if (k == "lamp") { int m = meshIdx(what); if (m >= 0) { s.meshes[size_t(m)].lamp = at(2); s.meshes[size_t(m)].hasLamp = true; } else ok = false; }
     else if (k == "put") { ScenePut p; p.mesh = meshIdx(what); p.pos = at(2); p.yaw = num(5) * DEG; val("scale", p.scale); tri("tint", p.tint); p.on = atoi(opt("on").c_str()); hours(p.hours); if (p.mesh >= 0) s.puts.push_back(p); else ok = false; }
     else if (k == "truck") { SceneTruck p; p.mesh = meshIdx(what); p.pos = at(2); p.yaw = num(5) * DEG; tri("tint", p.tint); const std::string l = opt("lamp"); p.lamp = l == "led" ? LAMP_LED : l == "white" ? LAMP_WHITE : LAMP_WARM; val("power", p.power); if (p.mesh >= 0) s.trucks.push_back(p); else ok = false; }
-    else if (k == "seat" && w.size() >= 6) { SceneSeat a; a.kind = what == "hood" ? SEAT_HOOD : what == "bed" ? SEAT_BED : what == "roof" ? SEAT_ROOF : what == "tailgate" ? SEAT_TAILGATE : SEAT_STAND; a.pos = at(2); a.yaw = num(5) * DEG; s.seats.push_back(a); }
+    else if (k == "seat" && w.size() >= 6) { SceneSeat a; a.kind = what == "hood" ? SEAT_HOOD : what == "bed" ? SEAT_BED : what == "roof" ? SEAT_ROOF : what == "tailgate" ? SEAT_TAILGATE : SEAT_STAND; a.pos = at(2); a.yaw = num(5) * DEG; a.calm = opt("calm") == "1"; a.who = opt("who"); tri("tint", a.tint); s.seats.push_back(a); }
     else if (k == "mark" && w.size() >= 6) { SceneMark m; m.name = what; m.pos = at(2); m.yaw = num(5) * DEG; s.marks.push_back(m); }
     else if (k == "glow" && w.size() >= 8) { SceneGlow g; g.pos = at(1); g.color = at(4); g.radius = num(7); hours(g.hours); s.glows.push_back(g); }
     else if (k == "flare" && w.size() >= 4) { s.flare = at(1); s.hasFlare = true; }

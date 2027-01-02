@@ -22,9 +22,9 @@ from motion import ease
 from styles import beast, common, striker
 from styles.kit import close
 
-WHO = "everett nathan jonathan billy boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
+WHO = "everett nathan jonathan billy raul boone truck tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 FIGHTERS = {who: importlib.import_module("styles." + who) for who in WHO}  # each module makes that fighter's own clips
-FRIENDS = "everett nathan jonathan billy".split()
+FRIENDS = "everett nathan jonathan billy raul".split()
 BEASTS = "tizon thicket chupa sabine lechuza jack pumpjack marfa".split()
 THICK = "tizon thicket chupa sabine lechuza jack pumpjack".split()  # a hump, a long face, or a lot of him
 SPARE = ("hook", "overhand", "upper", "body_l", "body_r", "low_kick", "body_kick", "high_kick")  # Boone's blows lie in vs/, for everybody who has none of his own
@@ -84,6 +84,8 @@ CLIPS = {
     **{f"{who}/{clip}": (*how, his_own(who, clip) or partial(beast.make, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.MOVES.items() if clip not in his.way.leave},
     # everybody gets up into his own stance; and the thick ones also fall and lie in their own way, or half of them would be under the ground
     **{f"{who}/{clip}": (*how, partial(beast.down, his.way, clip)) for who, his in FIGHTERS.items() if hasattr(his, "way") for clip, how in beast.DOWN.items() if who in THICK or clip.startswith("rise")},
+    **{f"raul/{clip}": (*how, partial(beast.down, beast.Way(FIGHTERS["raul"].me, FIGHTERS["raul"].me), clip)) for clip, how in beast.DOWN.items()},  # and so does Raul
+    **{f"raul/sig_{side}": (False, 60, getattr(FIGHTERS["raul"], f"sig_{side}")) for side in "bt"},  # his bump, for the two of them, on Boone's body and on Truck's
 }
 
 
@@ -111,8 +113,12 @@ def build(words):
             failed.append(clip)
             continue  # keep the old file and carry on with the rest
         who, what = clip.split("/")
-        if who in FRIENDS:
+        if who in FRIENDS and what != "sig_t":
             striker.collarbones(m, hold=what in striker.TIMES)
+        if who in (*FRIENDS, "boone", "truck", "vs") and not what.startswith(("rise", "sig", "fall", "lie")):
+            m.natural(kicks=what.endswith("kick"))  # no joint of a man goes further than one does
+        if who in FRIENDS and what in ("taunt", "win"):
+            m.calm_wrists(twist=88, bend=75, wrap=loops)
         if not getattr(m, "touching", False) and not os.environ.get("DF_DRAFT"):
             m.off_body(wrap=loops)
         if who in BEASTS and clip not in ("jack/sig", "thicket/sig_b"):  # he comes down on his hands there; and that one is the man he throws

@@ -39,7 +39,7 @@ bool onFeet(State s) { return s == P_CHOKE || s == P_CLINCH || s == P_STUFF || s
 bool Duel::create(const Look& one, const Look& two) { const bool a = cast(0, one), b = cast(1, two); return a && b; }
 bool Duel::cast(int i, const Look& l) {
   bool ok = true; if (look[i].id != l.id || !a[i].ok()) { a[i] = Actor(); ok = a[i].create(l.id.c_str(), l.scale); if (ok) skin_[i].create(a[i]); }
-  look[i] = l; known_[i].clear(); ways_[i].clear(); stands_[i].clear(); a[i].stands = nullptr; paired_ = false; a[i].fitted = nullptr; a[i].wounds = i; a[i].stepTime = l.heavy ? 0.30f : 0.23f; return ok;
+  look[i] = l; known_[i].clear(); ways_[i].clear(); stands_[i].clear(); a[i].stands = nullptr; paired_ = false; a[i].fitted = nullptr; a[i].wounds = i; a[i].man = !l.beast; a[i].stepTime = l.heavy ? 0.30f : 0.23f; return ok;
 }
 bool Duel::pairUp(int clips) {
   if (!a[0].ok() || !a[1].ok() || !(look[0].versus || look[1].versus)) return true; if (!paired_) { fit_[0].create(a[0], a[1]); fit_[1].create(a[1], a[0]); paired_ = true; learnt_ = 0; return false; }

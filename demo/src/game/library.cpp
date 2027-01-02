@@ -27,7 +27,7 @@ const Mesh& meshOf(int m) { return gfx::mesh(m); }
 
 bool loadLibrary() {
   double t0 = plat::seconds(); gStill.name = "still"; gStill.frames.resize(1); gStill.flags = DFA_LOOP; for (auto& f : gStill.frames) { memset(&f, 0, sizeof f); f.hip[1] = 1; for (auto& q : f.rot) q[3] = 32767; }
-  gfx::loadMaterialFile((root() + "materials/characters.txt").c_str()); gfx::loadMaterialFile((root() + "materials/env.txt").c_str()); for (const char* more : {"materials/fighters.txt", "materials/creatures.txt"}) gfx::loadMaterialFile((root() + more).c_str(), MAT_FIGHTER);
+  gfx::loadMaterialFile((root() + "materials/characters.txt").c_str()); gfx::loadMaterialFile((root() + "materials/env.txt").c_str()); for (const char* more : {"materials/fighters.txt", "materials/creatures.txt"}) gfx::loadMaterialFile((root() + more).c_str(), MAT_FIGHTER); gfx::loadMaterialFile((root() + "materials/party.txt").c_str());
   std::vector<u8> list; if (readFile((root() + "anim/clips.txt").c_str(), list)) { std::string s(list.begin(), list.end()), w; for (char ch : s + "\n") { if (ch == '\n' || ch == '\r' || ch == ' ') { if (!w.empty() && w[0] != '#') { size_t dot = w.rfind(".dfa"); if (dot != std::string::npos) w.resize(dot); clip(w.c_str()); } w.clear(); } else w += ch; } }
   logf("library: %d clips, %.1f s", int(gClips.size()), plat::seconds() - t0); return !gClips.empty();
 }

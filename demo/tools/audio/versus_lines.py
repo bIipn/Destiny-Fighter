@@ -5,6 +5,7 @@ import listen, mouths, voices
 from voices import *
 
 READ.update({                                                                              # see voices.py: /0.3/ is a pause, {talk} drops the holler
+    "vs_name_raul": "Rah-ool!", "vs_go_raul_1": "Speed bump, Rah-ool! Speed bump!", "vs_go_raul_2": "Shake it, Rah-ool! Shake it!",
     "vs_name_tizon": "Tee-sohn!", "vs_name_lechuza": "Lah Leh-choo-zah!", "vs_name_chupa": "Choopa kahbra!", "vs_name_sabine": "Sabeen Jack!", "vs_name_pumpjack": "Pump Jack!",
     "vs_wins_3": "Wins it! /.3/ {talk} And I bet the other way.", "vs_wins_4": "That's your winner! /.1/ I never doubted it. /.45/ {talk} I doubted it a little.",
     "vs_draw": "A draw! /.1/ All bets go to the house! /.3/ I'm the house!",
@@ -12,6 +13,7 @@ READ.update({                                                                   
     "vs_go_sabine_1": "Take him swimming, Sabeen!", "vs_go_sabine_2": "Supper time, Sabeen! Supper time!", "vs_go_lechuza_1": "Claws out, Leh-choo-zah! Claws out!", "vs_go_lechuza_2": "I ain't looking, Leh-choo-zah! I ain't looking!",
 })
 listen.SAME.update({"1": "one", "2": "two", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "won": "one", "too": "two", "for": "four", "ate": "eight", "tin": "ten", "sabeen": "sabine", "pump jack": "pumpjack", "lah": "la", "camp out": "campout", "tee sohns": "tizon", "jackalopes": "jackalope", "somebodys": "somebody", "wind shield": "windshield", "suppertime": "supper time"})
+listen.SAME.update({way: "raul" for way in ("rah ool", "raoul", "rahul", "ra ool", "rah ul", "rah rule", "raule")})
 listen.SAME.update({way: "tizon" for way in ("tee sohn", "tee son", "t sohn", "t son", "t san", "t sone", "tee zone", "tyson")} | {way: "chupacabra" for way in ("choopa kahbra", "choopa cabra", "chupa cabra", "chupa cobra", "chuppacabra")} | {way: "lechuza" for way in ("leh choo zah", "let you za", "late you sa", "lay chusa", "lay choo sah", "le chuza", "letchuza")} | {way: "chupa" for way in ("choopa", "chuppa", "jupa")})     # how the listener writes down words it never learned
 
 COUNT = "One Two Three Four Five Six Seven Eight Nine Ten".split(); EVERY = 0.56             # he counts every 0.6 seconds, and a number that is still going would swallow the next one

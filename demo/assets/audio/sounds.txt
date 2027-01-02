@@ -136,6 +136,13 @@ breath_billy     sfx/breath_billy.ogg  gain=0.50 near=1.5 far=12 loop focus vary
 taunt_billy      sfx/taunt_billy_1.ogg sfx/taunt_billy_2.ogg sfx/taunt_billy_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
 win_billy        sfx/win_billy_1.ogg sfx/win_billy_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
 sig_billy        sfx/sig_billy.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
+grunt_raul       sfx/grunt_raul_1.ogg sfx/grunt_raul_2.ogg sfx/grunt_raul_3.ogg sfx/grunt_raul_4.ogg  gain=0.95 near=2 far=22 vary=0.04 bus=body
+effort_raul      sfx/effort_raul_1.ogg sfx/effort_raul_2.ogg sfx/effort_raul_3.ogg sfx/effort_raul_4.ogg sfx/effort_raul_5.ogg  gain=0.95 near=2 far=20 vary=0.05 bus=body
+hurt_raul        sfx/hurt_raul_1.ogg sfx/hurt_raul_2.ogg sfx/hurt_raul_3.ogg sfx/hurt_raul_4.ogg sfx/hurt_raul_5.ogg  gain=1.00 near=2.5 far=30 vary=0.04 bus=body
+breath_raul      sfx/breath_raul.ogg  gain=0.50 near=1.5 far=12 loop focus vary=0 bus=body
+taunt_raul       sfx/taunt_raul_1.ogg sfx/taunt_raul_2.ogg sfx/taunt_raul_3.ogg  gain=0.95 near=4 far=50 vary=0.03 bus=body
+win_raul         sfx/win_raul_1.ogg sfx/win_raul_2.ogg  gain=1.00 near=5 far=80 vary=0.02 bus=body
+sig_raul         sfx/sig_raul.ogg  gain=1.00 near=4 far=60 vary=0.02 bus=body
 
 # ---- Versus: the story's two
 breath_boone     sfx/breath_hard.ogg  gain=0.48 near=1.5 far=12 loop focus vary=0 bus=body
@@ -253,3 +260,35 @@ zalbari_hammer           places/zalbari_hammer_1.ogg places/zalbari_hammer_2.ogg
 zalbari_bird             places/zalbari_bird_1.ogg places/zalbari_bird_2.ogg  gain=0.23 near=24 far=200 vary=0.03
 zalbari_men              places/zalbari_men_1.ogg places/zalbari_men_2.ogg  gain=0.26 near=6 far=60 vary=0.02
 zalbari_tarp             places/zalbari_tarp_1.ogg places/zalbari_tarp_2.ogg  gain=0.23 near=8 far=80 vary=0.04
+# The Twelve: twenty thousand people under one roof. Whistles and claps take the place of the shouts of the lot
+twelve_hall              places/twelve_hall.ogg  gain=0.64 loop vary=0
+twelve_swell             places/twelve_swell_1.ogg places/twelve_swell_2.ogg  gain=0.40 near=60 far=600 vary=0.03
+twelve_whistle           places/twelve_whistle_1.ogg places/twelve_whistle_2.ogg places/twelve_whistle_3.ogg  gain=0.32 near=40 far=300 vary=0.03
+twelve_horn              places/twelve_horn.ogg  gain=0.32 near=40 far=300 vary=0.03
+shout_twelve             sfx/whistle_1.ogg sfx/whistle_2.ogg sfx/whistle_4.ogg sfx/clap_1.ogg sfx/clap_2.ogg sfx/clap_3.ogg  gain=0.30 near=5 far=60 bus=crowd
+
+# The winners' own celebrations (tools/audio/party.py)
+party_catch          party/party_catch_1.ogg party/party_catch_2.ogg  gain=0.80 near=3 far=30 vary=0.04 bus=body
+party_psst           party/party_psst.ogg  gain=0.90 near=3 far=30 vary=0.02 bus=body focus
+party_gulp           party/party_gulp_1.ogg party/party_gulp_2.ogg party/party_gulp_3.ogg party/party_gulp_4.ogg party/party_gulp_5.ogg  gain=0.95 near=3 far=26 vary=0.04 bus=body focus
+party_ahh            party/party_ahh.ogg  gain=0.90 near=3 far=30 vary=0.02 bus=body focus
+party_claps          party/party_claps_1.ogg party/party_claps_2.ogg party/party_claps_3.ogg party/party_claps_4.ogg  gain=0.85 vary=0.02 bus=crowd
+party_whoosh         party/party_whoosh_1.ogg party/party_whoosh_2.ogg  gain=0.90 near=3 far=40 vary=0.04 bus=body
+party_crack          party/party_crack.ogg  gain=1.00 vary=0 bus=fight focus
+party_clink          party/party_clink_1.ogg party/party_clink_2.ogg party/party_clink_3.ogg  gain=0.60 near=2 far=18 vary=0.05 bus=body
+party_hat            party/party_hat_1.ogg party/party_hat_2.ogg  gain=0.75 near=3 far=24 vary=0.04 bus=body
+party_shake_l        party/party_shake_l_1.ogg party/party_shake_l_2.ogg party/party_shake_l_3.ogg party/party_shake_l_4.ogg party/party_shake_l_5.ogg  gain=0.70 near=4 far=40 vary=0.02 bus=body
+party_shake_r        party/party_shake_r_1.ogg party/party_shake_r_2.ogg party/party_shake_r_3.ogg party/party_shake_r_4.ogg party/party_shake_r_5.ogg  gain=0.66 near=4 far=40 vary=0.02 bus=body
+party_roll           party/party_roll.ogg  gain=0.75 near=4 far=40 vary=0.01 bus=body
+party_heel           party/party_heel_1.ogg party/party_heel_2.ogg party/party_heel_3.ogg party/party_heel_4.ogg party/party_heel_5.ogg  gain=0.80 near=3 far=36 vary=0.04 bus=body
+party_heel_stone     party/party_heel_stone_1.ogg party/party_heel_stone_2.ogg party/party_heel_stone_3.ogg party/party_heel_stone_4.ogg party/party_heel_stone_5.ogg  gain=0.80 near=3 far=36 vary=0.04 bus=body
+party_heel_wood      party/party_heel_wood_1.ogg party/party_heel_wood_2.ogg party/party_heel_wood_3.ogg party/party_heel_wood_4.ogg party/party_heel_wood_5.ogg  gain=0.80 near=3 far=36 vary=0.04 bus=body
+party_heel_carpet    party/party_heel_carpet_1.ogg party/party_heel_carpet_2.ogg party/party_heel_carpet_3.ogg party/party_heel_carpet_4.ogg  gain=0.75 near=3 far=30 vary=0.04 bus=body
+party_swell          party/party_swell.ogg  gain=1.00 vary=0 bus=world focus
+party_drum           party/party_drum_1.ogg party/party_drum_2.ogg party/party_drum_3.ogg party/party_drum_4.ogg  gain=1.05 near=6 far=80 vary=0.01 bus=fight
+party_slap           party/party_slap_1.ogg party/party_slap_2.ogg party/party_slap_3.ogg party/party_slap_4.ogg  gain=0.95 near=3 far=40 vary=0.04 bus=fight
+party_thump          party/party_thump_1.ogg party/party_thump_2.ogg  gain=1.00 near=5 far=60 vary=0.02 bus=fight focus
+party_fire           party/party_fire.ogg  gain=0.85 loop near=3 far=40 vary=0 bus=world
+party_intro_j        party/party_intro_j.ogg  gain=0.95 vary=0 bus=music
+party_tune_j         party/party_tune_j.ogg  gain=0.95 loop vary=0 bus=music
+party_tune_r         party/party_tune_r.ogg  gain=0.95 loop vary=0 bus=music

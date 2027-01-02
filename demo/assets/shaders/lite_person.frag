@@ -2,7 +2,7 @@
 #include "lite_surface.glsl"
 #include "wear.glsl"
 in vec3 vN; in highp vec2 vUv; in vec4 vCol; in vec3 vAmb; in highp vec4 vP; flat in vec4 vTint; in vec4 vT; in highp vec3 vBind; in vec4 vE0; in vec3 vE1; flat in vec4 vFacts; layout(location=0) out vec4 o;      // vCol: baked shade, what the ground throws up, how much light from behind comes through (ears), how near to the ring's middle
-uniform mediump sampler2D uAlb, uNrm, uWounds, uNoise, uEmis; uniform mediump sampler2DShadow uShadow; uniform vec4 uMat, uGlow;      // uMat: bump, which half of the wound map (-1 none), can be tinted, metal. uGlow: light from inside, its colour and strength
+uniform mediump sampler2D uAlb, uNrm, uWounds, uNoise, uEmis; uniform mediump sampler2DShadow uShadow; uniform vec4 uMat, uGlow; uniform float uAura;      // uMat: bump, which half of the wound map (-1 none), can be tinted, metal. uGlow: light from inside, its colour and strength
 uniform vec3 uTint, uLampCol[6]; uniform highp vec3 uFace; uniform highp float uTime; uniform highp vec3 uLampAt[6]; uniform highp mat4 uShMat[3]; uniform vec3 uShOn;               // uShOn: how strongly each of the three shadows counts
 float shade(int i, highp vec3 P, float on) {
   highp vec4 q = uShMat[i] * vec4(P, 1.0); highp vec3 s = q.xyz / q.w; const highp vec2 d = vec2(1.9 / 1536.0, 1.9 / 512.0);
@@ -55,7 +55,7 @@ void main() {
 #ifdef SUN
   { float nl = dot(n, uSun.xyz); lamp(uSun.xyz, uSunCol * (nl > -0.35 ? sunAt(vP.xyz + g * (0.014 + 0.022 * (1.0 - sat(nl)))) : 0.0), true); }
 #endif
-  vec3 c = al * gD + gS * tint; if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; c += (vTint.r < 0.0 ? e.brg : e) * uGlow.w; } o = develop(hazed(c, vP.w, V), vP.w);
+  vec3 c = al * gD + gS * tint; if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; c += (vTint.r < 0.0 ? e.brg : e) * uGlow.w; } if (uAura > 0.0) { float e = 1.0 - sat(dot(n, V)); e *= e * sqrt(e); c += (vec3(1.0, 0.58, 0.04) * (0.10 + 4.6 * e) + al * vec3(1.0, 0.60, 0.10) * 1.0) * uAura; } o = develop(hazed(c, vP.w, V), vP.w);
 #ifdef ALPHA
   o.a = sat((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5);
 #endif

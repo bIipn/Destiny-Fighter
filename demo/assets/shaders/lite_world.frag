@@ -1,17 +1,23 @@
 #include "lite_surface.glsl"
-in vec3 vN; in vec4 vT; in highp vec2 vUv; in vec4 vCol; in highp vec4 vP; in vec4 vLight; in vec4 vToward; flat in vec4 vPaint; flat in vec4 vMisc; layout(location=0) out vec4 o; uniform mediump sampler2DArray uAlb, uNrm;
+in vec3 vN; in vec4 vT; in highp vec2 vUv; in vec4 vCol; in highp vec4 vP; in vec4 vLight; in vec4 vToward; flat in vec4 vPaint; flat in vec4 vMisc; layout(location=0) out vec4 o; uniform mediump sampler2DArray uAlb, uNrm; uniform highp float uLiquid; uniform mediump float uDistance;      // uLiquid: how high the beer stands in a bottle, in the world. uDistance: what the painted far views keep of their light
 // What a smooth surface throws back from one direction. All of it exact: chrome and wet paint show every rounding error
 vec3 shine(highp vec3 n, highp vec3 V, highp vec3 L, vec3 F0, float nl, float nv, float a) { highp vec3 h = normalize(L + V); return (F0 + (1.0 - F0) * fifth(1.0 - max(dot(V, h), 0.0))) * (min(ggxD(min(max(dot(n, h), 0.0), 1.0), a) * smithV(nl, nv, a), 24.0) * nl * PI * 0.5); }
 void main() {
   highp vec3 uv = vec3(vUv, vMisc.x); vec4 t = texture(uAlb, uv);
 #ifdef ALPHA
-  vec4 q = vec4(0.5, 0.5, 0.9, 0.0); float cover = sat((t.a - 0.4) / max(fwidth(t.a), 0.02) + 0.5);
+  vec4 q = vec4(0.5, 0.5, 0.9, 0.0);
+#ifdef SHEER
+  float cover = t.a;
+#else
+  float cover = sat((t.a - 0.4) / max(fwidth(t.a), 0.02) + 0.5);
+#endif
 #else
   vec4 q = texture(uNrm, uv);        // normal, roughness, metal
 #endif
   vec3 al = t.rgb * vPaint.rgb; float rough = q.z, metal = q.w * (1.0 - vCol.y), ao = vCol.x; bool thin = vMisc.y > 3.5;
+  if (uLiquid > -100.0 && vUv.y > 0.60) { float full = 1.0 - smoothstep(-0.0008, 0.0008, vP.y - uLiquid), froth = 1.0 - smoothstep(0.001, 0.007, abs(vP.y - uLiquid - 0.003)); al = mix(mix(al * vec3(1.75, 1.95, 2.3), al * vec3(0.50, 0.42, 0.36), full), vec3(0.50, 0.40, 0.24), froth * 0.5); }      // the glass is lighter where there is no beer behind it
   if (vMisc.y > 2.5 && !thin) { // painted far things: light and haze are in the picture already
-    o = develop(al * vMisc.z, vP.w);
+    o = develop(al * vMisc.z * uDistance, vP.w);
 #ifdef ALPHA
     o.a = cover;
 #endif

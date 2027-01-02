@@ -7,7 +7,7 @@ from styles.kit import *
 from styles.striker import Boxer, blow, kick, slip, step
 
 home = Known("boone", stand_like_boone)
-him = Boxer.standing("boone", stand_like_boone(), 1.50, ("15_13", 28.5, 29.5, "m"), hunch=(8, 12, 8))
+him = Boxer.standing("boone", stand_like_boone(), 1.50, ("15_13", 28.5, 29.5, "m"), hunch=(18, 3))
 
 
 def hits(clip, *take, at=None, **how):
@@ -21,8 +21,8 @@ def right(): return hits("right", "14_03", 14.67, at=(0.02, 1.60, 0.86), stride=
 def hook(): return hits("hook", "14_02", 18.58, "m", at=(0.03, 1.50, 0.70), before=0.42, swing=True, twist=(20, 28), early=0.03, bent=98, stride=0.14, sit=0.05, pivot=(14, 30))
 def overhand(): return hits("overhand", "13_17", 17.37, at=(-0.05, 1.50, 0.80), stride=0.16, sit=0.08, bent=125, leans=(-8, 8))
 def upper(): return hits("upper", "14_03", 29.77, at=(0, 1.42, 0.58), before=0.36, sit=0.05, stride=0.08, bent=98, twist=(12, 10), early=0.03)
-def body_l(): return hits("body_l", "15_13", 8.32, "m", before=0.40, swing=True, twist=(16, 22), early=0.03, bent=102, outside=0.16, stride=0.30, sit=0.08, pivot=(12, 25))
-def body_r(): return hits("body_r", "14_03", 27.02, before=0.35, stride=0.22, sit=0.07)
+def body_l(): return hits("body_l", "15_13", 8.32, "m", before=0.40, swing=True, twist=(16, 22), early=0.03, bent=102, outside=0.16, stride=0.21, sit=0.08, pivot=(12, 25))
+def body_r(): return hits("body_r", "14_03", 27.02, before=0.35, stride=0.18, sit=0.07)
 def low_kick(): return him.at_home(kick(him, "low_kick", lean=9, tip=7, fist=(-0.30, -0.34, -0.06)))
 def body_kick(): return him.at_home(kick(him, "body_kick", lean=24, tip=30, fist=(-0.32, -0.38, -0.12)))
 def high_kick(): return him.at_home(kick(him, "high_kick", lean=40, tip=46, fist=(-0.34, -0.36, -0.14)))

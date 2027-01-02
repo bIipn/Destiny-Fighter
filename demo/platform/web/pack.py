@@ -12,8 +12,9 @@ from PIL import Image
 
 PACK = 22_000_000                      # aim for packs of about this size once squeezed
 KEEP = {".dfm", ".dfl", ".dfa", ".jpg", ".png", ".ogg", ".txt", ".vert", ".frag", ".glsl", ".ttf", ".rig"}
-FRIENDS, BEASTS = ("everett", "nathan", "jonathan", "billy"), ("tizon", "thicket", "chupa", "sabine", "lechuza", "jack", "pumpjack", "marfa")
+FRIENDS, BEASTS = ("everett", "nathan", "jonathan", "billy", "raul"), ("tizon", "thicket", "chupa", "sabine", "lechuza", "jack", "pumpjack", "marfa")
 FIGHTERS = FRIENDS + BEASTS + ("boone", "truck")
+PARTY = ("ruby", "della", "party")                              # who and what comes only when a friend celebrates
 LOT = {f"crowd{i:02d}" for i in range(1, 15)}                  # the people of the lot, who may also turn up elsewhere
 WIDE = ("caliche", "tracks", "worn", "props", "signs", "truck_paint", "truck_parts")      # the lot's pictures that cover the most of the screen
 EVERYTHING, PEOPLE, CREATURES, PLACES = range(4)               # the turns
@@ -29,7 +30,7 @@ def rows(path):
 
 def turn(name, late):
     parts = name.split("/")
-    if name in late or name.startswith("ui/places/"):
+    if name in late or name.startswith(("ui/places/", "props/party/")):
         return PEOPLE
     if parts[0] == "anim" and len(parts) > 2:
         who = parts[1]
@@ -37,7 +38,7 @@ def turn(name, late):
         who = parts[1].split(".")[0].split("_")[0]
     else:
         return EVERYTHING
-    return PEOPLE if who in FRIENDS or who == "vs" else CREATURES if who in BEASTS else EVERYTHING
+    return PEOPLE if who in FRIENDS + PARTY or who == "vs" else CREATURES if who in BEASTS else EVERYTHING
 
 
 def workshop(root):
@@ -127,7 +128,7 @@ def main():
     names = [n for n in names if not away(n) and not (n.endswith(".dfm") and os.path.exists(twin(root, n)))]
     late = {w[0] for w in rows(os.path.join(root, "audio/versus_only.txt"))}          # the recordings nobody hears before Versus
     there, full = places(root, names), large(root)
-    only = {n for n in names if n.startswith("audio/places/") or (n.startswith("env/") and n.count("/") > 1) or (n.startswith("lite/") and n.count("/") > 1) or (n.startswith(("characters/crowd", "lite/crowd")) and n.split("/")[1][:7] not in LOT)}
+    only = {n for n in names if n.startswith("audio/places/") or (n.startswith("env/") and n.count("/") > 1) or (n.startswith("lite/") and n.count("/") > 1 and not n.startswith("lite/party/")) or (n.startswith(("characters/crowd", "lite/crowd")) and n.split("/")[1][:7] not in LOT)}
     if lost := only - {n for fs in there.values() for n in fs}:
         print(f"left at home, no place asks for them: {len(lost)} files, for example {min(lost)}")
     plan = [(turn(n, late), "", n) for n in names if n not in only] + [(PLACES, id, n) for id, fs in there.items() for n in fs]

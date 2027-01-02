@@ -20,12 +20,13 @@ void Crowd::create(int count) {
   auto take = [&](const std::string& n) { const int m = person(n.c_str()); if (m < 0) return; names.push_back(n); bool w = false; for (auto& s : meshOf(m).subs) w |= s.material.find("_f") != std::string::npos || s.material.find("woman") != std::string::npos; lady.push_back(w); };
   for (auto& n : scene.people) { take(n); if (std::find(all.begin(), all.end(), n) == all.end()) own_.push_back(n); } if (names.empty()) for (auto& n : all) take(n); if (names.empty()) return;
   auto& seats = scene.seats; std::vector<int> order; for (size_t i = 0; i < seats.size(); i++) order.push_back(int(i)); for (size_t i = order.size(); i > 1; i--) std::swap(order[i - 1], order[size_t(r_.i(int(i)))]);
-  if (!lot) std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return (length(flat(seats[size_t(a)].pos)) < 6.3f) > (length(flat(seats[size_t(b)].pos)) < 6.3f); });      // the front row fills up first
+  auto first = [&](int a) { const SceneSeat& s = seats[size_t(a)]; return s.calm || length(flat(s.pos)) < 6.3f; }; if (!lot) std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return first(a) > first(b); });      // the front row and those who work there come first
   std::vector<int> used(names.size(), 0);                       // how often each of them stands there already: everybody about as often, and nobody near somebody in the same clothes
   for (int i = 0; i < count && i < int(order.size()); i++) {
     const SceneSeat& s = seats[size_t(order[size_t(i)])]; size_t k = size_t(i) % names.size();
-    if (!lot) { float most = -1e9f; for (size_t j = 0; j < names.size(); j++) { float d = 9; for (auto& f : fans_) if (f.name == j) d = minf(d, length(f.a.pos - s.pos)); const float good = d - 2.2f * float(used[j]) + 0.5f * r_.f(); if (good > most) { most = good; k = j; } } used[k]++; }
-    fans_.emplace_back(); Fan& f = fans_.back(); f.name = k; f.a.create(names[k].c_str(), r_.range(0.965f, 1.035f)); f.woman = lady[k]; f.seat = order[size_t(i)]; f.a.pos = s.pos; f.a.yaw = s.yaw + r_.range(-0.18f, 0.18f); f.side = s.pos.z < 0 ? 1 : -1; if (r_.f() < 0.2f) f.side = -f.side; if (lot) f.a.tint = kTints[r_.i(8)]; else f.a.tint = vec3{1, 1, 1} * r_.range(0.82f, 1.05f); f.a.dust = r_.range(0.1f, 0.5f) * (lot ? 1 : scene.under.dust); f.a.look = 0.55f;
+    if (!s.who.empty()) { for (size_t j = 0; j < names.size(); j++) if (names[j] == s.who) { k = j; used[k]++; } }
+    else if (!lot) { float most = -1e9f; for (size_t j = 0; j < names.size(); j++) { float d = 9; for (auto& f : fans_) if (f.name == j) d = minf(d, length(f.a.pos - s.pos)); const float good = d - 2.2f * float(used[j]) + 0.5f * r_.f(); if (good > most) { most = good; k = j; } } used[k]++; }
+    fans_.emplace_back(); Fan& f = fans_.back(); f.name = k; f.a.create(names[k].c_str(), r_.range(0.965f, 1.035f)); f.woman = lady[k]; f.seat = order[size_t(i)]; f.a.pos = s.pos; f.a.yaw = s.yaw + r_.range(-0.18f, 0.18f); f.side = s.pos.z < 0 ? 1 : -1; if (r_.f() < 0.2f) f.side = -f.side; if (lot) f.a.tint = kTints[r_.i(8)]; else f.a.tint = vec3{1, 1, 1} * r_.range(0.82f, 1.05f); if (length2(s.tint) > 0) f.a.tint = s.tint; f.a.dust = r_.range(0.1f, 0.5f) * (lot ? 1 : scene.under.dust); f.a.look = 0.55f;
   }
   reset();
 }
@@ -42,7 +43,7 @@ void Crowd::choose(Fan& f, float heat) {
 void Crowd::update(float energy, float mood, vec3 focus, float dt) {
   energy_ = energy; mood_ = mood; if (hidden) return;
   for (auto& f : fans_) {
-    f.next -= dt; f.joy = maxf(f.joy - dt, 0); float heat = calm ? (f.seat % 4 ? 0.1f : 0.5f) : sat(energy * (0.72f + 0.42f * mood * float(f.side)) + (f.joy > 0 ? 0.45f : 0)); bool busy = f.a.playing() && !f.a.playing()->loop();
+    f.next -= dt; f.joy = maxf(f.joy - dt, 0); float heat = calm ? (f.seat % 4 ? 0.1f : 0.5f) : sat(energy * (0.72f + 0.42f * mood * float(f.side)) + (f.joy > 0 ? 0.45f : 0)); if (arena().scene.seats[size_t(f.seat)].calm) heat = 0.1f; bool busy = f.a.playing() && !f.a.playing()->loop();
     if (busy ? f.a.finished() : f.next <= 0 || (heat - f.hot > 0.28f && f.next < 5.8f && r_.f() < dt * 4)) choose(f, heat);
     f.a.jaw = f.talks ? 0.55f * fabsf(sinf(f.a.time * 8.5f)) * sat(sinf(f.a.time * 1.9f + float(f.seat)) + 0.5f) : 0; f.a.lookAt = focus + vec3{0, 0.2f, 0}; float s = still; f.a.updateAt(f.a.time + dt * f.a.speed * (1 - 0.92f * s), dt);
   }

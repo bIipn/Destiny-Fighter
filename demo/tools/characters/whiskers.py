@@ -79,6 +79,7 @@ def iron(p, area, amount=0.85):
 
 BURN = SCALP[:12] + [(0.3205, 0.3050), (0.3175, 0.3300), (0.3090, 0.3520), (0.2900, 0.3540), (0.2785, 0.3400), (0.2765, 0.3180), (0.2790, 0.3000)] + SCALP[15:]      # the scalp with short sideburns
 NATHAN, JONATHAN = NATHAN + BURN[12:], JONATHAN + BURN[12:]
+RAUL = [(0.500, 0.0), (0.4990, 0.1350), (0.4880, 0.1345), (0.4760, 0.1350), (0.4600, 0.1395), (0.4400, 0.1450), (0.4200, 0.1495), (0.4000, 0.1535), (0.3820, 0.1580), (0.3670, 0.1655), (0.3560, 0.1765), (0.3490, 0.1915), (0.3445, 0.2110), (0.3370, 0.2350), (0.3275, 0.2630)] + BURN[12:]
 BESIDE = [(0.2925, 0.310), (0.2915, 0.350), (0.3000, 0.362), (0.3200, 0.358), (0.3300, 0.318), (0.3420, 0.330), (0.3380, 0.400), (0.3180, 0.415), (0.2830, 0.410), (0.2800, 0.380), (0.2790, 0.345), (0.2765, 0.322), (0.2800, 0.306)]
 
 def sideburns(p):
@@ -89,15 +90,14 @@ def cut(p, tones, low=1.705, **kw):
     """A haircut whose strips stand only on the top of the head, above `low` (metres); the shaved sides are painted hair on the skin. See people.crop for the rest."""
     whole = p.head["hair"]; p.head["hair"] = (whole * pt.smooth(low - 0.022, low + 0.010, p.canvas("head").pos[..., 1])).astype(np.float32); crop(p, tones, **kw); p.head["hair"] = whole
 
-def mop(p, tones, top=0.058, sides=0.022, spacing=0.0051, seed=3, sweep=2.1, crown=(0.006, 1.800, -0.030)):
-    """Fuller, straight hair: it falls from the crown over the top of the forehead and a little to his left, and lies close at the sides. top and sides: length in metres; sweep: how far the fringe goes sideways."""
-    s = p.size["head"]; h = pt.blur(p.head["hair"], s / 300); ears = np.maximum(*(skin.blob(s, e, 0.050, 0.085, 0.1) for e in skin.EARS)); m = pt.smooth(0.45, 0.95, h) * (1 - skin.beard_zone(s)) * (1 - ears); r = np.random.default_rng(seed)
-    root, n, tx = hair.scatter(p, m, spacing, seed, min_y=1.63); N = len(root); k = pt.smooth(1.690, 1.765, root[:, 1]); front = pt.smooth(0.030, 0.090, root[:, 2]) * k; edge = pt.smooth(0.80, 0.98, pt.blur(h, s / 90)[tuple(np.clip((tx[:, ::-1] * s).astype(int), 0, s - 1).T)])
-    away = root - np.array(crown); away[:, 2] += 0.02; flow = away + np.array([0, -0.02, 0.055]) * k[:, None] + np.array([0, -0.06, -0.02]) * (1 - k)[:, None] + np.array([0.10, 0, 0]) * (front * sweep)[:, None] + r.normal(0, 0.008, away.shape); long = (sides + (top - sides) * k) * np.maximum(0.62 + 0.38 * edge, 0.85 * front) * r.uniform(0.80, 1.12, N); lift = 15 + 9 * k + r.normal(0, 4, N)
-    fringe = dict(count=lambda r: int(r.integers(5, 8)), length=(0.7, 1.0), gather=0.1, wave=0.0, thick=(5.0, 1.6), margin=0.10, start=0); thin = dict(count=lambda r: int(r.integers(9, 14)), length=(0.5, 1.0), gather=0.2, thick=(3.4, 1.2)); p.t["hair"] = hair.picture(4, 2, 1024, calm(tones), seed, root=0.75, count=lambda r: int(r.integers(26, 44)), length=(0.6, 1.0), gather=lambda r: r.uniform(0.10, 0.40), wave=lambda r: r.uniform(0.0, 0.012), thick=(4.0, 1.1), cells={4: thin, 5: thin, 6: fringe, 7: fringe})
-    cell = np.where((edge > r.random(N)) | (front > 0.30), r.integers(4, size=N), 4 + r.integers(2, size=N)); broad = 0.0070 + 0.0050 * k * np.maximum(edge, front)
-    for f, segments in ((k > 0.3, 4), (k <= 0.3, 2)): hair.cards(p, "hair", root[f], n[f], flow[f], long[f], broad[f], lift[f], (4, 2), pull=(0, -0.10, 0), curl=(np.degrees(long / 0.085) + lift)[f], segments=segments, twist=0.22, shade=0.70, seed=seed, order=cell[f], clear=True)
-    hair.lashes(p, "hair", (4, 2), (6, 7))
+def tousled(p, tones, top=0.032, sides=0.013, fringe=0.045, side=0.42, seed=9):
+    """Short straight hair that does not lie like a cap: the cut of the others, and over its front third loose locks that fall forward and a little to his left. Neighbours share a lock, every lock has its own
+    direction, height and length, so the hairline is uneven and the forehead shows between them; streaks of light and shade run along the strands. fringe: length of the locks in metres; side: how far they go to his left."""
+    cut(p, tones, top=top, sides=sides, spacing=0.0042, messy=0.60, up=0.20, lie=22); s = p.size["head"]; h = pt.blur(p.head["hair"], s / 300); r = np.random.default_rng(seed); root, n, tx = hair.scatter(p, pt.smooth(0.50, 0.95, h).astype(np.float32), 0.0040, seed, min_y=1.70)
+    k = pt.smooth(0.018, 0.062, root[:, 2]) * pt.smooth(1.712, 1.738, root[:, 1]); on = k > r.random(len(root)); root, n, N = root[on], n[on], int(on.sum()); turn, high, far = (pt.noise3(root, 0.013, 1, seed + i) for i in (1, 2, 3)); thin = r.random(N) < 0.45
+    flow = np.stack([side + 0.85 * turn + 1.6 * root[:, 0] + r.normal(0, 0.10, N), np.full(N, -0.10), np.ones(N)], 1); long = fringe * (0.80 + 0.45 * far) * r.uniform(0.70, 1.15, N); lift = np.clip(25 + 20 * high + r.normal(0, 5, N), 8, 52)
+    hair.cards(p, "hair", root, n, flow, long, np.where(thin, 0.0062, 0.0086), lift, (4, 2), pull=(0, -0.10, 0), curl=lift * 0.95 + np.degrees(long / 0.105), segments=3, twist=0.45, shade=0.62, seed=seed, order=np.where(thin, 4 + r.integers(2, size=N), r.integers(4, size=N)), clear=True)
+    ids = np.unique(mx.tris(p.m, "_hair").astype(int)); q = p.m.verts["pos"][ids].astype(float); ids, q = ids[q[:, 1] > 1.705], q[q[:, 1] > 1.705]; light = pt.noise3(q * [1, 0.25, 0.25], 0.0042, 2, seed + 7); p.m.verts["color"][ids, 0] = np.clip(p.m.verts["color"][ids, 0] * (0.80 + 0.55 * light), 30, 255).astype(np.uint8)
 
 def mound(p, height, seed=5):
     """Lift the skin under thick hair. height: picture of the lift in metres. It keeps its bone weights and face shapes, so it moves with lips and jaw."""
@@ -149,3 +149,20 @@ def beard(p, tones, thick=(0.0045, 0.0120), length=(0.0100, 0.0200), spacing=0.0
     s = p.size["head"]; x, y = skin.grid(s); u = np.minimum(x, 1 - x); lip = np.maximum(pt.smooth(0.405, 0.435, u) * pt.smooth(0.470, 0.450, y), 0.9 * pt.smooth(0.300, 0.288, u) * pt.smooth(0.440, 0.410, y)); a = edge(s, BEARD, 0.0125 - 0.0085 * lip, 0.007 * (1 - lip), 33) * (1 - 0.36 * pt.smooth(0.375, 0.330, y)); a = np.maximum(a, zone(s, SOUL, 0.003)); side = np.sign(x - 0.5); jaw = pt.smooth(0.400, 0.480, y); away = np.clip(np.abs(x - 0.5) / 0.2, 0, 1); angle = np.pi / 2 - side * (0.30 - 0.55 * pt.smooth(0.5, 1.0, away)) * pt.smooth(0.0, 0.10, away); soft = pt.smooth(0.05, 1.0, pt.blur(a, s / 90))
     mound(p, soft * (thick[0] + (thick[1] - thick[0]) * jaw * pt.smooth(0.565, 0.520, y))); strands(p, tones, a, angle, 30); tufts(p, tones); inner = (np.clip(a * 1.5 - 0.5, 0, 1) * np.maximum(pt.smooth(0.405, 0.465, y), 0.10)).astype(np.float32); low = lambda tx: pt.smooth(0.40, 0.49, tx[:, 1]); comb(p, inner, spacing, lambda tx: length[0] + (length[1] - length[0]) * low(tx), 0.0085, 20, lambda q, tx: down(tx, q, 0.25) + np.array([0, 0, 0.35]) * pt.smooth(0.10, 0.19, np.abs(tx[:, 0] - 0.5))[:, None], 23, curl=18)
     moustache(p, tones, thick=0.0050, length=0.0115, spacing=0.0028, picture=False)
+
+def patchy(p, tones, seed=47):
+    """A beard that never quite grew in. Chin and upper lip do best, with a gap under the nose; along the jaw stand loose islands with bare skin between them, no two sides alike; cheeks and the strip
+    under the ears stay empty but for a few single hairs, and those are the longest of all."""
+    s = p.size["head"]; z = s / 2048; x, y = skin.grid(s); u = np.abs(x - 0.5); grow = skin.beard_zone(s, 0.008); blob = lambda at, rx, ry, soft=0.8: skin.blob(s, at, rx, ry, soft)
+    crumb = np.clip(0.50 + 0.95 * pt.noise(s, 16 * z, seed + 1, 2), 0, 1); isle = pt.smooth(-0.02, 0.30, pt.noise(s, 58 * z, seed, 2)); jaw = pt.smooth(0.398, 0.450, y) * pt.smooth(0.550, 0.520, y) * pt.smooth(0.200, 0.165, u)
+    lip = edge(s, MOUSTACHE, 0.0070, 0.0075, seed + 2) * (1 - 0.80 * blob((0.496, 0.380), 0.010, 0.034, 0.7)); chin = np.clip(blob((0.506, 0.476), 0.066, 0.040, 0.75) * 1.25, 0, 1); soul = blob((0.4985, 0.437), 0.012, 0.016, 0.7)
+    full = np.clip(np.maximum.reduce([chin * (0.50 + 0.60 * crumb), lip * (0.45 + 0.60 * crumb), 0.80 * soul * crumb, 0.85 * jaw * isle * (0.35 + 0.75 * crumb)]), 0, 1).astype(np.float32); full = full * np.maximum(grow, lip); side = np.sign(x - 0.5); angle = np.pi / 2 - side * 0.45 * np.clip(u / 0.09, 0, 1)
+    mound(p, pt.smooth(0.15, 1.0, pt.blur(full, s / 220)) * 0.0016); skin.stubble(p, tones[0], 0.80, 9, seed + 3, zone=np.clip(full + 0.05 * grow, 0, 1), per=7.5); strands(p, tones, (np.clip(full * 1.5 - 0.55, 0, 1) * 0.85).astype(np.float32), angle, 20, seed + 4, solid=0.30, stray=1.5)
+    t = p.t["head"]
+    if "rough" in t: t["rough"] = pt.mix(t["rough"], np.full_like(t["rough"], 0.84), np.clip(full * 1.3, 0, 1)).astype(np.float32)      # hair does not shine like the skin it stands on
+    wisp = dict(count=lambda r: int(r.integers(1, 3)), length=(0.75, 1.0), gather=0.0, wave=lambda r: r.uniform(0.05, 0.16), waves=1.4, thick=(8.5, 3.0), margin=0.20, start=0); p.t["beard"] = hair.picture(4, 2, 512, calm(tones), seed, root=0.95, bumpy=0.5, count=lambda r: int(r.integers(4, 9)), length=(0.30, 1.0), gather=lambda r: r.uniform(-0.25, 0.10), wave=lambda r: r.uniform(0.02, 0.10), waves=1.2, thick=(3.9, 1.4), margin=0.08, start=0.18, cells={5: wisp, 6: wisp, 7: wisp})
+    def lay(area, spacing, length, width, lift, cells, seed, curl, pull=(0, -0.08, 0)):
+        r = np.random.default_rng(seed); root, n, tx = hair.scatter(p, np.clip(area, 0, 1).astype(np.float32), spacing, seed); N = len(root); d = np.stack([np.sign(tx[:, 0] - 0.5) * 0.55 * np.clip(np.abs(tx[:, 0] - 0.5) / 0.08, 0, 1), np.full(N, -1.0), 0.15 + 0.5 * pt.smooth(1.60, 1.53, root[:, 1])], 1) + r.normal(0, 0.24, (N, 3)); long = length * r.uniform(0.60, 1.30, N)
+        hair.cards(p, "beard", root, n, d, long, width * r.uniform(0.8, 1.2, N), lift + r.normal(0, 8, N), (4, 2), pull=pull, curl=curl + r.normal(0, 14, N), segments=2, twist=0.3, sink=0.0015, shade=0.90, seed=seed, narrow=0.7, round_normal=0.6, order=r.choice(cells, N))
+    some = np.clip(full * 1.6 - 0.45, 0, 1); lay(some * chin, 0.0034, 0.0165, 0.0062, 25, (0, 1, 2, 3, 4), seed + 5, 16); lay(some * lip, 0.0033, 0.0085, 0.0052, 15, (0, 1, 2, 3, 4), seed + 6, 14); lay(some * jaw * (1 - chin), 0.0042, 0.0092, 0.0055, 18, (0, 1, 2, 3, 4), seed + 7, 20)
+    lay(np.clip(grow * (1 - full) * (0.25 + jaw), 0, 1) * (1 - lip), 0.0085, 0.0135, 0.0042, 32, (5, 6, 7), seed + 8, 30)

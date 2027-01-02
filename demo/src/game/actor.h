@@ -7,9 +7,9 @@
 #include "gfx/render.h"
 
 namespace game {
-enum Face { FACE_REST, FACE_HURT, FACE_EFFORT, FACE_CALM, FACE_LAUGH, FACE_ANGRY, FACE_WORRY, FACE_JOY, FACE_OUT, FACE_COUNT };
+enum Face { FACE_REST, FACE_HURT, FACE_EFFORT, FACE_CALM, FACE_LAUGH, FACE_ANGRY, FACE_WORRY, FACE_JOY, FACE_OUT, FACE_GRIN, FACE_ROAR, FACE_WONDER, FACE_COUNT };
 
-struct Foot { vec3 pos, from, to; float yaw = 0, fromYaw = 0, toYaw = 0, s = 1, dur = 0.2f, lift = 0; bool stepping = false, turning = false, with = false, brief = false; vec3 off, offV, went, twist, twistV, knee; float life = 0.05f; int led = -1; };      // with: the clip is moving it, `off` away from where the clip alone would have it. went: how it was moving when the step began. twist, knee: what is left of the way foot and knee were turned before somebody else took over (led: the clip 1, the ground 0)
+struct Foot { vec3 pos, from, to; float yaw = 0, fromYaw = 0, toYaw = 0, s = 1, dur = 0.2f, lift = 0; bool stepping = false, turning = false, with = false, brief = false; vec3 off, offV, went, held, twist, twistV, knee; float life = 0.05f; int led = -1; };      // with: the clip is moving it, `off` away from where the clip alone would have it. went: how it was moving when the step began. held: how far the other foot holds it back. twist, knee: what is left of the way foot and knee were turned before somebody else took over (led: the clip 1, the ground 0)
 struct Footing { vec3 ball[2], hips, back{0, 1, 0}; float yaw[2] = {0, 0}, wide = 0.4f; };      // how he stands in a clip, from the spot he stands on, looking ahead: the balls of his feet and which way they point, his hips, which way his back goes up, how far apart his feet are
 struct Tread { bool on = false, with = false; vec3 to; float yaw = 0, from = 0, till = 0; };      // during a blow: where this foot has to be when it lands, and the seconds from now in which it gets there. with: the clip has this one in the air
 
@@ -46,6 +46,7 @@ class Actor {
   vec3 skinAt(int part, vec3 inner, vec3 way, bool covered) const;      // where something the size of a fist that flies this way toward a point inside him touches his skin. covered: his arms may be in between
   vec3 hinge(int limb) const;                                  // what an elbow or a knee bends round, in the world
   void swingArm(int side, vec3 turn, float fold);              // after update(): the whole arm turned at the shoulder, and its elbow bent further, in the plane it is in
+  void nudge(vec3 v) { bellyVel_ += v; }                       // a slap on his belly: metres a second
   void submit(gfx::Frame& f, int key) const;
   vec3 bone(int b) const { return bones[size_t(b)].p; }
   vec3 mouth() const { return bones[B_HEAD] * vec3{0, 0, 0} + vec3{0, 0.06f * scale, 0}; }
@@ -63,6 +64,7 @@ class Actor {
   float plant = 0;                                             // 1: feet stay where they are put and step when he moves; 0: feet follow the clip
   const Footing* stands = nullptr;                             // with plant 1: where his feet belong; without it they belong where the clip has them
   Tread tread[2]; vec3 brace;                                  // brace: he catches himself, and puts the first foot this much further
+  bool man = true;                                             // built like one: a creature bends in its own way
   bool low = false;                                            // on the ground: a blow goes through his back and his head, but his hips and his feet stay where they are
   bool hold = false;                                           // with plant 0: a foot stays where it is for as long as the clip has it standing still, and steps to where a new clip wants it
   vec3 bend;                                                   // the upper body turned a little further, in the world (radians): straining, or facing somebody
@@ -70,6 +72,7 @@ class Actor {
   float quick = 0;                                             // seconds that have really gone by, for when time hangs on a blow and the head must still snap. 0: the same as dt
   float stepTime = 0.24f; bool landed[2] = {false, false};     // a foot came down this frame
   float stride = 0; bool paced = false;                        // with plant 1: how far he is in a step, 0 to 0.5 for the foot that goes first and on to 1 for the other one; it waits while he stands. paced: the clip goes along with that, and has in it what the hips do
+  quat headTurn() const { return bones[B_HEAD].q * headFwd_; }      // +Y to the top of his head, +Z out of his face
   vec3 footPos(int i) const { return bones[size_t(i ? B_R_FOOT : B_L_FOOT)].p; }
   vec3 lookAt; float look = 0, lookFade = 6;                   // 0 to 1; how quickly the eyes let go or find it again
   const Actor* watching = nullptr;                             // follows this person's face instead of a fixed point
@@ -79,14 +82,15 @@ class Actor {
   float upright = 0, gives = 1;                                // upright 1: whatever the clip does, his hips stay over his feet and his back gives only so far; gives: how far, 1 for a heavy blow
   const Pose* fitted = nullptr;                                // this pose instead of the clip's, for paired moves on bodies they were not made for; its hip is in metres from pos
   float breathRate = 0.25f, breathDepth = 0.3f;
-  Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0;
-  vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f, glow = 1; int wounds = -1; bool shadow = true;
+  Face face = FACE_REST; float faceK = 1; const float* visemes = nullptr; float jaw = 0, lids[2] = {0, 0};      // lids: how far his left and right eye are shut, for a wink or a dreamy look
+  vec3 tint{1, 1, 1}; float fade = 1, sweat = 0, dust = 0.3f, glow = 1, aura = 0; int wounds = -1; bool shadow = true;
   std::vector<xform> bones; Strands loose;                     // loose: tails, ears, chains
   xform plain[B_R_TOE + 1];                                    // pelvis to hands and feet the way the clip alone has them: before leaning, sinking, flinching and looking
 
  private:
   void pose(float dt);
   void landing(const std::vector<xform>& rest); void swingLimb(const Thrown& h, quat turn); void drifts(Thrown& h, quat turn) const; void stayUpright(quat turn, float dt); void armsGive(float dt); void ownFace(float dt);
+  quat turned(int b) const; void backLimit(); void collarLimit(); void setLeg(int i, vec3 ankle, vec3 pole, quat foot, quat toes, float stands, float w, float most = 0);      // joints.cpp. turned: how far a bone is from where it is on the resting body
   float footYaw(int i, quat q) const; float toesUp(int i, quat q) const; void feet(float dt); void standing(float dt, const xform* leg, bool joined); void lift(int i, vec3 to, float toYaw); void blows(quat* q, vec3& hip, quat turn, float hipH, float dt, float own); void neckLimit();
   void faceUpdate(float dt); void eyes(float dt); void simpleFace(float blink);
   void turnFrom(int b, quat q);                                // turn a bone and everything below it, in the world
@@ -98,7 +102,7 @@ class Actor {
   struct Sole { vec3 foot, toes; float w = 1; }; std::vector<Sole> sole_[2]; float soleOf(int i, const xform& foot, const xform& toes) const;       // what sticks out of each foot, boot, hoof or claw: how far it is off the ground, whichever way it lies
   struct Dot { int bone; vec3 rest; }; std::vector<Dot> dots_[8]; vec3 skull_, skullR_{0.09f, 0.13f, 0.11f};      // skin that lands blows (by Limb) and takes them (by Part); the middle and the size of his head, in its own frame
   struct Jolt { vec3 v; float in = -1; int part = 0; } jolt_[8]; Spring3 chest_, waist_, cover_, weight_; Spring1 knees_; float loose_ = 0, loosen_ = 0, upK_ = 0, giveK_ = 1, drop_ = 0; vec3 face_[2], faceV_[2]; void jolt(vec3 v, float in, int part); void jolts(float dt);
-  float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_;
-  float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; vec2 gaze_, glance_; float glanceT_ = 0, lid_ = 0; int glances_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
+  float plantK_ = 0; Spring3 neck_, spine_, belly_; bool bellySet_ = false; vec3 bellyWorld_, bellyVel_, bellyWas_; int bellyShape_[3] = {-1, -1, -1}; quat bellyRest_;
+  float breathT_ = 0, lookK_ = 0; vec3 lookDir_{0, 0, 1}; std::vector<float> morph_; struct Shape { int face, morph; float w; bool mouth; }; std::vector<Shape> shapes_; std::vector<int> lids_, jaws_, visIdx_, eye_; float faceW_[FACE_COUNT] = {1}, blinkT_ = 2, blink_ = 0; vec2 gaze_, glance_; float glanceT_ = 0, lid_ = 0; int glances_ = 0; std::vector<u8> below_; quat headFwd_; int seed_ = 0;
 };
 }

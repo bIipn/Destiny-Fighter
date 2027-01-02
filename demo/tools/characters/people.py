@@ -112,7 +112,7 @@ def truck():
     skin.nape(p, 0.435); skin.alive(p, 1.3); skin.flush(p, 0.26, places=((0.5, 0.330, 0.200, 0.050), (0.5, 0.345, 0.05, 0.05), (0.395, 0.345, 0.075, 0.045), (0.605, 0.345, 0.075, 0.045), (0.5, 0.215, 0.15, 0.030))); skin.freckles(p, 0.38); skin.pores(p, 0.9, 1.1); skin.lines(p, [skin.CROW, skin.FOREHEAD, skin.FROWN, skin.BAGS], 0.55); skin.tired(p, 0.7); skin.brows(p, deep[1], 0.85, length=18); skin.eyes(p, ((56, 68, 72), (112, 130, 130))); hair.full_beard(p, zone); hair.beard_cards(p, zone, red, base=0.58)
     p.dye("shoes", (25, 24, 24)); p.dye("legs", (70, 86, 102), 0.4); p.dye("torso", (128, 30, 30), 0.75); p.dye("sleeves", (128, 30, 30), 0.75); wear.fabric(p, ["torso", "sleeves"], weave=0.25, fade=0.12); wear.folds(p, amount=1.1, deep=0.0036); wear.fabric(p, ["legs"]); wear.leather(p); skin.arms(p, (168, 98, 56), 0.75, 1.0); hands.knuckles(p, 0.8); wear.dust(p, boots=0.12); wear.sweat(p); props.hair_tie(p); p.keep_light((0.33, 0.17, 0.67, 0.28)); p.head["face"] = p.head["face"] * below     # wool is no hair: skin.hair_shade
     faces.expressive(p.m)
-    return p.finish(SHAPE("truck"), 1.085, FROZEN("truck"))
+    p.sway = (1.075, 1.45); return p.finish(SHAPE("truck"), 1.085, FROZEN("truck"))
 
 def lonnie():
     p = Person("lonnie", "Wood_Male_01", "Male_Adult_06", faces=True, size=2048, hair=False); faces.softer_vowels(p.m); p.scrub((0.1, 0.60, 0.9, 0.70), "head", threshold=0.10); p.flatten((0.1, 0.60, 0.9, 0.72), "head"); p.settle(BrowInnerUp=0.30, MouthSmile=0.12)

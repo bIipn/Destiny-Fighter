@@ -4,7 +4,7 @@ in vec3 vN; in vec4 vT; in vec2 vUv; in vec4 vCol; in vec4 vNow; in vec4 vPrev; 
 uniform sampler2D uAlb, uNrm, uOrm, uGround, uPuddles; uniform vec3 uTint, uEye, uGlow; uniform float uRough, uMetal, uTile, uBump, uCut, uFrame, uGlowK, uWet, uTime, uTwice, uThin; uniform int uKind;     // 0 plain, 1 ground, 2 glass, 3 lit, 4 painted: shown as it is. uTwice 0: a ground whose picture lies there once, paving or mats
 void main() {
   if (vTint.a < 0.999 && ignAt(gl_FragCoord.xy, uFrame) > vTint.a) discard;
-  vec2 uv = vUv * uTile; vec4 t = texture(uAlb, uv); if (uCut > 0.5 && t.a < 0.4) discard;
+  vec2 uv = vUv * uTile; vec4 t = texture(uAlb, uv); if (uCut > 0.5 && t.a < (uCut > 1.5 ? 0.01 + 0.99 * ignAt(gl_FragCoord.xy, uFrame + 5.0) : 0.4)) discard;      // 2: a wire fence, haze. It stands in some of the pictures and not in others, and sTaa makes one veil of them
   vec3 orm = texture(uOrm, uv).rgb, tn = texture(uNrm, uv).xyz * 2.0 - 1.0; vec3 paint = mix(vec3(1.0), vTint.rgb, vCol.b), al = t.rgb * uTint * paint; float rough = orm.g * uRough, metal = orm.b * uMetal, ao = orm.r * vCol.r, wet = 0.0, pool = 0.0; int id = ID_PLAIN; float glow = 0.0;
   if (uKind == 1) {
     // Ground: the same stones laid twice at different sizes and turns so no pattern repeats, then ruts, scuffs and blood.
@@ -22,6 +22,7 @@ void main() {
     }
   }
   float dust = (1.0 - vCol.g) * (uKind == 1 ? 0.0 : 1.0); if (dust > 0.0) { dust *= 0.75 + 0.5 * fbm(vP.xy * 3.1 + vP.zz * 2.3); al = mix(al, vec3(0.44, 0.37, 0.28), sat(dust) * 0.85); rough = mix(rough, 0.95, sat(dust)); metal *= 1.0 - sat(dust); }
+  if (vMisc.y > -100.0) { float full = 1.0 - smoothstep(-0.0008, 0.0008, vP.y - vMisc.y), froth = 1.0 - smoothstep(0.001, 0.007, abs(vP.y - vMisc.y - 0.003)); vec3 glass = mix(al * vec3(1.75, 1.95, 2.3), al * vec3(0.50, 0.42, 0.36), full); al = mix(al, mix(glass, vec3(0.50, 0.40, 0.24), froth * 0.5), step(0.60, vUv.y)); }      // a bottle: the glass is lighter where there is no beer behind it
   vec3 n = bumpNormal(vN, vT, tn, uBump); if (uThin < 0.5 && !gl_FrontFacing) n = -n;      // uThin: paper and leaves, light goes through them
   if (pool > 0.0) { vec2 w = vP.xz * 5.0 + uTime * vec2(0.22, 0.15), w2 = vP.xz * 13.0 - uTime * vec2(0.3, 0.42); vec2 rip = vec2(vnoise(w) - vnoise(w + vec2(0.35, 0.0)), vnoise(w) - vnoise(w + vec2(0.0, 0.35))) * 0.030 + vec2(vnoise(w2) - 0.5, vnoise(w2 + 9.0) - 0.5) * 0.006; n = normalize(mix(n, vec3(rip.x, 1.0, rip.y), pool)); }
   if (uKind == 2) { rough = 0.06; al *= 0.25; }

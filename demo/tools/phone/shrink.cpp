@@ -1,5 +1,5 @@
 // Makes the small meshes the phone version draws (assets/lite/*.dfl) from the big ones.
-//   shrink <assets folder> <name> ...      name: characters/boone, env/ground, env/plaza/church, ...; "all" for every model
+//   shrink <assets folder> <name> ...      name: characters/boone, env/ground, env/plaza/church, props/party/hat, ...; "all" for every model
 //   --dfm <file> <level>                   also writes one level of the last model as a normal .dfm, to look at it with dfview (level -1: the shadow body)
 //   --force                                make it again even if nothing changed
 // Models whose big mesh has not changed since the last time are left alone.
@@ -53,12 +53,12 @@ Plan planFor(const std::string& n) {
   return {{700}, 160};
 }
 
-// ---- the places that have a folder of their own (assets/env/<place>): the scene and the materials in there say what a model needs
+// ---- the places that have a folder of their own (assets/env/<place>): the scene and the materials in there say what a model needs. Things for an occasion (assets/props/<occasion>) have only materials: assets/materials/<occasion>.txt
 struct Folder { Scene scene; std::unordered_map<std::string, MaterialDef> defs; };
 std::string folderOf(const std::string& name) { const size_t a = name.find('/'), b = name.rfind('/'); return a == b ? "" : name.substr(a + 1, b - a - 1); }      // env/plaza/church: plaza
 Folder* placeOf(const std::string& root, const std::string& name) {
   static std::map<std::string, Folder> known; const std::string f = folderOf(name); if (f.empty()) return nullptr; auto [it, fresh] = known.emplace(f, Folder{}); const std::string at = root + "env/" + f + "/";
-  if (fresh) { loadScene((at + "scene.txt").c_str(), it->second.scene); loadMaterials((at + "materials.txt").c_str(), it->second.defs); } return &it->second;
+  if (fresh && name.compare(0, 6, "props/") == 0) loadMaterials((root + "materials/" + f + ".txt").c_str(), it->second.defs); else if (fresh) { loadScene((at + "scene.txt").c_str(), it->second.scene); loadMaterials((at + "materials.txt").c_str(), it->second.defs); } return &it->second;
 }
 u32 flagsIn(const Folder* place, const std::string& mat) { if (!place) return 0; auto it = place->defs.find(mat); return it == place->defs.end() ? 0 : it->second.flags; }
 bool noShadow(const Folder* place, const std::string& mat) { if (!place) return false; auto it = place->defs.find(mat); return it != place->defs.end() && (it->second.shines() || (it->second.flags & (MAT_NOSHADOW | MAT_PAINTED | MAT_GROUND))); }
@@ -306,8 +306,9 @@ int main(int c, char** v) {
     names.clear(); std::vector<std::string> have;
     for (const char* d : {"characters", "env"}) for (auto& n : listed(root + d, ".dfm")) { names.push_back(std::string(d) + "/" + n); have.push_back(n); }
     std::vector<std::string> places; for (auto& n : folders(root + "env")) if (std::vector<u8> d; readFile((root + "env/" + n + "/scene.txt").c_str(), d)) { places.push_back(n); for (auto& x : listed(root + "env/" + n, ".dfm")) names.push_back("env/" + n + "/" + x); }
+    std::vector<std::string> things = folders(root + "props"); for (auto& n : things) for (auto& x : listed(root + "props/" + n, ".dfm")) names.push_back("props/" + n + "/" + x);
     for (auto& n : folders(root + "lite")) { // what belongs to no model of a place any more
-      const bool gone = std::find(places.begin(), places.end(), n) == places.end(); std::vector<std::string> now = listed(root + "env/" + n, ".dfm"); for (auto& x : listed(root + "lite/" + n, ".dfl")) if (gone || std::find(now.begin(), now.end(), x) == now.end()) { printf("%s/%s has no big model any more: its small one is deleted\n", n.c_str(), x.c_str()); remove((root + "lite/" + n + "/" + x + ".dfl").c_str()); } if (gone) rmdir((root + "lite/" + n).c_str());
+      const bool thing = std::find(things.begin(), things.end(), n) != things.end(), gone = !thing && std::find(places.begin(), places.end(), n) == places.end(); std::vector<std::string> now = listed(root + (thing ? "props/" : "env/") + n, ".dfm"); for (auto& x : listed(root + "lite/" + n, ".dfl")) if (gone || std::find(now.begin(), now.end(), x) == now.end()) { printf("%s/%s has no big model any more: its small one is deleted\n", n.c_str(), x.c_str()); remove((root + "lite/" + n + "/" + x + ".dfl").c_str()); } if (gone) rmdir((root + "lite/" + n).c_str());
     }
     for (auto& n : listed(root + "lite", ".dfl")) if (std::find(have.begin(), have.end(), n) == have.end()) { printf("%s has no big model any more: its small one is deleted\n", n.c_str()); remove((root + "lite/" + n + ".dfl").c_str()); }
   }

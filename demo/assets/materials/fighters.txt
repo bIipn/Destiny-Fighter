@@ -1,4 +1,4 @@
-# The four fighters of Versus mode. Written by tools/characters/fighters.py. ORM: red occlusion, green roughness, blue bare skin.
+# The five fighters of Versus mode and the two women of the party. Written by tools/characters/fighters.py. ORM: red occlusion, green roughness, blue bare skin.
 everett_beard albedo=characters/everett_beard.png normal=characters/everett_beard_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 everett_body albedo=characters/everett_body.jpg normal=characters/everett_body_n.jpg orm=characters/everett_body_orm.jpg metal=0 flags=char
 everett_hair albedo=characters/everett_hair.png normal=characters/everett_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
@@ -18,3 +18,18 @@ billy_body albedo=characters/billy_body.jpg normal=characters/billy_body_n.jpg o
 billy_hair albedo=characters/billy_hair.png normal=characters/billy_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
 billy_head albedo=characters/billy_head.jpg normal=characters/billy_head_n.jpg orm=characters/billy_head_orm.jpg metal=0 flags=char
 billy_shorts albedo=characters/billy_shorts.jpg normal=characters/billy_shorts_n.jpg orm=characters/billy_shorts_orm.jpg metal=0 flags=char,twoside
+raul_beard albedo=characters/raul_beard.png normal=characters/raul_beard_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
+raul_body albedo=characters/raul_body.jpg normal=characters/raul_body_n.jpg orm=characters/raul_body_orm.jpg metal=0 flags=char
+raul_hair albedo=characters/raul_hair.png normal=characters/raul_hair_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
+raul_head albedo=characters/raul_head.jpg normal=characters/raul_head_n.jpg orm=characters/raul_head_orm.jpg metal=0 flags=char
+raul_shorts albedo=characters/raul_shorts.jpg normal=characters/raul_shorts_n.jpg orm=characters/raul_shorts_orm.jpg metal=0 flags=char,twoside
+ruby_body albedo=characters/ruby_body.jpg normal=characters/ruby_body_n.jpg orm=characters/ruby_body_orm.jpg metal=0 flags=char
+ruby_hair albedo=characters/ruby_hair.png rough=0.85 metal=0 flags=char,alpha,twoside
+ruby_head albedo=characters/ruby_head.jpg normal=characters/ruby_head_n.jpg orm=characters/ruby_head_orm.jpg metal=0 flags=char
+ruby_skirt albedo=characters/ruby_skirt.jpg normal=characters/ruby_skirt_n.jpg orm=characters/ruby_skirt_orm.jpg metal=0 flags=char,twoside
+ruby_tresses albedo=characters/ruby_tresses.png normal=characters/ruby_tresses_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
+della_body albedo=characters/della_body.jpg normal=characters/della_body_n.jpg orm=characters/della_body_orm.jpg metal=0 flags=char
+della_hair albedo=characters/della_hair.png rough=0.85 metal=0 flags=char,alpha,twoside
+della_head albedo=characters/della_head.jpg normal=characters/della_head_n.jpg orm=characters/della_head_orm.jpg metal=0 flags=char
+della_locks albedo=characters/della_locks.png normal=characters/della_locks_n.jpg rough=0.85 metal=0 flags=char,alpha,twoside
+della_snaps albedo=characters/della_snaps.jpg normal=characters/della_snaps_n.jpg orm=characters/della_snaps_orm.jpg metal=0 flags=char

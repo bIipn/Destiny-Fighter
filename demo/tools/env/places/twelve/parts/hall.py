@@ -7,10 +7,10 @@ def hall():
     """The dark floor round the platform and the wall at the foot of the first tier."""
     s = Sheet("hall")
     az = np.arange(0, 361, 7.5)
-    r = np.array([6.9, 8.5, 10.5, 12.5, 15.0, 18.0, 21.1])
+    r = np.array([7.1, 8.2, 9.4, 10.8, 12.5, 15.0, 18.0, 21.1])
     p = ringed(r, 0 * r + HALL, az)
     q = p.reshape(-1, 3)
-    shade = np.clip(0.35 + 0.65 * smooth(7.0, 8.2, np.hypot(q[:, 0], q[:, 2])), 0, 1)
+    shade = np.clip(0.35 + 0.65 * smooth(7.2, 8.4, np.hypot(q[:, 0], q[:, 2])), 0, 1)
     s.add("tw_floor", q, (0, 1, 0), q[:, [0, 2]] / 3.0, np.c_[shade, 0 * shade + 1, 0 * shade], t=quads(len(r), len(az)))
     gap = np.degrees(WALK / 21.1)
     az = np.arange(90 + gap, 450 - gap + 0.1, (360 - 2 * gap) / 64)
@@ -34,7 +34,8 @@ def stage():
     """The end of the way in: a wall of light over the mouth of the tunnel. +Z looks at the ring, z = 0 is the face of the wall."""
     m = Model("stage")
     w, h, y0 = 15.0, 5.0, 2.45  # the wall of light
-    m.add("tw_wall_lit", card(w, h, nx=6, ny=2).at(0, y0 + h / 2 - 0.0, 0.02))
+    for x, v in ((-w / 4, 0.0), (w / 4, 0.5)):  # its two halves lie one above the other in the picture
+        m.add("tw_wall_lit", card(w / 2, h, (0.002, v + 0.002, 0.998, v + 0.498), nx=3, ny=2).at(x, y0 + h / 2, 0.02))
     m.add("tw_dark", box(w + 0.3, h + 0.3, 0.30, 0).at(0, y0 + h / 2, -0.16))
     for x in (-1, 1):  # the sides of the mouth, and dark cloth beside them
         m.add("tw_dark", box(0.35, 3.66, 1.2, 0.01).at(x * (WALK + 0.18), HALL + 1.83, -0.45))
@@ -85,15 +86,10 @@ def table():
         m.add("tw_paper", card(0.21, 0.297).turned("x", -90).turned("y", a * 2).at(x + 0.02, h + 0.018, -0.18))
     for x in (-0.05, 1.05):
         m.add("tw_bottle", tube([(x, h + 0.015, 0), (x, h + 0.16, 0), (x, h + 0.19, 0), (x, h + 0.21, 0)], [0.032, 0.032, 0.014, 0.014], 10))
+    for x in (-0.98, 0.20):  # a small lamp on a bent neck over the papers
+        m.add("tw_plastic", tube(curve([(x, h + 0.015, 0.12), (x, h + 0.40, 0.12), (x, h + 0.42, -0.10), (x, h + 0.33, -0.12)], 0.12, 5), 0.008, 6), lathe([(0.012, 0.05), (0.052, 0.0), (0.056, 0.0)], 12).at(x, h + 0.30, -0.12))
+        m.add("tw_strip_lit", disc(0.046, 12).turned("x", 180).at(x, h + 0.303, -0.12))
     return finish(m, {"tw_cloth": 1.0, "tw_plastic": 0.4, "tw_paper": 0.3, "tw_bottle": 0.3}).save(HOME)
-
-
-def riser():
-    """A low stage for tables or a camera: 1 m wide along X, 1.9 m deep, its top at y = 0."""
-    m = Model("riser")
-    m.add("tw_dark", box(1.0, 0.05, 1.9, 0.004).at(0, -0.025, 0))
-    m.add("tw_cloth", card(1.0, 1.2, nx=4).at(0, -0.62, 0.945))
-    return finish(m, {"tw_dark": 1.0, "tw_cloth": 1.0}, rays=0).save(HOME)
 
 
 def truss_piece(a, b, size=0.40, bay=0.40, r=0.025, slim=0.012):
@@ -118,19 +114,71 @@ def truss():
     m = Model("truss")
     o = corners(TRUSS_R)
     for a, b in zip(o, np.roll(o, -1, 0)):
-        m.add("tw_alu", truss_piece((a[0], TRUSS_Y, a[1]), (b[0], TRUSS_Y, b[1])))
+        m.add("tw_truss", truss_piece((a[0], TRUSS_Y, a[1]), (b[0], TRUSS_Y, b[1])))
     for x, z in o[::3]:
         m.add("tw_dark", box(0.26, 0.5, 0.22, 0.02).at(x, TRUSS_Y + 1.4, z), rod((x, TRUSS_Y + 0.2, z), (x, ROOF, z), 0.008, 4))
-    return finish(m, {"tw_alu": 0.5, "tw_dark": 1.0}, rays=0).save(HOME)
+    return finish(m, {"tw_truss": 0.5, "tw_dark": 1.0}, rays=0).save(HOME)
 
 
 def lamp():
-    """One big lamp: a black housing with a yoke, its glass toward +Z."""
+    """One big lamp on the truss: a black housing with a yoke, its glass toward +Z and down at the canvas."""
     m = Model("lamp")
-    m.add("tw_dark", lathe([(0.02, -0.30), (0.13, -0.30), (0.17, -0.22), (0.185, 0.0), (0.20, 0.08), (0.20, 0.12), (0.185, 0.12)], 20).turned("x", 90))
-    m.add("tw_lamp_lit", disc(0.185, 20).at(0, 0, 0.09))
-    m.add("tw_dark", tube(curve([(-0.24, 0, 0), (-0.24, 0.34, 0), (0.24, 0.34, 0), (0.24, 0, 0)], 0.05), 0.014, 6))
-    return finish(m, {"tw_dark": 1.0}, rays=0).save(HOME)
+    down = np.degrees(np.arctan2(TRUSS_Y - 1.5, TRUSS_R))
+    m.add("tw_head", lathe([(0.02, -0.30), (0.13, -0.30), (0.17, -0.22), (0.185, 0.0), (0.20, 0.08), (0.20, 0.12), (0.185, 0.12)], 20).turned("x", 90).turned("x", down))
+    m.add("tw_lamp_lit", disc(0.185, 20).at(0, 0, 0.10).turned("x", down))
+    m.add("tw_halo_lit", card(2.4, 2.4).at(0, 0, 0.082).turned("x", down))
+    m.add("tw_head", tube(curve([(-0.24, 0, 0), (-0.24, 0.34, 0), (0.24, 0.34, 0), (0.24, 0, 0)], 0.05), 0.014, 6))
+    return finish(m, {"tw_head": 1.0}, rays=0).save(HOME)
 
 
-MODELS = {f.__name__: f for f in (hall, barrier, stage, tunnel, table, riser, truss, lamp)}
+def corner():
+    """What a corner team has beside it on the walkway: a stool, a bucket with ice and bottles, towels, a case. +Z is outward."""
+    m = Model("corner")
+    m.add("tw_vinyl", lathe([(0.0, 0.475), (0.150, 0.475), (0.168, 0.460), (0.168, 0.435), (0.150, 0.425), (0.0, 0.425)], 18))
+    for a in (30, 150, 270):
+        x, z = spot(a, 1)
+        m.add("tw_alu", tube([(x * 0.10, 0.43, z * 0.10), (x * 0.20, 0.0, z * 0.20)], 0.011, 6))
+    m.add("tw_towel", box(0.30, 0.050, 0.22, 0.018).turned("y", 14).at(0.01, 0.50, 0.0), box(0.27, 0.040, 0.20, 0.016).turned("y", 3).at(0.0, 0.545, 0.01))
+    m.add("tw_bucket", lathe([(0.0, 0.01), (0.125, 0.01), (0.155, 0.28), (0.164, 0.285), (0.164, 0.265), (0.150, 0.262), (0.140, 0.215), (0.0, 0.215)], 18).at(0.46, 0, 0.06))
+    for x, z, a in ((0.42, 0.08, 8), (0.51, 0.02, -11), (0.48, 0.12, 4)):
+        m.add("tw_bottle", tube([(0, 0.0, 0), (0, 0.15, 0), (0, 0.18, 0), (0, 0.205, 0)], [0.034, 0.034, 0.015, 0.015], 10).turned("z", a).at(x, 0.19, z))
+    m.add("tw_towel", drape(0.24, 0.30, 0.10, 0.012, 3).turned("y", 180).at(0.46, 0.145, -0.105))
+    m.add("tw_plastic", box(0.44, 0.24, 0.22, 0.02).turned("y", 9).at(-0.44, 0.12, 0.08))
+    m.add("tw_alu", *[box(0.035, 0.045, 0.012, 0.003).turned("y", 9).at(-0.44 + x, 0.17, -0.035) for x in (-0.12, 0.12)])
+    return finish(m, {"tw_vinyl": 0.6, "tw_towel": 0.4, "tw_plastic": 0.4, "tw_bottle": 0.3, "tw_alu": 0.5, "tw_bucket": 0.5}, ground=0.5).save(HOME)
+
+
+def camera():
+    """A television camera on its column, looking over the canvas through a gap in the pads. -Z is toward the ring; who works it stands at +Z."""
+    m = Model("camera")
+    y = 1.50
+    m.add("tw_plastic", lathe([(0.0, 0.03), (0.26, 0.03), (0.27, 0.06), (0.10, 0.10), (0.075, 0.14), (0.070, 0.95), (0.055, 0.96), (0.050, y - 0.16), (0.09, y - 0.15), (0.09, y - 0.11), (0, y - 0.11)], 18))
+    m.add("tw_plastic", box(0.15, 0.20, 0.36, 0.018).at(0, y, 0.10), box(0.11, 0.07, 0.20, 0.012).at(0, y + 0.135, 0.06), box(0.17, 0.12, 0.05, 0.01).at(0, y + 0.02, 0.305))
+    m.add("tw_dark", lathe([(0.0, 0.0), (0.050, 0.0), (0.055, 0.06), (0.066, 0.10), (0.066, 0.20), (0.078, 0.24), (0.082, 0.30), (0.074, 0.30), (0.060, 0.26), (0, 0.25)], 16).turned("x", -90).at(0, y + 0.005, -0.08))
+    m.add("tw_monitor_lit", card(0.15, 0.095).at(0, y + 0.145, 0.235), card(0.05, 0.018, (0.1, 0.1, 0.2, 0.2)).turned("y", 180).at(0, y + 0.185, -0.045))
+    m.add("tw_dark", box(0.19, 0.13, 0.03, 0.006).at(0, y + 0.145, 0.215))
+    for x in (-1, 1):
+        m.add("tw_steel", tube(curve([(x * 0.08, y - 0.12, 0.10), (x * 0.20, y - 0.14, 0.24), (x * 0.24, y - 0.26, 0.56)], 0.08, 4), 0.012, 6))
+    m.add("tw_plastic", tube(curve([(0.05, y - 0.05, 0.33), (0.10, y - 0.60, 0.42), (0.14, 0.06, 0.34), (0.50, 0.012, 0.50), (1.10, 0.012, 0.42)], 0.25, 5), 0.011, 6))
+    return finish(m, {"tw_plastic": 0.4, "tw_dark": 1.0, "tw_steel": 0.5}, ground=0.5).save(HOME)
+
+
+def beam(up, across):
+    """A beam of light in the haze, from a lamp on the truss out over the seats: two crossed sheets that only tint what lies behind them. Never toward the men."""
+
+    def make():
+        s, long = Sheet("beam_%d" % up), 17.0
+        d = np.array([np.sin(np.radians(across)) * np.cos(np.radians(up)), np.sin(np.radians(up)), np.cos(np.radians(across)) * np.cos(np.radians(up))])
+        a = unit(np.cross(d, (0, 1.0, 0)))
+        t = np.linspace(0, 1, 7)
+        for q in (a, np.cross(a, d)):
+            w = 0.20 + 2.3 * t
+            p = np.stack([d * long * t[:, None] - q * w[:, None], d * long * t[:, None] + q * w[:, None]], 0).reshape(-1, 3)
+            s.add("tw_beam_lit", p, np.cross(d, q), np.stack([np.repeat([0.01, 0.99], len(t)), np.tile(t * 0.985 + 0.005, 2)], -1), (1, 1, 1), t=quads(2, len(t)))
+        return s.save()
+
+    return make
+
+
+MODELS = {f.__name__: f for f in (hall, barrier, stage, tunnel, table, truss, lamp, corner, camera)}
+MODELS.update(beam_12=beam(12, 18), beam_27=beam(27, -14), beam_44=beam(44, 6))

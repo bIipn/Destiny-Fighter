@@ -1,4 +1,4 @@
-// Every number that decides how a Versus fight feels, in one place. What makes the fourteen fighters different is in versus_styles.cpp.
+// Every number that decides how a Versus fight feels, in one place. What makes the fifteen fighters different is in versus_styles.cpp.
 // Change one, build, run versus_fight_test (does it still keep its promises?) and versus_fight_balance (is it still fair?), and read a few fights with versus_fight_watch.
 // Lengths are in frames (60 a second) unless it says seconds, distances in metres. Damage is a part of a full health bar, wind goes from 0 to 1.
 #pragma once
@@ -170,6 +170,7 @@ constexpr int GRAB_MISSED = 40;                       // frames of recovery for 
 constexpr float FOLLOWS = 0.30f;                      // metres he may still come after him with each further blow of it
 constexpr float LEAPS = 1.5f;                         // who travels further than this has left the ground: he can't change direction any more, so step aside
 constexpr float WAVE_FADES = 0.55f;                   // what is left of a blow through the ground at the end of its reach
+constexpr int BUMPED = 60;                            // a throw that puts him on the ground sooner than this is no throw but a bump: nobody lifts him, and there is no time to turn with him first
 constexpr float THROWN_AWAY = 2.20f, HAY_BALE = 0.60f;                          // where the two that grab leave the other man, along +Z of the anchor
 constexpr float LIES = 0.60f, SWINGS = 2.2f, CLEAR = 0.30f;                     // how much further his feet reach when he lies there; how fast the thrower turns with him, radians per second, so that he doesn't come down among the front row; and how much room he leaves them
 

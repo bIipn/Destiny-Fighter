@@ -152,6 +152,30 @@ def mean_quat(q):
 
 
 # ---------------------------------------------------------------- the skeleton at rest
+def _held_back(q, most):
+    """A turn, but never more than this many degrees: the first two thirds of them as they are, what is beyond more and more held back. Also by how much."""
+    q = np.where(q[:, 3:] < 0, -q, q)
+    a = 2 * np.arccos(np.clip(q[:, 3], -1, 1)) / DEG
+    free = most * 2 / 3
+    b = np.where(a <= free, a, free + (most - free) * np.tanh((a - free) / (most - free)))
+    one = np.broadcast_to([0, 0, 0, 1.0], q.shape)
+    return slerp(one, q, b / np.maximum(a, 1e-6)), a - b
+
+
+def _turn(a):
+    """The short way round, in radians."""
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def _between(v, low, high):
+    """Softly kept between two bounds, low below and high above 0."""
+    def side(a, most):
+        free = most * 0.6
+        return np.where(a <= free, a, free + (most - free) * np.tanh((a - free) / (most - free)))
+
+    return np.where(v >= 0, side(v, high), -side(-v, -low))
+
+
 class Rig:
     """What we need to know about one character: rest pose, bone lengths, soles."""
 
@@ -431,6 +455,105 @@ class Motion:
             Q[:, c] = qmul(qmul(chest, turn), np.broadcast_to(self.rig.Q[c], (self.n, 4)))
         return self.set_world(Q)
 
+    # ---- joints as a real body has them
+    def natural(self, trunk=36.0, neck=52.0, rise=15.0, ahead=21.0, inward=30.0, twist=12.0, kicks=False):
+        """Bends every joint the way a healthy man can, and shares a bend among the joints that make it, so that the skin over them keeps its shape.
+        What he does stays: where his chest points, where his fists and the balls of his feet are.
+        trunk: from hips to chest, neck: from chest to head, in degrees, both shared by their joints; what is more than that his hips come after his
+        chest, and his head stays back (his eyes do the rest). rise, ahead: how far a collarbone goes up and forward; then the arm is laid anew to the
+        same fist. inward: how far his hips go round over a foot that stands. Legs: a knee points where the toes point, to within so many degrees
+        (twist); a heel comes up before the ankle folds too far; the foot tips with a leg that stands aslant; no leg is ever quite straight.
+        kicks: a foot in the air keeps the leg it has."""
+        r, n = self.rig, self.n
+        full = lambda v: np.broadcast_to(np.asarray(v, float), (n, np.shape(v)[-1]))
+        rest = np.broadcast_to(r.Q, (n, N, 4))
+        feet = self.feet()
+        P, Q = self.world()
+        legs = Q.copy()
+        fists = {s: P[:, ARM[s][3]].copy() for s in "LR"}
+        held = {s: Q[:, [ARM[s][3], *FINGERS_OF[s]]].copy() for s in "LR"}
+        out = {s: self._points(P, Q, ARM[s][1], ARM[s][3]) for s in "LR"}
+        D = qmul(Q, qinv(rest))  # how every bone has turned since he stood at rest
+        hips, chest, head = (D[:, B[b]].copy() for b in ("Pelvis", "Spine2", "Head"))
+        one = np.broadcast_to([0, 0, 0, 1.0], (n, 4))
+        # the back: the hips come after the chest
+        bend, _ = _held_back(qmul(qinv(hips), chest), trunk)
+        hips, was = qmul(chest, qinv(bend)), chest
+        # and no further round than his legs let them: a thigh turns in by so many degrees, and out by more
+        yaw = lambda q: np.arctan2(*qrot(q, full(Z))[:, [0, 2]].T)
+        side = {s: _turn(feet[s].yaw - r.foot_yaw[s] - yaw(hips)) / DEG for s in "LR"}  # where his toes point, from where his hips do
+        on = {s: 1 - ease((feet[s].lift - 0.05) / 0.10) for s in "LR"}
+        back = on["L"] * (np.minimum(side["L"] + inward, 0) + np.maximum(side["L"] - 65, 0)) + on["R"] * (np.maximum(side["R"] - inward, 0) + np.minimum(side["R"] + 65, 0))
+        hips = qmul(yaw_quat(blur(back, 1.0) * DEG), hips)
+        bend, _ = _held_back(qmul(qinv(hips), chest), trunk + 8)
+        chest = qmul(hips, bend)
+        for b, k in (("Bip01", 0.0), ("Pelvis", 0.0), ("Spine", 0.26), ("Spine1", 0.62), ("Spine2", 1.0)):
+            D[:, B[b]] = qmul(hips, slerp(one, bend, np.full(n, k)))
+        # the head stays back
+        bend, _ = _held_back(qmul(qinv(chest), head), neck)
+        for b, k in (("Neck", 0.48), ("Head", 1.0)):
+            D[:, B[b]] = qmul(chest, slerp(one, bend, np.full(n, k)))
+        # the collarbones
+        for s, x in (("L", 1), ("R", -1)):
+            c, u = ARM[s][:2]
+            lies = unit(r.P[u] - r.P[c])
+            v = qrot(qmul(qinv(was), D[:, c]), full(lies))
+            up, fore = np.arcsin(np.clip(v[:, 1], -1, 1)) / DEG, np.arctan2(v[:, 2], x * v[:, 0]) / DEG
+            up0, fore0 = np.arcsin(lies[1]) / DEG, np.arctan2(lies[2], x * lies[0]) / DEG
+            up = up0 + _between(up - up0, -3, rise)
+            fore = (fore0 + _between(fore - fore0, -6, ahead)) * DEG
+            want = np.stack([x * np.cos(up * DEG) * np.cos(fore), np.sin(up * DEG), np.cos(up * DEG) * np.sin(fore)], -1)
+            D[:, c] = qmul(chest, from_to(full(lies), want))
+        Q = qmul(D, rest)
+        self.set_world(Q)
+        for s in "LR":
+            self.reach(s, fists[s], elbow=out[s])
+            _, Q = self.world()
+            Q[:, [ARM[s][3], *FINGERS_OF[s]]] = held[s]
+            self.set_world(Q)
+        self.stands(feet, twist)
+        if kicks:
+            _, Q = self.world()
+            for s, f in feet.items():
+                w = ease((f.lift - 0.012) / 0.04)
+                Q[:, LEG[s]] = slerp(Q[:, LEG[s]], legs[:, LEG[s]], np.repeat(w[:, None], 4, 1))
+            self.set_world(Q)
+        return self
+
+    def stands(self, feet, twist=12.0, bent=12.0):
+        """The legs under these feet: knees over the toes, no ankle turned, folded or tipped further than one goes, and no leg straighter than
+        bent degrees in the knee: first its heel comes up, then his hips come down."""
+        r, n = self.rig, self.n
+        was = {s: f.copy() for s, f in feet.items()}
+        more = {s: np.zeros(n) for s in feet}  # how much further the knee goes after the toes
+        for turn in range(5):
+            for s, f in feet.items():
+                toes = f.yaw - r.foot_yaw[s]
+                off = _turn(np.arctan2(was[s].knee[:, 0], was[s].knee[:, 2]) - toes) / DEG
+                clear = np.linalg.norm(was[s].knee[:, [0, 2]], axis=1)  # a knee that points up or down has no such way
+                yaw = toes + (_between(off, -twist, twist) * np.clip(clear / 0.5, 0, 1) + more[s]) * DEG
+                f.knee = np.stack([np.sin(yaw), 0 * yaw, np.cos(yaw)], -1)
+            self.set_feet(feet, bent, 50)
+            if turn == 4:
+                return self
+            P, Q = self.world()
+            down = np.zeros(n)
+            for s, f in feet.items():
+                th, ca, fo, to = LEG[s]
+                D = lambda b: qmul(Q[:, b], np.broadcast_to(qinv(r.Q[b]), (n, 4)))
+                a = qmul(qinv(D(ca)), D(fo))
+                yaw = _turn(2 * np.arctan2(a[:, 1], a[:, 3]))
+                tip = qmul(axis_angle(Y, -yaw), a)
+                tip = 2 * np.where(tip[:, 3:] < 0, -tip, tip)[:, :3] / DEG  # small enough for that
+                on = np.clip(1 - (f.lift - 0.03) / 0.05, 0, 1)
+                more[s] = np.clip(more[s] + 0.7 * on * (yaw / DEG - _between(yaw / DEG, -twist, twist)), -30, 30)
+                f.pitch = f.pitch + on * np.maximum(np.minimum(-tip[:, 0] - 30, 50 - f.pitch), 0)
+                f.pitch = np.where(f.pitch > 0, f.pitch * (1 - on) + on * _between(f.pitch, -30, 54), f.pitch)
+                f.roll = f.roll - on * (tip[:, 2] - _between(tip[:, 2], -15, 15))
+                down = np.maximum(down, on * self.short[s] / np.maximum(-unit(P[:, fo] - P[:, th])[:, 1], 0.5))
+            if down.any():
+                self.hip[:, 1] -= np.maximum(blur(down, 1.5), down)
+
     # ---- bending the body
     def turns(self, nod=0, turn=0, tilt=0):
         a = [self.c(v) * DEG for v in (nod, turn, tilt)]
@@ -574,13 +697,16 @@ class Motion:
             f.knee = self._points(P, Q, th, fo)
         return out
 
-    def set_feet(self, feet):
-        """Bend both legs so the feet follow these tracks. The hips stay; if a leg is too short, its heel comes up."""
+    def set_feet(self, feet, bent=7.2, heel=75.0):
+        """Bend both legs so the feet follow these tracks. The hips stay; if a leg is too short, its heel comes up, as far as heel says (degrees);
+        what it lacks even then is kept in self.short, in metres. bent: no knee is straighter than that."""
         P, Q = self.world()
         n, r = self.n, self.rig
+        self.short = {}
         for s, f in feet.items():
             th, ca, fo, to = LEG[s]
-            reach = 0.998 * (np.linalg.norm(r.off[ca]) + np.linalg.norm(r.off[fo]))
+            a, b = np.linalg.norm(r.off[ca]), np.linalg.norm(r.off[fo])
+            reach = np.sqrt(a * a + b * b + 2 * a * b * np.cos(bent * DEG))
             pitch = np.broadcast_to(f.pitch, n).copy()
             ball = np.stack([f.x, 0 * f.x, f.z], -1)
             yaw = yaw_quat(f.yaw - r.foot_yaw[s])
@@ -599,7 +725,8 @@ class Motion:
                 far = np.linalg.norm(ankle - P[:, th], axis=-1) - reach
                 if np.all(far < 5e-4):
                     break
-                pitch = np.minimum(pitch + np.clip(far, 0, None) * 330, 75)
+                pitch = np.maximum(np.minimum(pitch + np.clip(far, 0, None) * 330, heel), pitch)
+            self.short[s] = np.maximum(far, 0)
             Q[:, th], Q[:, ca] = self._limb(P[:, th], ankle, f.knee, ca, fo)
         return self.set_world(Q)
 

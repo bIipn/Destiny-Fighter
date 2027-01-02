@@ -6,7 +6,7 @@
 namespace gfx::lite {
 std::vector<Lamp> gLamps; GLuint gClouds = 0; LastPicture gLast; bool gSunny = false;
 namespace {
-Shaders sSky; Shader sSprite, sDrop, sHaze, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0; Target gScene, gHaze, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
+Shaders sSky; Shader sSprite, sDrop, sHaze, sGlow, sStar, sDown, sUp, sFinal, sFinalBlur, sFinalGlass; GLuint gPaint = 0, gPaintColor = 0, gPaintDepth = 0, gDots = 0, gDotBuf = 0, gStars = 0, gStarBuf = 0; Target gScene, gHaze, gSmall[4], gWide[3]; int gW = 0, gH = 0, gFrameNo = 0;      // gPaint: the picture with four samples per pixel. gSmall: what glows, a quarter as wide and smaller; gWide: the same, spread out
 std::unordered_map<const Shader*, int> gTold;
 
 void ensureSize(int w, int h) {
@@ -26,7 +26,7 @@ void takeLamps(const Frame& f) {
   gLamps.clear();
   for (auto& l : f.lights) {
     if (gLamps.size() >= MAX_LIGHTS) break;
-    Lamp o; o.pos = l.pos; o.dir = normalize(l.dir); o.right = rightOf(o.dir) * (1 / l.spread); o.up = cross(o.dir, o.right); o.color = l.color; o.power = maxf(l.power, 0); o.half = l.gap * 0.5f * l.spread; o.width = l.width; o.shadow = l.shadow; if (f.sky.sunPower > 1 && o.power < 6) o.power = 0;      // headlights left on at noon light nothing
+    Lamp o; o.pos = l.pos; o.dir = normalize(l.dir); o.right = rightOf(o.dir) * (1 / l.spread); o.up = cross(o.dir, o.right); o.color = l.color; o.power = maxf(l.power, 0); o.half = l.gap * 0.5f * l.spread; o.width = l.width; o.shadow = l.shadow; o.moves = l.moves; if (f.sky.sunPower > 1 && o.power < 6) o.power = 0;      // headlights left on at noon light nothing
     o.key = 1469598103934665603ull; for (float x : {o.pos.x, o.pos.y, o.pos.z, o.dir.x, o.dir.y, o.dir.z, o.half, o.width, l.spread}) { u32 b; memcpy(&b, &x, 4); o.key = (o.key ^ b) * 1099511628211ull; } gLamps.push_back(o);
   }
 }
@@ -93,7 +93,7 @@ void softEdges(bool on) {
 void howFar(const View& v, vec3 middle) { glBlendColor(0, 0, 0, 1 / (1 + 0.25f * maxf(dot(middle - v.eye, v.fwd), 0))); }
 void begin(Shader& s, const View& v, bool lamps) {
   s.use(); int& told = gTold[&s]; if (told == gFrameNo) return; told = gFrameNo; const Frame& f = *v.f; const Night n0 = nightOf(f);
-  s.m4("uVP", v.vp); s.f("uExposure", f.look.exposure); s.v3("uEye", v.eye); s.f("uTime", f.time); s.v3("uSky", f.sky.over); s.v3("uBounce", v.bounce * n0.soil); s.v3("uFlareDir", normalize(f.flareDir)); s.v3("uFlareCol", f.flareColor); s.v3("uMoon", n0.moon); s.v3("uMoonDir", n0.moonDir); s.v3("uRim", f.sky.rim); s.v4("uMore", n0.more); s.v4("uFar", n0.far); sunLight(s, f); if (!lamps) return;
+  s.m4("uVP", v.vp); s.f("uExposure", f.look.exposure); s.v3("uEye", v.eye); s.f("uTime", f.time); s.f("uDistance", f.look.distance); s.v3("uSky", f.sky.over); s.v3("uBounce", v.bounce * n0.soil); s.v3("uFlareDir", normalize(f.flareDir)); s.v3("uFlareCol", f.flareColor); s.v3("uMoon", n0.moon); s.v3("uMoonDir", n0.moonDir); s.v3("uRim", f.sky.rim); s.v4("uMore", n0.more); s.v4("uFar", n0.far); sunLight(s, f); if (!lamps) return;
   vec4 a[MAX_LIGHTS], b[MAX_LIGHTS], c[MAX_LIGHTS], d[MAX_LIGHTS]; int n = 0; for (auto& l : gLamps) { a[n] = V4(l.pos, l.power); b[n] = V4(l.dir, l.half); c[n] = V4(l.right, l.width); d[n++] = V4(l.color, 0); } s.i("uNumLights", n); if (n) { s.v4a("uL0", a, n); s.v4a("uL1", b, n); s.v4a("uL2", c, n); s.v4a("uL3", d, n); }
 }
 
@@ -102,7 +102,7 @@ bool init() {
 #ifdef __EMSCRIPTEN__
   Shader::later = true;
 #endif
-  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sDrop.load("lite_drop") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
+  bool ok = sSky.load("lite_sky") && sSprite.load("lite_sprite") && sDrop.load("lite_drop") && sHaze.load("lite_haze", "", "screen") && sGlow.load("lite_glow", "", "screen") && sStar.load("lite_star") && sDown.load("lite_blur", "", "screen") && sUp.load("lite_blur", "#define UP", "screen") && sFinal.load("lite_final", "", "screen") && sFinalBlur.load("lite_final", "#define BLUR", "screen") && sFinalGlass.load("lite_final", "#define BLUR\n#define GLASS", "screen"); ok = peopleInit() && ok; ok = worldInit() && ok; ok = groundInit() && ok; ok = gHaze.create(256, 32, {GL_RGB10_A2}) && ok; if (!ok) return false;
   gClouds = noisePicture(); GLuint* vao[2] = {&gDots, &gStars}; GLuint* buf[2] = {&gDotBuf, &gStarBuf};
   for (int i = 0; i < 2; i++) { glGenVertexArrays(1, vao[i]); glGenBuffers(1, buf[i]); glBindVertexArray(*vao[i]); glBindBuffer(GL_ARRAY_BUFFER, gQuad); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glBindBuffer(GL_ARRAY_BUFFER, *buf[i]); glBufferData(GL_ARRAY_BUFFER, 64, nullptr, GL_STREAM_DRAW); instanceAttribs(*buf[i], i ? 2 : 3, i ? 32 : 48); }
   glBindVertexArray(0); logf("phone renderer ready in %.2f s", plat::seconds() - t0); return glCheck("phone renderer start");
@@ -142,12 +142,12 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   step(nullptr); prepareWorld(f); step("world put together"); preparePeople(v); step("bones, picking lamps"); peopleShadows(); step("shadows on people"); lampMaps(); step("lamp maps"); lotLight(v); step("light on the lot"); closeShadows(); step("fighters' shadows"); puddleMirror(v, (FW + 2) / 3, (FH + 2) / 3); step("mirror"); sunShadows(f); step("sun's shadows");
   // ---- the picture itself, in one go
   glBindFramebuffer(GL_FRAMEBUFFER, gPaint); glViewport(0, 0, W, H); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
-  drawPeople(v); step("people"); drawWorld(v); step("world"); drawGround(v); drawSpots(v.vp, v.lines, {0.52f, 0.155f, 0.13f}); step("ground"); sky(v); step("sky"); sprites(v); drops(v); step("sprites");
+  drawPeople(v); step("people"); drawWorld(v); step("world"); drawGround(v); drawSpots(v.vp, v.lines, {0.52f, 0.155f, 0.13f}); step("ground"); sky(v); step("sky"); drawWorld(v, true); step("wire and haze"); sprites(v); drops(v); step("sprites");
   glBindFramebuffer(GL_READ_FRAMEBUFFER, gPaint); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gScene.fbo); GLenum old[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT}; if (glInvalidateFramebuffer) glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, 1, old); glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST); if (glInvalidateFramebuffer) glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, old); step("resolve");
   gLast.tex = gScene.color[0]; gLast.eye = v.eye; gLast.x = v.rayX; gLast.y = v.rayY; gLast.z = v.fwd; gLast.use = v.use; gLast.px = {1.0f / FW, 1.0f / FH}; gLast.ok = true;
   // ---- glow, and the film
   glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE); glDisable(GL_CULL_FACE); const vec2 use = v.use; glow(v, use, gQ.extras); step("glow");
-  const Look& L = f.look; float blur = gQ.extras ? L.blur : 0; Shader& s = blur > 0.01f ? sFinalBlur : sFinal; glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); begin(s, v, false); s.tex("uTex", 0, gScene.color[0]); s.tex("uGlow", 1, gWide[0].color[0]); s.v2("uUse", use); s.v2("uPx", {1.0f / FW, 1.0f / FH}); s.v2("uGlowUse", {float((W + 3) / 4) / gWide[0].w, float((H + 3) / 4) / gWide[0].h}); s.f("uLift", gQ.extras ? 1.0f : 1 + L.bloom * 2.5f); s.f("uSharp", W < w ? 0.5f * (1 - float(W) / w) + 0.1f : 0);
-  s.f("uSaturation", L.saturation); s.f("uVignette", L.vignette); s.f("uGrain", L.grain); s.f("uRead", L.read); s.f("uFade", L.fade); s.f("uTime", f.time); s.f("uBars", L.bars); s.v2("uHurt", {L.hurt, L.hurtR < 0 ? L.hurt : L.hurtR}); s.f("uAspect", v.asp); s.f("uPunch", blur); drawFullscreen(); drawn(1); glDepthMask(GL_TRUE); step("film"); gTime.ms = float((plat::seconds() - t0) * 1000);
+  const Look& L = f.look; float blur = gQ.extras ? L.blur : 0; Shader& s = L.glass >= 0 ? sFinalGlass : blur > 0.01f ? sFinalBlur : sFinal; glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); begin(s, v, false); s.tex("uTex", 0, gScene.color[0]); s.tex("uGlow", 1, gWide[0].color[0]); s.v2("uUse", use); s.v2("uPx", {1.0f / FW, 1.0f / FH}); s.v2("uGlowUse", {float((W + 3) / 4) / gWide[0].w, float((H + 3) / 4) / gWide[0].h}); s.f("uLift", gQ.extras ? 1.0f : 1 + L.bloom * 2.5f); s.f("uSharp", W < w ? 0.5f * (1 - float(W) / w) + 0.1f : 0);
+  s.f("uSaturation", L.saturation); s.f("uVignette", L.vignette); s.f("uGrain", L.grain); s.f("uRead", L.read); s.f("uFade", L.fade); s.f("uTime", f.time); if (L.glass >= 0) { s.f("uGlass", L.glass); s.v2("uGlassAt", {L.glassAt.x, 1 - L.glassAt.y}); } s.f("uBars", L.bars); s.v2("uHurt", {L.hurt, L.hurtR < 0 ? L.hurt : L.hurtR}); s.f("uAspect", v.asp); s.f("uPunch", blur); drawFullscreen(); drawn(1); glDepthMask(GL_TRUE); step("film"); gTime.ms = float((plat::seconds() - t0) * 1000);
 }
 }  // namespace gfx::lite

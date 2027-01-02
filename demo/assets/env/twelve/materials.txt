@@ -1,0 +1,48 @@
+# Materials of the Twelve in the Silver Mesa Arena. Pictures are made by tools/env/places/twelve/pictures.py; paths are relative to this folder.
+
+# what they stand on: laid once, so each picture counts as it is
+tw_mark albedo=mark.jpg normal=mark_n.jpg orm=mark_orm.jpg metal=0 flags=floor,large
+tw_canvas albedo=canvas.jpg normal=canvas_n.jpg orm=canvas_orm.jpg metal=0 flags=floor,large
+tw_names albedo=names.jpg normal=names_n.jpg orm=names_orm.jpg metal=0 flags=floor,large
+tw_carpet albedo=carpet.jpg normal=carpet_n.jpg rough=0.96 flags=floor
+
+# the cage. The wire is seen through, see "sheer" in PLACES.md
+tw_wire albedo=fence.png normal=fence_n.jpg rough=0.42 flags=alpha,sheer,twoside,noshadow
+tw_vinyl albedo=vinyl.jpg normal=vinyl_n.jpg rough=0.42
+tw_welt tint=0.34,0.14,0.058 rough=0.35 metal=0.5
+tw_steel tint=0.095,0.105,0.115 rough=0.40
+tw_pad albedo=pad.jpg normal=pad_n.jpg orm=pad_orm.jpg
+tw_trim tint=0.40,0.165,0.068 rough=0.34 metal=0.7
+tw_skirt albedo=skirt.jpg rough=0.8 flags=noshadow
+tw_tread tint=0.050,0.055,0.062 rough=0.6
+
+# the hall
+tw_floor albedo=floor.jpg orm=floor_orm.jpg metal=0
+tw_concrete albedo=concrete.jpg rough=0.9 flags=noshadow
+tw_dark tint=0.016,0.018,0.022 rough=0.6
+tw_cloth tint=0.020,0.023,0.029 rough=0.95 flags=twoside
+tw_drape albedo=drape.jpg rough=0.95 flags=twoside,noshadow
+tw_alu tint=0.34,0.36,0.38 rough=0.35 metal=0.6 flags=noshadow
+tw_plastic tint=0.022,0.024,0.027 rough=0.4
+tw_towel tint=0.46,0.44,0.40 rough=0.95
+tw_bucket tint=0.20,0.085,0.040 rough=0.45
+tw_bottle tint=0.30,0.42,0.48 rough=0.15 flags=noshadow
+
+# the thousands, photographed in the light of the hall
+tw_fans albedo=fans.png glow=1,1,1 glowk=0.9 flags=alpha,twoside,noshadow
+tw_fans_far albedo=fans_far.png glow=1,1,1 glowk=0.3 flags=alpha,twoside,noshadow
+
+# what shines by itself
+tw_led albedo=led.jpg glow=1,1,1 glowk=0.9 flags=noshadow,large
+tw_screen_lit albedo=screen.jpg glow=1,1,1 glowk=1.9 flags=noshadow,large
+tw_wall_lit albedo=wall.jpg glow=1,1,1 glowk=1.2 flags=noshadow,large
+tw_tunnel_lit albedo=tunnel.jpg glow=1,1,1 glowk=2.4 flags=noshadow
+tw_monitor_lit albedo=monitor.jpg glow=1,1,1 glowk=1.8 flags=noshadow
+tw_paper glow=0.95,0.86,0.70 glowk=0.3 flags=noshadow
+tw_beam_lit albedo=beam.png glow=0.62,0.80,1.0 glowk=0.17 flags=alpha,sheer,twoside,noshadow
+tw_strip_lit glow=0.78,0.90,1.0 glowk=4 flags=noshadow
+tw_phone_lit glow=0.84,0.93,1.0 glowk=8 flags=noshadow
+tw_halo_lit albedo=halo.png glow=1.0,0.95,0.88 glowk=4 flags=alpha,sheer,twoside,noshadow
+tw_truss glow=0.55,0.66,0.88 glowk=0.11 flags=noshadow
+tw_head tint=0.016,0.018,0.022 rough=0.6 flags=noshadow
+tw_lamp_lit glow=1.0,0.95,0.88 glowk=60 flags=noshadow

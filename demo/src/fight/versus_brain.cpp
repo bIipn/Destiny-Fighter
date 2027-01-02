@@ -9,6 +9,7 @@ namespace fight {
 struct Temper { float push, guard, duck, range; };
 static constexpr Temper TEMPER[] = {
   /* everett  */ {1.00f, 1.00f, 0.70f, 1.70f}, /* nathan   */ {0.97f, 0.88f, 0.85f, 1.95f}, /* jonathan */ {1.08f, 1.32f, 0.98f, 1.78f}, /* billy    */ {1.04f, 0.92f, 1.35f, 1.65f},
+  /* raul     */ {1.02f, 1.04f, 0.72f, 1.68f},
   /* boone    */ {1.00f, 0.97f, 1.00f, 1.80f}, /* truck    */ {0.90f, 1.05f, 0.60f, 1.75f}, /* tizon    */ {0.96f, 1.05f, 0.55f, 1.75f}, /* thicket  */ {0.96f, 1.00f, 0.65f, 1.80f},
   /* chupa    */ {1.00f, 0.80f, 1.20f, 2.00f}, /* sabine   */ {0.96f, 1.02f, 0.65f, 1.75f}, /* lechuza  */ {1.00f, 0.82f, 1.15f, 1.78f}, /* jack     */ {1.03f, 0.88f, 1.00f, 1.90f},
   /* pumpjack */ {0.90f, 1.12f, 0.50f, 1.70f}, /* marfa    */ {0.97f, 0.84f, 1.30f, 1.90f},

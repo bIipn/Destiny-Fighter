@@ -22,6 +22,9 @@ void Versus::untie() {
   if (freed >= 0) { man[freed].sharp = BROKE_FREE; man[1 - freed].open = LEFT_STANDING; freed = -1; }
 }
 
+// How long a man who is thrown away is in the air, frames: thicket lets go of him up there; raul's belly meets him nine frames after they have hold of each other.
+static int flight(const Signature& s) { return s.hit[1] < BUMPED ? s.hit[1] - 9 : 24; }
+
 // Where each man is along the anchor's +Z when a state begins and when it ends.
 struct Spots { float b0, t0, b1, t1; int from, to; };                  // and the frames between which they get there, if it isn't the whole state
 static Spots spotsOf(State s, const Signature& sig) {
@@ -34,7 +37,7 @@ static Spots spotsOf(State s, const Signature& sig) {
     case P_CLINCH: case P_KNEE: return {0, CLINCH_DIST, 0, CLINCH_DIST, 0, 0};
     case P_CLINCH_OUT: return {0, CLINCH_DIST, -0.55f, 0.85f, 0, 0};
     case P_SLAM: return {0, CLINCH_DIST, SLAM_DRIVE, SLAM_DRIVE, 18, F_SLAM_LAND};
-    case P_SIGNATURE: if (sig.sting == STING_PUSH) return {0, GRAB_DIST, 0, THROWN_AWAY, sig.hit[1] - 24, sig.hit[1] + 6}; return {0, GRAB_DIST, HAY_BALE, HAY_BALE, 14, sig.hit[1]};
+    case P_SIGNATURE: if (sig.sting == STING_PUSH) return {0, GRAB_DIST, 0, THROWN_AWAY, sig.hit[1] - flight(sig), sig.hit[1] + 6}; return {0, GRAB_DIST, HAY_BALE, HAY_BALE, 14, sig.hit[1]};
     case P_THROWN: return {0, 0, -0.55f, 0.55f, 0, 0};
     case P_GETUP: return {-0.55f, 0.55f, -GETUP_DIST, GETUP_DIST, 0, 0};
     default: return {};
@@ -217,9 +220,10 @@ void Versus::turnIn(float ahead) {
 }
 
 void Versus::hayBale() {
-  const int b = top, t = 1 - top, n = f[b].frame; const Signature& s = style[b]->sig; const bool away = s.sting == STING_PUSH, up = n < s.hit[1] - (away ? 24 : 8);
+  const int b = top, t = 1 - top, n = f[b].frame; const Signature& s = style[b]->sig; const bool away = s.sting == STING_PUSH, up = n < s.hit[1] - (away ? flight(s) : 8);
   turnIn(!up ? 0 : away ? THROWN_AWAY + LIES : HAY_BALE + GETUP_DIST);
   if (up) drift(-0.3f, 0.3f, 0.5f); else if (away) drift(-0.3f, THROWN_AWAY + LIES, 1.2f); else drift(HAY_BALE - GETUP_DIST, HAY_BALE + GETUP_DIST, 1.2f);
+  if (away && s.hit[1] < BUMPED && n == s.hit[1] - flight(s)) { freeze = FREEZE_HEAVY; emit(E_HIT, b, 0.85f, 0, MV_KNEE, f[t].pos + vec3{0, 1, 0}); }      // belly to belly: it sounds and shakes like a knee to the body
   if (n == s.hit[1]) {
     const float hurt = s.damage * style[b]->power * hurts(b); tally[b].shots++; tally[b].takedowns++; hurtHim(t, minf(hurt, maxf(0, hp[t] - 0.01f))); spend(t, SLAM_WINDS); score(b, SCORE_TAKEDOWN); freeze = FREEZE_DOWN;
     emit(E_LAND, t, 1, 0, MV_SIGNATURE, anchor + yawDir(anchorYaw) * (away ? THROWN_AWAY : HAY_BALE));

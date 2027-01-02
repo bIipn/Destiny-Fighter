@@ -39,6 +39,7 @@ void updateFace(Model& m, const float* w) {
 }
 
 namespace {
+float gDistance = 1;                                            // what the painted far views keep of their light in this picture
 constexpr int SHADOW_COLS = 4, SHADOW_ROWS = 6;
 constexpr float SH_NEAR = 0.30f, SH_FAR = 45.0f, SH_TANH = 1.28f, SH_TANV = 0.64f;
 
@@ -105,8 +106,8 @@ void ensureSize(int w, int h) {
 void drawModel(Model& m, int count, bool person, Shader& s) {
   if (person) s.v3("uFace", eyeOf(m));
   for (size_t i = 0; i < m.mesh.subs.size(); i++) {
-    const Mat& mt = gMats[size_t(m.mats[i])]; const MaterialDef& d = mt.d; s.tex("uAlb", 0, mt.alb); s.tex("uNrm", 1, mt.nrm); s.tex("uOrm", 2, mt.orm); s.v3("uTint", d.tint); s.f("uRough", d.rough); s.f("uMetal", d.metal); s.f("uBump", d.bump); s.f("uCut", d.flags & MAT_ALPHA ? 1.0f : 0.0f);
-    if (person) { const bool own = m.mesh.skinned() && mt.emis; const vec3 g = d.glow.x + d.glow.y + d.glow.z > 0 ? d.glow : vec3{1, 1, 1}; if (own) s.tex("uEmis", 5, mt.emis); s.v4("uGlow", V4(g, own ? d.glowK : 0.0f)); s.f("uPart", mt.part); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); s.f("uTwice", d.flags & MAT_LAID ? 0.0f : 1.0f); s.f("uThin", d.flags & MAT_THIN ? 1.0f : 0.0f); s.i("uKind", d.flags & MAT_PAINTED ? 4 : d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : d.shines() ? 3 : 0); s.v3("uGlow", d.shines() ? d.glow : vec3{1, 1, 1}); s.f("uGlowK", d.glowK > 0 ? d.glowK : 1.0f); }
+    const Mat& mt = gMats[size_t(m.mats[i])]; const MaterialDef& d = mt.d; s.tex("uAlb", 0, mt.alb); s.tex("uNrm", 1, mt.nrm); s.tex("uOrm", 2, mt.orm); s.v3("uTint", d.tint); s.f("uRough", d.rough); s.f("uMetal", d.metal); s.f("uBump", d.bump); s.f("uCut", d.flags & MAT_SHEER ? 2.0f : d.flags & MAT_ALPHA ? 1.0f : 0.0f);
+    if (person) { const bool own = m.mesh.skinned() && mt.emis; const vec3 g = d.glow.x + d.glow.y + d.glow.z > 0 ? d.glow : vec3{1, 1, 1}; if (own) s.tex("uEmis", 5, mt.emis); s.v4("uGlow", V4(g, own ? d.glowK : 0.0f)); s.f("uPart", mt.part); s.f("uTintable", mt.head > 0 ? 0.0f : 1.0f); } else { s.f("uTile", d.tile); s.f("uTwice", d.flags & MAT_LAID ? 0.0f : 1.0f); s.f("uThin", d.flags & MAT_THIN ? 1.0f : 0.0f); s.i("uKind", d.flags & MAT_PAINTED ? 4 : d.flags & MAT_GROUND ? 1 : d.flags & MAT_GLASS ? 2 : d.shines() ? 3 : 0); s.v3("uGlow", d.shines() ? d.glow : vec3{1, 1, 1}); s.f("uGlowK", (d.glowK > 0 ? d.glowK : 1.0f) * (d.flags & MAT_PAINTED ? gDistance : 1.0f)); }
     glDrawElementsInstanced(GL_TRIANGLES, GLsizei(m.mesh.subs[i].count), GL_UNSIGNED_INT, (void*)(size_t(m.mesh.subs[i].first) * 4), count); gTime.draws++; gTime.tris += int(m.mesh.subs[i].count / 3) * count;
   }
 }
@@ -237,6 +238,7 @@ void groundMark(float x, float z, float hw, float hl, float turn, vec4 amt, int 
 }
 
 void draw(const Frame& f, int w, int h, GLuint target) {
+  gDistance = f.look.distance;
   imagesNewFrame(); dryBlood(f.time); paintStains(f.time);
   if (gQ.lite) { lite::draw(f, w, h, target); return; }
   double t0 = plat::seconds(); gTime = Timing(); ensureSize(w, h); gTime.w = gW; gTime.h = gH; ensureShadows(); gFrame++; bool cut = f.cut || !gHistValid; float asp = float(w) / h; float frame = float(gFrame);
@@ -255,11 +257,11 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   if (np) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, gBones); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, BONE_W, np * 2, GL_RGBA, GL_FLOAT, gBoneData.data()); }
   // ---- shadows
   placeSun(f.sky, f.cam.at); const bool day = gSun.on; int nl = int(f.lights.size()) < MAX_LIGHTS ? int(f.lights.size()) : MAX_LIGHTS; u64 hash = u64(nl); auto mix = [&](float v) { u32 b; memcpy(&b, &v, 4); hash = hash * 1099511628211ull ^ b; };
-  if (day) { hash = 77; for (float v : {gSun.dir.x, gSun.dir.y, gSun.dir.z, gSun.at[0].x, gSun.at[0].z}) mix(v); } else for (int i = 0; i < nl; i++) { const Light& l = f.lights[size_t(i)]; if (l.width < 0 || !l.shadow) continue; for (float v : {l.pos.x, l.pos.y, l.pos.z, l.dir.x, l.dir.y, l.dir.z}) mix(v); } if (hash != gLightHash) { gLightHash = hash; gStaticDirty = true; }
+  if (day) { hash = 77; for (float v : {gSun.dir.x, gSun.dir.y, gSun.dir.z, gSun.at[0].x, gSun.at[0].z}) mix(v); } else for (int i = 0; i < nl; i++) { const Light& l = f.lights[size_t(i)]; if (l.moves || !l.shadow) continue; for (float v : {l.pos.x, l.pos.y, l.pos.z, l.dir.x, l.dir.y, l.dir.z}) mix(v); } if (hash != gLightHash) { gLightHash = hash; gStaticDirty = true; }
   int sw = gShTile * SHADOW_COLS, sh = gShTile / 2 * SHADOW_ROWS; glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glViewport(0, 0, sw, sh); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.5f, 2.0f);
   if (gStaticDirty) {
     gStaticDirty = false; glBindFramebuffer(GL_FRAMEBUFFER, gStaticFbo); glClear(GL_DEPTH_BUFFER_BIT); sShProp.use(); setLights(sShProp, f.lights);
-    for (size_t k = 0; k < gModels.size(); k++) { std::vector<ShProp> v; for (auto& p : gStatic) if (p.model == int(k) && p.shadow) for (int i = 0, all = day ? 2 : nl; i < all; i++) { const vec3 mid = p.pos + rotate(p.rot, gModels[k].center * p.scale); if (day ? !inSquare(i, mid, gModels[k].radius * p.scale) : p.light == i || !f.lights[size_t(i)].shadow || f.lights[size_t(i)].width < 0 || !inCone(f.lights[size_t(i)], mid, gModels[k].radius * p.scale)) continue; ShProp s{}; rows(p.pos, p.rot, p.scale, s.r0, s.r1, s.r2); s.a[0] = float(i); s.a[1] = float(i); v.push_back(s); }
+    for (size_t k = 0; k < gModels.size(); k++) { std::vector<ShProp> v; for (auto& p : gStatic) if (p.model == int(k) && p.shadow) for (int i = 0, all = day ? 2 : nl; i < all; i++) { const vec3 mid = p.pos + rotate(p.rot, gModels[k].center * p.scale); if (day ? !inSquare(i, mid, gModels[k].radius * p.scale) : p.light == i || !f.lights[size_t(i)].shadow || f.lights[size_t(i)].moves || !inCone(f.lights[size_t(i)], mid, gModels[k].radius * p.scale)) continue; ShProp s{}; rows(p.pos, p.rot, p.scale, s.r0, s.r1, s.r2); s.a[0] = float(i); s.a[1] = float(i); v.push_back(s); }
       if (v.empty()) continue;
       glBindVertexArray(gModels[k].shVao); glBindBuffer(GL_ARRAY_BUFFER, gModels[k].shInst); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(ShProp)), v.data(), GL_STREAM_DRAW); glDrawElementsInstanced(GL_TRIANGLES, gModels[k].shCount, GL_UNSIGNED_INT, nullptr, GLsizei(v.size())); }
   }
@@ -272,11 +274,11 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   // ---- solid things
   gG.bind(); const float zero[4] = {0, 0, 0, 0}; for (int i = 0; i < 4; i++) glClearBufferfv(GL_COLOR, i, zero); const float one = 1; glClearBufferfv(GL_DEPTH, 0, &one);
   sPerson.use(); rays(sPerson); sPerson.m4("uVP", vpj); sPerson.m4("uVPNow", vp); sPerson.m4("uVPPrev", prevVP); sPerson.tex("uBones", 4, gBones); sPerson.tex("uWounds", 3, gWounds.color[0]);
-  for (size_t k = 0; k < gModels.size(); k++) { if (!gModels[k].mesh.skinned()) continue; std::vector<PersonInst> v; for (int i = 0; i < np; i++) { const Person& p = f.people[size_t(i)]; if (p.model != int(k) || p.fade <= 0.01f) continue; vec3 d = centers[size_t(i)] - f.cam.eye; if (dot(d, fwd) < -1.2f) continue; v.push_back({{float(i * 2), float(i * 2 + 1), p.fade, p.scale}, {p.tint.x, p.tint.y, p.tint.z, p.sweat}, {p.jiggle.x, p.jiggle.y, p.jiggle.z, float(p.wounds)}, {p.dust, p.glow, 0, 0}}); }
+  for (size_t k = 0; k < gModels.size(); k++) { if (!gModels[k].mesh.skinned()) continue; std::vector<PersonInst> v; for (int i = 0; i < np; i++) { const Person& p = f.people[size_t(i)]; if (p.model != int(k) || p.fade <= 0.01f) continue; vec3 d = centers[size_t(i)] - f.cam.eye; if (dot(d, fwd) < -1.2f) continue; v.push_back({{float(i * 2), float(i * 2 + 1), p.fade, p.scale}, {p.tint.x, p.tint.y, p.tint.z, p.sweat}, {p.jiggle.x, p.jiggle.y, p.jiggle.z, float(p.wounds)}, {p.dust, p.glow, p.aura, 0}}); }
     if (v.empty()) continue;
     glBindVertexArray(gModels[k].vao); glBindBuffer(GL_ARRAY_BUFFER, gModels[k].inst); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(PersonInst)), v.data(), GL_STREAM_DRAW); drawModel(gModels[k], int(v.size()), true, sPerson); }
   sProp.use(); rays(sProp); sProp.m4("uVP", vpj); sProp.m4("uVPNow", vp); sProp.m4("uVPPrev", prevVP); sProp.tex("uGround", 3, gGround.color[0]); sProp.tex("uPuddles", 4, gPuddles); sProp.f("uWet", f.look.wet); sProp.f("uBefore", cut ? f.time : gBefore); gBefore = f.time; vec3 side1 = normalize(cross(fwd + right * (th * asp), up)), side2 = normalize(cross(up, fwd - right * (th * asp)));
-  for (size_t k = 0; k < gModels.size(); k++) { if (gModels[k].mesh.skinned()) continue; std::vector<PropInst> v; auto add = [&](const Prop& p) { if (p.model != int(k) || p.fade <= 0.01f) return; float r = gModels[k].radius * p.scale; vec3 c = p.pos + rotate(p.rot, gModels[k].center * p.scale) - f.cam.eye; if (dot(c, fwd) < -r || dot(c, side1) > r || dot(c, side2) > r) return; PropInst i{}; rows(p.pos, p.rot, p.scale, i.r0, i.r1, i.r2); i.tint[0] = p.tint.x; i.tint[1] = p.tint.y; i.tint[2] = p.tint.z; i.tint[3] = p.fade; i.misc[0] = p.glow; v.push_back(i); };
+  for (size_t k = 0; k < gModels.size(); k++) { if (gModels[k].mesh.skinned()) continue; std::vector<PropInst> v; auto add = [&](const Prop& p) { if (p.model != int(k) || p.fade <= 0.01f) return; float r = gModels[k].radius * p.scale; vec3 c = p.pos + rotate(p.rot, gModels[k].center * p.scale) - f.cam.eye; if (dot(c, fwd) < -r || dot(c, side1) > r || dot(c, side2) > r) return; PropInst i{}; rows(p.pos, p.rot, p.scale, i.r0, i.r1, i.r2); i.tint[0] = p.tint.x; i.tint[1] = p.tint.y; i.tint[2] = p.tint.z; i.tint[3] = p.fade; i.misc[0] = p.glow; i.misc[1] = p.liquid; v.push_back(i); };
     for (auto& p : gStatic) add(p);
     for (auto& p : f.props) add(p);
     if (v.empty()) continue;
@@ -298,7 +300,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   if (!f.sprites.empty()) {
     std::vector<Sprite> sp = f.sprites; std::sort(sp.begin(), sp.end(), [&](const Sprite& a, const Sprite& b) { return dot(a.pos - f.cam.eye, fwd) > dot(b.pos - f.cam.eye, fwd); }); std::vector<float> v; v.reserve(sp.size() * 12);
     for (auto& s : sp) for (float x : {s.pos.x, s.pos.y, s.pos.z, s.size, s.color.x, s.color.y, s.color.z, s.alpha, s.stretch.x, s.stretch.y, s.stretch.z, float(s.kind) + clampf(s.turn - floorf(s.turn), 0, 0.999f)}) v.push_back(x);
-    glBindFramebuffer(GL_FRAMEBUFFER, gHdrDepthFbo); glViewport(0, 0, gW, gH); glEnable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); sSprite.use(); setLights(sSprite, f.lights); sSprite.tex("uShadow", 2, gShadowDepth); sSprite.tex("uHalf", 0, gHalf.color[0]); sSprite.m4("uVP", vpj); sSprite.v3("uEye", f.cam.eye); sSprite.v3("uCamR", right); sSprite.v3("uCamU", up); sSprite.v2("uInvSize", {1.0f / gW, 1.0f / gH});
+    glBindFramebuffer(GL_FRAMEBUFFER, gHdrDepthFbo); glViewport(0, 0, gW, gH); glEnable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); sSprite.use(); setLights(sSprite, f.lights); sSprite.tex("uShadow", 2, gShadowDepth); sSprite.tex("uHalf", 0, gHalf.color[0]); sSprite.m4("uVP", vpj); sSprite.v3("uEye", f.cam.eye); sSprite.v3("uCamR", right); sSprite.v3("uCamU", up); sSprite.f("uTime", f.time); sSprite.v2("uInvSize", {1.0f / gW, 1.0f / gH});
     glBindVertexArray(gQuadVao[0]); glBindBuffer(GL_ARRAY_BUFFER, gQuadInst[0]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * 4), v.data(), GL_STREAM_DRAW); glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(sp.size())); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
   }
   // ---- steady it, focus it
@@ -316,7 +318,7 @@ void draw(const Frame& f, int w, int h, GLuint target) {
   GLuint src = gLens.color[0]; vec2 sp{px}; int first = 1; for (auto& b : gBloom) { screenPass(sDown, b); sDown.tex("uTex", 0, src); sDown.v2("uPx", sp); sDown.f("uFirst", first ? 1.0f : 0.0f); first = 0; drawFullscreen(); src = b.color[0]; sp = {1.0f / b.w, 1.0f / b.h}; }
   glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE); for (int i = 5; i >= 0; i--) { screenPass(sUp, gBloom[i]); sUp.tex("uTex", 0, gBloom[i + 1].color[0]); sUp.v2("uPx", {1.0f / gBloom[i + 1].w, 1.0f / gBloom[i + 1].h}); sUp.f("uGain", 0.85f); drawFullscreen(); } glDisable(GL_BLEND);
   // ---- the film
-  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", gQ.extras ? L.bloom : 0); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.v2("uHurt", {L.hurt, L.hurtR < 0 ? L.hurt : L.hurtR}); sFinal.f("uPunch", gQ.extras ? L.blur : 0); sFinal.f("uAspect", asp); sFinal.v2("uPx", px); drawFullscreen();
+  glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, w, h); sFinal.use(); rays(sFinal); sFinal.tex("uTex", 0, gLens.color[0]); sFinal.tex("uBloom", 1, gBloom[0].color[0]); const Look& L = f.look; sFinal.f("uExposure", L.exposure); sFinal.f("uBloomK", gQ.extras ? L.bloom : 0); sFinal.f("uSaturation", L.saturation); sFinal.f("uVignette", L.vignette); sFinal.f("uGrain", L.grain); sFinal.f("uRead", L.read); sFinal.f("uFade", L.fade); sFinal.f("uBars", L.bars); sFinal.v2("uHurt", {L.hurt, L.hurtR < 0 ? L.hurt : L.hurtR}); sFinal.f("uPunch", gQ.extras ? L.blur : 0); sFinal.f("uAspect", asp); sFinal.f("uGlass", L.glass); sFinal.v2("uGlassAt", {L.glassAt.x, 1 - L.glassAt.y}); sFinal.v2("uPx", px); drawFullscreen();
   glDepthMask(GL_TRUE); gTime.ms = float((plat::seconds() - t0) * 1000);
 }
 }  // namespace gfx

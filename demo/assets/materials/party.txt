@@ -1,0 +1,10 @@
+# What the winners hold and dance round. Pictures and meshes are made by tools/props/party.py. The format is in demo/CONTRACTS.md.
+party_bottle albedo=props/party/bottle.jpg normal=props/party/bottle_n.jpg orm=props/party/bottle_orm.jpg rough=1 metal=1 bump=1
+party_cap albedo=props/party/cap.jpg rough=0.34 metal=0.75
+party_hat albedo=props/party/hat.jpg normal=props/party/hat_n.jpg orm=props/party/hat_orm.jpg rough=1 metal=1 bump=1
+party_shaker_l albedo=props/party/shaker_l.jpg orm=props/party/shaker_l_orm.jpg rough=1 metal=1
+party_shaker_r albedo=props/party/shaker_r.jpg orm=props/party/shaker_r_orm.jpg rough=1 metal=1
+party_stone albedo=props/party/stone.jpg normal=props/party/stone_n.jpg rough=0.92 metal=0 bump=1
+party_log albedo=props/party/log.jpg normal=props/party/log_n.jpg rough=0.95 metal=0 bump=1
+party_glow albedo=props/party/glow.jpg glow=1,0.9,0.8 glowk=9 flags=noshadow
+party_ember albedo=props/party/ember.jpg glow=1,0.9,0.8 glowk=7 flags=noshadow

@@ -1,6 +1,6 @@
 // Versus: the round, the buttons, and two pairs of feet. The same rules for both men, whoever they are.
 // What happens when a blow arrives is in versus_blows.cpp, holding on to each other in versus_tied.cpp, the crowd and the scoring in versus_lot.cpp,
-// the fourteen fighters in versus_styles.cpp, the computer in versus_brain.cpp, and every number in versus_tuning.h.
+// the fifteen fighters in versus_styles.cpp, the computer in versus_brain.cpp, and every number in versus_tuning.h.
 #include <type_traits>
 #include "fight/versus_tuning.h"
 

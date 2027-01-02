@@ -1,6 +1,6 @@
 #!/bin/bash
-# fighters.sh [name...] : the four fighters of Versus mode, from nothing to finished files in assets/characters and assets/materials/fighters.txt.
-# Without names it makes all four (everett, nathan, jonathan, billy), about five minutes each. Set these first if the defaults do not fit:
+# fighters.sh [name...] : the five fighters of Versus mode and the two women of Everett's party, from nothing to finished files in assets/characters and assets/materials/fighters.txt.
+# Without names it makes all seven (everett, nathan, jonathan, billy, raul, ruby, della), three to five minutes each. Set these first if the defaults do not fit:
 #   DF_EXT     the folder that holds a clone of https://github.com/microsoft/Microsoft-Rocketbox named rocketbox, normally ext beside this
 #              repository (a clone made with --filter=blob:none is enough: git fetches what is missing)
 #   CHAR_WORK  a folder for the original avatars, the anatomy data and half-finished files, normally assets_raw/characters (git leaves it alone)
@@ -22,8 +22,8 @@ export CHAR_WORK=${CHAR_WORK:-$here/../../assets_raw/characters} DFPACK=${DFPACK
 mkdir -p "$CHAR_WORK/src" "$CHAR_WORK/raw"
 
 # 1. The avatars whose skin, faces and picture layout we use (MIT licence).
-for a in $(grep -ohE 'Male_Adult_[0-9]+|(Construction|Sports|Wood)_Male_[0-9]+' "$here/fighters.py" | sort -u); do
-  case $a in *_Adult_*) d=Assets/Avatars/Adults/$a ;; *) d=Assets/Avatars/Professions/$a ;; esac
+for a in $(grep -ohE '(Fem|M)ale_Adult_[0-9]+|Female_Party_[0-9]+|(Construction|Sports|Wood)_Male_[0-9]+' "$here/fighters.py" "$here/partners.py" | sort -u); do
+  case $a in *_Adult_*|*_Party_*) d=Assets/Avatars/Adults/$a ;; *) d=Assets/Avatars/Professions/$a ;; esac
   [ -d "$CHAR_WORK/src/$d" ] && continue
   echo "fetching $a"; rm -rf "$CHAR_WORK/part"; mkdir -p "$CHAR_WORK/part" "$(dirname "$CHAR_WORK/src/$d")"
   git -C "$rocketbox" archive HEAD "$d" | tar x -C "$CHAR_WORK/part"; mv "$CHAR_WORK/part/$d" "$CHAR_WORK/src/$d"

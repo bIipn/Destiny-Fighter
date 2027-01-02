@@ -7,7 +7,7 @@ when the fist lands in it: see everett.py, and "A fighter in an hour" in README.
 
 import copy
 
-from motion import CARRIED, axes_quat, from_to, mean_quat
+from motion import CARRIED, _between, axes_quat, from_to, mean_quat
 from styles import beast
 from styles.kit import *
 
@@ -50,11 +50,38 @@ def fist(m, side):
     return P[:, [B[f"{side} Finger{i}"] for i in "1234"]].mean(1)
 
 
-def put_fist(m, side, place, w=1.0, elbow=None, palm=None):
-    """Bring the knuckles to a place, the first two of them in line with the forearm."""
+def lies(m, side, P=None, Q=None):
+    """How an arm lies, in degrees: how far its elbow is out from hanging under the line between shoulder and wrist (0: below it, 90: out to the
+    side at the height of that line, below 0: in front of his chest), and how far the hand is turned on the forearm (0: thumb on the side of the
+    elbow's crease, as it hangs; palm down is +, palm up is -)."""
+    (u, f, h), r, x = ARM[side][1:], m.rig, 1 if side == "L" else -1
+    if P is None:
+        P, Q = m.world()
+    down, out = beneath(P[:, h] - P[:, u], x)
+    e = P[:, f] - P[:, u]
+    fore, D = unit(r.P[h] - r.P[f]), lambda b: qmul(Q[:, b], np.broadcast_to(qinv(r.Q[b]), (m.n, 4)))
+    a = qmul(qinv(D(f)), D(h))
+    return np.degrees(np.arctan2(np.sum(e * out, 1), np.sum(e * down, 1))), short(x * 2 * np.degrees(np.arctan2(a[:, :3] @ fore, a[:, 3])))
+
+
+def beneath(line, x):
+    """Square to this line: straight down, and out to the side of the arm x (1 his left, -1 his right)."""
+    line = unit(line)
+    down = unit(line * line[:, 1:2] - Y)
+    return down, x * np.cross(line, down)
+
+
+def short(d):
+    return (d + 180) % 360 - 180
+
+
+def put_fist(m, side, place, w=1.0, elbow=None, palm=None, swivel=None, turned=None):
+    """Bring the knuckles to a place, the first two of them in line with the forearm. Which way the elbow points and the palm faces: as directions
+    (elbow, palm), or as lies() has them (swivel, turned): between two of those an arm goes the way an arm can."""
     u, f, h = ARM[side][1:]
-    first = np.mean([m.rig.P[B[f"{side} Finger{i}"]] for i in "12"], 0) - m.rig.P[h]
-    first = qrot(qinv(m.rig.Q[h]), first)  # from the wrist to between those two knuckles, as the hand sees it
+    r, x = m.rig, 1 if side == "L" else -1
+    first = np.mean([r.P[B[f"{side} Finger{i}"]] for i in "12"], 0) - r.P[h]
+    first = qrot(qinv(r.Q[h]), first)  # from the wrist to between those two knuckles, as the hand sees it
     w = np.broadcast_to(m.c(w), (m.n,))
     goal = fist(m, side) * (1 - w[:, None]) + np.broadcast_to(place, (m.n, 3)) * w[:, None]
     bend = from_to(np.broadcast_to(unit(first), (m.n, 3)), np.broadcast_to(X, (m.n, 3)))
@@ -62,10 +89,19 @@ def put_fist(m, side, place, w=1.0, elbow=None, palm=None):
         P, Q = m.world()
         gone = fist(m, side) - P[:, h]
         if i:
+            if swivel is not None:
+                down, out = beneath(goal - gone - P[:, u], x)
+                a = np.broadcast_to(swivel, (m.n,))[:, None] * DEG
+                elbow = np.cos(a) * down + np.sin(a) * out
             m.reach(side, goal - gone, elbow=elbow)
         P, Q = m.world()
         ahead = unit(P[:, h] - P[:, f])
-        down = np.broadcast_to(m.c(palm), (m.n, 3)) if palm is not None else qrot(Q[:, h], np.broadcast_to(Y, (m.n, 3)))
+        if turned is not None:
+            D = qmul(Q[:, f], np.broadcast_to(qinv(r.Q[f]), (m.n, 4)))
+            on = axis_angle(np.broadcast_to(unit(r.P[h] - r.P[f]), (m.n, 3)), x * np.broadcast_to(turned, (m.n,)) * DEG)
+            down = qrot(qmul(D, on), np.broadcast_to(qrot(r.Q[h], Y), (m.n, 3)))
+        else:
+            down = np.broadcast_to(m.c(palm), (m.n, 3)) if palm is not None else qrot(Q[:, h], np.broadcast_to(Y, (m.n, 3)))
         inside = qmul(qinv(Q[:, h])[:, None], Q[:, FINGERS_OF[side]])
         Q[:, h] = qmul(axes_quat(ahead, np.cross(ahead, down)), bend)
         Q[:, FINGERS_OF[side]] = qmul(Q[:, h][:, None], inside)
@@ -73,14 +109,29 @@ def put_fist(m, side, place, w=1.0, elbow=None, palm=None):
     return m
 
 
-def hunched(m, tuck, round_, shrug):
-    """A fighter's back, in one picture: hips rolled under him, the upper back and the neck rounded, the shoulders up and forward. Degrees."""
-    way = np.arctan2(*m.facing()[0, [0, 2]]) / DEG
-    m.turn(-way)
-    m.bend("Pelvis", nod=-tuck).bend("Spine", nod=0.45 * tuck).bend("Spine1", nod=0.55 * tuck + 0.3 * round_).bend("Spine2", nod=0.5 * round_).bend("Neck", nod=0.2 * round_)
+def keep_up(me, m, side, place, much=12):
+    """The hand that has nothing to do stays up at this place, its elbow and its palm as in his guard; the elbow does a little of what the take did."""
+    (a, b), (now, _) = lies(me(), side), lies(m, side)
+    return put_fist(m, side, place, swivel=a[0] + _between(0.5 * short(now - a[0]), -much, much), turned=b[0])
+
+
+def hunched(m, bend, shrug):
+    """A fighter's back, in one picture: his hips level, his back round from there to the neck, every part of it a little more than the one below,
+    and his shoulders up and forward. bend: from hips to chest, shrug: the collarbones; degrees."""
+    r, (_, Q) = m.rig, m.world()
+    yaw = lambda b: np.arctan2(*m._face(Q, B[b])[0, [0, 2]])
+    hips = yaw("Pelvis")
+    chest = hips + np.clip(yaw("Spine2") - hips, -12 * DEG, 12 * DEG)
+    over = 0.6 * chest  # he bends over between where he faces and where the other man is
+    turned = lambda k: qmul(qmul(yaw_quat(over), axis_angle(X, k * bend * DEG)), yaw_quat(hips + k * (chest - hips) - over))
+    was = qmul(Q[0, B["Spine2"]], qinv(r.Q[B["Spine2"]]))
+    Q[0, CARRIED["Spine2"]] = qmul(qmul(turned(1.0), qinv(was)), Q[0, CARRIED["Spine2"]])
+    for bone, k in (("Bip01", 0), ("Pelvis", 0), ("Spine", 0.26), ("Spine1", 0.62), ("Neck", 1.0), ("Head", 1.0)):
+        Q[0, B[bone]] = qmul(turned(k), r.Q[B[bone]])
     for s, x in (("L", 1), ("R", -1)):
-        m.bend(f"{s} Clavicle", tilt=0.6 * shrug * x, turn=-shrug * x)
-    return m.turn(way)
+        c = B[f"{s} Clavicle"]
+        Q[0, c] = qmul(qmul(turned(1.0), qmul(yaw_quat(-x * (6 + shrug) * DEG), axis_angle(Z, x * 0.6 * shrug * DEG))), r.Q[c])
+    return m.set_world(Q)
 
 
 class Boxer(Known):
@@ -89,15 +140,15 @@ class Boxer(Known):
     guard: that piece: (take, from, to), and "m" if he has to be mirrored to have his left foot in front.
     hips: how high they are, in parts of his hips when he stands upright. weight: where they are between the rear foot (0) and the front one (1).
     long, wide: from ball to ball, in parts of his height. toes, heels: which way the two feet point, and how far their heels are up (front, rear; degrees).
-    lean: how far his back leans forward. hunch: how far his hips are tucked, his upper back is round and his shoulders are up; he keeps
-    that back in every move. turned: how far his chest turns away from the other man, to his right. chin: how far down his face looks.
+    lean: how far he leans forward, from his hips to his neck. hunch: how round his back is, from hips to chest, and how far his shoulders are
+    up and forward; he keeps that back in every move. turned: how far his chest turns away from the other man, to his right. chin: how far down his face looks.
     lead, rear: where his fists are, seen from his chin: metres to his left, up, forward. elbows: how far they come in.
     fingers: what his hands do while he waits. aim: how high he hits, in metres: the mouth of a man of his own size in his stance.
     ahead: how far in front of his mark he has his head, if he fights from further away than the others. cover: where his front fist comes
     back to while the other hand hits, if he carries it low or far out (as lead). snap: how many degrees his chin goes up in
     the first 60 thousandths of a second when a straight one lands on it (0: what the simulation gives)."""
 
-    def __init__(self, who, guard, hips, weight, long, wide, toes, heels, lean, turned, chin, lead, rear, aim, hunch=(10, 12, 8), elbows=0.3, tilt=None, fingers=("fist", "fist"), ahead=LEAD, cover=None, snap=0):
+    def __init__(self, who, guard, hips, weight, long, wide, toes, heels, lean, turned, chin, lead, rear, aim, hunch=(24, 4), elbows=0.3, tilt=None, fingers=("fist", "fist"), ahead=LEAD, cover=None, snap=0):
         r = rig(who)
         tall = r.P[HEAD, 1] * 1.13
         raw = average(man(who, *guard).face(0, "Head"))
@@ -111,18 +162,19 @@ class Boxer(Known):
             back = P[0, NECK] - (P[0, B["L Thigh"]] + P[0, B["R Thigh"]]) / 2
             nod, aside = lean - np.arctan2(back[2], back[1]) / DEG, np.arctan2(back[0], back[1]) / DEG
             turn = -turned - np.arctan2(*m._face(Q, B["Spine2"])[0, [0, 2]]) / DEG
-            m.bend("Bip01", nod=0.5 * nod, turn=0.5 * turn, tilt=0.4 * aside).torso(nod=0.5 * nod, turn=0.5 * turn, tilt=0.6 * aside)
+            m.bend("Bip01", nod=nod, turn=0.7 * turn, tilt=0.6 * aside).torso(turn=0.3 * turn, tilt=0.4 * aside)
             m.hip[0] += [0, hips * r.P[B["Pelvis"], 1], (weight - 0.5) * long * tall] - m.pos("Pelvis")[0]
-        m.set_feet(f).look(yaw=0, pitch=chin, tilt=tilt, neck=0.25)
+        m.set_feet(f).look(yaw=0, pitch=chin, tilt=tilt).natural()
         m.move(z=ahead - m.on_head((0, 0.09, 0.02))[0, 2])
         jaw, see = eyes(m)
         for s, spot in (("L", lead), ("R", rear)):
             put_fist(m, s, jaw + np.asarray(spot) @ see[0], elbow=unit(points(m, s) + elbows * np.array([0, -1.0, 0.0])))
+        m.natural()
         self.cover, self.snap = cover, snap
         self.stands(who, m.hands(*fingers), aim, fingers)
 
     @classmethod
-    def standing(cls, who, pose, aim, guard, hunch=(10, 12, 8), fingers=("fist", "fist"), cover=None):
+    def standing(cls, who, pose, aim, guard, hunch=(20, 3), fingers=("fist", "fist"), cover=None):
         """A man whose stance was made long ago (pose: one picture of it): Boone and Truck. guard, hunch: as above, but they only say what
         makes a recorded back his. His arms stay where they are, but his hands are in line with them, as in every blow here (at_home
         gives him back the wrists of his stance at both ends of a move)."""
@@ -290,6 +342,8 @@ def through(t, hit, n):
 FACES = {"jab": (-54, -62), "right": (18, 40), "hook": (-64, -78), "overhand": (20, 42), "upper": (10, 32), "body_l": (-66, -80), "body_r": (14, 38)}
 # The foot on the side of that fist goes with them, or the hips could not get round: so many degrees its heel is up, and it has turned in on its ball.
 DRIVE = {"right": (42, 46), "overhand": (40, 48), "upper": (42, 38), "body_r": (40, 42), "hook": (26, 42), "body_l": (24, 40)}
+# And the front foot, which steps in under him, lands turned out by so much, or the hips could not get round over it.
+OUTWARD = {"right": 14, "overhand": 16, "upper": 12, "body_r": 16}
 # Before that he loads: for the first third of the way hips and chest go back, away from the blow, at least so many degrees.
 COIL = {"right": (7, 13), "overhand": (8, 14), "upper": (8, 14), "body_r": (8, 14), "hook": (18, 24), "body_l": (14, 20)}
 
@@ -353,6 +407,12 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     go, back = (t / hit - 0.08) / 0.80, (t - hit - 0.35 * n) / (0.45 * n)  # the front foot is in the air: on the way in, and on the way back
     feet["L"].lift = step * np.sin(np.pi * np.clip(go, 0, 1)) + (0.01 + 0.1 * stride) * np.sin(np.pi * np.clip(back, 0, 1)) ** 2
     feet["L"].z = feet["L"].z + stride * ease(go) * (1 - ease(back))
+    for side, f in feet.items():  # what the take does with them, but less of it: one turn on the ball, one way back, and no swivelling in between
+        own = me.feet[side]
+        f.yaw = own.yaw[0] + _between(0.4 * (f.yaw - own.yaw[0]) / DEG, -14, 14) * DEG
+        f.pitch, f.roll = own.pitch[0] + 0.5 * (f.pitch - own.pitch[0]), own.roll[0] + 0.5 * (f.roll - own.roll[0])
+    m.hip[:, 1] = still.hip[0, 1] + _between(m.hip[:, 1] - still.hip[0, 1], -1, 0.02)  # nor does he bob up out of his stance
+    feet["L"].yaw = feet["L"].yaw + OUTWARD.get(clip, 0) * DEG * ease(go) * (1 - ease(back))
     come = through(t, hit, n) if swing else on
     begin = 0.05 if clip == "jab" else 0.22
     w_hips, w_chest = drive(t, hit, n, begin, -0.01), drive(t, hit, n, begin + 0.12, 0.025)  # first the hips, then the chest, which still moves when it lands
@@ -360,6 +420,7 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     up, inward = DRIVE.get(clip, (0, 0))
     up, inward = max(pivot[0], up - ball.pitch[i]), max(pivot[1], inward + x * (ball.yaw[i] - ball.yaw[0]) / DEG)
     ball.pitch, ball.yaw = ball.pitch + up * np.clip(w_hips, 0, 1), ball.yaw - x * inward * DEG * np.clip(w_hips, 0, 1)
+    ball.yaw = me.feet[s].yaw[0] + _between((ball.yaw - me.feet[s].yaw[0]) / DEG, -72, 72) * DEG
     ball.knee = qrot(yaw_quat(-x * inward * DEG * np.clip(w_hips, 0, 1)), ball.knee)
     level = np.interp(t, [0, hit], m.hip[[0, i], 1])
     m.hip[:i, 1] = (level + dip * (m.hip[:, 1] - level))[:i]
@@ -399,7 +460,7 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
     m.look(yaw=0, pitch=me.face[1], w=look * (1 - w_in) * (1 - w_out))
     # the fist
     jaw, see = eyes(m)
-    r, spot, there, was = real[s], me.spot[s], see[i] @ (goal - jaw[i]), points(m, s)
+    r, spot, there = real[s], me.spot[s], see[i] @ (goal - jaw[i])
     run = np.where(t <= hit, np.clip((t / hit - quick[0]) / (1 - quick[0]), 0, 1) ** quick[1], 1 - ease((t - hit - 0.10 * n) / (0.62 * n)))[:, None]
     line = spot + run * (there - spot)
     if straight:
@@ -422,15 +483,17 @@ def blow(me, clip, name, at, mirror="", before=0.28, after=0.40, fast=0.10, brak
         with_him = lambda v: qrot(chest, np.broadcast_to(qrot(qinv(chest[i]), v), (m.n, 3)))
         g = np.where(t <= hit, ease((t / hit - 0.30) / 0.64), 1 - ease((t - hit - 0.10 * n) / (0.60 * n)))[:, None]
         place, pole = (jaw + as_told(np.broadcast_to(spot, line.shape), see)) * (1 - g) + (sh + with_him(goal - sh[i])) * g, with_him(unit(pole[i]))
-    w = np.where(t <= hit, ease(t / (0.55 * hit)), 1 - ease((t - hit - 0.25 * n) / (0.5 * n)))[:, None]
-    _, Q = m.world()
-    palm = qrot(Q[:, ARM[s][3]], np.broadcast_to(Y, (m.n, 3)))
-    put_fist(m, s, place, elbow=unit(was * (1 - w) + unit(pole) * w), palm=unit(palm * (1 - run) + unit(np.array(PALM[clip]) * [x, 1, 1]) * run))
+    w, run = np.where(t <= hit, ease(t / (0.55 * hit)), 1 - ease((t - hit - 0.25 * n) / (0.5 * n))), run[:, 0]
+    lands = put_fist(m.pick([i]), s, place[[i]], elbow=unit(pole)[[i]], palm=unit(np.array(PALM[clip]) * [x, 1, 1]))  # how the arm lies when it lands
+    (up, over), (a0, b0) = lies(lands, s), (v[[0, -1]] for v in lies(m, s))
+    up, over = np.degrees(a) if straight else up[0], np.clip(over[0], -88, 88)  # a hand turns so far on its forearm, and no further
+    a0, b0 = (np.where(t <= hit, *v) for v in (a0, b0))
+    put_fist(m, s, place, swivel=a0 + short(up - a0) * w, turned=b0 + (over - b0) * run)
     # the other hand keeps the chin: it moves as it did in the take, but it never goes far, and it does not sink
     d = (real[o] - real[o][0]) * (guard * (1 - w_in) * (1 - w_out))[:, None]
     d = d / np.sqrt(1 + np.sum(d * d, 1) / 0.12**2)[:, None]
     d[:, 1] = np.maximum(d[:, 1], -0.03)
-    put_fist(m, o, jaw + as_told(covering(me, o, on) + d, see))
+    keep_up(me, m, o, jaw + as_told(covering(me, o, on) + d, see))
     m.hands(*[[(0, me.fingers[j]), (0.6 * hit, "fist"), (hit + 0.5 * n, "fist"), (e, me.fingers[j])] for j in (0, 1)])
     return m.event(hit, "hit")
 
@@ -450,14 +513,14 @@ def covering(me, side, w):
 # (1) the thigh points where the shin meets the goal; after it the first number counts from there.
 KICK = {
     "low_kick": dict(goal=(-0.12, 0.60, 1.01), stride=(0.06, 0.16), foot=60, hips=40, chest=14, tip=9, lean=12, tall=0.95, fist=(-0.34, -0.40, -0.10),
-                     leg=[(0.56, -74, -62, 60, 16), (0.78, -48, -48, 78, 8), (0.90, -24, -35, 62, -6), (1, 0, 0, 30, -18), (1.12, 24, -6, 34, -24), (1.32, 6, -30, 74, 5), (1.48, -34, -52, 74, 20)]),
+                     leg=[(0.56, -74, -62, 60, 16), (0.78, -48, -48, 78, 8), (0.90, -24, -35, 62, -6), (1, 0, 0, 30, -18), (1.12, 24, -6, 34, -24), (1.38, 6, -30, 74, 5), (1.62, -34, -52, 74, 20)]),
     "body_kick": dict(goal=(-0.10, 1.04, 1.17), stride=(0.07, 0.20), foot=82, hips=64, chest=28, tip=30, lean=30, tall=0.975, fist=(-0.36, -0.44, -0.18),
-                      leg=[(0.56, -78, -50, 78, 42), (0.76, -52, -20, 96, 36), (0.90, -20, -4, 66, 24), (1, 0, 0, 24, 18), (1.12, 28, 0, 22, 14), (1.32, 10, -16, 86, 30), (1.48, -30, -46, 92, 30)]),
+                      leg=[(0.56, -78, -50, 78, 42), (0.76, -52, -20, 96, 36), (0.90, -20, -4, 66, 24), (1, 0, 0, 24, 18), (1.12, 28, 0, 22, 14), (1.38, 10, -16, 86, 30), (1.62, -30, -46, 92, 30)]),
     "high_kick": dict(goal=(-0.07, None, 0.98), stride=(0.08, 0.17), foot=94, hips=78, chest=40, tip=46, lean=44, tall=0.985, fist=(-0.36, -0.42, -0.20),
-                      leg=[(0.54, -72, -44, 88, 46), (0.76, -44, 6, 112, 42), (0.90, -16, 20, 72, 28), (1, 0, 0, 20, 20), (1.12, 30, -4, 20, 10), (1.32, 12, -10, 94, 30), (1.48, -28, -42, 100, 30)]),
+                      leg=[(0.54, -72, -44, 88, 46), (0.76, -44, 6, 112, 42), (0.90, -16, 20, 72, 28), (1, 0, 0, 20, 20), (1.12, 30, -4, 20, 10), (1.38, 12, -10, 94, 30), (1.62, -28, -42, 100, 30)]),
 }
 KICK_TIMES = {"low_kick": (0.250, 0.717), "body_kick": (0.317, 0.867), "high_kick": (0.383, 1.000)}
-OFF, DOWN, BACK = 0.36, 1.62, (1.66, 1.94)  # the beats when the kicking foot leaves the ground and is back on it, and when the front foot steps back
+OFF, DOWN, BACK = 0.36, 1.76, (1.76, 1.97)  # the beats when the kicking foot leaves the ground and is back on it, and when the front foot steps back
 
 
 def compass(to_left, up):
@@ -508,7 +571,7 @@ def kick(me, clip, look=0.9, **own):
     L.knee = unit(me.feet["L"].knee[0] * (1 - there[:, None]) + compass(L.yaw / DEG - 8, 0)[0] * there[:, None])
     # the rear foot: turns on its ball and leaves, and comes back to its place
     R, yaw_r = me.feet["R"].pick([0] * m.n), me.feet["R"].yaw[0] / DEG
-    turn = beat([(0, 0), (OFF, 1), (1.4, 1), (DOWN, 0.5), (1.85, 0), (2, 0)])
+    turn = beat([(0, 0), (OFF, 1), (1.5, 1), (DOWN, 0.5), (1.94, 0), (2, 0)])
     R.yaw = (yaw_r + 42 * turn) * DEG
     R.pitch = R.pitch + 30 * turn
     R.knee = unit(R.knee * (1 - turn[:, None]) + compass(yaw_r + 42, 0)[0] * turn[:, None])
@@ -532,11 +595,11 @@ def kick(me, clip, look=0.9, **own):
     # where his hips go: onto the front foot, over it, and back. The distance and the height are what the leg needs
     ball, at = np.array([me.feet["L"].x[0], 0, me.feet["L"].z[0]]) + out, still.hip[0]
     over, over_y, home = np.array([ball[0] - 0.03, 0, ball[2] - 0.02]), 0.04, m.hip.copy()
-    on, sink = beat([(0, 0), (0.45, 0.72), (0.80, 1), (1, 1), (1.20, 1), (1.62, 0.42), (1.94, 0), (2, 0)]), beat([(0, 0), (0.28, 1), (0.60, 0), (1.55, 0), (1.72, 0.8), (2, 0)])
+    on, sink = beat([(0, 0), (0.45, 0.72), (0.80, 1), (1, 1), (1.20, 1), (1.72, 0.42), (1.97, 0), (2, 0)]), beat([(0, 0), (0.28, 1), (0.60, 0), (1.66, 0), (1.82, 0.8), (2, 0)])
     rise = beat([(0, 0), (0.34, 0.05), (0.80, 0.9), (1, 1), (1.18, 1), (1.56, 0.1), (2, 0)])
     keys = o["leg"]
     strike = next(k for k in keys if k[0] == 1)
-    free = beat([(0, 0), (OFF - 0.02, 0), (0.60, 1), (1.36, 1), (DOWN, 0), (2, 0)])
+    free = beat([(0, 0), (OFF - 0.02, 0), (0.60, 1), (1.42, 1), (DOWN, 0), (2, 0)])
     a, b_ = (np.linalg.norm(m.rig.off[B[f"R {n}"]]) for n in ("Calf", "Foot"))
     way = [0.0, 10.0]
     for _ in range(7):
@@ -578,7 +641,7 @@ def kick(me, clip, look=0.9, **own):
     swing = beat([(0, 0), (0.34, 0.03), (0.92, 1), (1.12, 1), (1.72, 0), (2, 0)])[:, None]
     elbow = points(m, "R")
     put_fist(m, "R", jaw + as_told(me.spot["R"] * (1 - swing) + np.array(o["fist"]) * swing, see), elbow=unit(elbow * (1 - swing) + as_told(unit(np.array([-0.35, -0.45, -0.80])), see) * swing))
-    put_fist(m, "L", jaw + as_told(covering(me, "L", swing[:, 0]) + (0 if me.cover else np.array([-0.03, 0.01, -0.06])) * swing, see))
+    keep_up(me, m, "L", jaw + as_told(covering(me, "L", swing[:, 0]) + (0 if me.cover else np.array([-0.03, 0.01, -0.06])) * swing, see))
     return m.hands("fist", "fist").event(hit, "hit")
 
 
@@ -614,7 +677,7 @@ def slip(me, clip, name, a, peak, b, mirror="", far=0.20, k=1.0, sink=0.03, hand
     m.look(yaw=0, pitch=me.face[1], w=eyes_)
     jaw, see = eyes(m)
     for s in "LR":
-        put_fist(m, s, jaw + as_told(me.spot[s] + hands_ * (did[s] - did[s][0]) * w[:, None], see))
+        keep_up(me, m, s, jaw + as_told(me.spot[s] + hands_ * (did[s] - did[s][0]) * w[:, None], see))
     return m
 
 

@@ -24,7 +24,7 @@ void World::set(bool l) {
   }
   for (auto& k : s.lights) if ((k.hours & now) && !l) { Lamp L; L.l.pos = k.pos; L.l.dir = k.dir; L.l.color = k.color; L.l.width = k.width; L.l.spread = k.spread; L.l.gap = k.gap; L.l.shadow = k.shadow; L.base = k.power; L.flicker = k.flicker; L.seed = float(lamps_.size()) * 7.3f; lamps_.push_back(L); }
   for (auto& L : lamps_) L.l.power = L.base; const gfx::Light* best = strongest(); warm_ = s.hasFlare || lot ? s.flare : length2(s.hour[hour].glowColor) > 0.01f ? s.hour[hour].glowDir : best ? best->pos : vec3{1, 0, 0};
-  spot_ = gfx::Light(); spotK_ = 0; aim_ = Spring3(); if (lot && !l && s.trucks.size() > 10) { const SceneTruck& t = s.trucks[10]; spot_.pos = t.pos + rotate(yawQuat(t.yaw), {0.52f, 2.20f, 0.35f}); spot_.color = {0.93f, 0.97f, 1.08f}; spot_.width = -0.120f; spot_.gap = 0; }      // on the roof of the lifted one, across from the icehouse
+  spot_ = gfx::Light(); spotK_ = 0; aim_ = Spring3(); if (lot && !l && s.trucks.size() > 10) { const SceneTruck& t = s.trucks[10]; spot_.pos = t.pos + rotate(yawQuat(t.yaw), {0.52f, 2.20f, 0.35f}); spot_.color = {0.93f, 0.97f, 1.08f}; spot_.width = -0.120f; spot_.gap = 0; spot_.moves = true; }      // on the roof of the lifted one, across from the icehouse
   if (l) { // one pickup across the lot still has its lights on
     if (!lamps_.empty()) { lamps_[0].base = 13; } }
   wet = s.under.wet; gfx::setStatic(st); gfx::clearScatter();

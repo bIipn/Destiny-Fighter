@@ -26,7 +26,7 @@ const BodyPart kLimbs[] = {{B_HEAD, B_HEAD, 0.115f}, {B_NECK, B_HEAD, 0.07f}, {B
 }
 
 // ---------------------------------------------------------------- a fight begins, a round ends
-void Blood::clean() { for (Mark& k : mark_) k.age = 99; beads_ = clouds_ = strings_ = jets_ = blows_ = 0; for (Man& m : man_) { for (Cut& c : m.cut) c.open = c.flow = c.next = 0; for (Run& r : m.run) r = Run(); for (float& o : m.out) o = 0; m.glove[0] = m.glove[1] = m.wet = 0; m.seen = false; if (m.a) m.a->sweat = 0; } worn_ = 0; gfx::clearWounds(-1); gfx::clearGround(); }
+void Blood::clean() { for (Mark& k : mark_) k.age = 99; beads_ = clouds_ = strings_ = jets_ = blows_ = 0; for (Man& m : man_) { for (Cut& c : m.cut) c.open = c.flow = c.next = 0; for (Run& r : m.run) r = Run(); for (float& o : m.out) o = 0; m.glove[0] = m.glove[1] = m.wet = m.taken = m.rest = 0; m.seen = false; if (m.a) m.a->sweat = 0; } worn_ = 0; gfx::clearWounds(-1); gfx::clearGround(); }
 void Blood::begin(Actor* two, bool first, bool second, u32 seed) {
   clean(); seed_ = seed; count_ = 0;
   static const struct { int bone; vec3 off; } at[PLACES] = {{B_FACE0 + 26, {0.003f, 0.005f, 0.004f}}, {B_FACE0 + 25, {-0.003f, 0.005f, 0.004f}}, {B_FACE0 + 19, {0.006f, 0.012f, 0.004f}}, {B_FACE0 + 18, {-0.006f, 0.012f, 0.004f}}, {B_FACE0 + 27, {0.005f, -0.014f, 0}}, {B_FACE0 + 3, {0.010f, 0.002f, 0}}};      // face bones: outer brows, cheeks, nose, lower lip
@@ -49,7 +49,7 @@ void Blood::event(const Event& e, const Bout& f) {
   const int w = e.who, o = 1 - w; if (!man_[0].a || blows_ >= 4) return; const Fighter& him = f.f[o]; const u32 seed = seed_ * 31 + u32(++count_) * 7919;
   if (e.type == E_ELBOW) { if (e.power > 0.02f) blow_[blows_++] = {o, e.move, e.dir < 0 ? 1 : -1, e.power, him.head, yawDir(f.anchorYaw), true, seed}; return; }
   if (e.type != E_HIT || e.move == MV_BODY_L || e.move == MV_BODY_R || e.move == MV_BODY_KICK || e.move == MV_KNEE || e.move == MV_LOW_KICK || him.hurt == HURT_BODY) return;
-  blow_[blows_++] = {o, e.move, e.dir, e.power, him.head, yawDir(man_[w].a->yaw), false, seed};
+  blow_[blows_++] = {o, e.move, e.dir, e.power, him.head, yawDir(man_[w].a->yaw), false, seed, him.state == S_DOWN || him.state == S_KO};
 }
 int Blood::pick(const Blow& b, float side) {
   const int brow = side < 0 ? BROW_L : BROW_R, cheek = side < 0 ? CHEEK_L : CHEEK_R; const float x = r_.f();
@@ -63,13 +63,13 @@ void Blood::blow(const Blow& b) {
   if (open > int(worn > 0.45f) + int(worn > 0.75f) && m.cut[at].open <= 0) at = worst; else if (!open && (at == CHEEK_L || at == CHEEK_R)) at = NOSE; Cut& c = m.cut[at]; if (!c.there) return;
   const vec3 w = wayOf(b.move, b.way, side, b.lying), turn = normalize(cross(b.way, w) + vec3{0, 0.001f, 0}); float flow = 0;
   if (level != BLOOD_OFF) {
-    // Skin opens under a really hard one, or where it has been hit for a while. The first clean shot only starts it.
-    float old = 0; bool any = false; for (const Cut& x : m.cut) { old = maxf(old, x.flow); any |= x.open > 0; }
-    const float more = p > 0.75f ? 0.22f + 0.6f * (p - 0.75f) : worn > 0.25f && p > 0.30f ? 0.15f + 0.5f * p * worn : 0; const float by = (more > 0 ? more : !any && p > 0.40f ? 0.16f : 0); Cut& n = c;
-    if (by > 0) { if (n.open <= 0) specks(b.to, n, 3); else if (r_.f() < 0.4f) specks(b.to, n, 1); n.open = minf(n.open + by * (n.open > 0 ? 0.5f : 1), 1); n.flow = minf(n.flow + by * 1.1f, 1); n.next = minf(n.next, r_.range(0.10f, 0.35f)); }
+    // Most blows only bruise him. Blood flies, and skin opens, when one is really hard, when it puts him down, or when his face has taken a whole row of them; and then not again for a while.
+    m.taken += p * (b.lying ? 0.7f : 1); const bool hard = p > 0.87f || b.down, many = m.taken > lerpf(5.0f, 3.2f, sat(worn)) && p > 0.28f, flies = b.down || (m.rest <= 0 && ((hard && r_.f() < 0.75f) || many));
+    float old = 0; for (const Cut& x : m.cut) old = maxf(old, x.flow); Cut& n = c;
+    if (const float by = hard ? 0.22f + 0.6f * maxf(p - 0.75f, 0) : many ? 0.20f + 0.35f * p * worn : 0; by > 0) { if (n.open <= 0) specks(b.to, n, 3); else if (r_.f() < 0.4f) specks(b.to, n, 1); n.open = minf(n.open + by * (n.open > 0 ? 0.5f : 1), 1); n.flow = minf(n.flow + by * 1.1f, 1); n.next = minf(n.next, r_.range(0.10f, 0.35f)); }
     // What is on his face already leaves it on the far side, and from nose and mouth; between the glove and the head there is little room.
-    for (int i = 0; i < PLACES; i++) { Cut& x = m.cut[i]; m.out[i] = 0; if (x.open <= 0) continue; const float at_ = i == BROW_L || i == CHEEK_L ? -1.0f : i == BROW_R || i == CHEEK_R ? 1.0f : 0; if (at_ * side >= 0) x.flow = minf(x.flow + 0.30f * p * x.open, 1); m.out[i] = x.flow * (straight(b.move) ? 1 : at_ * side > 0 ? 0.45f : 1.0f); flow = maxf(flow, m.out[i]); }
-    touch(b, old); if (flow > 0.10f && p > 0.22f) splash(b.to, w, turn, sat(p * (0.45f + 0.85f * flow)) * (old > 0.1f || p > 0.75f ? 1 : 0.5f), 1);
+    for (int i = 0; i < PLACES; i++) { Cut& x = m.cut[i]; m.out[i] = 0; if (x.open <= 0) continue; const float at_ = i == BROW_L || i == CHEEK_L ? -1.0f : i == BROW_R || i == CHEEK_R ? 1.0f : 0; if (at_ * side >= 0) x.flow = minf(x.flow + (flies ? 0.30f : 0.12f) * p * x.open, 1); m.out[i] = x.flow * (straight(b.move) ? 1 : at_ * side > 0 ? 0.45f : 1.0f); flow = maxf(flow, m.out[i]); }
+    if (flies || old > 0.4f) touch(b, old); if (flies) { m.taken = 0; m.rest = r_.range(6, 11); splash(b.to, w, turn, sat(maxf(p, 0.65f) * (0.55f + 0.85f * flow)), 1); }
   }
   const float water = sat((m.wet - 0.15f) * 1.2f) * sat(p * 1.3f - 0.2f); if (water > 0.08f) splash(b.to, normalize(w + vec3{0, 0.35f, 0}), turn, water, 0);
 }
@@ -186,7 +186,7 @@ void Blood::bleed(Man& m, int who, float dt) {
 void Blood::update(float dt, const Bout* f) {
   if (!man_[0].a) return; shutter_ = clampf(dt * 0.35f, 0, 0.006f);      // a short one, as when sport is filmed
   for (int i = 0; i < 2; i++) { Man& m = man_[i]; const Actor& a = *m.a; if (a.bones.empty()) return; const vec3 h = a.headCenter(); for (int k = 0; k < 2; k++) { const vec3 p = a.bone(k ? B_R_HAND : B_L_HAND); m.handV[k] = m.seen ? (p - m.hand[k]) * (1 / maxf(dt, 0.001f)) : vec3{}; if (length2(m.handV[k]) > 250) m.handV[k] = {}; m.hand[k] = p; } m.headV = m.seen ? (h - m.head) * (1 / maxf(dt, 0.004f)) : vec3{}; if (length2(m.headV) > 60) m.headV = m.headV * (7.7f / length(m.headV)); m.head = h; if (m.bleeds) tread(m, dt); m.seen = true; bleed(m, i, dt); }
-  for (int i = 0; i < 2; i++) { Man& m = man_[i]; if (f && f->phase == PH_FIGHT) m.wet = minf(m.wet + dt * (1.3f - 0.6f * f->f[i].stamina) / 190, 1); if (m.bleeds) m.a->sweat = m.wet; }      // dry at the bell, soaked in the third round
+  for (int i = 0; i < 2; i++) { Man& m = man_[i]; m.rest -= dt; if (f && f->phase == PH_FIGHT) m.wet = minf(m.wet + dt * (1.3f - 0.6f * f->f[i].stamina) / 190, 1); if (m.bleeds) m.a->sweat = m.wet; }      // dry at the bell, soaked in the third round
   for (int i = 0; i < blows_; i++) blow(blow_[i]); blows_ = 0;
   for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) {      // a glove that has just been in blood throws some of it off when it swings: a short line of drops
     Man& m = man_[i]; const float v = length(m.handV[k]); float& on = m.glove[k]; on *= expf(-dt / 9); if (on < 0.15f || v < 5 || v > 25 || m.a->bones.empty()) continue; const vec3 tip = m.a->bone((k ? B_R_FINGER0 : B_L_FINGER0) + 6);

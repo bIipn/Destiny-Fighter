@@ -1,8 +1,10 @@
 """The bowl: three tiers of steps, thousands of people as flat pictures, their telephones, the ring of boards, the hanging screen, walls and roof."""
 
+from PIL import Image
+
 from parts.tools import *
 
-AISLE = 1.15
+AISLE = 1.45
 
 
 # ---------------------------------------------------------------- steps
@@ -40,26 +42,47 @@ def stand_upper():
 
 
 # ---------------------------------------------------------------- people
-COLS, LINES = 16, 4  # the sheet of people: cells of 1/16 x 1/4
-CELL = (0.84, 1.68)  # metres a cell shows, its lower edge at the feet
-SITS = 32  # cells from here on show people who sit
+
+def loud():
+    """Which of those who stand hold up their arms: found in the picture itself."""
+    a = np.asarray(Image.open(os.path.join(HOME, "fans.png")))[..., 3] > 127
+    h, w = a.shape[0] // LINES, a.shape[1] // COLS
+    beside = np.abs(np.arange(w) + 0.5 - w / 2) / w * CELL[0] > 0.17
+    high = slice(0, int(h * (1 - 1.52 / CELL[1])))
+    share = [a[i // COLS * h : (i // COLS + 1) * h, i % COLS * w : (i % COLS + 1) * w][high][:, beside].mean() for i in range(SITS)]
+    return [i for i in range(SITS) if share[i] > 0.05]
 
 
-def fans(name, tier, az0, az1, seed, empty=0.05, standing=0.5, gaps=(), dim=(0.0, 1.0), rows=None):
-    """One card for every seat of a tier, front rows first. dim: how much of the put's tint the first and the last row take. gaps: (azimuth, half width in metres, first row, last row)."""
-    s, rng = Sheet(name), np.random.default_rng(seed)
-    for k in range(*(rows or (0, tier["n"]))):
+def light_on(r):
+    """How much of the light of the cage is left this far out, 1 at the first row."""
+    return 0.5 ** ((r - ROWS["r"]) / HALF)
+
+
+def fans(name, tier, az0, az1, seed, empty=0.05, lively=0.5, gaps=(), material="tw_fans", dark=0.20):
+    """One card for every seat of a tier, front rows first. Whole groups are on their feet while others sit; seats near the aisles are often empty.
+    gaps: (azimuth, half width in metres, first row, last row). dark: what the put's tint makes of the light; the rows take so much of it that the light goes down with the distance."""
+    s, rng, arms = Sheet(name), np.random.default_rng(seed), loud()
+    spots = [(rng.uniform(az0, az1), rng.uniform(0, tier["n"]), rng.uniform(1.0, 2.6)) for _ in range(int(np.radians(az1 - az0) * (tier["r"] + tier["n"] * tier["deep"] / 2) * tier["n"] * tier["deep"] / 30 * lively) + 1)]
+    for k in range(tier["n"]):
         r, y = tier["r"] + k * tier["deep"], tier["y"] + k * tier["rise"]
         n = int(np.radians(az1 - az0) * r / SEAT)
         az = az0 + (np.arange(n) + 0.5) * (az1 - az0) / n
-        keep = rng.random(n) > empty
+        free = np.full(n, empty)
+        keep = np.ones(n, bool)
         for a, half, k0, k1 in gaps:
             if k0 <= k <= k1:
-                keep &= np.abs((az - a + 180) % 360 - 180) * np.pi / 180 * r > half
+                d = np.abs((az - a + 180) % 360 - 180) * np.pi / 180 * r
+                keep &= d > half
+                free = np.where(d < half + 1.3, np.maximum(free, 0.30), free)
+        keep &= rng.random(n) > free
         az = (az + rng.uniform(-0.10, 0.10, n) / r * 57.3)[keep]
         n = len(az)
-        up = rng.random(n) < standing * np.exp(-k / 9.0)
-        cell = np.where(up, rng.integers(0, SITS, n), rng.integers(SITS, COLS * LINES, n))
+        up = np.zeros(n)
+        for a, row, wide in spots:
+            up = np.maximum(up, np.exp(-((((az - a) * np.pi / 180 * r) ** 2 + ((k - row) * tier["deep"]) ** 2) / wide**2) * 0.7))
+        stands = rng.random(n) < 0.05 + 0.95 * up
+        arm = stands & (rng.random(n) < 0.15 + 0.60 * up)
+        cell = np.where(arm, rng.choice(arms, n), np.where(stands, rng.integers(0, SITS, n), rng.integers(SITS, COLS * LINES, n)))
         size = rng.uniform(0.93, 1.05, n)
         out = np.stack([np.sin(np.radians(az)), 0 * az, np.cos(np.radians(az))], -1)
         side_ = np.stack([-out[:, 2], 0 * az, out[:, 0]], -1)  # to the right of somebody who looks at it from the ring
@@ -71,10 +94,11 @@ def fans(name, tier, az0, az1, seed, empty=0.05, standing=0.5, gaps=(), dim=(0.0
         du, e = 1 / COLS, 0.0016
         a, b = u0 + np.where(flip > 0, e, du - e), u0 + np.where(flip > 0, du - e, e)
         uv = np.stack([np.stack([a, v0 + 1 / LINES - e], -1), np.stack([b, v0 + 1 / LINES - e], -1), np.stack([b, v0 + e], -1), np.stack([a, v0 + e], -1)], 1)
-        t = np.clip(dim[0] + (dim[1] - dim[0]) * k / max(tier["n"] - 1, 1) + rng.uniform(-0.16, 0.16, n), 0, 1)
+        light = light_on(r) / (light_on(UPPER["r"]) if tier is UPPER else 1) * rng.uniform(0.62, 1.15, n)
+        t = np.clip((1 - light) / (1 - dark), 0, 1)
         color = np.stack([0 * t + 1, 0 * t + 1, t], -1)[:, None].repeat(4, 1)
         hold = np.tile([1.0, 1.0, 0.90, 0.90], (n, 1))
-        s.add("tw_fans", p, (-out)[:, None], uv, color, hold)
+        s.add(material, p, (-out)[:, None], uv, color, hold)
     return s
 
 
@@ -83,17 +107,17 @@ def row_gaps():
 
 
 def fans_rows(q):
-    return lambda: fans("fans_rows_%d" % q, ROWS, 45 + 90 * q, 135 + 90 * q, 11 + q, empty=0.04, standing=0.75, gaps=row_gaps(), dim=(0.0, 0.45)).save()
+    return lambda: fans("fans_rows_%d" % q, ROWS, 45 + 90 * q, 135 + 90 * q, 11 + q, empty=0.05, lively=0.8, gaps=row_gaps()).save()
 
 
 def fans_lower(v):
     """A twelfth of the lower tier; the second one leaves room for the mouth of a tunnel."""
-    gaps = [(-15, AISLE / 2, 0, 99), (15, AISLE / 2, 0, 99)] + ([(0, 1.9, 0, 7)] if v == 1 else [])
-    return lambda: fans("fans_lower_%d" % v, LOWER, -15, 15, 21 + v, empty=0.05, standing=0.45, gaps=gaps, dim=(0.15, 0.85)).save()
+    gaps = [(-15, AISLE / 2, 0, 99), (15, AISLE / 2, 0, 99)] + ([(0, 1.9, 0, 7)] if v == 1 else [(0, AISLE / 2, 0, 99)])
+    return lambda: fans("fans_lower_%d" % v, LOWER, -15, 15, 21 + v, empty=0.06, lively=0.6, gaps=gaps).save()
 
 
 def fans_upper(v):
-    return lambda: fans("fans_upper_%d" % v, UPPER, -7.5, 7.5, 31 + v, empty=0.08, standing=0.2, gaps=[(-7.5, AISLE / 2, 0, 99), (7.5, AISLE / 2, 0, 99)], dim=(0.55, 1.0)).save()
+    return lambda: fans("fans_upper_%d" % v, UPPER, -7.5, 7.5, 31 + v, empty=0.10, lively=0.4, gaps=[(-7.5, AISLE / 2, 0, 99), (7.5, AISLE / 2, 0, 99)], material="tw_fans_far").save()
 
 
 def phones(v):
@@ -118,13 +142,14 @@ def phones(v):
 
 # ---------------------------------------------------------------- boards, screens, walls
 def led():
-    """The ring of boards between the tiers, six times the same strip, and the dark edge above and below it."""
+    """The ring of boards between the tiers: twenty-four pieces that show the eight lines of their picture in turn."""
     s = Sheet("led")
-    az = np.linspace(0, 360, 97)
-    a = np.radians(az)
-    nrm = np.stack([-np.sin(a), 0 * a, -np.cos(a)], -1)
-    p = ringed([LED_R, LED_R], [LED_Y, LED_Y + LED_H], az).reshape(-1, 3)
-    s.add("tw_led", p, np.tile(nrm, (2, 1)), np.stack([np.tile(az / 60.0, 2), np.repeat([1.0, 0.0], len(az))], -1), (1, 1, 0), t=quads(2, len(az)))
+    for k in range(24):
+        az = np.linspace(15 * k, 15 * k + 15, 5)
+        a, line = np.radians(az), k % 8
+        nrm = np.stack([-np.sin(a), 0 * a, -np.cos(a)], -1)
+        p = ringed([LED_R, LED_R], [LED_Y, LED_Y + LED_H], az).reshape(-1, 3)
+        s.add("tw_led", p, np.tile(nrm, (2, 1)), np.stack([np.tile(np.linspace(1, 0, len(az)), 2), np.repeat([(line + 0.985) / 8, (line + 0.015) / 8], len(az))], -1), (1, 1, 0), t=quads(2, len(az)))
     return s.save()
 
 

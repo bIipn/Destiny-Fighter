@@ -4,7 +4,7 @@ fists in front of his face and always about to go through somebody. Short steps,
 from styles.striker import *
 
 # how he stands: the guard of a recorded boxer, lower, wider and rounder
-me = Boxer("everett", guard=("13_17", 22.5, 22.9), hips=0.90, weight=0.47, long=0.285, wide=0.20, toes=(-10, -40), heels=(0, 14), lean=22, turned=25, chin=15, hunch=(15, 23, 12), elbows=1.4,
+me = Boxer("everett", guard=("13_17", 22.5, 22.9), hips=0.90, weight=0.47, long=0.285, wide=0.20, toes=(-10, -40), heels=(0, 14), lean=20, turned=25, chin=15, hunch=(28, 6), elbows=1.4,
            lead=(0.08, -0.01, 0.21), rear=(-0.09, -0.03, 0.07), aim=1.38, snap=17)
 
 
@@ -22,8 +22,8 @@ def right(): return blow(me, "right", "13_17", 5.19, pivot=(8, 0), stride=0.13)
 def hook(): return blow(me, "hook", "14_02", 18.58, "m", before=0.42, swing=True, twist=(16, 24), early=0.03, bent=95, stride=0.16, pivot=(14, 30))
 def overhand(): return blow(me, "overhand", "13_17", 1.97, stride=0.13)
 def upper(): return blow(me, "upper", "14_03", 39.25, before=0.36, aim=(0, -0.08, 0))
-def body_l(): return blow(me, "body_l", "15_13", 10.22, "m", before=0.40, swing=True, twist=(14, 20), early=0.03, bent=100, outside=0.16, stride=0.32, sit=0.09, pivot=(12, 25))
-def body_r(): return blow(me, "body_r", "13_17", 18.52, before=0.35, straight=False, swing=True, twist=(20, 24), early=0.03, bent=110, outside=0.16, stride=0.36, sit=0.08, pivot=(16, 24))
+def body_l(): return blow(me, "body_l", "15_13", 10.22, "m", before=0.40, swing=True, twist=(14, 20), early=0.03, bent=100, outside=0.16, stride=0.22, sit=0.09, pivot=(12, 25))
+def body_r(): return blow(me, "body_r", "13_17", 18.52, before=0.35, straight=False, swing=True, twist=(20, 24), early=0.03, bent=110, outside=0.16, stride=0.23, sit=0.08, pivot=(16, 24))
 def low_kick(): return kick(me, "low_kick")
 def body_kick(): return kick(me, "body_kick")
 def high_kick(): return kick(me, "high_kick")

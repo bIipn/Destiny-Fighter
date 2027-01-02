@@ -4,7 +4,7 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(locatio
 layout(location=8) in vec4 iA;      // bone row now, bone row last frame, fade, scale
 layout(location=9) in vec4 iB;      // tint, sweat
 layout(location=10) in vec4 iC;     // jiggle offset, wound map (-1 none)
-layout(location=11) in vec4 iD;     // dust on clothes, glow, unused, unused
+layout(location=11) in vec4 iD;     // dust on clothes, glow, aura, unused
 uniform mat4 uVP, uVPNow, uVPPrev;
 out vec3 vN; out vec4 vT; out vec2 vUv; out vec4 vCol; out vec4 vNow; out vec4 vPrev; out vec3 vP; out vec3 vBind; flat out vec4 vB; flat out vec4 vD; flat out float vFade; flat out float vWound;
 void main() {

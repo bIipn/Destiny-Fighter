@@ -2,44 +2,24 @@
 
 from parts.tools import *
 
-WIRE, PITCH = 0.0050, 0.058  # the coated wire, and how far the wires lie apart
-
-
 # ---------------------------------------------------------------- the floor
-def clipped(poly, axis, value, keep):
-    """A convex outline cut by the line axis = value; keep: 1 the larger side, -1 the smaller."""
-    out = []
-    for a, b in zip(poly, np.roll(poly, -1, 0)):
-        da, db = (a[axis] - value) * keep, (b[axis] - value) * keep
-        if da >= 0:
-            out.append(a)
-        if da * db < 0:
-            out.append(a + (b - a) * da / (da - db))
-    return np.array(out)
-
-
 def canvas():
-    """The mark in the middle, 4 m wide, and round it pieces of 2 m out of two pictures, turned at random; no seam shows."""
-    s, rng = Sheet("canvas"), np.random.default_rng(5)
-    outline = corners(APRON - 0.05)
-    half = int(np.ceil(APRON / TILE))
-    middle = clipped(clipped(clipped(clipped(outline, 0, -2, 1), 0, 2, -1), 1, -2, 1), 1, 2, -1)
-    lay(s, "tw_mark", middle, lambda q: np.stack([0.5 - q[:, 1] / 4, 0.5 + q[:, 0] / 4], -1))
-    for i in range(-half, half):
-        for j in range(-half, half):
-            if -1 <= i < 1 and -1 <= j < 1:
-                continue
-            x0, z0 = i * TILE, j * TILE
-            cell = outline
-            for axis, value in ((0, x0), (1, z0)):
-                cell = clipped(cell, axis, value, 1) if len(cell) else cell
-                cell = clipped(cell, axis, value + TILE, -1) if len(cell) else cell
-            if len(cell) < 3 or abs(area2(cell)) < 1e-4:
-                continue
-            k, turn_ = int(rng.integers(8)), int(rng.integers(4))
-            spin = np.round(np.array([[np.cos(turn_ * np.pi / 2), -np.sin(turn_ * np.pi / 2)], [np.sin(turn_ * np.pi / 2), np.cos(turn_ * np.pi / 2)]]))
-            corner = np.array([(k % 4) % 2, (k % 4) // 2]) * 0.5
-            lay(s, "tw_canvas_a" if k < 4 else "tw_canvas_b", cell, lambda q: ((q - (x0 + TILE / 2, z0 + TILE / 2)) @ spin / TILE + 0.5) * 0.498 + 0.001 + corner)
+    """A round piece with the mark, and twelve gores sewn to it, one for every post. Two pictures of two gores each; the ones without a word also lie mirrored."""
+    s = Sheet("canvas")
+    round_ = np.array([spot(a, MIDDLE) for a in range(0, 360, 15)])
+    lay(s, "tw_mark", round_, lambda q: np.stack([0.5 + q[:, 1] / 4, 0.5 - q[:, 0] / 4], -1))
+    names, plain = {45: 0, 165: 1, 285: 0}, [(0, 1), (1, 1), (0, -1), (1, -1)]
+    order = iter([0, 3, 1, 2, 0, 1, 3, 2, 0])
+    for az in POSTS:
+        out, side_ = spot(az, 1), np.array([-np.cos(np.radians(az)), np.sin(np.radians(az))])  # side_: to the right of somebody who looks out from the middle
+        piece, flip = (names[az], 1) if az in names else plain[next(order)]
+        outline = np.array([spot(az - 15, MIDDLE), spot(az, MIDDLE), spot(az + 15, MIDDLE), spot(az + 15, CANVAS * np.cos(np.radians(15))), spot(az, CANVAS), spot(az - 15, CANVAS * np.cos(np.radians(15)))])
+
+        def uv(q):
+            u, v = (q @ side_ * flip) / GORE + 0.25, (GORE_TOP - q @ out) / GORE
+            return np.stack([u, v] if piece == 0 else [1 - u, 1 - v], -1)
+
+        lay(s, "tw_names" if az in names else "tw_canvas", outline, uv)
     return s.save()
 
 
@@ -57,80 +37,59 @@ def lay(s, material, outline, uv, step=0.5):
 
 
 # ---------------------------------------------------------------- the fence
-def wires(w, y0, y1, pitch=PITCH, d=WIRE):
-    """Woven wire between the posts: two layers of slanting wires, each with three sides toward the ring."""
-    g, h = [], y1 - y0
-    step = pitch * np.sqrt(2)
-    for way, z in ((1, 0.0), (-1, d * 0.8)):
-        for c in np.arange(-w / 2 - h + step / 2, w / 2, step):
-            a, b = np.array([c, y0]), np.array([c + h, y1])
-            if a[0] < -w / 2:
-                a = np.array([-w / 2, y0 + (-w / 2 - c)])
-            if b[0] > w / 2:
-                b = np.array([w / 2, y0 + (w / 2 - c)])
-            if b[0] - a[0] < 0.01:
-                continue
-            a, b = np.array([a[0] * way, a[1], z]), np.array([b[0] * way, b[1], z])
-            f = unit(b - a)
-            s = np.cross(f, (0, 0, 1.0))
-            e = [s * d / 2, np.array([0, 0, -d / 2]), -s * d / 2, np.array([0, 0, d / 2])]
-            p = np.concatenate([[a + k for k in e], [b + k for k in e]])
-            g.append(oriented(p, np.tile([k / (d / 2) for k in e], (2, 1)), quads(2, 4, False, True)))
-    return join(g)
-
-
 def fence():
-    """One side. It bulges out a little where men have been thrown against it."""
-    m = Model("fence")
-    bulge = lambda p: p + np.stack([0 * p[:, 0], 0 * p[:, 0], 0.022 * np.cos(np.pi * p[:, 0] / SIDE) * np.sin(np.pi * np.clip(p[:, 1] / FENCE, 0, 1))], -1)
-    w = wires(SIDE - 0.10, 0.07, FENCE - 0.05)
-    w.p = bulge(w.p)
-    m.add("tw_wire", w)
-    m.build({"*": box_layout(0.5)}, rays=0, tint=lambda p, n, k: np.zeros(len(p)))
-    return m.save(HOME)
+    """One side of woven wire: a picture of it on a sheet that bulges out a little where men have been thrown against it. With real wires it flickered."""
+    s = Sheet("fence")
+    x, y = np.linspace(-SIDE / 2 + 0.05, SIDE / 2 - 0.05, 9), np.linspace(0.05, FENCE - 0.04, 6)
+    X, Y = np.meshgrid(x, y)
+    Z = 0.030 * np.cos(np.pi * X / SIDE) * np.sin(np.pi * np.clip(Y / FENCE, 0, 1))
+    shade = 0.72 + 0.28 * smooth(0.0, 0.5, Y)
+    s.add("tw_wire", np.stack([X, Y, Z], -1).reshape(-1, 3), (0, 0, 1), np.stack([X / WIRE, -Y / WIRE], -1).reshape(-1, 2), np.stack([shade, 0 * shade + 1, 0 * shade], -1).reshape(-1, 3), t=quads(len(y), len(x)))
+    return s.save()
 
 
 def rail():
-    """The padded rail on top and the pipe below, one side: pads laced round a pipe, their joints taped."""
+    """The rail on top, one side: a thick round pad of dark vinyl, laced below, with a thin copper welt toward the ring; and the pipe at the foot."""
     m, rng = Model("rail"), np.random.default_rng(2)
-    long = SIDE - 0.14
-    cuts = np.linspace(-long / 2, long / 2, 4)
+    long = SIDE - 0.16
+    cuts = np.linspace(-long / 2, long / 2, 3)
+    top = FENCE - 0.056
     for a, b in zip(cuts[:-1], cuts[1:]):
-        x = np.array([a + 0.004, a + 0.014, a + 0.05, (a + b) / 2, b - 0.05, b - 0.014, b - 0.004])
-        r = np.array([0.030, 0.041, 0.0465, 0.0475, 0.0465, 0.041, 0.030]) * rng.uniform(0.98, 1.03)
-        y = FENCE - 0.045 + rng.uniform(-0.003, 0.003, len(x))
-        m.add("tw_vinyl", tube(np.stack([x, y, 0 * x + 0.004], -1), r, 12))
-    for x in cuts[1:-1]:
-        m.add("tw_tape", tube([(x - 0.032, FENCE - 0.045, 0.004), (x - 0.012, FENCE - 0.045, 0.004), (x + 0.03, FENCE - 0.045, 0.004)], [0.0465, 0.0485, 0.0468], 12))
+        x = np.array([a + 0.003, a + 0.012, a + 0.045, lerp(a, b, 0.3), lerp(a, b, 0.7), b - 0.045, b - 0.012, b - 0.003])
+        r = np.array([0.036, 0.049, 0.0555, 0.0565, 0.0560, 0.0555, 0.049, 0.036]) * rng.uniform(0.985, 1.02)
+        m.add("tw_vinyl", tube(np.stack([x, 0 * x + top, 0 * x + 0.004], -1), r, 14))
+        m.add("tw_welt", tube([(a + 0.05, top - 0.012, -0.0520), ((a + b) / 2, top - 0.012, -0.0535), (b - 0.05, top - 0.012, -0.0520)], 0.0050, 6))
     m.add("tw_steel", tube([(-long / 2, 0.055, 0.006), (long / 2, 0.055, 0.006)], 0.021, 8, caps=False))
     m.add("tw_vinyl", box(long, 0.030, 0.075, 0.008).at(0, 0.014, 0.010))  # the lip that holds the canvas down
-    for x in np.linspace(-long / 2 + 0.2, long / 2 - 0.2, 7):  # what ties the wire to the pipes
-        m.add("tw_steel", tube([(x + 0.02 * np.cos(q) * 0.3, 0.055 + 0.026 * np.sin(q), 0.006 + 0.026 * np.cos(q)) for q in np.linspace(0, 2 * np.pi, 7)], 0.0035, 4, caps=False))
-    return finish(m, {"tw_vinyl": 0.6, "tw_steel": 0.5, "tw_tape": 0.3}, ground=0.7).save(HOME)
+    for x in np.linspace(-long / 2 + 0.2, long / 2 - 0.2, 7):  # what ties the wire to the pipe
+        m.add("tw_steel", tube([(x + 0.006 * np.cos(q), 0.055 + 0.026 * np.sin(q), 0.006 + 0.026 * np.cos(q)) for q in np.linspace(0, 2 * np.pi, 7)], 0.0035, 4, caps=False))
+    return finish(m, {"tw_vinyl": 0.6, "tw_steel": 0.5, "tw_welt": 0.3}, ground=0.7).save(HOME)
 
 
-def post():
-    """A post with its pad: three cushions of copper-coloured hide laced together, green in the seams. +Z is outward."""
-    m = Model("post")
-    cushion = rounded([(-0.115, -0.085, 0.05), (0.115, -0.085, 0.05), (0.115, 0.045, 0.03), (-0.115, 0.045, 0.03)], 4)
-    cuts = [0.03, 0.62, 1.24, 1.86]
-    for a, b in zip(cuts[:-1], cuts[1:]):
-        y = np.array([a + 0.002, a + 0.010, a + 0.035, (a + b) / 2, b - 0.035, b - 0.010, b - 0.002])
-        k = np.array([0.80, 0.93, 1.0, 1.015, 1.0, 0.93, 0.80])
-        m.add("tw_copper", sweep(cushion * (1, -1), np.stack([0 * y, y, 0 * y], -1), up=(0, 0, 1), scale=k, soft=60))
-    m.add("tw_steel", tube([(0, -0.06, 0.055), (0, 1.90, 0.055)], 0.038, 10))
-    m.add("tw_steel", box(0.20, 0.012, 0.20, 0.003).at(0, 0.006, 0.05))
-    for x in (-0.07, 0.07):
-        for z in (-0.02, 0.12):
-            m.add("tw_steel", tube([(x, 0.010, z), (x, 0.024, z)], 0.011, 6))
-    return finish(m, {"tw_copper": lambda g: unrolled(g), "tw_steel": 0.5}, ground=0.6).save(HOME)
+def post(marked):
+    """A post in its pad: one smooth wrap of vinyl, pulled in where the two straps hold it. +Z is outward; the second one carries our ring."""
+
+    def make():
+        m = Model("post_mark" if marked else "post")
+        wrap = rounded([(-0.112, -0.090, 0.060), (0.112, -0.090, 0.060), (0.112, 0.045, 0.035), (-0.112, 0.045, 0.035)], 5)
+        y = np.array([0.030, 0.038, 0.062, 0.22, 0.385, 0.420, 0.440, 0.460, 0.495, 0.70, 0.95, 1.20, 1.345, 1.380, 1.400, 1.420, 1.455, 1.65, 1.825, 1.848, 1.856])
+        k = np.array([0.80, 0.93, 1.0, 1.03, 1.005, 0.950, 0.935, 0.950, 1.005, 1.035, 1.045, 1.035, 1.005, 0.950, 0.935, 0.950, 1.005, 1.025, 1.0, 0.93, 0.80])
+        m.add("tw_pad", sweep(wrap * (1, -1), np.stack([0 * y, y, 0 * y], -1), up=(0, 0, 1), scale=k, soft=60))
+        m.add("tw_steel", tube([(0, -0.06, 0.055), (0, 1.90, 0.055)], 0.038, 10))
+        m.add("tw_steel", box(0.20, 0.012, 0.20, 0.003).at(0, 0.006, 0.05))
+        for x in (-0.07, 0.07):
+            for z in (-0.02, 0.12):
+                m.add("tw_steel", tube([(x, 0.010, z), (x, 0.024, z)], 0.011, 6))
+        return finish(m, {"tw_pad": lambda g: unrolled(g, marked), "tw_steel": 0.5}, ground=0.6).save(HOME)
+
+    return make
 
 
-def unrolled(g, width=0.72, height=1.86):
-    """A pad's picture goes once round it and from its foot to its top."""
+def unrolled(g, marked, height=1.86):
+    """A pad's picture goes once round it and from its foot to its top; the one with our ring is the right half of the picture."""
     a = np.arctan2(g.p[:, 0], -g.p[:, 2] - 0.02)
-    u = 0.5 + a / (2 * np.pi)
-    return g.mapped(np.stack([u, 1 - g.p[:, 1] / height], -1))
+    u = np.clip(0.5 + a / (2 * np.pi), 0.004, 0.996)
+    return g.mapped(np.stack([(u + marked) / 2, 1 - g.p[:, 1] / height], -1))
 
 
 def gate():
@@ -151,15 +110,25 @@ def gate():
 
 # ---------------------------------------------------------------- outside
 def platform():
-    """What lies outside the fence: the rim of the canvas and the printed skirt down to the floor of the hall."""
+    """The walkway round the cage at the height of the canvas: dark carpet, a copper edge, and the printed skirt down to the floor of the hall."""
+    s, rng = Sheet("platform"), np.random.default_rng(8)
+    a0, a1, rows = corners(CANVAS - 0.01), corners(APRON - 0.02), 3
+    for i in range(SIDES):
+        j = (i + 1) % SIDES
+        u, v = np.linspace(0, 1, 7), np.linspace(0, 1, rows + 1)
+        edge = [lerp(a0[i], a0[j], u[:, None]), lerp(a1[i], a1[j], u[:, None])]
+        p = np.concatenate([lerp(edge[0], edge[1], k) for k in v])
+        shade = np.repeat([0.55, 0.95, 1.0, 0.9], len(u))
+        s.add("tw_carpet", np.c_[p[:, 0], 0 * shade, p[:, 1]], (0, 1, 0), p / 2.0 + rng.random(2), np.c_[shade, 0 * shade + 1, 0 * shade], t=quads(rows + 1, len(u)))
     m = Model("platform")
     o = corners(APRON)
-    rim = [(-0.16, 0.0), (-0.05, 0.0), (-0.014, -0.014), (0.0, -0.05), (0.0, -0.16)]
-    m.add("tw_vinyl", sweep([(-x, y) for x, y in rim], np.c_[o[:, 0], 0 * o[:, 0], o[:, 1]], closed_section=False, closed_path=True, soft=70))
+    rim = [(-0.045, 0.004), (-0.012, 0.004), (0.0, -0.006), (0.004, -0.05), (0.0, -0.10), (-0.02, -0.12)]
+    m.add("tw_trim", sweep([(-x, y) for x, y in rim], np.c_[o[:, 0], 0 * o[:, 0], o[:, 1]], closed_section=False, closed_path=True, soft=70))
     for az in range(0, 360, 30):
         x = 2 * APRON * np.sin(np.pi / 12)
-        m.add("tw_skirt", card(x, 1.04, nx=3, ny=2).at(0, -0.68, APRON * np.cos(np.pi / 12) - 0.012).turned("y", az))
-    return finish(m, {"tw_vinyl": 0.6}, rays=0).save(HOME)
+        m.add("tw_skirt", card(x, 1.08, nx=6, ny=2).at(0, -0.66, APRON * np.cos(np.pi / 12) - 0.012).turned("y", az))
+    m = finish(m, {"tw_trim": 0.6}, rays=0)
+    return joined(m, s).save(HOME)
 
 
 def steps():
@@ -177,4 +146,5 @@ def steps():
     return finish(m, {"tw_tread": 0.6, "tw_dark": 1.0, "tw_steel": 0.5}, ground=0.5).save(HOME)
 
 
-MODELS = {f.__name__: f for f in (canvas, fence, rail, post, gate, platform, steps)}
+MODELS = {f.__name__: f for f in (canvas, fence, rail, gate, platform, steps)}
+MODELS.update(post=post(0), post_mark=post(1))

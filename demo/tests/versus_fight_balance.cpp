@@ -2,7 +2,8 @@
 //   versus_fight_balance [fights per pair]        the whole report: the tables, the endings, the goals (default 48 a pair, about 50 seconds of one processor)
 //   versus_fight_balance --table [fights]         only the table of who beats whom, the way it stands in VERSUS.md (default 600 a pair, some minutes)
 //   versus_fight_balance --one <id> [fights]      only the fights of one fighter
-//   versus_fight_balance --trim <versus_styles.cpp> [minutes]    plays for that long (default 8) and writes better numbers for `trim` and EDGE into that file; once is enough, then build again
+//   versus_fight_balance --trim <versus_styles.cpp> [minutes] [id]   plays for that long (default 8) and writes better numbers for `trim` and EDGE into that file; once is enough, then build again.
+//                                                 With an id only his numbers change, and a minute is enough: for somebody new
 // Two kinds of people play: two who know what they are doing (the computer on both sides, each fight at one of three skills), and two who press whatever they like.
 // Each pair meets as often from the left as from the right. Then come the players who only know one trick, against a decent computer: none of them may get far.
 #include <algorithm>
@@ -16,7 +17,7 @@
 #include "fight/versus.h"
 using namespace fight;
 
-static constexpr int MANY = 14, LEVELS = 3; static constexpr float SKILLS[LEVELS] = {0.5f, 0.75f, 1.0f}, EASY = 0.18f;      // the easy end. The menu goes a little lower still since December 31 (0.14 in versus_mode.cpp): there somebody who mashes wins four times out of five
+static constexpr int MANY = 15, FRIENDS = 5, PAIRS = MANY * (MANY - 1) / 2, LEVELS = 3; static constexpr float SKILLS[LEVELS] = {0.5f, 0.75f, 1.0f}, EASY = 0.18f;      // the easy end. The menu goes a little lower still since December 31 (0.14 in versus_mode.cpp): there somebody who mashes wins four times out of five
 static Style styles[MANY];                                                       // a copy, and
 static double tried[MANY][MANY];                                                 // so many thousandths more of the blows of the first arrive in the bar of the second: this is where --trim tries other numbers
 static int failed = 0;
@@ -137,7 +138,7 @@ void Book::people() const {
 }
 
 void Book::even(int each) const {
-  int best = 0, last = 0; double friends = 0; for (int a = 0; a < MANY; a++) { if (of[a].rate() > of[best].rate()) best = a; if (of[a].rate() < of[last].rate()) last = a; for (int b = a + 1; b < 4; b++) friends = std::max(friends, fabs(pairs[a][b].rate() - 50)); }
+  int best = 0, last = 0; double friends = 0; for (int a = 0; a < MANY; a++) { if (of[a].rate() > of[best].rate()) best = a; if (of[a].rate() < of[last].rate()) last = a; for (int b = a + 1; b < FRIENDS; b++) friends = std::max(friends, fabs(pairs[a][b].rate() - 50)); }
   printf("  from %.0f%% (%s) to %.0f%% (%s); the friends furthest from even %.0f%%, after %d fights a pair\n", of[last].rate(), styles[last].id, of[best].rate(), styles[best].id, 50 + friends, each);
 }
 
@@ -152,14 +153,14 @@ void Book::goals(int each) const {
     for (int b = a + 1; b < MANY; b++) {
       const double off = fabs(pairs[a][b].rate() - 50); outside += off > 8; sum += off * off;
       if (off > worst) worst = off, wa = a, wb = b;
-      if (b < 4 && off > friends) friends = off, fa = a, fb = b;
+      if (b < FRIENDS && off > friends) friends = off, fa = a, fb = b;
     }
   }
-  const double real = sum / 91 - sd * sd;
+  const double real = sum / PAIRS - sd * sd;
   goal("a pair is off by, typically, luck taken out", real > 0 ? sqrt(real) : 0, 0, sqrt(16 + 0.37 * sd * sd), ""); snprintf(line, sizeof line, "the pair furthest from even: %s, %s", styles[wa].id, styles[wb].id); goal(line, 50 + worst, 50, 58 + 3.3 * sd);
   snprintf(line, sizeof line, "the friends furthest from even: %s, %s", styles[fa].id, styles[fb].id); goal(line, 50 + friends, 50, 54 + 2.6 * sd);
-  snprintf(line, sizeof line, "the one furthest from even: %s", styles[who].id); goal(line, 50 + alone, 50, 53 + 2.6 * luck(13.0 * each)); const double side = 0.5 + 2 * luck(91.0 * each); goal("the man on the left wins", left.rate(), 50 - side, 50 + side);
-  printf("  %-46s %6d of 91      (luck alone would give %.0f)\n", "pairs outside 42 to 58", outside, 91 * erfc(8 / sd / sqrt(2.0)));
+  snprintf(line, sizeof line, "the one furthest from even: %s", styles[who].id); goal(line, 50 + alone, 50, 53 + 2.6 * luck((MANY - 1.0) * each)); const double side = 0.5 + 2 * luck(double(PAIRS) * each); goal("the man on the left wins", left.rate(), 50 - side, 50 + side);
+  printf("  %-46s %6d of %d      (luck alone would give %.0f)\n", "pairs outside 42 to 58", outside, PAIRS, PAIRS * erfc(8 / sd / sqrt(2.0)));
 }
 
 // Three ways to play it: people who know what they are doing, people who press whatever they like, and people who box from the outside, one straight blow at a time.
@@ -212,7 +213,7 @@ static void tricks(int each) {
   printf("\nThe goals\n"); goal("the best of these tricks", best, 0, 36); char line[96]; Score again; for (int i = 0; i < 200; i++) again.add(fight1(i % MANY, who, u32(i * 137 + 9), 0.5f, 0.5f, Trick(what)), 0);
   snprintf(line, sizeof line, "worst for anybody: %s, %s", styles[who].id, TRICK[what]); goal(line, again.rate(), 0, 60);
   Score child, ladder[3]; static const float STEP[3][2] = {{0.5f, EASY}, {0.75f, 0.5f}, {1.0f, 0.5f}};
-  for (int i = 0; i < each * 14; i++) { child.add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 5), 0.5f, EASY, CHILD), 0); for (int k = 0; k < 3; k++) ladder[k].add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 7), STEP[k][0], STEP[k][1]), 0); }
+  for (int i = 0; i < each * MANY; i++) { child.add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 5), 0.5f, EASY, CHILD), 0); for (int k = 0; k < 3; k++) ladder[k].add(fight1(i % MANY, (i / MANY + i * 3) % MANY, u32(i + 7), STEP[k][0], STEP[k][1]), 0); }
   goal("somebody who mashes beats the easy computer", child.rate(), 25, 65); goal("skill 0.5 beats the easy computer", ladder[0].rate(), 75, 100); goal("skill 0.75 beats skill 0.5", ladder[1].rate(), 58, 85); goal("skill 1 beats skill 0.5", ladder[2].rate(), 70, 95);
 }
 
@@ -225,7 +226,7 @@ static bool writeTrims(const char* path, const double (&trim)[MANY], const doubl
     const size_t at = s.find(std::string(".id = \"") + styles[a].id + "\""), t = at == std::string::npos ? at : s.find(".trim = ", at), end = t == std::string::npos ? t : s.find(',', t); if (end == std::string::npos) return false;
     snprintf(buf, sizeof buf, "%.3ff", trim[a]); s.replace(t + 8, end - t - 8, buf);
   }
-  const size_t table = s.find("EDGE[][14] = {\n"), from = table == std::string::npos ? table : s.find('\n', table) + 1, end = from == std::string::npos ? from : s.find("\n};", from); if (end == std::string::npos) return false;
+  const size_t table = s.find("EDGE[][15] = {\n"), from = table == std::string::npos ? table : s.find('\n', table) + 1, end = from == std::string::npos ? from : s.find("\n};", from); if (end == std::string::npos) return false;
   std::string rows;
   for (int a = 0; a < MANY; a++) { snprintf(buf, sizeof buf, "%s  /* %-8s */ {", a ? "\n" : "", styles[a].id); rows += buf; for (int b = 0; b < MANY; b++) { snprintf(buf, sizeof buf, "%s%3d", b ? ", " : "", int(between[a][b])); rows += buf; } rows += "},"; }
   s.replace(from, end - from, rows);
@@ -237,12 +238,14 @@ static bool writeTrims(const char* path, const double (&trim)[MANY], const doubl
 // and keeps choosing the numbers that leave both kinds of people as near to even as they can be. In the end what belongs to one fighter goes into his `trim`, and what is left between two of them into EDGE.
 struct Fit {
   static constexpr int WAYS = 2, EACH = 100, STEP = 30, MOST = 110; static constexpr Trick WAY[WAYS] = {NO_TRICK, CHILD};      // how many fights a pair and a kind of people in one round; how far apart the first two rounds are; no number beyond this many thousandths
+  int only = -1;                                                                 // somebody new: nobody else's numbers change
+  bool his(int a, int b) const { return only < 0 || a == only || b == only; }
   double sum[WAYS][MANY][MANY] = {}, rate[WAYS][MANY][MANY] = {}, worth[WAYS] = {}, fights = 0, best[MANY][MANY] = {}; int rounds = 0;
 
   void play(int shift) {                                                         // one round, with the numbers in `best`, all of them moved by `shift`
-    for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) { tried[a][b] = best[a][b] + shift; tried[b][a] = -tried[a][b]; }
+    for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) if (his(a, b)) { tried[a][b] = best[a][b] + shift; tried[b][a] = -tried[a][b]; }
     std::thread at[2]; for (int t = 0; t < 2; t++) at[t] = std::thread([this, t] {
-      int n = 0; for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) for (int w = 0; w < WAYS; w++) if (n++ % 2 == t) {
+      int n = 0; for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) for (int w = 0; w < WAYS; w++) if (his(a, b) && n++ % 2 == t) {
         Score s; for (int i = 0; i < EACH; i++) { const int me = i & 1, k = (i / 2) % LEVELS; s.add(fight1(me ? b : a, me ? a : b, u32((i + rounds * EACH) * 197 + a * 14 + b + 1), SKILLS[k], SKILLS[k], WAY[w], WAY[w]), me); }
         rate[w][a][b] = s.rate() - 50; } });
     for (auto& t : at) t.join();
@@ -253,25 +256,25 @@ struct Fit {
   void choose() {
     for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) { double least = 1e9; for (int e = -MOST; e <= MOST; e++) { const double good = fabs(off(0, a, b, e)), mash = fabs(off(1, a, b, e)), bad = fmax(good, 0.9 * mash) + 0.15 * (good + mash); if (bad < least) least = bad, best[a][b] = e; } }
   }
-  double of(int w, int a) const { double all = 50; for (int b = 0; b < MANY; b++) if (b != a) all += (a < b ? off(w, a, b, best[a][b]) : -off(w, b, a, best[b][a])) / (MANY - 1); return all; }      // and how he does over all
+  double of(int w, int a) const { double all = 50; int n = 0; for (int b = 0; b < MANY; b++) n += b != a && his(a, b); for (int b = 0; b < MANY; b++) if (b != a && his(a, b)) all += (a < b ? off(w, a, b, best[a][b]) : -off(w, b, a, best[b][a])) / n; return all; }      // and how he does over all
   void say() const {
     for (int w = 0; w < WAYS; w++) {
       int out = 0; double most = 0, friends = 0, low = 99, high = 0;
-      for (int a = 0; a < MANY; a++) { low = fmin(low, of(w, a)); high = fmax(high, of(w, a)); for (int b = a + 1; b < MANY; b++) { const double d = fabs(off(w, a, b, best[a][b])); out += d > 8; most = fmax(most, d); if (b < 4) friends = fmax(friends, d); } }
+      for (int a = 0; a < MANY; a++) { low = fmin(low, of(w, a)); high = fmax(high, of(w, a)); for (int b = a + 1; b < MANY; b++) if (his(a, b)) { const double d = fabs(off(w, a, b, best[a][b])); out += d > 8; most = fmax(most, d); if (b < FRIENDS) friends = fmax(friends, d); } }
       printf("  %s: %2d pairs outside 42 to 58, the furthest %.1f; friends %.1f; over all %.1f to %.1f   (%.0f fights a pair, a percent is worth %.1f points)\n", w ? "mashing" : "good   ", out, 50 + most, 50 + friends, low, high, fights, 10 * worth[w]);
     }
     fflush(stdout);
   }
 };
 
-static int trims(const char* path, double minutes) {
-  static Fit f; static double first[Fit::WAYS][MANY][MANY]; const auto start = std::chrono::steady_clock::now();
+static int trims(const char* path, double minutes, int only) {
+  static Fit f; f.only = only; static double first[Fit::WAYS][MANY][MANY]; const auto start = std::chrono::steady_clock::now();
   f.play(Fit::STEP); memcpy(first, f.rate, sizeof first); f.play(-Fit::STEP);    // the same numbers, all a little too high and all a little too low: that says what a thousandth is worth
-  for (int w = 0; w < Fit::WAYS; w++) for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) f.worth[w] += (first[w][a][b] - f.rate[w][a][b]) / (MANY * (MANY - 1) / 2) / (2 * Fit::STEP);
+  for (int w = 0; w < Fit::WAYS; w++) for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) if (f.his(a, b)) f.worth[w] += (first[w][a][b] - f.rate[w][a][b]) / (only < 0 ? PAIRS : MANY - 1) / (2 * Fit::STEP);
   f.learn(-Fit::STEP); memcpy(f.rate, first, sizeof first); f.learn(Fit::STEP);
   for (;;) { f.choose(); f.say(); if (std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() > minutes * 60) break; f.play(0); f.learn(0); }
   double trim[MANY], own[MANY] = {}, between[MANY][MANY] = {};
-  for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) { between[a][b] = 1000 * (double(edge(a, b)) - 1) + f.best[a][b]; own[a] += between[a][b] / MANY; own[b] -= between[a][b] / MANY; }
+  for (int a = 0; a < MANY; a++) for (int b = a + 1; b < MANY; b++) { between[a][b] = 1000 * (double(edge(a, b)) - 1) + f.best[a][b]; const double share = between[a][b] / MANY; if (only < 0 || a == only) own[a] += share; if (only < 0 || b == only) own[b] -= share; }
   for (int a = 0; a < MANY; a++) { trim[a] = double(styles[a].trim) * (1 + 0.001 * own[a]); for (int b = a + 1; b < MANY; b++) { between[a][b] = std::clamp(floor(between[a][b] - own[a] + own[b] + 0.5), -80.0, 80.0); between[b][a] = -between[a][b]; } }
   for (int a = 0; a < MANY; a++) printf("  %-10s %5.1f%% good, %5.1f%% mashing   trim %.3f -> %.3f\n", styles[a].id, f.of(0, a), f.of(1, a), double(styles[a].trim), trim[a]);
   printf("Where the two disagree about somebody, it takes other numbers: gas, pace and shoot help him between good players, chin and power between mashers.\n");
@@ -281,7 +284,7 @@ static int trims(const char* path, double minutes) {
 
 int main(int argc, char** argv) {
   for (int i = 0; i < MANY && i < kNumStyles; i++) styles[i] = kStyles[i];
-  if (argc > 2 && !strcmp(argv[1], "--trim")) return trims(argv[2], argc > 3 ? atof(argv[3]) : 8);
+  if (argc > 2 && !strcmp(argv[1], "--trim")) return trims(argv[2], argc > 3 ? atof(argv[3]) : 8, argc > 4 ? styleIndex(argv[4]) : -1);
   if (argc > 2 && !strcmp(argv[1], "--one")) { report(argc > 3 ? atoi(argv[3]) : 400, styleIndex(argv[2])); return 0; }
   if (argc > 1 && !strcmp(argv[1], "--table")) { markdown(argc > 2 ? atoi(argv[2]) : 600); return 0; }
   const int each = argc > 1 ? atoi(argv[1]) : 48;

@@ -24,5 +24,6 @@ void main() {
   float thin = skin * vCol.b * (0.03 + 0.55 * ear + 0.25 * nose); int id = skin > 0.4 ? ID_SKIN : ID_CLOTH; thin = max(thin, hair);      // on cloth this number says: it is hair
   // embers: light from inside. The colour goes into the surface, its strength next to it
   float glow = 0.0; if (uGlow.w > 0.0) { vec3 e = texture(uEmis, vUv).rgb * uGlow.rgb; if (vB.r < 0.0) e = e.brg; float mx = max(max(e.r, e.g), e.b), k = sat(mx * 3.0); if (mx > 0.002) { al = mix(al, e / mx, k); glow = uGlow.w * mx * vD.y; wet *= 1.0 - k; } }
+  if (vD.z > 0.0) { float e = 1.0 - sat(dot(n, normalize(uEye - vP))); e *= e * sqrt(e); al = mix(al, al * 0.45 + vec3(0.60, 0.33, 0.025), vD.z * (0.34 + 0.62 * e)); glow = max(glow, vD.z * (0.20 + 3.2 * e)); wet *= 1.0 - 0.6 * vD.z; }      // a warm light that comes out of him, strongest along his outline
   writeSurface(al, ao, n, rough, id, orm.b < 0.02 ? uMetal : 0.0, wet, thin, glow, vNow, vPrev);
 }

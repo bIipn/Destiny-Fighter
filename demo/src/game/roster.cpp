@@ -12,6 +12,7 @@ const Entry kRoster[] = {
   {"nathan", "NATHAN", "5'11\"   160 lb", "Long-range brawler", "All arms. Hits you from the next county.", "One huge looping right hand"},
   {"jonathan", "JONATHAN", "5'8\"   155 lb", "Pressure boxer", "Walks you down and goes to work on the body.", "Left hook to the liver, the same hand upstairs"},
   {"billy", "BILLY", "5'2\"   125 lb", "Counter-puncher", "Quickest hands in the lot. Good luck finding him.", "Goes under and comes up with three"},
+  {"raul", "RAUL", "5'8\"   230 lb", "Infighter", "Built like a bank vault, and he dances better.", "A belly bump that takes you off your feet"},
   {"boone", "BOONE", "6'0\"   185 lb", "Wrestler with a jab", "Welder by day. Five hundred dollars richer by night.", "A double-leg nobody stuffs"},
   {"truck", "TRUCK", "6'6\"   280 lb", "Slugger", "Slow, sure, and heavier than he looks.", "The wide right that built the legend", true},
   {"tizon", "TIZÓN", "6'11\"   700 lb", "Brute", "Climbed out of a flare pit. Still smoking.", "Both fists into the ground, and it shakes", true, true, GORE_EMBERS},

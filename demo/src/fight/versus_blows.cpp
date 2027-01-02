@@ -9,7 +9,7 @@ static bool withLegs(Move m) { return m == MV_LOW_KICK || m == MV_BODY_KICK || m
 // One blow of a signature move, written down like any other. Together they do what the table in versus_styles.cpp says.
 static Strike partOf(const Signature& s, int blow) {
   constexpr float SHARE[3][3] = {{1, 0, 0}, {0.42f, 0.58f, 0}, {0.26f, 0.30f, 0.44f}};
-  const bool last = blow >= s.hits - 1, body = s.sting == STING_BODY && blow == 0; Strike k = STRIKE[MV_OVERHAND];
+  const bool last = blow >= s.hits - 1, body = s.grabs || (s.sting == STING_BODY && blow == 0); Strike k = STRIKE[MV_OVERHAND];
   k.hit = s.hit[blow]; k.landed = k.missed = s.length - s.hit[0]; k.reach = k.at = s.reach; k.damage = s.damage * SHARE[s.hits - 1][blow]; k.power = last ? 1.0f : 0.8f; k.cost = 0; k.shake = last ? 0.5f : 0.15f;
   k.stun = last ? 34 : 30; k.hurt = body ? HURT_BODY : HURT_HEAVY; k.side = 0; k.where = body ? AT_BODY : s.sting == STING_LEGS ? AT_LEG : AT_HEAD; k.wind = body ? 0.38f : 0; k.leg = s.sting == STING_LEGS ? 0.35f : 0; k.heavy = true;
   return k;
@@ -129,7 +129,8 @@ void Versus::land(const Blow& b) {
   const int v = 1 - b.who; Fighter &x = f[b.who], &h = f[v]; Man &m = man[b.who], &hm = man[v]; const Style &a = *style[b.who], &st = *style[v];
   const bool own = b.move == MV_SIGNATURE, last = !own || m.blow >= a.sig.hits; const Strike s = own ? partOf(a.sig, m.blow - 1) : STRIKE[b.move];
   const vec3 away = normalize(flat(h.pos - x.pos)), at = h.pos + vec3{0, tall(st, s.where), 0} - away * (0.12f + thick(v)); const float push = shoves(b.who);
-  const bool takesHold = own && (a.sig.grabs || a.sig.sting == STING_SHOT), falling = x.state == S_DOWN || x.state == S_KO; if (takesHold && falling) return;      // he was hit in the same moment: nobody grabs anybody on his way down
+  const bool bump = own && a.sig.grabs && a.sig.sting == STING_PUSH && a.sig.hit[1] < BUMPED, room = !bump || length(flat(h.pos) + away * (THROWN_AWAY + LIES - GRAB_DIST)) < ROOM - 0.1f;      // a throw that is over at once: there is no time to turn with him, so without room behind him he goes down where he stands
+  const bool takesHold = own && room && (a.sig.grabs || a.sig.sting == STING_SHOT), falling = x.state == S_DOWN || x.state == S_KO; if (takesHold && falling) return;      // he was hit in the same moment: nobody grabs anybody on his way down
   tally[b.who].landed++; if (withLegs(b.move)) tally[b.who].kicksLanded++;
   score(b.who, SCORE_LANDED);
 
@@ -147,7 +148,7 @@ void Versus::land(const Blow& b) {
   freeze = big ? FREEZE_HEAVY : s.hurt == HURT_LIGHT && b.move != MV_RIGHT ? FREEZE_LIGHT : FREEZE_SOLID; hm.knock += away * (KNOCK[s.hurt] * push * (b.counter ? 1.3f : 1) * KNOCK_FADES);
   emit(E_HIT, b.who, power, s.side, b.move, at);
   if (hp[v] <= 0 || (flash && last)) { h.vel = away * (1.4f * push); knockDown(v, falls, power); return; }
-  if (own && last && !falling && (a.sig.sting == STING_DOWN || a.sig.sting == STING_LEGS)) { h.vel = away * (1.2f * push); if (hp[v] < ON_THE_EDGE) knockDown(v, falls, 1); else sweep(v, a.sig.sting == STING_LEGS ? -1 : falls); return; }
+  if (own && last && !falling && (bump || a.sig.sting == STING_DOWN || a.sig.sting == STING_LEGS)) { h.vel = away * (1.2f * push); const int over = bump || a.sig.sting == STING_LEGS ? -1 : falls; if (hp[v] < ON_THE_EDGE) knockDown(v, bump ? -1 : falls, 1); else sweep(v, over); return; }
   if (own && last && a.sig.sting == STING_PUSH) hm.knock += away * (0.55f * push * KNOCK_FADES);
   if (walksThrough(v, b)) return;
   const bool staggered = (h.balance <= 0.02f && s.hurt != HURT_LEG && b.move != MV_JAB) || (own && last && a.sig.sting == STING_PUSH); const Hurt how = staggered ? HURT_STAGGER : b.counter && s.hurt == HURT_LIGHT ? HURT_HEAVY : s.hurt;

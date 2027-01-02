@@ -14,6 +14,14 @@ HAND = [b for b in mx.BONES if "Finger" in b or b.endswith(" Hand")]; ARM = HAND
 KINDS = ["skin", "sleeves", "torso", "legs", "shoes"]
 
 
+def sway(m, name, low, high, size=0.010, behind=128.0):
+    """Three shapes for a belly that swings: BellyX, BellyY and BellyZ push belly and soft sides `size` metres to his left, up and ahead, fading to nothing at the waistband (low), the ribs (high, both in
+    metres on the finished man) and the back. The game mixes them with weights from -1 to 1; nothing else about them is special."""
+    q = m.verts["pos"].astype(float); w = mx.weights(m); trunk = w[:, [mx.B[b] for b in ("Pelvis", "Spine", "Spine1", "Spine2")]].sum(1); mid = m.bind_world()[0][0][mx.B["Spine1"]]; on = np.zeros(len(q)); on[np.unique(mx.tris(m, "_body").astype(int))] = 1; turn = np.degrees(np.arctan2(np.abs(q[:, 0]), q[:, 2] - mid[2] + 0.02)); tall = high - low
+    k = on * mx.smooth(0.75, 0.98, trunk) * mx.smooth(low, low + 0.24 * tall, q[:, 1]) * mx.smooth(high, low + 0.48 * tall, q[:, 1]) * mx.smooth(behind, 62.0, turn); k /= max(k.max(), 1e-6)
+    for axis, x in zip("XYZ", np.eye(3)): m.morphs["Belly" + axis] = mx.sparse(k[:, None] * x * size)
+    print(f"  belly of {name}: {int((k > 0.004).sum())} points swing, between {low:.2f} and {high:.2f} m")
+
 class Person:
     def __init__(self, name, body, head=None, faces=False, size=1024, head_size=None, hair=True):
         """body, head: avatar names. The head keeps its hair cards unless hair is False; hard hats and tools stay behind."""
@@ -123,6 +131,7 @@ class Person:
         m = self.m; os.makedirs(OUT, exist_ok=True)
         if m.morphs: faces.close_lips(m); faces.bring_teeth(m); faces.close_eyes(m); skin.lids(self)
         mx.apply_shape(m, shape, scale, frozen); mx.dfio.fix_tangents(m); mx.shade_verts(m)
+        if getattr(self, "sway", None): sway(m, self.name, *self.sway)
         if self.own_hair: c = self.t["hair"]["color"]; ids = np.unique(mx.tris(m, "_hair").astype(int)); m.verts["color"][ids, 0] = m.verts["color"][ids, 0] * (1 - 0.32 * skin.thick(c[c[..., 3] > 0.5]))     # as painted hair does: skin.hair_shade
         for ids, least in self.lit: m.verts["color"][ids, 0] = np.maximum(m.verts["color"][ids, 0], least)
         faces.light_mouth(m, self.inside_mouth()); faces.turn_normals(m); faces.light_lids(m); self.masks(); m.subs = [[x[0].replace(self.name, self.tag, 1), *x[1:]] for x in m.subs]; path = os.path.join(OUT, self.name + ".dfm"); m.save(path + ".part"); os.replace(path + ".part", path)
@@ -143,7 +152,8 @@ class Person:
         """Colour, normal and occlusion-roughness-skin pictures of one part."""
         t = self.t[k]; n = f"{self.name}_{k}"; s = t["color"].shape[0]; cv = pt.Canvas(self.m, "_" + k, s); small = pt.Canvas(self.m, "_" + k, s // 4); o = np.ones((s // 4,) * 2, np.float32); o[small.on] = mx.occlusion(self.m, small.pos[small.on].astype(float), small.nrm[small.on].astype(float), 0.07, 40, skip=("_hair", "_beard"))
         o = pt.cv2.resize(np.squeeze(pt.spread(o, small.on)), (s, s), interpolation=pt.cv2.INTER_CUBIC); ao = np.clip(0.35 + 0.65 * o, 0, 1) * t.get("cavity", 1.0) * (skin.hair_shade(self) if k == "head" else 1); ao = np.where(self.head["eyes"] > 0, skin.eye_shade(s), np.maximum(ao, np.maximum(0.92 * self.head["mouth"], self.head.get("lids", 0)))) if k == "head" else ao; rough = t.get("rough", np.full((s, s), 0.85)); bare = t.get("skin", np.zeros((s, s)))
-        pt.save_jpg(f"{OUT}/{n}.jpg", cv.fill(t["color"][..., :3]), quality[0]); pt.save_jpg(f"{OUT}/{n}_orm.jpg", cv.fill(np.stack([ao, rough, bare], -1)), quality[2], quality[3]); line = f"albedo=characters/{n}.jpg "
+        swallow = 1 - getattr(self, "black", 0.0) * (1 - bare) * pt.smooth(34 / 255, 26 / 255, pt.luma(t["color"][..., :3]))      # black cloth shines a little under any sky, and a little is enough to make it look grey: p.black takes that much of it away
+        pt.save_jpg(f"{OUT}/{n}.jpg", cv.fill(t["color"][..., :3]), quality[0]); pt.save_jpg(f"{OUT}/{n}_orm.jpg", cv.fill(np.stack([ao * swallow, rough, bare], -1)), quality[2], quality[3]); line = f"albedo=characters/{n}.jpg "
         if "normal" in t: pt.save_jpg(f"{OUT}/{n}_n.jpg", cv.fill(t["normal"]), min(quality[1], 90) if k == "head" else quality[1]); line += f"normal=characters/{n}_n.jpg "     # a head has the finest texels, so it can be packed a little harder
         MATERIALS[f"{self.tag}_{k}"] = line + f"orm=characters/{n}_orm.jpg metal=0 flags=char" + (",twoside" if mat.get("twoside") else "")
 

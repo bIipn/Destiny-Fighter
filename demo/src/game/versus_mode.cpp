@@ -39,7 +39,7 @@ void Game::pose(int i, bool hello) {
 
 void Game::studio(gfx::Frame& f) {                                // two lamps for the two of them, and a coloured one behind each: the lot is still there, only further away
   auto lamp = [&](vec3 from, vec3 at, vec3 color, float level, float width) { if (int(f.lights.size()) >= gfx::MAX_LIGHTS) return; gfx::Light l; l.pos = from; l.dir = normalize(at - from); l.color = color; l.power = level * (dot(from - at, from - at) + 0.4f); l.width = width; l.gap = 0.5f; l.shadow = false; f.lights.push_back(l); };
-  for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok()) continue; const float s = i ? 1.0f : -1.0f; const vec3 h = a.pos + vec3{0, 1.35f, 0}; lamp(h + vec3{-2.3f, 1.05f, -0.75f * s}, h, {1.0f, 0.90f, 0.76f}, 1.15f, 1.6f); lamp(h + vec3{1.5f, 0.95f, 1.25f * s}, h, tint(i), 1.6f, 1.6f); if (bare) { lamp(h + vec3{1.5f, 0.95f, -1.25f * s}, h, tint(1 - i), 1.6f, 1.6f); break; } }
+  for (int i = 0; i < 2; i++) { const Actor& a = duel_.a[i]; if (!a.ok() || a.fade < 0.02f) continue; const float s = i ? 1.0f : -1.0f; const vec3 c = a.chest(), h = party_.on() ? vec3{c.x, maxf(c.y, 1.35f), c.z} : a.pos + vec3{0, 1.35f, 0}; lamp(h + vec3{-2.3f, 1.05f, -0.75f * s}, h, {1.0f, 0.90f, 0.76f}, 1.15f, 1.6f); lamp(h + vec3{1.5f, 0.95f, 1.25f * s}, h, tint(i), 1.6f, 1.6f); if (bare) { lamp(h + vec3{1.5f, 0.95f, -1.25f * s}, h, tint(1 - i), 1.6f, 1.6f); break; } }
 }
 
 // Some of them give light: a coloured pool that goes where they go, over the ground, the other one and the people in front.
@@ -105,6 +105,7 @@ void Game::faceOff() {
 
 // ---------------------------------------------------------------- the fight
 void Game::startMatch() {
+  party_.end();
   mode = Mode::Match; modeT = 0; paused = false; director.stop(); director.setFade(0); stage(); clearRing(); crowd_.reset(); voice_.reset(); fx_.clear(); hud_.clear(); says_.clear(); over_ = 0; pace_.reset(); latched_ = latched2_ = 0; for (float* v : {hurtOf_, lowOf_}) v[0] = v[1] = 0;
   fight::Card c; const u32 luck = u32(seed++ * 7919 + 13); for (int i = 0; i < 2; i++) { Picker& p = screen_.side[i]; if (p.cast != p.at) seat(i, p.at); const int st = styleIndex(kRoster[p.at].id); c.style[i] = st < 0 ? i : st; hud_.names[i] = nameOf(p.at); duel_.a[i].fade = 1; duel_.a[i].watching = nullptr; human_[i] = !demo && (i == 0 || screen_.two); }
   c.seed = luck; match = fight::Versus(); match.begin(c); if (special) match.heat[0] = match.heat[1] = 1; static const float skill[3] = {0.19f, 0.50f, 0.88f}; for (int i = 0; i < 2; i++) brain_[i].begin(i, demo ? 0.6f : skill[level], luck * 31 + u32(i) * 977 + 5);
@@ -196,25 +197,26 @@ void Game::matchEvent(const Event& e) {
 
 // ---------------------------------------------------------------- who won
 void Game::resultScene() {
-  duelOn_ = false; breaths(false); energy_ = 0.8f; const int w = match.winner; menu_ = Menu(); menu_.items = {"Rematch", "Another place", "Change fighters", "Main menu"}; if (w >= 0) { score_[w]++; say(std::string("vs_name_") + who(w).id); say("@vs_wins"); const std::string s = std::string("win_") + who(w).id; aud::play(s.c_str(), duel_.a[w].headCenter(), 1); } aud::play2d("versus_win", 0.8f);
+  duelOn_ = false; breaths(false); energy_ = 0.8f; const int w = match.winner; menu_ = Menu(); menu_.items = {"Rematch", "Another place", "Change fighters", "Main menu"}; if (w >= 0) { score_[w]++; say(std::string("vs_name_") + who(w).id); say("@vs_wins"); const std::string s = std::string("win_") + who(w).id; aud::play(s.c_str(), duel_.a[w].headCenter(), 1); }
   // Behind the cut everybody finds a new place: the winner in front, in the right half of the picture, and the other man behind him, the way the fight left him.
   const int front = w < 0 ? 0 : w; stage(); for (Actor* a : {&cast_.lonnie, &cast_.ofelia, &cast_.wyatt}) a->fade = 0;
   for (int i = 0; i < 2; i++) {
-    Actor& a = duel_.a[i]; const State s = match.f[i].state; const bool lies = match.ending == END_KO || match.ending == END_STOPPED || match.ending == END_CHOKE || s == S_KO || s == S_DOWN; const bool first = i == front; a.vel = {}; a.plant = 0; a.hold = false; a.sink = 0; a.bend = {}; a.watching = nullptr; a.fade = 1; for (float& k : a.fistK) k = 0;
+    Actor& a = duel_.a[i]; const State s = match.f[i].state; const bool lies = match.ending == END_KO || match.ending == END_STOPPED || match.ending == END_CHOKE || s == S_KO || s == S_DOWN; const bool first = i == front; a.vel = {}; a.plant = 0; a.hold = false; a.sink = 0; a.bend = {}; a.watching = nullptr; a.fitted = nullptr; a.low = a.paced = false; a.fade = 1; for (float& k : a.fistK) k = 0;      // fitted: a match that ends in a hold would leave him lying in it
     a.pos = first ? vec3{0.15f, 0, 0.62f} : w < 0 ? vec3{0.75f, 0, -0.75f} : lies ? vec3{1.75f, 0, -0.55f} : vec3{1.90f, 0, -0.62f}; a.yaw = first ? -90 * DEG - 0.12f : w < 0 ? -90 * DEG + 0.25f : lies ? 0.55f : -90 * DEG + 0.95f; a.look = first ? 0.3f : 0; a.lookAt = EYE + vec3{0, 0.4f, 0};
     if (first && w >= 0) { a.again(duel_.own(i, "win", "win_1"), 0.1f); a.face = FACE_JOY; } else if (lies && w >= 0) { a.again(duel_.own(i, "lie_back", "ko_back"), 0.1f, 99); a.face = FACE_OUT; } else { a.again(duel_.own(i, w < 0 ? "stance" : "stance_tired", "stance"), 0.1f); a.face = FACE_WORRY; } a.snap();
   }
-  crowd_.cheer(0, 8); director.start(&rig, &voice_); director.setFade(0); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 0.35f); c.eye = lerp(vec3{-3.55f, 0.72f, 0.50f}, vec3{-3.20f, 0.82f, -0.35f}, k); c.at = {0.15f, 1.02f, 0.02f}; c.fov = 38 * DEG; c.focus = length(vec3{0.15f, 1, 0.62f} - c.eye); c.aperture = 0.004f; }, 0.7f).fade(1, 0.35f).wait(1e6f);
+  crowd_.cheer(0, 8); director.start(&rig, &voice_); director.setFade(0); if (w >= 0 && party_.begin({&duel_.a[w], w, likes.empty() ? who(w).id : likes, &rig, &crowd_, &fx_, arena().hour})) { duel_.a[1 - w].fade = 0; director.fade(1, 0.35f).wait(1e6f); return; }      // he has a celebration of his own
+  aud::play2d("versus_win", 0.8f); director.cut([](gfx::Camera& c, float t) { const float k = 1 - expf(-t * 0.35f); c.eye = lerp(vec3{-3.55f, 0.72f, 0.50f}, vec3{-3.20f, 0.82f, -0.35f}, k); c.at = {0.15f, 1.02f, 0.02f}; c.fov = 38 * DEG; c.focus = length(vec3{0.15f, 1, 0.62f} - c.eye); c.aperture = 0.004f; }, 0.7f).fade(1, 0.35f).wait(1e6f);
 }
 void Game::stepResult(const PadState* pad, const u32* pressed, float dt) {
-  if (modeT < 1.2f) return; const bool two = screen_.two && length(vec2{pad[1].lx, pad[1].ly}) > length(vec2{pad[0].lx, pad[0].ly}); const int k = menu_.update(two ? pad[1] : pad[0], pressed[0] | (screen_.two ? pressed[1] : 0), dt); if (k == 0) startMatch(); else if (k == 1) go(Mode::Where); else if (k == 2) go(Mode::Select); else if (k == 3) go(Mode::Title);
+  party_.before(dt); if (party_.on()) { energy_ = party_.heat(); if (modeT > 1 && !party_.settled() && ((pressed[0] | pressed[1]) || pad[0].tapX >= 0)) { party_.skip(); return; } } if (party_.on() ? party_.since() < 0.4f || !party_.settled() : modeT < 1.2f) return; const bool two = screen_.two && length(vec2{pad[1].lx, pad[1].ly}) > length(vec2{pad[0].lx, pad[0].ly}); const int k = menu_.update(two ? pad[1] : pad[0], pressed[0] | (screen_.two ? pressed[1] : 0), dt); if (k == 0) startMatch(); else if (k == 1) go(Mode::Where); else if (k == 2) go(Mode::Select); else if (k == 3) go(Mode::Title);
 }
 
 // ---------------------------------------------------------------- how it all sounds and feels
 void Game::versusAir(float dt) {
   const bool on = mode == Mode::Match; aud::focus(0); aud::crowd(mode == Mode::Select ? 0.18f : mode == Mode::Where || trip_.on ? 0.0f : energy_, on ? mood_ : 0); aud::listener(rig.cam.eye, normalize(rig.cam.at - rig.cam.eye), {0, 1, 0}); sound_.idling(0.4f); aud::gain(hMusic_, 0, 0.8f); aud::gain(hBreath_, 0, 0.3f); aud::gain(hTruck_, 0, 0.3f);
   if (!hTheme_) hTheme_ = aud::loop("versus_theme", {}, 0, false);      // on a web page it may arrive after the menu; until then the title's music goes on
-  const float theme = mode == Mode::Select || mode == Mode::Where ? 0.70f : mode == Mode::Result ? 0.35f : 0; aud::gain(hTheme_ ? hTheme_ : hTitle_, theme, 0.8f); if (hTheme_) aud::gain(hTitle_, 0, 0.8f); float most = 0;
+  const float theme = mode == Mode::Select || mode == Mode::Where ? 0.70f : mode == Mode::Result && !(party_.on() && (party_.sings() || !party_.settled())) ? 0.35f : 0; aud::gain(hTheme_ ? hTheme_ : hTitle_, theme, 0.8f); if (hTheme_) aud::gain(hTitle_, 0, 0.8f); float most = 0;
   for (int i = 0; i < 2; i++) {
     hurtOf_[i] = maxf(hurtOf_[i] - dt * 1.1f, 0); const bool sore = on && match.phase == PH_FIGHT; lowOf_[i] += ((sore ? smoothstepf(0.34f, 0.10f, match.hp[i]) : 0) - lowOf_[i]) * damp(sore ? 3.0f : 6.0f, dt); most = maxf(most, lowOf_[i]);
     if (hVs_[i]) { const float b = duelOn_ ? duel_.strain[i] : 0; aud::move(hVs_[i], duel_.a[i].ok() && !duel_.a[i].bones.empty() ? duel_.a[i].headCenter() : vec3{}); aud::gain(hVs_[i], on ? 0.15f + 0.6f * b : 0, 0.25f); aud::pitch(hVs_[i], 0.88f + 0.26f * b); }
@@ -237,5 +239,5 @@ void Game::postcard() {
   if (!crowd_.calm) { crowd_.calm = true; crowd_.reset(); } bare = true; for (Actor& a : duel_.a) a.fade = 0; const auto& v = arena().scene.view; gfx::Camera& k = rig.cam; k.eye = v.eye; k.at = v.at; k.fov = v.fov * DEG; k.roll = 0; k.focus = 12; k.aperture = 0;
 }
 void Game::pickFighters(const char* one, const char* two) { const char* n[2] = {one, two}; for (int i = 0; i < 2; i++) { const int k = rosterIndex(n[i]); if (k >= 0 && available(k)) screen_.side[i].at = k; else logf("no fighter called %s", n[i]); } }
-void Game::playOut() { startMatch(); for (int n = 0; n < 60 * 60 * 8 && match.phase != PH_OVER; n++) { if (match.phase == PH_BREAK) match.nextRound(); const Keys a = brain_[0].think(match), b = brain_[1].think(match); match.step(a, b); } matchBefore = match; duel_.reset(match); go(Mode::Result); }
+void Game::playOut() { startMatch(); for (int n = 0; n < 60 * 60 * 8 && match.phase != PH_OVER; n++) { if (match.phase == PH_BREAK) match.nextRound(); const Keys a = brain_[0].think(match), b = brain_[1].think(match); match.step(a, b); } if (winner >= 0) { match.winner = winner; if (match.ending == END_DRAW) match.ending = END_KO; } matchBefore = match; duel_.reset(match); go(Mode::Result); }
 }  // namespace game

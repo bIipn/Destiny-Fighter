@@ -1,6 +1,7 @@
 // The whole game, from the main menu to the end card: the story's fight, and Versus.
 #pragma once
 #include "fight/fight.h"
+#include "game/party.h"
 #include "game/ambience.h"
 #include "game/camera.h"
 #include "game/cash.h"
@@ -39,7 +40,7 @@ class Game {
   int thumbs() const;                                          // which buttons a phone shows on the glass: 0 none (menus take taps), 1 only pause. The story: 2 on his feet, 3 on top of Truck, 4 held: pull. Versus: 5 on his feet, 6 the same with the signature move ready, 7 on top, 8 held or underneath: pull, 9 knocked down
   // Versus
   fight::Versus match, matchBefore; int level = 1, keep = 4;   // level: how good the computer is, 0 to 2. keep: how many fighters may stay in memory at once
-  bool demo = false, special = false; float gore = 0; void pickFighters(const char* one, const char* two); void playOut(); void portrait(); void postcard(); bool bare = false;      // bare: one fighter, or only the place, and nothing written over it. tools: special: both start with their special move ready; gore: they have already fought for a while, 0 to 1; the computer plays both; choose the two; jump to the result
+  bool demo = false, special = false; int winner = -1; std::string likes; float gore = 0; void pickFighters(const char* one, const char* two); void playOut(); void portrait(); void postcard(); bool bare = false;      // bare: one fighter, or only the place, and nothing written over it. tools: special: both start with their special move ready; gore: they have already fought for a while, 0 to 1; the computer plays both; choose the two; jump to the result
   bool versusMode() const;
 
   void faceCam(int i, float side, float far) { const Actor& x = duel_.a[i]; const vec3 h = x.headCenter(); rig.cam.at = h; rig.cam.eye = h + rotate(yawQuat(side), x.faceDir()) * far; rig.cam.fov = 25 * DEG; rig.cam.aperture = 0; }      // tools: --face 1,30,0.9: the camera before his face, 30 degrees to the side, 90 cm away
@@ -57,7 +58,7 @@ class Game {
   void intro(); void cornerScene(); void wonScene(); void payoff(); void failScene(); void titleScene(); void stage(); void clearRing(); void walk(Actor& a, vec3 to, float seconds, const char* clipName);
   void hold(const Actor& a, int hand, const char* model, vec3 off = {}, float turn = 0);      // something in a hand (0 left, 1 right) until the next stage(). off: along the palm toward the thumb, toward the finger tips, out of the palm
   struct Held { const Actor* who; int hand, model; vec3 off; float turn; }; std::vector<Held> held_; Cash cash_; float rollT_ = -1, winTo_ = 0;
-  Duel duel_; Cast cast_; Crowd crowd_; GroundFx fx_; Blood blood_; Ambience sound_; World world_; Voice voice_; Hud hud_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};
+  Duel duel_; Cast cast_; Crowd crowd_; GroundFx fx_; Blood blood_; Ambience sound_; World world_; Voice voice_; Hud hud_; Party party_; Menu menu_, pause_; gfx::Frame frame_; Rng rng_{3};
   fight::Fight bell_; bool haveBell_ = false, assist_ = false, learned_ = false, duelOn_ = false, tapped_ = false, rumble_ = true, effects_ = true, cornerPick_ = false; fight::Corner advice_ = fight::C_NONE;
   float aside_[6] = {1, 1, 1, 1, 1, 1};                        // the cast in a fight: whoever gets between the camera and the two of them goes, like the crowd does
   Pace pace_; float dt_ = 1 / 60.0f, energy_ = 0.2f, mood_ = 0, read_ = 0, hurt_ = 0, low_ = 0, beat_ = 0, dark_ = 1, over_ = 0, idleT_ = 0, noiseT_ = 1, cornerT_ = 0, pickT_ = 0, time_ = 0, bars_ = 0, skip_ = 0, exposure_ = 1, still_ = 0, place_ = -1, tape_ = -1, title_ = 0, musicK_ = 0, helpT_ = -1; u32 latched_ = 0, was_ = 0; bool there_ = false; std::string why_, tip_;

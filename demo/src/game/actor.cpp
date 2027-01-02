@@ -22,7 +22,10 @@ const FaceKey kFace[] = {
   {FACE_ANGRY, "BrowDown", 1.0f}, {FACE_ANGRY, "NoseSneer", 0.6f}, {FACE_ANGRY, "EyeSquint", 0.35f}, {FACE_ANGRY, "MouthFrown", 0.5f}, {FACE_ANGRY, "MouthPress", 0.4f},
   {FACE_WORRY, "BrowInnerUp", 0.9f}, {FACE_WORRY, "MouthFrown", 0.5f}, {FACE_WORRY, "EyeWide", 0.35f},
   {FACE_JOY, "MouthSmile", 0.85f}, {FACE_JOY, "BrowInnerUp", 0.4f}, {FACE_JOY, "BrowOuterUp", 0.5f}, {FACE_JOY, "EyeSquint", 0.3f}, {FACE_JOY, "JawOpen", 0.42f}, {FACE_JOY, "CheekSquint", 0.7f},
-  {FACE_OUT, "EyeBlink", 0.92f}, {FACE_OUT, "JawOpen", 0.28f}};
+  {FACE_OUT, "EyeBlink", 0.92f}, {FACE_OUT, "JawOpen", 0.28f},
+  {FACE_GRIN, "MouthSmile", 0.95f}, {FACE_GRIN, "MouthDimple", 0.5f}, {FACE_GRIN, "CheekSquint", 0.75f}, {FACE_GRIN, "EyeSquint", 0.45f}, {FACE_GRIN, "BrowOuterUp", 0.25f}, {FACE_GRIN, "MouthUpperUp", 0.18f},      // teeth, but the mouth stays shut
+  {FACE_ROAR, "JawOpen", 0.95f}, {FACE_ROAR, "MouthStretch", 0.5f}, {FACE_ROAR, "MouthUpperUp", 0.5f}, {FACE_ROAR, "MouthLowerDown", 0.5f}, {FACE_ROAR, "NoseSneer", 0.45f}, {FACE_ROAR, "EyeSquint", 0.5f}, {FACE_ROAR, "CheekSquint", 0.6f},
+  {FACE_WONDER, "BrowInnerUp", 0.8f}, {FACE_WONDER, "BrowOuterUp", 0.9f}, {FACE_WONDER, "EyeWide", 0.7f}, {FACE_WONDER, "JawOpen", 0.22f}};
 bool has(const std::string& s, const char* part) { std::string a, b; for (char c : s) a += char(tolower(c)); for (const char* p = part; *p; p++) b += char(tolower(*p)); return a.find(b) != std::string::npos; }
 }
 
@@ -30,10 +33,10 @@ bool Actor::create(const char* name, float sc) {
   model = person(name); scale = sc; if (model < 0) return false;
   mesh = &meshOf(model); bones.assign(NUM_BONES, {}); below_.assign(NUM_BONES, 0); static int count = 0; seed_ = ++count; blinkT_ = 1 + fabsf(hash1(seed_ * 7)) * 3;
   Pose b; bindPose(*mesh, b); std::vector<xform> w(NUM_BONES); poseToWorld(*mesh, b, {}, 1, w.data()); headFwd_ = conj(w[B_HEAD].q); thighFwd_[0] = conj(w[B_L_THIGH].q); thighFwd_[1] = conj(w[B_R_THIGH].q); morph_.assign(mesh->morphs.size(), 0.0f);
-  visIdx_.assign(15, -1); loose.load((std::string(plat::assetRoot()) + "characters/" + name + ".rig").c_str(), *mesh);
+  visIdx_.assign(15, -1); for (int& b : bellyShape_) b = -1; lids_.clear(); jaws_.clear(); eye_.clear(); shapes_.clear(); bellyRest_ = conj(w[B_SPINE].q); loose.load((std::string(plat::assetRoot()) + "characters/" + name + ".rig").c_str(), *mesh);
   for (size_t k = 0; k < mesh->morphs.size(); k++) {
-    const std::string& n = mesh->morphs[k].name; char vi[8]; for (int i = 0; i < 15; i++) { snprintf(vi, sizeof vi, "VI_%02d", i); if (has(n, vi)) visIdx_[size_t(i)] = int(k); } if (!has(n, "AK_")) continue;
-    if (has(n, "EyeBlink")) lids_.push_back(int(k)); if (has(n, "JawOpen")) jaws_.push_back(int(k)); for (auto& f : kFace) if (has(n, f.part)) shapes_.push_back({f.f, int(k), f.w, has(n, "Mouth") || has(n, "Jaw")});
+    const std::string& n = mesh->morphs[k].name; char vi[8]; for (int i = 0; i < 15; i++) { snprintf(vi, sizeof vi, "VI_%02d", i); if (has(n, vi)) visIdx_[size_t(i)] = int(k); } for (int i = 0; i < 3; i++) { const char axis[] = {char('X' + i), 0}; if (n.size() > 6 && has(n, (std::string("Belly") + axis).c_str())) bellyShape_[i] = int(k); } if (!has(n, "AK_")) continue;
+    if (has(n, "EyeBlink")) { lids_.push_back(int(k)); eye_.push_back(has(n, "Right")); } if (has(n, "JawOpen")) jaws_.push_back(int(k)); for (auto& f : kFace) if (has(n, f.part)) shapes_.push_back({f.f, int(k), f.w, has(n, "Mouth") || has(n, "Jaw")});
   }
   for (int i = 0; i < 2; i++) {
     const int F = i ? B_R_FOOT : B_L_FOOT; const xform in[2] = {inverse(w[size_t(F)]), inverse(w[size_t(F + 1)])}; float most[2][14]; Sole at[2][14]; for (auto& m : most) for (float& v : m) v = -1e9f;
@@ -124,6 +127,7 @@ void Actor::pose(float dt) {
   for (const Thrown& h : thrown) if (h.k > 0 && h.limb >= 0 && h.limb < LEFT_LEG) { const quat q = fromRotVec(rotate(turn, h.s.trunk) * (-0.38f * h.k)); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }      // and his eyes stay on the other man
   // ---- being hit: neck and spine whip and settle
   if (length2(spine_.x) > 1e-7f) { quat q = fromRotVec(clampLen(spine_.x, 0.55f) * 0.5f); turnFrom(B_SPINE, q); turnFrom(B_SPINE2, q); } if (length2(waist_.x) > 1e-7f) turnFrom(B_SPINE, fromRotVec(soften(waist_.x, 0.30f))); if (length2(chest_.x) > 1e-7f) { quat q = fromRotVec(soften(chest_.x, 0.40f) * 0.5f); turnFrom(B_SPINE1, q); turnFrom(B_SPINE2, q); } if (length2(neck_.x) > 1e-7f) { quat q = fromRotVec(clampLen(neck_.x, 0.9f) * 0.5f); turnFrom(B_NECK, q); turnFrom(B_HEAD, q); }
+  if (man && plantK_ > 0.01f) { backLimit(); collarLimit(); }
   // ---- eyes on something
   if (watching && watching->ok() && !watching->bones.empty()) lookAt = watching->headCenter();
   lookK_ += (look - lookK_) * damp(lookFade, dt); if (lookK_ > 0.01f) {
@@ -137,9 +141,10 @@ void Actor::pose(float dt) {
   for (int h = 0; h < 2; h++) if (fistK[h] > 0.005f) { int a = h ? B_R_ARM : B_L_ARM, e = h ? B_R_FORE : B_L_FORE, w = h ? B_R_HAND : B_L_HAND; vec3 to = bones[size_t(w)].p + clampLen(fist[h] - bones[size_t(w)].p, 0.42f) * fistK[h]; vec3 d = normalize(to - bones[size_t(a)].p); float over = length(to - bones[size_t(a)].p) - (length(bones[size_t(e)].p - bones[size_t(a)].p) + length(bones[size_t(w)].p - bones[size_t(e)].p)); if (over > 0) { vec3 ax = cross(bones[size_t(a)].p - bones[B_SPINE].p, d); turnFrom(B_SPINE, fromRotVec(clampLen(ax, 1) * minf(over * 1.6f, 0.35f))); } quat keep = bones[size_t(w)].q; reach(a, e, w, to, bones[size_t(e)].p - bones[size_t(a)].p + vec3{0, -0.05f, 0}); quat fix = normalize(keep * conj(bones[size_t(w)].q)); turnFrom(w, scaleRot(fix, 0.6f)); }
   if (thrown[0].k > 0 && thrown[0].limb >= 0) drifts(thrown[0], turn); armsGive(dt); if (!fitted) ownFace(dt);
   for (int i = 0; i < 2; i++) { const int F = i ? B_R_FOOT : B_L_FOOT; shown_[i] = bones[size_t(F)].p; const vec3 ball = bones[size_t(F + 1)].p; if (dt > 0.004f) ballV_[i] = fresh_ ? vec3{} : (ball - shownBall_[i]) * (1 / dt); shownBall_[i] = ball; shownFoot_[i] = bones[size_t(F)].q; shownKnee_[i] = bones[size_t(F - 1)].p - (bones[size_t(F - 2)].p + bones[size_t(F)].p) * 0.5f; const vec3 toe = flat(shownBall_[i] - shown_[i]); if (fresh_ || length2(toe) > 0.0036f) shownYaw_[i] = yawOf(toe); }
-  // ---- the belly lags behind the body
-  vec3 b = bones[B_SPINE].p; if (!bellySet_ || dt > 0.2f) { bellyWorld_ = b; bellyVel_ = {}; bellySet_ = true; } { int n = 1 + int(dt * 240); float hh = dt / n, w = TAU * 3.1f; for (int i = 0; i < n; i++) { bellyVel_ += ((b - bellyWorld_) * (w * w) - bellyVel_ * (2 * 0.22f * w)) * hh; bellyWorld_ += bellyVel_ * hh; } if (length(bellyWorld_ - b) > 0.35f) { bellyWorld_ = b; bellyVel_ = {}; } }
+  // ---- the belly lags behind the body. A body with shapes for it swings heavier, and only when he speeds up, lands or is hit, not because he walks
+  vec3 b = bones[B_SPINE].p; const bool heavy = bellyShape_[0] >= 0; if (!bellySet_ || dt > 0.2f) { bellyWorld_ = bellyWas_ = b; bellyVel_ = {}; bellySet_ = true; } { int n = 1 + int(dt * 240); float hh = dt / n, w = TAU * (heavy ? 3.5f : 3.1f), z = heavy ? 0.24f : 0.22f; const vec3 goes = heavy ? (b - bellyWas_) * (1 / dt) : vec3{}; for (int i = 0; i < n; i++) { const vec3 to = heavy ? lerp(bellyWas_, b, float(i + 1) / float(n)) : b; bellyVel_ += ((to - bellyWorld_) * (w * w) - (bellyVel_ - goes) * (2 * z * w)) * hh; bellyWorld_ += bellyVel_ * hh; } bellyWas_ = b; if (length(bellyWorld_ - b) > 0.35f) { bellyWorld_ = b; bellyVel_ = {}; } }
   faceUpdate(dt); loose.update(bones, *mesh, scale, dt); fresh_ = false;
+  if (heavy) { const vec3 o = rotate(conj(bones[B_SPINE].q * bellyRest_), bellyWorld_ - b) * (100 / scale); const float v[] = {o.x, o.y, o.z}; for (int i = 0; i < 3; i++) if (bellyShape_[i] >= 0) morph_[size_t(bellyShape_[i])] = v[i] * 3.0f / (3.0f + fabsf(v[i])); }      // in centimetres, along his own left, up and ahead
   // ---- a fight asks for these anew for every picture; without one they melt away
   for (Thrown& h : thrown) { h.k *= expf(-13 * dt); h.wrist *= expf(-13 * dt); if (h.k < 0.004f) h.k = 0; } for (Tread& t : tread) t = {}; stands = nullptr; brace = due = {}; upright = 0;
 }
@@ -156,15 +161,6 @@ void Actor::blows(quat* q, vec3& hip, quat turn, float hipH, float dt, float own
       if (share > 0) q[i] = normalize(q[i] * scaleRot(normalize(conj(from.q[i]) * now.q[i]), k * share)); }
     if (!low) hip += rotate(turn, clampLen(now.hip - from.hip, 0.16f)) * (hipH * k * 0.7f);
   }
-}
-
-// A neck only bends so far. Whatever the clip, the blow and the eyes ask for together, the head stays on the man.
-void Actor::neckLimit() {
-  auto turned = [&](int b) { return normalize(bones[size_t(b)].q * mesh->invBind[size_t(b)].q); };          // how far this bone is from where it is on the resting body
-  auto soft = [](float x, float back, float ahead) { const float L = x < 0 ? back : ahead, a = fabsf(x) / L; return a < 0.65f ? x : (x < 0 ? -L : L) * (0.65f + 0.35f * tanhf((a - 0.65f) / 0.35f)); };
-  const quat chest = turned(B_SPINE2); const vec3 r = toRotVec(normalize(conj(chest) * turned(B_HEAD))), s{soft(r.x, 0.80f, 0.85f), soft(r.y, 1.25f, 1.25f), soft(r.z, 0.62f, 0.62f)};      // back and forward, round, over to the side
-  if (length2(r - s) < 1e-5f) return;
-  const quat want = normalize(chest * fromRotVec(s)); turnFrom(B_NECK, scaleRot(normalize(want * conj(turned(B_HEAD))), 0.6f)); turnFrom(B_HEAD, normalize(want * conj(turned(B_HEAD))));
 }
 
 void Actor::moveHead(vec3 by) {
@@ -206,7 +202,7 @@ void Actor::simpleFace(float blink) {
   for (auto& t : kTug) for (size_t i = 0; i < (t.pair ? 2u : 1u); i++) { const float out = i ? 1.0f : -1.0f; vec3 d{out * (t.cheer[0] * cheer + t.wince[0] * wince), t.cheer[1] * cheer + t.wince[1] * wince, t.cheer[2] * cheer + t.wince[2] * wince}; bones[t.bone + i].p += rotate(hf, d * (0.001f * scale)); }
   auto swing = [&](size_t b, vec3 about, float a) { const quat r = axisAngle(side, a); bones[b].p = about + rotate(r, bones[b].p - about); bones[b].q = r * bones[b].q; };
   const float open = maxf(0.22f * cheer * sqrtf(cheer), 0.16f * jaw) + 0.07f * wince; const vec3 hinge = bones[JAW].p; for (size_t b = JAW; b <= LOWER_LIP; b++) swing(b, hinge, open);
-  const float shut = sat(maxf(maxf(blink, lid_), maxf(0.75f * wince, 0.2f * cheer))); for (size_t i = 0; i < 2; i++) { const vec3 eye = bones[R_EYE + i].p; swing(UPPER_LIDS + i, eye, 0.75f * shut); swing(LOWER_LIDS + i, eye, -0.16f * shut); }
+  for (size_t i = 0; i < 2; i++) { const float shut = sat(maxf(maxf(maxf(blink, lid_), lids[1 - i]), maxf(0.75f * wince, 0.2f * cheer))); const vec3 eye = bones[R_EYE + i].p; swing(UPPER_LIDS + i, eye, 0.75f * shut); swing(LOWER_LIDS + i, eye, -0.16f * shut); }
 }
 
 void Actor::faceUpdate(float dt) {
@@ -215,11 +211,11 @@ void Actor::faceUpdate(float dt) {
   if (morph_.empty()) return simpleFace(bl);
   std::fill(morph_.begin(), morph_.end(), 0.0f); float talk = 0; if (visemes) for (int i = 0; i < 15; i++) if (visIdx_[size_t(i)] >= 0) { morph_[size_t(visIdx_[size_t(i)])] = visemes[i]; if (i) talk += visemes[i]; } talk = sat(talk);
   for (auto& sh : shapes_) morph_[size_t(sh.morph)] += faceW_[sh.face] * sh.w * (sh.mouth ? 1 - 0.75f * talk : 1.0f);
-  for (int k : lids_) morph_[size_t(k)] = maxf(morph_[size_t(k)], maxf(bl, lid_)); for (int k : jaws_) morph_[size_t(k)] = maxf(morph_[size_t(k)], jaw * (1 - talk)); for (auto& m : morph_) m = sat(m);
+  for (size_t i = 0; i < lids_.size(); i++) { float& m = morph_[size_t(lids_[i])]; m = maxf(m, maxf(maxf(bl, lid_), lids[eye_[i]])); } for (int k : jaws_) morph_[size_t(k)] = maxf(morph_[size_t(k)], jaw * (1 - talk)); for (auto& m : morph_) m = sat(m);
 }
 
 void Actor::submit(gfx::Frame& f, int key) const {
   if (!ok() || fade <= 0.01f || bones.empty()) return;
-  gfx::Person p; p.model = model; p.key = key; p.bones = bones.data(); p.scale = scale; p.morphs = morph_.empty() ? nullptr : morph_.data(); p.tint = tint; p.jiggle = clampLen(bellyWorld_ - bones[B_SPINE].p, 0.05f); p.fade = fade; p.sweat = sweat; p.dust = dust; p.glow = glow; p.wounds = wounds; p.shadow = shadow; f.people.push_back(p);
+  gfx::Person p; p.model = model; p.key = key; p.bones = bones.data(); p.scale = scale; p.morphs = morph_.empty() ? nullptr : morph_.data(); p.tint = tint; if (bellyShape_[0] < 0) p.jiggle = clampLen(bellyWorld_ - bones[B_SPINE].p, 0.05f); p.fade = fade; p.sweat = sweat; p.dust = dust; p.glow = glow; p.aura = aura; p.wounds = wounds; p.shadow = shadow; f.people.push_back(p);
 }
 }  // namespace game

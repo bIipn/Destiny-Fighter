@@ -14,7 +14,7 @@ constexpr int MASK = 512, LIGHT = 384, MAX_LAYERS = 6, LOSS = 512, CLOSE_LAMPS =
 struct View { const Frame* f = nullptr; float asp = 1, th = 1; vec3 eye, fwd, right, up, rayX, rayY, side[4], bounce; mat4 vp; int columns = 1280, lines = 720; vec2 use{1, 1}; };      // side: the four sides of the view, pointing outward. columns, lines: pixels; use: which part of the full-size pictures they fill
 bool inView(const View& v, vec3 middle, float r);
 bool inView(const View& v, vec3 lo, vec3 hi);
-struct Lamp { vec3 pos, dir, right, up, color; float power = 0, half = 0, width = 1; bool shadow = false; u64 key = 0; bool spot() const { return width < 0; } };      // one Light, ready to use. right, up: shorter than one metre where its beam is spread wider. key: changes when it moves. spot: the round spotlight, the only one that moves all the time
+struct Lamp { vec3 pos, dir, right, up, color; float power = 0, half = 0, width = 1; bool shadow = false, moves = false; u64 key = 0; bool spot() const { return width < 0 && moves; } };      // one Light, ready to use. right, up: shorter than one metre where its beam is spread wider. key: changes when it moves. spot: the round spotlight, the only one that moves all the time
 extern std::vector<Lamp> gLamps;
 float reach(const Lamp& l, vec3 p);                             // light of one lamp at a point, shadows aside
 void begin(Shader& s, const View& v, bool lamps);               // makes it the current shader and, once per picture, tells it about the camera, the air and all lamps
@@ -73,7 +73,7 @@ void peopleAttribs(int stride);
 bool worldInit();
 void addThing(int model, SmallMesh&& s, const Defs& defs); void dropThing(int model);
 void prepareWorld(const Frame& f);                              // puts everything that never moves together, when it has changed
-void drawWorld(const View& v);
+void drawWorld(const View& v, bool sheer = false);             // sheer: only what one sees through, once everything else is there
 void drawNeon(const View& v, GLuint scene, int w, int h, vec2 use);      // what shines all by itself, into the picture of what glows: scene is the finished picture, w and h the size of the small one
 void drawGround(const View& v);
 struct Still { GLuint vao = 0; int count = 0, version = 0; }; const Still& stillShadows();                                                              // everything that never moves, as one coarse mesh for shadows

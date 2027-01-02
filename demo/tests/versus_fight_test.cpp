@@ -1,4 +1,4 @@
-// Pretend Versus fights between all fourteen, checked at every step:  versus_fight_test [fights, 1500 if you don't say]
+// Pretend Versus fights between all fifteen, checked at every step:  versus_fight_test [fights, 1500 if you don't say]
 // Leaves with an error if anything breaks a rule: somebody jumps, stands inside the other man or outside the circle, a clip starts in the wrong place, a state lasts too long,
 // a button does nothing, a hold goes on for ever, a signature move that nobody can stop, or a fight that can't be replayed. Whether it is fair is the business of versus_fight_balance.
 #include <cmath>

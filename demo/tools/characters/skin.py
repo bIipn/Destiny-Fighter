@@ -110,6 +110,13 @@ def brows(p, rgb, amount=0.8, length=13, thick=1.0, gap=None, seed=6, per=7.0, s
 
 EARS = ((0.243, 0.345), (0.757, 0.345))
 
+def mark(p, at, size, leaves=(0.56, 0.44, 0.39), turn=0.0, seed=31):
+    """A birthmark: a flat brown patch in the skin with an uneven edge. at: its middle on the head picture; size: length (down the face) and width in metres on the avatar; leaves: how much of the
+    skin's own red, green and blue it lets through, so pores, shine and every small unevenness stay visible in it. Call after pores."""
+    t = p.t["head"]; s = p.size["head"]; cv = p.canvas("head"); q = cv.pos.astype(np.float32); i, j, o = int(at[1] * s), int(at[0] * s), max(s // 256, 2); c = q[i, j]; unit = lambda v: v / max(float(np.linalg.norm(v)), 1e-9); down = unit(q[i + o, j] - q[i - o, j]); over = q[i, j + o] - q[i, j - o]; over = unit(over - down * float(over @ down))
+    d = q - c; u, v = d @ down, d @ over; u, v = u * np.cos(turn) + v * np.sin(turn), v * np.cos(turn) - u * np.sin(turn); near = cv.on & (np.linalg.norm(d, axis=-1) < 1.2 * max(size)); r = np.hypot(u / (size[0] / 2), v / (size[1] / 2)); n = [pt.noise(s, s * w / 0.5, seed + k, 2) for k, w in enumerate((0.0042, 0.0016))]
+    k = (pt.smooth(1.10, 0.86, r + 0.34 * n[0] + 0.14 * n[1]) * near * p.head["skin"]).astype(np.float32); t["color"] = np.clip(t["color"] * (1 - k[..., None] * (1 - np.array(leaves, np.float32) * (1 + 0.10 * n[1])[..., None])), 0, 1).astype(np.float32); return k
+
 def scalp(p, rgb, seed=8):
     """Paint the shaved and combed hair under the cards in one colour: every texel is part skin, part hair, by how dark it was."""
     t = p.t["head"]; s = p.size["head"]; c = t["color"]; h = p.head["hair"]; L = pt.luma(c); k = p.head["skin"]; light, dark = pt.luma(np.median(c[k > 0.9], axis=0)), np.percentile(L[h > 0.9], 20); near = pt.blur(h, s / 200); w = pt.smooth(0.03, 0.35, near) * p.head["face"] * (1 - np.maximum(*(blob(s, e, 0.050, 0.085, 0.15) for e in EARS))); a = np.clip((light * 0.86 - L) / max(light * 0.86 - dark, 0.05), 0, 1)

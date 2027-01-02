@@ -45,7 +45,9 @@ Things, as on the lot (`CONTRACTS.md`, "The place"):
 
     mesh   <name> <file.dfm> [phone=triangles]                   phone: how many triangles the small copy may have
     put    <mesh> x y z yaw [scale=] [tint=r,g,b] [hours=]       one of them stands there; many of the same mesh cost one draw
-    seat   stand|hood|bed|roof|tailgate x y z yaw                somebody may stand or sit here and looks along yaw
+    seat   stand|hood|bed|roof|tailgate x y z yaw [calm=1] [who=crowd07] [tint=r,g,b]
+                                              somebody may stand or sit here and looks along yaw. calm: he is at work there and does not cheer, jump or wave; these places are filled first;
+                                              who: which of the people stands there; tint: the colour of his clothes (a team, a uniform)
     glow   x y z r g b radius [hours=]                           light without a shadow, for the surroundings only
     truck, lamp, mark, flare                                     the pickups of the lot, their lamps, the spots of the story, the flare stack
 
@@ -57,7 +59,7 @@ The place:
                                               night: glowcolor and glowdir (the town over the horizon), moondir, moon, stars
                                               fill, lamps, glows, clouds, haze, beams, exposure: how strong, 1 is as on the lot
     light  x y z  tx ty tz  r g b power width [spread=] [gap=] [flicker=] [shadow=0] [hours=]
-                                              a lamp that shines from one point toward another and lights the men. width: how wide it opens, below 0 for a lamp that shines all round;
+                                              a lamp that shines from one point toward another and lights the men. width: how wide it opens; below 0 a round beam, that many metres to each side for every metre it goes;
                                               spread: how soft its edge is; gap: between two headlights of one pair; flicker: 0 steady, 0.018 a lamp, 0.15 a fire
     move   <mesh> spin ax ay az turns_per_second | sway degrees seconds | blink seconds | ride x y z seconds   [phase=0..1] [every=s lasts=s [burn=1]]
                                               everything put with this mesh moves. every and lasts: only now and then, like a firework wheel; burn: and it is only there while it burns
@@ -75,5 +77,5 @@ The place:
 Sounds: a step or a fall first asks for its name with the ground behind it (`step_stone`), then for the plain one. What the people shout is `shout_<short name>`.
 
 ## The flags in materials.txt
-`ground` and `floor` are what one stands on (they take blood, sweat and tracks); `laid` lies on the ground, like a line or a mat. `alpha` is a cut-out, `twoside` is seen from behind, `thin` lets light through (paper, cloth, leaves), `glass` mirrors, `painted` carries its own light and needs no lamp (mountains, far houses), `noshadow` throws none, `large` keeps its full 1024 dots on the phone.
+`ground` and `floor` are what one stands on (they take blood, sweat and tracks); `laid` lies on the ground, like a line or a mat. `alpha` is a cut-out, `twoside` is seen from behind, `thin` lets light through (paper, cloth, leaves), `glass` mirrors, `painted` carries its own light and needs no lamp (mountains, far houses), `noshadow` throws none, `large` keeps its full 1024 dots on the phone, `sheer` (together with `alpha`) is seen through evenly instead of being cut out: wire, light in the haze. The PS5 leaves out a share of its dots that changes with every picture, and the smoothing over time turns that into a veil; the phone blends it in a pass of its own, from back to front. So a fence neither flickers nor hides who stands behind it.
 Paper, leaves and cloth move in the wind where the model leaves a corner loose: the fourth part of the corner's colour below 1, up to 12 cm at 0.

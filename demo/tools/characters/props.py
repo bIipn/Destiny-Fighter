@@ -167,9 +167,9 @@ def dome(at, nrm, r, h, box, sides=12, tall=1.0):
 
 SNAPS = [(0.4827, 0.4184), (0.5169, 0.4169), (0.5059, 0.4471), (0.5040, 0.5059), (0.5044, 0.5607), (0.5063, 0.6103), (0.5081, 0.6588), (0.4353, 0.5055), (0.5640, 0.5051)]      # where Wood_Male_01's shirt closes
 
-def snaps(p, places=SNAPS, size=0.0062, buckle=None):
-    """Pearl snaps that catch the light, and a silver belt buckle (buckle: height above the ground) if wanted."""
-    sheets = [dome(q, n, size, 0.0022, (0.02, 0.02, 0.48, 0.48)) for q, n in zip(*p.spot("body", places))]
+def snaps(p, places=SNAPS, size=0.0062, buckle=None, at=()):
+    """Pearl snaps that catch the light, and a silver belt buckle (buckle: height above the ground) if wanted. places: on the body picture; at: places seen from ahead, in metres."""
+    sheets = [dome(q, n, size, 0.0022, (0.02, 0.02, 0.48, 0.48)) for q, n in [*(zip(*p.spot("body", places)) if len(places) else ()), *(p.front(x, y) for x, y in at)]]
     if buckle: q, n = p.front(0.0, buckle); sheets.append(dome(q + [0, 0, 0.004], [0, 0.10, 1], 0.046, 0.0050, (0.52, 0.02, 0.98, 0.98), 24, 0.68))
     size = 256; x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size); r = np.hypot(x - 0.25, y - 0.25) / 0.23; c = np.ones((size, size, 3), np.float32) * np.array([0.86, 0.83, 0.80]); c *= (1 + 0.10 * pt.noise(size, 26, 3, 3))[..., None] * np.array([1.0, 1.0, 1.0]); c = pt.mix(c, np.array([0.50, 0.49, 0.47], np.float32), pt.smooth(0.80, 0.88, r)); e = np.hypot((x - 0.75) / 0.23, (y - 0.5) / 0.48); an = np.arctan2(y - 0.5, (x - 0.75) * 2); rope = 0.5 + 0.5 * np.sin(an * 34); leaf = 0.5 + 0.5 * np.sin(an * 7 + np.sin(e * 11) * 2.2); metal = 0.62 + 0.16 * leaf * (e < 0.8) + 0.20 * rope * (e > 0.84); c = np.where((x > 0.5)[..., None], metal[..., None] * np.array([1.0, 0.97, 0.90]), c)
     h = np.where(x > 0.5, leaf * (e < 0.8) * 2 + rope * (e > 0.84) * 2, 0).astype(np.float32); rough = np.where(x > 0.5, 0.22 + 0.10 * leaf, 0.16).astype(np.float32); pin(p, sheets, "snaps", {"color": np.clip(c, 0, 1).astype(np.float32), "normal": pt.bump(h, 1.0), "rough": rough, "skin": np.zeros((size, size), np.float32)})

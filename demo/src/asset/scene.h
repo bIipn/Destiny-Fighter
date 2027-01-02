@@ -14,7 +14,7 @@ constexpr u32 AT_ANY_HOUR = 7; inline u32 hourBit(int hour) { return 1u << hour;
 struct SceneMesh { std::string name, file; vec3 lamp{0.7f, 0.9f, 2.6f}; bool hasLamp = false; int phone = 0; };                            // phone: how many triangles its small copy may have, 0 if nobody said
 struct ScenePut { int mesh; vec3 pos; float yaw = 0, scale = 1; vec3 tint{1, 1, 1}; int on = 0; u32 hours = AT_ANY_HOUR; };                // on: bolted to this pickup, counted from 1, and gone when it is
 struct SceneTruck { int mesh; vec3 pos; float yaw = 0; vec3 tint{1, 1, 1}; int lamp = LAMP_WARM; float power = 1; };
-struct SceneSeat { int kind; vec3 pos; float yaw = 0; };
+struct SceneSeat { int kind; vec3 pos; float yaw = 0; bool calm = false; std::string who; vec3 tint{0, 0, 0}; };      // calm: watches quietly all evening. who: only this one stands here. tint: the colour of the clothes, 0 as they are
 struct SceneMark { std::string name; vec3 pos; float yaw = 0; };
 struct SceneGlow { vec3 pos, color; float radius = 3; u32 hours = AT_ANY_HOUR; };
 struct SceneLight { vec3 pos, dir{0, 0, 1}, color{1, 1, 1}; float power = 0, width = 1, spread = 1, gap = 0, flicker = 0.018f; bool shadow = true; u32 hours = AT_ANY_HOUR; };
