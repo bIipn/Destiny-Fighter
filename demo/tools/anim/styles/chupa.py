@@ -34,6 +34,7 @@ way = beast.Way(
     hand="claw",
     aside=22,
     load=0.65,
+    far=(0.78, 0.75, 0.67, 0.66, 0.65, 0.65, 0.74),
 )
 
 

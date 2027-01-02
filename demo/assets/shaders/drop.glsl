@@ -32,7 +32,8 @@ vec4 wet() {
     d = (g - c - vec2(0.2 + 0.6 * h1, 0.2 + 0.6 * h2)) * field; real = 0.25 + 1.1 * h3 * h3 * h3; d.y *= 0.55; r = max(real, 0.75 * px); much *= real * real / (r * r) * (1.0 - 0.5 * abs(g.x / 3.0 - 1.0));
   }
   float q = length(d) / r, cover = clamp((1.0 - q) * r / px + 0.5, 0.0, 1.0) * much; if (cover <= 0.003) return rest;
-  float h = sqrt(max(1.0 - q * q, 0.0)); vec2 n = d / r, a = n - vHot, b = n + vHot * 0.62; float thick = 2.0 * real * max(h, 0.12);
+  float h = sqrt(max(1.0 - q * q, 0.0)); if (vWhat.w == 0.0) { cover *= mix(1.0, (0.25 + 0.75 * t) * (0.35 + 0.65 * h), vWhat.z); h = mix(h, 1.0, 0.75 * vWhat.z); }      // so fast that it is only a veil: no round shape to be seen, and the way it came is fading
+  vec2 n = d / r, a = n - vHot, b = n + vHot * 0.62; float thick = 2.0 * real * max(h, 0.12);
   float glint = exp(-22.0 * (a.x * a.x + 0.35 * a.y * a.y)) * mix(2.0, 0.5, sat(vForm.z / (8.0 * r))) * smoothstep(0.7, 2.2, r / px); vec3 through = exp(-vec3(0.95, 8.0, 10.0) * thick);
   vec3 blood = vec3(mix(0.40, 0.26, smoothstep(1.0, 4.0, r / px)), 0.0115, 0.0092) * vFront * (0.5 + 0.5 * h) + through * vBack * vec3(0.34, 0.12, 0.09) + vShine * 0.10, water = vBack * (0.12 + 2.6 * exp(-7.0 * dot(b, b))) * vec3(0.96, 1.0, 1.0) + vFront * 0.05;
   float body = mix(0.16 + 0.20 * q * q, 0.97 - 0.45 * exp(-thick * 2.2), vWhat.x), lift = mix(0.55 * exp(-7.0 * dot(b, b)), 0.0, vWhat.x); vec3 c = mix(water, blood, vWhat.x);

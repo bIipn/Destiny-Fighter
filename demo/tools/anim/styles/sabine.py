@@ -33,6 +33,7 @@ way = beast.Way(
     aside=32,
     heavy=True,
     load=0.9,
+    far=(1.05, 0.98, 0.84, 0.84, 0.70, 0.81, 0.86),
 )
 
 

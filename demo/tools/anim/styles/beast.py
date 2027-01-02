@@ -6,10 +6,13 @@ A fighter says how he goes about it with  way = beast.Way(...)  and versus.py th
 those whose body is so thick that they would sink into the ground when they fall."""
 
 from dfio import BONES, Clip, fk, skin
+from styles import striker
 from styles.kit import *
 
 BLOWS = {"jab": "L", "right": "R", "hook": "L", "overhand": "R", "upper": "R", "body_l": "L", "body_r": "R"}  # the hand that lands
-WIND = {"right": 0.85, "hook": 1.0, "body_r": 0.5, "body_l": 0.4, "overhand": 0.3, "upper": 0.3}  # which blows he swings himself up for: never the jab, that is how you tell them apart
+TURN = {"jab": (16, 30), "right": (44, 64), "hook": (46, 68), "overhand": (44, 66), "upper": (42, 62), "body_l": (42, 62), "body_r": (42, 62)}  # how many degrees hips and chest come round with it, at least, from where they were furthest back
+LONG = {"jab": (0.86, 0.97), "right": (0.84, 0.97), "overhand": (0.70, 0.92), "body_r": (0.68, 0.92)}  # how long the arm is at the hit, in parts of its length; the others are bent
+WIND = {"right": 0.6, "hook": 0.5, "body_r": 0.35, "body_l": 0.3, "overhand": 0.2, "upper": 0.2}  # which blows he swings himself up for: never the jab, that is how you tell them apart
 KICKS = ("low_kick", "body_kick", "high_kick")
 KNOCKS = ("hit_l", "hit_r", "hit_f", "hit_heavy_l", "hit_heavy_r", "stagger", "hit_body", "hit_leg", "shoved")
 SLIPS = ("slip_l", "slip_r", "slip_b")
@@ -35,36 +38,58 @@ def behind(home, left, right, **change):
 class Way:
     """home, guard: how he stands, and how he stands behind his arms. rise: how far he gives up his own posture for a blow (0 to
     1), kick: the same for a kick, knock: when he is hit. follow: how much his loose arms are thrown about, lag: how many seconds
-    they come after him. hand: what his fingers do when he hits. aside: how many degrees a long face turns away from his own fist,
+    they come after him. hips: how much of TURN
+    he does. far: how far ahead of him, in metres, his wrist is at the hit, for each of BLOWS: the game stands the
+    two that far apart. hand: what his fingers do when he hits. aside: how many degrees a long face turns away from his own fist,
     so that it passes beside the other man and not through him. heavy: he is knocked about like Truck, not like Boone. slow:
     over how many pictures the throw of a loose arm is drawn out. load: how far he winds up for a big blow, and how far it carries
     him past the hit. clear: his arms are kept out of his own body even when he punches (a fist that flies past a big jaw would be
     pushed aside by it, so not for those). leave: moves he does like everybody else."""
 
-    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, slow=2.5, load=0.0, clear=False, leave=()):
+    def __init__(self, home, guard, rise=0.6, kick=0.7, knock=0.25, follow=0.8, lag=0.0, hand="fist", aside=0.0, heavy=False, slow=2.5, load=0.0, clear=False, leave=(), hips=1.0, far=None):
         self.home, self.guard, self.rise, self.kick, self.knock, self.follow, self.lag = home, guard, rise, kick, knock, follow, lag
-        self.hand, self.aside, self.heavy, self.slow, self.load, self.clear, self.leave = hand, aside, heavy, slow, load, clear, leave
+        self.hand, self.aside, self.heavy, self.slow, self.load, self.clear, self.leave, self.hips, self.far = hand, aside, heavy, slow, load, clear, leave, hips, far
 
     def common(self, clip, who=None):
         """The move everybody else makes, on his bones (or on who's), and the moments that matter in it."""
         for folder in ("vs", "truck" if self.heavy else "boone", "boone"):
             path = os.path.join(DEMO, "assets", "anim", folder, clip + ".dfa")
             if os.path.exists(path):
-                return Motion.load(path, rig(who or self.home.who)), Clip.load(path).events
+                m = Motion.load(path, rig(who or self.home.who))
+                return m if m.fps == 60 else m.cut(0, m.seconds, 60), Clip.load(path).events
+
+    def steps(self, clip):
+        """Where the feet go in it, on the bones it was made for: there they stand still when they stand. In metres for a man of his size."""
+        there = lambda folder: os.path.exists(os.path.join(DEMO, "assets", "anim", folder, clip + ".dfa"))
+        owner = "truck" if self.heavy and there("truck") and not there("vs") else "boone"
+        m, _ = self.common(clip, owner)
+        leg = lambda r: np.linalg.norm(r.off[LEG["L"][1]]) + np.linalg.norm(r.off[LEG["L"][2]])
+        k, feet = leg(self.home.rig if hasattr(self.home, "rig") else rig(self.home.who)) / leg(rig(owner)), m.feet()
+        for f in feet.values():
+            f.x, f.z, f.lift = k * f.x, k * f.z, k * f.lift
+        return feet
 
 
-def stepping(m, home, take):
-    """His own feet, going where the other man's went."""
+def stepping(m, home, steps, high=1.0):
+    """His own feet, going where the other man's went. high: how much higher they are lifted on the way: big feet would scrape."""
     feet = {}
-    for s, went in take.feet().items():
+    for s, went in steps.items():
         f = home.feet[s].pick([0] * m.n)
         for part in ("x", "z", "yaw", "pitch", "roll", "lift"):
             v = getattr(went, part)
-            setattr(f, part, getattr(f, part) + v - v[0])
+            setattr(f, part, getattr(f, part) + (v - v[0]) * (high if part == "lift" else 1))
         f.lift = np.maximum(f.lift, np.minimum(home.feet[s].lift, 0))  # long toes would dip into the ground when the heel comes up
         f.pitch = np.clip(f.pitch, -20, 65)
         feet[s] = f
     return m.set_feet(feet)
+
+
+def clears(m, feet, k, kicks=False):
+    """A foot that goes somewhere is off the ground meanwhile, whole toes and claws: the faster, the higher, up to a hand's breadth; the one that kicks twice that."""
+    for s, f in feet.items():
+        v = np.hypot(np.gradient(np.broadcast_to(f.x, m.n)), np.gradient(np.broadcast_to(f.z, m.n))) * m.fps
+        f.lift = np.maximum(f.lift, blur((0.12 if kicks and s == "R" else 0.055) * k * ease((v - 0.25) / 0.9), 2.0))
+    return feet
 
 
 def thrown(m, home, take, side, follow, slow=2.5):
@@ -87,13 +112,32 @@ def blow(way, clip):
     wind, through = load * back, load * on
     m.move(0, -0.045 * wind - 0.02 * through, -0.035 * wind + 0.04 * through)  # down and back into the rear leg, then all of it into the blow
     m.bend("Pelvis", turn=x * (-10 * wind + 9 * through)).torso(turn=x * (-18 * wind + 16 * through), nod=5 * through, eyes=0.85)
-    stepping(m, home, take)
+    stepping(m, home, way.steps(clip), 1.5)
+    if way.hips:  # and his hips drive it: first they go round, then the chest, over the ball of the foot on that side
+        i, first, then = m.frame(hit), striker.drive(m.t, hit, e - hit, 0.18, -0.01), striker.drive(m.t, hit, e - hit, 0.30, 0.025)
+        _, Q = m.world()
+        now = [x * np.unwrap(np.arctan2(*m._face(Q, B[b])[: i + 1, [0, 2]].T)) / DEG for b in ("Pelvis", "Spine2")]
+        goal = [x * (g[-1] + max(way.hips * want - (g[-1] - g.min()), 0)) for g, want in zip(now, TURN[clip])]
+        feet, ball = m.feet(), np.clip(first, 0, 1)
+        striker.driven(m, i, goal, x, first, then)
+        up, inward = (way.hips * v for v in striker.DRIVE.get(clip, (0, 0)))
+        foot = feet[side]
+        up, inward = max(up - foot.pitch[i], 0), max(inward - x * (foot.yaw[i] - foot.yaw[0]) / DEG, 0)
+        foot.pitch, foot.yaw, foot.knee = foot.pitch + up * ball, foot.yaw + x * inward * DEG * ball, qrot(yaw_quat(x * inward * DEG * ball), foot.knee)
+        m.set_feet(feet)
     for s in "LR":
         thrown(m, home, take, s, 0.3)
     # the hand goes where everybody's goes, to the height of a common man's head or ribs
     path, hand, i = take.world()[0], ARM[side][3], take.frame(hit)
     above = path[i, hand, 1] - way.common(clip, "boone")[0].world()[0][i, hand, 1]
     at = m.c([(0, 0), (0.5 * hit, 0.5), (0.95 * hit, 1), (hit + 0.04, 1), (hit + 0.6 * (e - hit), 0.3), (e, 0)])
+    if way.hips:  # the shoulder came forward with the hips: he stands so far away that his arm is neither folded up nor too short at the hit
+        full = sum(np.linalg.norm(m.rig.off[b]) for b in ARM[side][2:])
+        if way.far:
+            path = path + [0, 0, way.far[list(BLOWS).index(clip)] - path[i, hand, 2]]
+        gap = path[i, hand] - [0, above, 0] - m.pos(f"{side} UpperArm")[i]
+        long = np.clip(np.linalg.norm(gap) / full, *LONG.get(clip, (0.58, 0.82))) * full
+        m.move(z=float(np.clip(gap[2] - np.sqrt(max(long**2 - gap[0] ** 2 - gap[1] ** 2, 0)), -0.25 * home.k, 0.25 * home.k)) * ball).set_feet(feet)
     m.mix(take, at, ARM[side][1:]).reach(side, path[:, hand] - [0, above, 0], w=at)
     if load:  # the fist goes back first, elbow out behind him, but never so near his shoulder that the elbow whips round
         root = m.pos(f"{side} UpperArm")
@@ -118,9 +162,10 @@ def kick(way, clip):
     m.borrow(take, 1.0, TRUNK)
     w = m.c([(0, 0), (0.6 * hit, 0.8), (0.9 * hit, 1), (hit + 0.05, 1), (hit + 0.6 * (e - hit), 0.35), (e, 0)])
     m.mix(take, w, HIPS).mix(take, way.kick * w, BACK)
-    stepping(m, home, take)
-    air = m.t[take.feet()["R"].lift > 0.03]
-    m.mix(take, bump(m, air[0] - 0.05, air[0] + 0.05, air[-1] - 0.06, air[-1] + 0.04), LEG["R"])
+    steps = way.steps(clip)
+    stepping(m, home, steps, 1.6)
+    air = m.t[steps["R"].lift - steps["R"].lift[0] > 0.03]
+    m.mix(take, bump(m, air[0] - 0.03, air[0] + 0.06, air[-1] - 0.07, air[-1] + 0.02), LEG["R"])
     for s in "LR":
         thrown(m, home, take, s, 0.6 * way.follow, way.slow)
     return m.hands(*home.fingers)
@@ -133,7 +178,7 @@ def knock(way, clip, home, k):
     m = home(e)
     m.borrow(take, 1.0, [*TRUNK, B["Head"]])
     m.mix(take, k * bump(m, 0.0, 0.25 * e, 0.5 * e, 0.95 * e), HIPS + BACK)
-    stepping(m, home, take)
+    stepping(m, home, way.steps(clip))
     for s in "LR":
         thrown(m, home, take, s, way.follow, way.slow)
     return m.hands(*home.fingers)
@@ -229,7 +274,10 @@ def make(way, clip):
     if clip == "stance_tired":
         return tired(way.home)
     if clip in BLOWS or clip in KICKS:
-        m = soften((blow if clip in BLOWS else kick)(way, clip), 0.9)
+        m = (blow if clip in BLOWS else kick)(way, clip)
+        feet = clears(m, m.feet(), way.home.k, clip.endswith("kick"))
+        soften(m, 0.9)
+        m.set_feet(feet)  # they stay where they stood
         m.touching = clip in BLOWS and not way.clear
     elif clip == "guard_hit":
         m = knock(way, clip, way.guard, 0.0)
