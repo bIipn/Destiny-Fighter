@@ -88,7 +88,7 @@ def everett_face(p):
     skin.scalp(p, BROWN[0]); whiskers.tidy(p); alive(p, 1.0, 0.42); whiskers.thatch(p, BROWN, whiskers.EVERETT); whiskers.faded(p, 0.30); skin.pores(p, 0.55, 0.6); skin.lines(p, [skin.FOREHEAD], 0.22); skin.lines(p, [skin.CROW, skin.FOLDS], 0.40); skin.brows(p, BROWN[0], 0.8); skin.eyes(p, ((52, 74, 84), (108, 134, 142))); whiskers.beard(p, BROWN); whiskers.cut(p, whiskers.calm(BROWN), top=0.028, sides=0.012, spacing=0.0046, messy=0.7)
 
 def everett_body(p):
-    torso.slack(p, (0, 1.10, 0.12), (0.16, 0.14, 0.10), 0.55); torso.flesh(p, blotch=1.45); torso.carve(p, 0.85); torso.sun(p); torso.arms(p, BROWN[1], 0.3, 1.2); torso.nipples(p); torso.veins(p, torso.UPPER_ARM, 0.6); torso.veins(p, torso.BELLY, 0.2); torso.fuzz(p, BROWN[1]); torso.moles(p, 18, 1)
+    torso.slack(p, (0, 1.10, 0.12), (0.16, 0.14, 0.10), 0.55); torso.flesh(p, blotch=1.45); torso.carve(p, 1.0); torso.sun(p); torso.arms(p, BROWN[1], 0.3, 1.2); torso.nipples(p); torso.veins(p, torso.UPPER_ARM, 0.6); torso.veins(p, torso.BELLY, 0.2); torso.fuzz(p, BROWN[1]); torso.moles(p, 18, 1)
     shorts.make(p, "grappler", (172, 76, 24), (238, 224, 198), (38, 32, 30)); boots.make(p, (40, 36, 34), (172, 76, 24), top=0.200); gloves.make(p, (30, 28, 28), (172, 76, 24))
 
 # ---------------------------------------------------------------- Nathan: 5 foot 11, long thin limbs, a round belly, goatee and moustache, warm brown skin. Easy-going.
@@ -121,7 +121,7 @@ def billy_body(p):
 
 ALL = {                                                           # whose features, whose skull (for heads that wore a cap), skin tone, height in metres, size of the head, how far his shoulder joints are from the middle (metres on the avatar), build (found with fit.py from the measures in measure.py)
     "everett": dict(face=[("Male_Adult_08", 1.0)], tone=(191, 135, 106), height=1.727, shoulder=0.190,
-                    form=anatomy.form(muscle=1.0, weight=0.75, shoulders=-1.0, chest=0.20, pecs=0.15, back=-0.15, vshape=0.45, wide=0.13, deep=0.41, waist=0.53, hips=0.46, belly=0.20, firm=0.20, neck=0.60, deltoid=-0.25, arm=-0.06, forearm=0.14, thigh=-0.10, thigh_muscle=-0.28, thigh_fat=0.40, knee=-0.20, calf=-0.20)),
+                    form=anatomy.form(muscle=1.0, weight=0.75, shoulders=-1.0, chest=0.42, pecs=0.55, back=0.20, vshape=0.70, wide=0.28, deep=0.48, waist=0.44, hips=0.46, belly=0.10, firm=0.35, neck=0.85, deltoid=0.30, arm=0.50, forearm=0.45, thigh=-0.10, thigh_muscle=-0.28, thigh_fat=0.40, knee=-0.20, calf=-0.20)),
     "nathan": dict(face=[("Wood_Male_01", 1.0)], skull="Sports_Male_04", tone=(145, 95, 66), height=1.803, head=0.98, shoulder=0.165,
                    form=anatomy.form(muscle=0.32, weight=0.43, age=0.35, shoulders=-1.0, chest=0.35, wide=-0.28, deep=-1.0, waist=0.51, hips=-0.37, belly=0.52, firm=-0.45, neck=0.30, deltoid=0.43, arm=0.18, forearm=0.47, thigh=-0.66, thigh_muscle=0.20, thigh_fat=-0.22, knee=0.23, calf=-0.58)),
     "jonathan": dict(face=[("Sports_Male_04", 1.0)], tone=(162, 109, 75), height=1.727, shoulder=0.178,

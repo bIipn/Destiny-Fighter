@@ -69,7 +69,7 @@ void Blood::blow(const Blow& b) {
     if (by > 0) { if (n.open <= 0) specks(b.to, n, 3); else if (r_.f() < 0.4f) specks(b.to, n, 1); n.open = minf(n.open + by * (n.open > 0 ? 0.5f : 1), 1); n.flow = minf(n.flow + by * 1.1f, 1); n.next = minf(n.next, r_.range(0.10f, 0.35f)); }
     // What is on his face already leaves it on the far side, and from nose and mouth; between the glove and the head there is little room.
     for (int i = 0; i < PLACES; i++) { Cut& x = m.cut[i]; m.out[i] = 0; if (x.open <= 0) continue; const float at_ = i == BROW_L || i == CHEEK_L ? -1.0f : i == BROW_R || i == CHEEK_R ? 1.0f : 0; if (at_ * side >= 0) x.flow = minf(x.flow + 0.30f * p * x.open, 1); m.out[i] = x.flow * (straight(b.move) ? 1 : at_ * side > 0 ? 0.45f : 1.0f); flow = maxf(flow, m.out[i]); }
-    touch(b, old); if (flow > 0.10f && p > 0.22f) splash(b.to, w, turn, sat(p * (0.25f + 0.85f * flow)) * (old > 0.1f || p > 0.75f ? 1 : 0.3f), 1);
+    touch(b, old); if (flow > 0.10f && p > 0.22f) splash(b.to, w, turn, sat(p * (0.45f + 0.85f * flow)) * (old > 0.1f || p > 0.75f ? 1 : 0.5f), 1);
   }
   const float water = sat((m.wet - 0.15f) * 1.2f) * sat(p * 1.3f - 0.2f); if (water > 0.08f) splash(b.to, normalize(w + vec3{0, 0.35f, 0}), turn, water, 0);
 }
@@ -113,11 +113,11 @@ void Blood::String::radii(float* r) const {
   const float neck = smoothstepf(0.1f, 0.75f, age / snap);
   for (int k = 0; k < n; k++) { float l = 0; int m = 0; if (k) { l += length(p[k] - p[k - 1]); m++; } if (k < n - 1) { l += length(p[k + 1] - p[k]); m++; } r[k] = minf(sqrtf(much * float(m) / (PI * maxf(l, 0.002f))), 0.0035f) * share(k) * (waist(k) ? 1 - neck : 1 + 0.5f * neck) * (1 + 0.42f * sinf(float(k) * 2.4f + snap * 900)); }
 }
-float size(float q, float k) { return 0.0009f + (0.0036f + 0.0034f * k) * q * q * q * q; }      // many fine ones, a few as big as a pea. k: how hard the blow was
+float size(float q, float k) { return 0.0010f + (0.0036f + 0.0034f * k) * q * q * q * lerpf(q, 1, 0.25f); }      // many fine ones, a few as big as a pea. k: how hard the blow was
 int Blood::opening(int who) { const Man& m = man_[who]; float all = 0; for (float o : m.out) all += o; all *= r_.f(); for (int i = 0; i < PLACES; i++) if ((all -= m.out[i]) < 0 && m.out[i] > 0) return i; return NOSE; }
 // One blow's worth of blood, or of water off his hair and face.
 void Blood::splash(int who, vec3 w, vec3 turn, float k, float blood) {
-  const bool b = blood > 0.5f; const float speed = b ? 3.2f + 4.2f * k : 2.6f + 4.4f * k, spread = b ? 0.50f : 0.85f, life = b ? 0.045f : 0.030f, all = b ? 30 + 84 * k : 14 + 66 * k;
+  const bool b = blood > 0.5f; const float speed = b ? 3.2f + 4.2f * k : 2.6f + 4.4f * k, spread = b ? 0.50f : 0.85f, life = b ? 0.045f : 0.030f, all = b ? 46 + 150 * k : 20 + 90 * k;
   if (jets_ < 6) jet_[jets_++] = {who, w, turn, speed, spread, all * 0.45f / life, 0, life, blood, k};
   // It tears into threads and every thread into a row of drops, so most of them lie along a few bent lines. Blood comes out of the cuts, water off his whole head.
   struct { vec3 d, off; float bow; int from; } row[8]; const int rows = 3 + int(k * 4.9f); auto off = [&] { return b ? cone(w, 1) * 0.006f : cone(w, 1.5f) * 0.11f; };
@@ -127,7 +127,7 @@ void Blood::splash(int who, vec3 w, vec3 turn, float k, float blood) {
     bead(at, d * (speed * lerpf(0.25f, 1.3f, u) * (in ? 1 : 1 - 0.35f * q)), b ? size(q, k) : 0.0007f + 0.0020f * q * q * q, blood, who, r_.range(0.006f, 0.026f));
   }
   if (b) for (int i = 0, n = int(k * 4.4f + r_.f()); i < n; i++) { const int from = opening(who); string(who, from, leaves(who, from, w, 0.42f), turn, speed * (i ? r_.range(0.40f, 1.0f) : r_.range(0.28f, 0.38f)), i ? r_.range(0.0017f, 0.0028f) : 0.0027f, i ? r_.range(0.070f, 0.125f) : r_.range(0.045f, 0.065f), blood, !i); }
-  for (int i = 0, n = 2 + int(k * 2.5f); i < n; i++) { const int from = b ? opening(who) : -1; const vec3 at = source(who, from) + cone(w, 1.0f) * (b ? 0 : 0.08f); cloud(who, at, leaves(who, from, w, b ? 0.30f : 0.6f), speed * r_.range(0.8f, 1.3f), r_.range(0.12f, 0.26f), blood, r_.range(0.14f, 0.24f)); }
+  for (int i = 0, n = (b ? 3 : 2) + int(k * 3.5f); i < n; i++) { const int from = b ? opening(who) : -1; const vec3 at = source(who, from) + cone(w, 1.0f) * (b ? 0 : 0.08f); cloud(who, at, leaves(who, from, w, b ? 0.30f : 0.6f), speed * r_.range(0.8f, 1.3f), r_.range(0.14f, 0.30f), blood, b ? r_.range(0.22f, 0.38f) : r_.range(0.16f, 0.26f)); }
 }
 
 // ---------------------------------------------------------------- where it lands
@@ -202,18 +202,20 @@ void Blood::update(float dt, const Bout* f) {
 }
 
 void Blood::submit(gfx::Frame& f) const {
+  // From where a fight is watched a real drop is thinner than a point of the picture. An eye sees the glint of it all the same, and a lens draws it wider than it is: so does this, by up to a point, the big ones more than the spray.
+  const float point = 2 * tanf(f.cam.fov * 0.5f) / 860; auto wider = [&](float r, vec3 p) { return point * length(p - f.cam.eye) * lerpf(0.22f, 0.88f, sat(r / 0.0021f)); };
   // What flies off him right before his own face looks like marks on it, so most of that is left out.
   auto over = [&](vec3 p, int from) { const vec3 to = man_[from].head - f.cam.eye, d = p - f.cam.eye; const float t = dot(d, to) / maxf(length2(to), 0.01f); return t < 1.02f && t > 0.05f && length2(d - to * t) < 0.0115f * t * t; };
   for (int i = 0; i < clouds_; i++) { const Cloud& c = cloud_[i]; gfx::Drop d; if (c.blood > 0.5f && over((c.a + c.b) * 0.5f, c.from)) continue; d.a = c.a; d.b = c.b; d.ra = c.wide * 0.35f; d.rb = c.wide; d.blood = c.blood; d.alpha = minf((1 - c.age / c.life) * 2.2f, 1); d.seed = c.seed; d.specks = float(c.rows); f.drops.push_back(d); }
   for (int i = 0; i < strings_; i++) {
     const String& s = string_[i]; float r[9]; s.radii(r);
     auto at = [&](int k, float u) { const vec3 a = s.p[k ? k - 1 : 0], b = s.p[k], c = s.p[k + 1], d = s.p[k + 2 < s.n ? k + 2 : k + 1]; return (b * 2.0f + (c - a) * u + (a * 2.0f - b * 5.0f + c * 4.0f - d) * (u * u) + (b * 3.0f - a - c * 3.0f + d) * (u * u * u)) * 0.5f; };
-    for (int k = 0; k + 1 < s.n; k++) for (int h = 0; h < 2; h++) { gfx::Drop d; d.a = at(k, 0.5f * float(h)); d.b = at(k, 0.5f * float(h + 1)); d.ra = lerpf(r[k], r[k + 1], 0.5f * float(h)); d.rb = lerpf(r[k], r[k + 1], 0.5f * float(h + 1)); d.blood = s.blood; if (maxf(d.ra, d.rb) > 0.00012f && ((s.hangs && k < 2) || !over(d.a, s.from))) f.drops.push_back(d); }
+    for (int k = 0; k + 1 < s.n; k++) for (int h = 0; h < 2; h++) { gfx::Drop d; d.a = at(k, 0.5f * float(h)); d.b = at(k, 0.5f * float(h + 1)); d.ra = lerpf(r[k], r[k + 1], 0.5f * float(h)); d.rb = lerpf(r[k], r[k + 1], 0.5f * float(h + 1)); d.blood = s.blood; if (maxf(d.ra, d.rb) > 0.00012f) { const float more = 0.6f * wider(maxf(d.ra, d.rb), d.a); d.ra += more * sat(d.ra * 2000); d.rb += more * sat(d.rb * 2000); } if (maxf(d.ra, d.rb) > 0.00012f && ((s.hangs && k < 2) || !over(d.a, s.from))) f.drops.push_back(d); }
   }
   // Fast ones are streaks and only a veil, slow ones are round. What leaves him in lumps breaks up in the air within a tenth of a second.
   for (int i = 0; i < beads_; i++) {
     const Bead& b = bead_[i]; if (b.blood > 0.5f && fmodf(b.r * 4e6f, 1.0f) < 0.8f && over(b.p, b.from)) continue; const float v = length(b.v), r = lerpf(b.r, minf(b.r, 0.0021f), smoothstepf(0.04f, 0.14f, b.age)), l = minf(shutter_ * smoothstepf(1.5f, 6.5f, v), (r * 11 + 0.004f) / maxf(v, 0.1f)); const float h = fmodf(b.r * 7e5f, 1.0f), wobble = smoothstepf(0.0008f, 0.0020f, r) * (0.60f + 0.40f * sinf(b.age * 90 + h * 40)); const vec3 pear = normalize(vec3{h - 0.5f, 0.6f, fmodf(h * 7, 1.0f) - 0.5f} + b.v * 0.15f) * (r * 1.5f * wobble);      // a big one is never a ball: it swings between long and flat
-    gfx::Drop d; d.a = b.p - b.v * l - pear; d.b = b.p; d.ra = r * lerpf(1, 0.6f, smoothstepf(0, 0.003f, l)) * (1 - 0.45f * wobble); d.rb = r * (1 - 0.12f * wobble); d.blood = b.blood; d.alpha = powf(2 * r / (v * l + 2 * r), b.blood > 0.5f ? 0.26f : 0.33f); if (b.blood < 0.5f) d.alpha *= sat((0.5f - b.age) * 6); f.drops.push_back(d);
+    gfx::Drop d; d.a = b.p - b.v * l - pear; d.b = b.p; d.ra = r * lerpf(1, 0.6f, smoothstepf(0, 0.003f, l)) * (1 - 0.45f * wobble); d.rb = r * (1 - 0.12f * wobble); const float more = wider(r, b.p) * (b.blood > 0.5f ? 1.0f : 0.7f); d.ra += more; d.rb += more; d.blood = b.blood; d.alpha = powf(2 * (r + more) / (v * l + 2 * (r + more)), b.blood > 0.5f ? 0.22f : 0.33f); if (b.blood < 0.5f) d.alpha *= sat((0.5f - b.age) * 6); f.drops.push_back(d);
   }
 }
 }

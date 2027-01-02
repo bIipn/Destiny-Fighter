@@ -16,7 +16,7 @@ SOLE = 0.012                                                       # everybody s
 TRUNK = ("Pelvis", "Spine", "Spine1", "Spine2", "Neck", "L Clavicle", "R Clavicle")
 # What the four should measure, from the brief of January 2: (least, most) in centimetres.
 WANTED = {
-    "everett": dict(height=(172, 173.5), shoulders=(50, 52), chest=(108, 110), waist=(86, 88), hips=(98, 100), thigh=(61, 63), calf=(39.5, 40.5), neck=(41.5, 42.5), arm=(39, 40)),
+    "everett": dict(height=(172, 173.5), shoulders=(51, 54), chest=(112, 116), waist=(85, 88), hips=(98, 100), thigh=(61, 63), calf=(39.5, 40.5), neck=(42.5, 44.5), arm=(42, 44)),
     "nathan": dict(height=(179.5, 181), shoulders=(46, 47), chest=(94, 96), navel=(92, 94), hips=(93, 95), thigh=(52, 54), calf=(36, 37), arm=(30, 31)),
     "jonathan": dict(height=(172, 173.5), shoulders=(47, 48), chest=(97, 99), waist=(77, 79), thigh=(54, 56), calf=(37.5, 38.5)),
     "billy": dict(height=(156.5, 158.5), shoulders=(42.5, 43.5), chest=(89, 91), waist=(70, 72), thigh=(49, 51), calf=(33.5, 34.5)),

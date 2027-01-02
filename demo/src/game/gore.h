@@ -37,6 +37,6 @@ class Blood {
   void blow(const Blow& b); void splash(int who, vec3 way, vec3 turn, float k, float blood); void touch(const Blow& b, float flow); void specks(int who, const Cut& c, int n); int pick(const Blow& b, float side);
   void bead(vec3 p, vec3 v, float r, float blood, int from, float ahead); void string(int who, int place, vec3 way, vec3 turn, float speed, float thick, float snap, float blood, bool hangs); void cloud(int who, vec3 at, vec3 way, float speed, float spread, float blood, float life);
   vec3 source(int who, int place) const; int opening(int who); vec3 leaves(int who, int place, vec3 way, float spread); vec3 cone(vec3 way, float spread); bool lands(Bead& b); void ground(const Bead& b); void bleed(Man& m, int who, float dt); void tread(Man& m, float dt); void drop(int who, const Surface::Spot& on, vec3 dir, float r, float speed, float much);
-  Bead bead_[200]; Cloud cloud_[18]; String string_[10]; Jet jet_[6]; Blow blow_[4]; Mark mark_[24]; int marks_ = 0, beads_ = 0, clouds_ = 0, strings_ = 0, jets_ = 0, blows_ = 0; float shutter_ = 0.008f, worn_ = 0; u32 seed_ = 1, count_ = 0; Rng r_{11};
+  Bead bead_[380]; Cloud cloud_[24]; String string_[10]; Jet jet_[6]; Blow blow_[4]; Mark mark_[24]; int marks_ = 0, beads_ = 0, clouds_ = 0, strings_ = 0, jets_ = 0, blows_ = 0; float shutter_ = 0.008f, worn_ = 0; u32 seed_ = 1, count_ = 0; Rng r_{11};
 };
 }
